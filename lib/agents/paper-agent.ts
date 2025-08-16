@@ -1030,28 +1030,28 @@ export async function indexPastPapers(options: {
 
     // *** SECOND-CHANCE FALLBACK ***
     if (!text || text.length < 50) {
-      log('Primary parse produced little text — attempting headless capture + OCR', { url: p.url })
-      try {
-        let cap: DriveFallbackResult | null = null
-        if (/drive\.google\.com/i.test(p.url)) {
-          cap = await driveHeadlessFallback(p.url, log, options.runId)
-        } else {
-          // Cloudinary / direct-PDF viewer in browser
-          cap = await genericHeadlessPdfToImages(p.url, log, options.runId)
-        }
-        if (cap?.images?.length) {
-          const ocrText = await extractTextFromPdf(Buffer.alloc(0), log, options.runId, cap.images)
-          if (ocrText && ocrText.length >= 50) {
-            text = ocrText
-            log('Fallback OCR succeeded', { chars: text.length })
+      if (/drive\.google\.com/i.test(p.url)) {
+        log('Primary parse produced little text — attempting headless capture + OCR', { url: p.url })
+        try {
+          const cap = await driveHeadlessFallback(p.url, log, options.runId)
+          if (cap?.images?.length) {
+            const ocrText = await extractTextFromPdf(Buffer.alloc(0), log, options.runId, cap.images)
+            if (ocrText && ocrText.length >= 50) {
+              text = ocrText
+              log('Fallback OCR succeeded', { chars: text.length })
+            } else {
+              log('Fallback OCR returned too little text', { chars: ocrText?.length || 0 })
+            }
           } else {
-            log('Fallback OCR returned too little text', { chars: ocrText?.length || 0 })
+            log('Headless capture produced no images')
           }
-        } else {
-          log('Headless capture produced no images')
+        } catch (e: any) {
+          log('Headless capture/OCR fallback failed', { error: e?.message })
         }
-      } catch (e: any) {
-        log('Headless capture/OCR fallback failed', { error: e?.message })
+      } else if (/cloudinary\.com/i.test(p.url)) {
+        log('Cloudinary URL detected, skipping headless fallback and screenshot logic', { url: p.url })
+      } else {
+        log('Non-Drive/Non-Cloudinary URL, skipping headless fallback', { url: p.url })
       }
     }
 

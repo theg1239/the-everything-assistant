@@ -301,15 +301,16 @@ test(
           step: { id, kind: 'select', label: id, options },
           structured_data: data,
         })
-      if (command === 'syllabus') {
-        assert.equal(listing, true)
-        completed('outline.pdf')
-      } else if (!flags.course) {
+      if (!flags.course) {
         assert.equal(listing, true)
         select('course', [
           { id: '1', label: 'CSE1001 - Systems' },
           { id: '2', label: 'MAT1002' },
         ])
+      } else if (command === 'syllabus') {
+        assert.equal(listing, false)
+        assert.equal(flags.course, '1')
+        completed('outline.pdf')
       } else if (command === 'da') {
         if (!flags.assignment) select('assignment', [{ id: '1', label: 'DA1' }])
         else {
@@ -380,12 +381,12 @@ test(
       await readCampusDocument(userId, { kind: 'syllabus', course, id: course }),
       'Course outline'
     )
-    assert.equal(calls.length, 9)
+    assert.equal(calls.length, 10)
     assert.equal(
       await readCampusDocument(userId, { kind: 'assignment', course, id: state.deadlines[0]!.id }),
       'Question paper'
     )
-    assert.equal(calls.length, 12)
+    assert.equal(calls.length, 13)
     assert.deepEqual(downloads, ['lecture.pptx', 'outline.pdf', 'assignment.txt'])
     assert.equal((await listVTOPSnapshots(userId)).length, 6)
   }

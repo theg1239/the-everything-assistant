@@ -57,3 +57,15 @@ test('sync refuses a redirect without forwarding credentials', async t => {
   )
   assert.deepEqual(paths, ['/sync?stream=1'])
 })
+
+test('only an explicit refusal or lock pauses a saved login', async () => {
+  const { classifyVtopFailure, rejectedStoredCredentials } = await import('../lib/vtop-errors')
+  for (const errorKind of ['vtop_unavailable', 'captcha_failed', 'protocol_error', 'login_failed']) {
+    const result = { success: false, errorKind, error: 'Invalid LoginId/Password' }
+    assert.equal(classifyVtopFailure(result), 'other')
+    assert.equal(rejectedStoredCredentials(result), false)
+  }
+  for (const errorKind of ['invalid_credentials', 'account_locked']) {
+    assert.equal(classifyVtopFailure({ success: false, errorKind }), 'auth_rejected')
+  }
+})

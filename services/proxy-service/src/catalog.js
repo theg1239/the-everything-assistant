@@ -53,7 +53,6 @@ const PARAMS = {
   buildingId: { cli: 'building-id', type: 'id', description: 'Night slip building id as listed by VTOP.' },
   venue: { cli: 'venue', type: 'text', max: 150, description: 'Night slip venue.' },
   eventId: { cli: 'event-id', type: 'id', description: 'Night slip late-hour event id as listed by VTOP.' },
-  commands: { cli: 'commands', type: 'commands', description: 'Comma-separated commands for sync.' },
 }
 
 const FORMATS = {
@@ -65,10 +64,7 @@ const FORMATS = {
   time: 'HH:MM (24h) or hh:MM AM/PM',
   id: 'exact id',
   text: 'text',
-  commands: 'comma-separated command names',
 }
-
-const LIST_SEMESTERS = 9999
 
 const ALIASES = (() => {
   const map = new Map()
@@ -98,13 +94,10 @@ const ALIASES = (() => {
     roomtypeid: 'roomTypeId',
     buildingid: 'buildingId',
     eventid: 'eventId',
-    x: 'commands',
   }
   for (const [alias, name] of Object.entries(extra)) map.set(alias, name)
   return map
 })()
-
-const IGNORED_FLAGS = new Set(['fuzzyindex', 'interactivestep', 'debug', 'd'])
 
 const stepSchema = z.object({
   subject: z.string().min(1),
@@ -174,7 +167,7 @@ function normalizeValue(name, value) {
   const spec = PARAMS[name]
   switch (spec.type) {
     case 'index':
-      if (name === 'semester' && value === 'list') return LIST_SEMESTERS
+      if (name === 'semester' && value === 'list') return value
       return asIndex(value, name)
     case 'selection': {
       if (typeof value === 'number') return asIndex(value, name)
@@ -217,9 +210,6 @@ function normalizeValue(name, value) {
     }
     case 'text':
       return asText(value, name, spec.max || 200)
-    case 'commands':
-      if (Array.isArray(value)) value = value.join(',')
-      return asText(value, name, 400)
     default:
       throw new ValidationError(`Unsupported flag ${name}`, name)
   }
@@ -269,9 +259,7 @@ class Catalog {
 
     const flags = {}
     for (const [key, value] of Object.entries(rawFlags)) {
-      if (value === undefined || value === null || value === '') continue
       const lower = key.toLowerCase()
-      if (IGNORED_FLAGS.has(lower)) continue
       const name = ALIASES.get(lower)
       if (!name || !entry.params.includes(name)) {
         throw new ValidationError(
@@ -279,20 +267,10 @@ class Catalog {
           key
         )
       }
+      if (value === undefined || value === null || value === '') continue
       flags[name] = normalizeValue(name, value)
     }
 
-    if (flags.commands !== undefined) {
-      const list = String(flags.commands)
-        .split(',')
-        .map(item => item.trim().toLowerCase())
-        .filter(Boolean)
-      const unknown = list.filter(item => !this.get(item) || !this.get(item).sync)
-      if (!list.length || unknown.length) {
-        throw new ValidationError(`Unsupported sync commands: ${unknown.join(', ') || '(none)'}`, 'commands')
-      }
-      flags.commands = [...new Set(list.map(item => this.get(item).cliCommand))].join(',')
-    }
     for (const [name, value] of Object.entries(flags)) {
       if (PARAMS[name].type !== 'selection' || typeof value !== 'string') continue
       const step = entry.steps.find(candidate => candidate.param === name)
@@ -318,4 +296,4 @@ class Catalog {
   }
 }
 
-module.exports = { Catalog, ValidationError, PARAMS, FORMATS, LIST_SEMESTERS, loadManifest, normalizeValue }
+module.exports = { Catalog, ValidationError, PARAMS, FORMATS, loadManifest, normalizeValue }

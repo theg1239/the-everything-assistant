@@ -71,7 +71,13 @@ describe('OAuth provider hardening', () => {
     assert.notEqual(second.refresh_token, first.refresh_token)
     await assert.rejects(provider.exchangeRefreshToken(client, first.refresh_token), /Invalid refresh token/)
     const third = await provider.exchangeRefreshToken(client, second.refresh_token)
-    assert.ok(third.access_token)
+    const auth = await provider.verifyAccessToken(third.access_token)
+    assert.deepEqual(auth.credentials(), { username: '21BCE0001', password: 'pw' })
+    assert.ok(!JSON.stringify(auth).includes('credentials'))
+    const stored = provider.tokens.get(third.access_token).credentials
+    assert.deepEqual(Object.keys(stored).sort(), ['iv', 'sealed', 'tag'])
+    stored.sealed[0] ^= 1
+    assert.throws(() => auth.credentials())
   })
 
   it('rejects dangerous redirect URIs at registration', async () => {
@@ -103,12 +109,13 @@ describe('OAuth /authorize auto-registration', () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oauth-http-'))
   })
 
-  const authorize = (p, clientId, redirect) => {
+  const authorize = (p, clientId, redirect, verifier = crypto.randomUUID()) => {
     const url = new URL(`${p.base}/authorize`)
     url.searchParams.set('client_id', clientId)
     url.searchParams.set('redirect_uri', redirect)
     url.searchParams.set('response_type', 'code')
-    url.searchParams.set('code_challenge', crypto.randomBytes(32).toString('base64url'))
+    url.searchParams.set('scope', 'mcp:tools')
+    url.searchParams.set('code_challenge', crypto.createHash('sha256').update(verifier).digest('base64url'))
     url.searchParams.set('code_challenge_method', 'S256')
     url.searchParams.set('state', 'xyz')
     return fetch(url, { redirect: 'manual' })
@@ -150,6 +157,35 @@ describe('OAuth /authorize auto-registration', () => {
       assert.equal(good.status, 200)
       assert.match(await good.text(), /https:\/\/chatgpt\.com<\/code>/)
     } finally {
+      await p.close()
+    }
+  })
+
+  it('uses the linked login for an MCP call after consent', async () => {
+    const { Client } = require('@modelcontextprotocol/sdk/client/index.js')
+    const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js')
+    const p = await startProxy(oauthEnv({ MCP_OAUTH_AUTO_REGISTER: 'true', MCP_OAUTH_REDIRECT_ALLOWLIST: 'example.org' }))
+    const client = new Client({ name: 'test', version: '1' })
+    try {
+      const verifier = crypto.randomBytes(32).toString('base64url')
+      const redirect = 'https://example.org/cb'
+      const page = await authorize(p, 'client-d', redirect, verifier)
+      const consent = (await page.text()).match(/name="consent_token" value="([^"]+)"/)[1]
+      const granted = await p.post('/oauth/consent', { consent_token: consent, username: '21BCE0020', password: 'pw' })
+      const code = granted.text.match(/[?&]code=([a-zA-Z0-9_-]+)/)[1]
+      const response = await fetch(p.base + '/oauth/token', {
+        method: 'POST',
+        body: new URLSearchParams({ client_id: 'client-d', grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirect }),
+      })
+      assert.equal(response.status, 200)
+      const token = (await response.json()).access_token
+      await client.connect(new StreamableHTTPClientTransport(new URL(p.base + '/mcp'), {
+        requestInit: { headers: { Authorization: 'Bearer ' + token } },
+      }))
+      const result = await client.callTool({ name: 'profile', arguments: {} })
+      assert.equal(result.structuredContent.meta.regNo, '21BCE0020')
+    } finally {
+      await client.close()
       await p.close()
     }
   })

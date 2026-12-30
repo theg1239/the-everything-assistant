@@ -154,10 +154,9 @@ class CliRunner {
     if (outcome.spawnError) {
       return { spawnError: outcome.spawnError, durationMs, downloads, scrub, cleanup }
     }
-    const { envelope, preamble, problem } = parseEnvelope(outcome.stdout)
+    const { envelope, problem } = parseEnvelope(outcome.stdout)
     return {
       envelope,
-      preamble: scrub(preamble),
       problem,
       exitCode: outcome.exitCode,
       signal: outcome.signal,

@@ -46,7 +46,7 @@ describe('MCP tools (inline credentials, shared-secret protected)', () => {
   it('lists a tool per command plus the workflow tools', async () => {
     const { result } = await rpc('tools/list', {})
     const names = result.tools.map(tool => tool.name)
-    for (const name of ['profile', 'today', 'tomorrow', 'dayafter', 'holiday', 'events', 'course-allocation', 'course-page-archive', 'course-page', 'vtop-continue', 'sync', 'course-page-interactive', 'course-page-interactive-continue']) {
+    for (const name of ['profile', 'today', 'tomorrow', 'dayafter', 'holiday', 'events', 'course-allocation', 'course-page-archive', 'course-page', 'vtop-continue', 'sync']) {
       assert.ok(names.includes(name), name)
     }
     const coursePage = result.tools.find(tool => tool.name === 'course-page')
@@ -57,7 +57,7 @@ describe('MCP tools (inline credentials, shared-secret protected)', () => {
     assert.deepEqual(Object.keys(props.flags.properties).sort(), ['course', 'faculty', 'materials', 'semester'])
     assert.equal(props.flags.properties.course.type, 'integer')
     const cont = result.tools.find(tool => tool.name === 'vtop-continue')
-    assert.deepEqual(Object.keys(cont.inputSchema.properties).filter(key => !['username', 'password', 'encryptedPassword', 'sessionKey'].includes(key)).sort(), ['choice', 'continuation'])
+    assert.deepEqual(Object.keys(cont.inputSchema.properties).filter(key => !['username', 'password'].includes(key)).sort(), ['choice', 'continuation'])
   })
 
   it('runs a read command', async () => {

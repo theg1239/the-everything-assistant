@@ -57,33 +57,56 @@ function numeric(value: unknown) {
   return /^\d+(?:\.\d+)?$/.test(s) && Number.isFinite(Number(s)) ? Number(s) : null
 }
 
-function messageLines(data: Row) {
-  return Array.isArray(data.messages)
+export function snapshotData(raw: Row, part?: CampusPart): Row {
+  const data = asRecord(raw.structured_data) ?? raw
+  if (data.schema !== undefined || raw.success !== undefined) return data
+  return readLegacySnapshot(raw, data, part)
+}
+
+function readLegacySnapshot(raw: Row, data: Row, part?: CampusPart): Row {
+  const output = getRawText(raw) || (typeof raw.summary === 'string' ? raw.summary : '')
+  const tables = rows(data.tables)
+  if (!tables.length) tables.push(...extractCliTables(output))
+  const messages = Array.isArray(data.messages)
     ? data.messages.flatMap(s => stripAnsiCodes(asText(s) ?? '').split('\n')).map(s => text(s))
     : []
-}
-
-function marksHeadings(lines: string[]) {
-  const named = lines.filter(s => s && !/^no data found/i.test(s))
-  return named.flatMap((s, i) => (/^[\d.]+\/\d+$/.test(s) && i ? [named[i - 1]!] : []))
-}
-
-function tableRows(data: Row, output: string, part?: CampusPart) {
-  const tables: Row[] = rows(data.tables)
-  if (!tables.length) tables.push(...extractCliTables(output))
-  const messages = messageLines(data)
-  const totals = part === 'marks' ? marksHeadings(messages) : []
-  const headings = totals.length
-    ? totals
+  const named = messages.filter(s => s && !/^no data found/i.test(s))
+  const marks = part === 'marks'
+    ? named.flatMap((s, i) => (/^[\d.]+\/\d+$/.test(s) && i ? [named[i - 1]!] : []))
+    : []
+  const headings = marks.length
+    ? marks
     : messages.filter(s =>
         /\b(?:mon|tue|wed|thu|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?\b|\bexams?\b|\b[A-Z]{2,6}\d{3,4}[A-Z]?\b/i.test(
           s
         )
       )
-  return tables.flatMap((table, i) => {
+  const empty: Partial<Record<CampusPart, RegExp>> = {
+    attendance: /^no attendance data (?:available|found)/im,
+    marks: /^no data found/im,
+    exams: /^no (?:upcoming )?exams (?:scheduled|found)/im,
+    messages: /^no class messages found/im,
+    calendar: /^no upcoming class-impacting holidays found/im,
+    leave: /^no leave requests found/im,
+    'library-dues': /^no library dues\.?$/im,
+  }
+  return {
+    ...data,
+    tables: tables.map((table, i) => ({
+      ...table,
+      heading: text(table.heading, table.title, headings[i]),
+    })),
+    empty: part && empty[part]?.test([stripAnsiCodes(output), ...messages].join('\n')),
+    cgpa: data.cgpa ?? output.match(/\bcgpa\s*[:=]\s*([\d.]+)/i)?.[1],
+  }
+}
+
+function tableRows(data: Row) {
+  const tables = rows(data.tables)
+  return tables.flatMap(table => {
     if (!Array.isArray(table.headers) || !Array.isArray(table.rows)) return []
     const headers = table.headers.map(h => key(text(h)))
-    const heading = text(table.heading, table.title, headings[i])
+    const heading = text(table.heading, table.courseCode)
     return table.rows.filter(Array.isArray).map((cells): Row => ({
       heading,
       ...Object.fromEntries(headers.map((h, j) => [h, cells[j]])),
@@ -269,13 +292,14 @@ function results(part: 'attendance' | 'marks', records: Row[]) {
   return courses.size ? { courses: [...courses.values()] } : null
 }
 
-const nothingYet: Partial<Record<CampusPart, { said: RegExp; data: CampusData }>> = {
-  attendance: { said: /^no attendance data (?:available|found)/im, data: { courses: [] } },
-  marks: { said: /^no data found/im, data: { courses: [] } },
-  exams: { said: /^no (?:upcoming )?exams (?:scheduled|found)/im, data: { exams: [] } },
-  messages: { said: /^no class messages found/im, data: { messages: [] } },
-  calendar: { said: /^no upcoming class-impacting holidays found/im, data: { daysOff: [] } },
-  leave: { said: /^no leave requests found/im, data: { leave: [] } },
+const nothingYet: Partial<Record<CampusPart, CampusData>> = {
+  attendance: { courses: [] },
+  marks: { courses: [] },
+  exams: { exams: [] },
+  messages: { messages: [] },
+  calendar: { daysOff: [] },
+  leave: { leave: [] },
+  'library-dues': { dues: 0 },
 }
 
 export function resultShape(raw: unknown) {
@@ -302,16 +326,9 @@ export function normalizePart(part: CampusPart, raw: unknown, at: Date): CampusD
     (raw.command && raw.command !== part && campusPart(String(raw.command)) !== part)
   )
     return null
-  const data = asRecord(raw.structured_data) ?? raw
-  const output = getRawText(raw) || (typeof raw.summary === 'string' ? raw.summary : '')
-  const table = tableRows(data, output, part)
-  const nothing = nothingYet[part]
-  if (
-    nothing &&
-    !table.length &&
-    nothing.said.test([stripAnsiCodes(output), ...messageLines(data)].join('\n'))
-  )
-    return nothing.data
+  const data = snapshotData(raw, part)
+  const table = tableRows(data)
+  if (data.empty === true && !table.length) return nothingYet[part] ?? null
   switch (part) {
     case 'lectures': {
       const lectures = rows(data.lectures).flatMap(row => {
@@ -446,11 +463,7 @@ export function normalizePart(part: CampusPart, raw: unknown, at: Date): CampusD
       return exams.length ? { exams } : null
     }
     case 'cgpa': {
-      const cgpa = numeric(
-        data.cgpa ??
-          table.find(row => row.cgpa)?.cgpa ??
-          output.match(/\bcgpa\s*[:=]\s*([\d.]+)/i)?.[1]
-      )
+      const cgpa = numeric(data.cgpa ?? table.find(row => row.cgpa)?.cgpa)
       return cgpa !== null && cgpa <= 10 ? { cgpa } : null
     }
     case 'profile': {
@@ -463,7 +476,6 @@ export function normalizePart(part: CampusPart, raw: unknown, at: Date): CampusD
       return Object.keys(profile).length ? { profile } : null
     }
     case 'library-dues': {
-      if (/^no library dues\.?$/im.test(output)) return { dues: 0 }
       const total = table.find(row => /^total$/i.test(text(row.type)))
       const amounts = (total ? [total] : table).map(row => numeric(row.amount))
       const dues =
@@ -517,8 +529,8 @@ export function joinCampus(parts: CampusData[]) {
 }
 
 export function timetableSections(raw: unknown) {
-  const data = asRecord(asRecord(raw)?.structured_data) ?? {}
-  const records = tableRows(data, getRawText(raw))
+  const data = snapshotData(asRecord(raw) ?? {}, 'timetable')
+  const records = tableRows(data)
   const sections = new Map<string, Set<string>>()
   for (const row of records.length ? records : rows(data.classes)) {
     const code = courseOf(row, row.title)?.code
@@ -532,7 +544,7 @@ export function timetableSections(raw: unknown) {
 }
 
 export function lectureRows(course: string, raw: unknown, at: Date) {
-  const table = tableRows(asRecord(asRecord(raw)?.structured_data) ?? {}, getRawText(raw))
+  const table = tableRows(asRecord(asRecord(raw)?.structured_data) ?? {})
   const lectures = table.flatMap(row => {
     const date = due(text(row.date, row.lecturedate), at)
     const topic = text(row.topic, row.topiccovered)

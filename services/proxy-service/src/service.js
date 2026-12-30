@@ -2,15 +2,14 @@
 
 const { supportsSessions, runSession } = require('./cli/session')
 const crypto = require('crypto')
-const { ProxyError, kindInfo, classifyAuthFailure, classifyExecutionError } = require('./cli/errors')
+const { ProxyError, kindInfo, KINDS } = require('./cli/errors')
 const { parseSyncEntries } = require('./cli/envelope')
-const { digestMessages, composeText, buildOptions, publicOption, renderTable } = require('./cli/output')
-const { ValidationError, normalizeValue, PARAMS, FORMATS, LIST_SEMESTERS } = require('./catalog')
+const { buildOptions, publicOption } = require('./cli/output')
+const { ValidationError, normalizeValue, PARAMS, FORMATS } = require('./catalog')
 const { TtlCache } = require('./cache')
 const { deriveKey } = require('./workflow/token')
 
 const MAX_RUNS_PER_REQUEST = 5
-const FILTERED_SELECTION = /^(multiple matches|no matches|no valid matches|invalid)/i
 const DEFAULT_SYNC = ['profile', 'timetable', 'attendance', 'marks', 'cgpa', 'exams', 'da']
 const RETRYABLE_KINDS = new Set(['vtop_unavailable', 'captcha_failed', 'cli_crashed', 'session_expired'])
 const ID_RANGES = /^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/
@@ -98,9 +97,6 @@ class VtopService {
     }
     const env = outcome.envelope
     if (!env) {
-      if (/decommissioned/i.test(outcome.preamble)) {
-        return { ...base, kind: 'error', error: { kind: 'cli_unavailable', message: 'This cli-top version has been decommissioned by its maintainers (kill switch). Update the proxy binary.' } }
-      }
       const crashed = outcome.exitCode !== 0 || outcome.signal
       const kind = crashed ? 'cli_crashed' : 'protocol_error'
       this.logger.warn(`[service] ${entry.cliCommand}: ${outcome.problem}; exit=${outcome.exitCode} signal=${outcome.signal}`)
@@ -114,66 +110,34 @@ class VtopService {
       ...shaped,
       version: env.version || null,
       regNo: env.reg_no || null,
-      cliFlags: env.flags || null,
       storedFiles: stored,
     }
-    return this.classify(inv, env, outcome.preamble)
+    return this.classify(inv, env)
   }
 
-  shapeEnvelope(env, scrub = text => text) {
-    const structured = env.structured_data || {}
-    const messages = structured.messages || (env.output ? env.output.split('\n') : [])
-    const { lines, links } = digestMessages(messages, scrub)
-    const tables = structured.tables || []
-    const selections = structured.selection_requests || []
-    const scrubbedStructured = env.structured_data
-      ? { ...env.structured_data, ...(structured.messages ? { messages: structured.messages.map(scrub) } : {}) }
-      : null
-    return { lines, links, tables, selections, structured: scrubbedStructured, text: composeText(lines, tables) }
+  shapeEnvelope(env, scrub) {
+    const structured = env.structured_data
+    const lines = (structured?.messages || []).map(scrub)
+    return {
+      lines,
+      links: structured?.links || [],
+      tables: structured?.tables || [],
+      selection: structured?.selection_requests?.[0],
+      structured: structured ? { ...structured, messages: lines } : null,
+      text: scrub(env.output || ''),
+    }
   }
 
-  classify(inv, env, preamble) {
-    const error = env.error
-    if (error && error.kind === 'selection_required' && inv.selections.length) {
-      return { ...inv, kind: 'selection', selection: inv.selections[0] }
-    }
-    if (error) {
-      let kind
-      switch (error.kind) {
-        case 'session_expired':
-          kind = 'session_expired'
-          break
-        case 'auth_failed':
-          kind = classifyAuthFailure(error.message, preamble)
-          break
-        case 'execution_error':
-          kind = classifyExecutionError(error.message)
-          break
-        case 'invalid_flags':
-          kind = 'invalid_input'
-          break
-        case 'encoding_error':
-          kind = 'protocol_error'
-          break
-        case 'partial_failure':
-          return { ...inv, kind: 'ok', partial: true }
-        default:
-          kind = 'execution_error'
-      }
-      const message = ['invalid_input', 'conflict', 'not_found', 'execution_error', 'unsupported_command'].includes(kind)
-        ? error.message || kindInfo(kind).message
-        : kindInfo(kind).message
-      return { ...inv, kind: 'error', error: { kind, message, detail: error.message } }
-    }
-    if (!inv.tables.length && !inv.storedFiles.length) {
-      const failure = inv.lines.find(line => /^(Error|Failed|Unable)\b/.test(line))
-      if (failure) {
-        const detail = failure.replace(/^[^:]*:\s*/, '')
-        const kind = classifyExecutionError(detail)
-        return { ...inv, kind: 'error', error: { kind, message: failure, detail } }
-      }
-    }
-    return { ...inv, kind: 'ok' }
+  classify(inv, { command, success, error }) {
+    if (success && !error) return { ...inv, kind: 'ok' }
+    if (error?.kind === 'selection_required' && inv.selection) return { ...inv, kind: 'selection' }
+    if (command === 'sync' && error?.kind === 'partial_failure') return { ...inv, kind: 'ok', partial: true }
+    if (error?.kind === 'confirmation_required') return { ...inv, kind: 'error', error }
+    const kind = error && Object.hasOwn(KINDS, error.kind) ? error.kind : 'protocol_error'
+    const message = ['invalid_input', 'conflict', 'not_found', 'unsupported_command'].includes(kind)
+      ? error.message || kindInfo(kind).message
+      : kindInfo(kind).message
+    return { ...inv, kind: 'error', error: { ...error, kind, message } }
   }
 
   async invoke(entry, flags, creds, { fresh = false, signal, sessionId, progress } = {}) {
@@ -278,7 +242,7 @@ class VtopService {
     const result = this.baseResult(entry, inv, state)
     const message = result.files.length
       ? `Downloaded ${result.files.length} file${result.files.length === 1 ? '' : 's'} from VTOP.`
-      : inv.lines.find(line => /success|submitted|completed/i.test(line)) || `Fetched ${entry.title} from VTOP.`
+      : this.catalog.isWrite(entry, state.flags) ? 'Request submitted successfully.' : `Fetched ${entry.title} from VTOP.`
     return { ...result, success: true, status: 'completed', message, httpStatus: 200 }
   }
 
@@ -303,10 +267,6 @@ class VtopService {
     })
     if (options) this.optionCache.set(jti, options, this.config.workflowTtlSeconds * 1000)
     const result = this.baseResult(entry, inv, state)
-    const optionTable = step.options && step.options.length
-      ? renderTable({ headers: ['INDEX', 'OPTION', 'DETAILS'], rows: step.options.map(o => [o.id, o.label, o.description || '']) })
-      : ''
-    const text = [step.prompt, optionTable].filter(Boolean).join('\n\n')
     return {
       ...result,
       success: true,
@@ -314,8 +274,8 @@ class VtopService {
       step,
       continuation: token,
       message: step.prompt,
-      data: text,
-      output: text,
+      data: step.prompt,
+      output: step.prompt,
       httpStatus: 200,
     }
   }
@@ -343,7 +303,7 @@ class VtopService {
       if (form && (!sessionId || !['leave', 'nightslip'].includes(entry.command) || normalized.apply || confirm)) {
         throw new ValidationError('form discovery is read only', 'form')
       }
-      const state = { creds, listing, sessionId: sessionId || (await supportsSessions(this.runner) ? crypto.randomUUID() : undefined), progress, flags: normalized, confirmed: confirm === true, history: [], autoSelected: [], runs: 0, queries: {} }
+      const state = { creds, listing, sessionId: sessionId || (await supportsSessions(this.runner) ? crypto.randomUUID() : undefined), progress, flags: normalized, confirmed: confirm === true, history: [], autoSelected: [], runs: 0 }
       return await this.drive(form ? { ...entry, cliCommand: entry.command + '-form', cacheTtlSeconds: 0 } : entry, state, { fresh, signal })
     } catch (error) {
       return this.errorResult(entry, toProxyError(error, this.logger))
@@ -366,7 +326,6 @@ class VtopService {
         history: body.hist || [],
         autoSelected: [],
         runs: 0,
-        queries: {},
       }
       const step = body.s || {}
       const cachedOptions = this.optionCache.get(body.jti)
@@ -424,7 +383,7 @@ class VtopService {
           ? ['leaveCode', 'visitingPlace', 'reason', 'fromDate', 'fromTime', 'toDate', 'toTime']
           : ['details', 'fromDate', 'fromTime', 'toDate', 'toTime', 'costCentreId', 'appliedTo', 'roomTypeId', 'eventId']
         const missing = required.find(name => !state.flags[name])
-        if (missing) return this.inputStepFromError(entry, { error: { message: 'missing --' + PARAMS[missing].cli } }, state)
+        if (missing) return this.inputStep(entry, state, missing, true)
       }
       if (this.catalog.isWrite(entry, state.flags) && entry.writeWhen === 'apply' && !state.confirmed) {
         return this.pendingResult(entry, null, state, 'needs_confirmation', confirmationStep(entry, state.flags), null)
@@ -434,7 +393,6 @@ class VtopService {
       inv = await this.invoke(entry, state.flags, state.creds, { fresh, signal, sessionId: state.sessionId, progress: state.progress })
 
       if (inv.kind === 'ok') {
-        if (state.flags.semester === LIST_SEMESTERS) delete state.flags.semester
         return this.completedResult(entry, inv, state)
       }
 
@@ -448,26 +406,20 @@ class VtopService {
       const step = this.catalog.stepFor(entry, selection.subject)
       if (!step) {
         this.logger.warn(`[service] ${entry.command}: unmapped selection subject`)
-        return this.completedResult(entry, inv, state)
+        return this.errorResult(entry, { kind: 'protocol_error', message: kindInfo('protocol_error').message }, inv, state)
       }
       if (entry.writeWhen === 'confirm') {
         delete state.flags.confirm
         state.confirmed = false
       }
-      const current = state.flags[step.param]
       delete state.flags[step.param]
-      if (FILTERED_SELECTION.test(selection.message || '') && current !== undefined && current !== LIST_SEMESTERS) {
-        if (typeof current === 'string') state.queries[step.param] = current
-        continue
-      }
-
       const options = buildOptions(selection.table)
       const isData = entry.selectionIsData && entry.steps[0] === step
-      if (options.length === 1 && !isData && !state.listing) {
+      if (options.length === 1 && step.param !== 'semester' && !isData && !state.listing) {
         this.autoSelect(state, step, options[0])
         continue
       }
-      return this.pendingResult(entry, inv, state, 'needs_selection', selectStep(step, options, state.queries[step.param]), options)
+      return this.pendingResult(entry, inv, state, 'needs_selection', selectStep(step, options, step.select === 'fuzzy' ? selection.query : undefined), options)
     }
     return this.errorResult(entry, { kind: 'execution_error', message: 'The VTOP workflow did not converge.' }, inv, state)
   }
@@ -480,8 +432,8 @@ class VtopService {
   }
 
   inputStepFromError(entry, inv, state) {
-    const detail = inv.error.detail || inv.error.message || ''
-    if (/registration confirmation required/i.test(detail) && entry.params.includes('confirm')) {
+    const { kind, field, missing, options } = inv.error
+    if (kind === 'confirmation_required' && entry.params.includes('confirm')) {
       return this.pendingResult(entry, inv, state, 'needs_confirmation', {
         id: 'confirm',
         kind: 'confirm',
@@ -491,11 +443,18 @@ class VtopService {
         options: [],
       }, null)
     }
-    const match = detail.match(/^(missing|invalid) --([a-z-]+)(?: "[^"]*")?(?:;\s*available \w+ values:\s*(.+))?/i)
-    if (!match) return null
-    const param = Object.keys(PARAMS).find(name => PARAMS[name].cli === match[2].toLowerCase())
-    if (!param || !entry.params.includes(param)) return null
-    const options = match[3] ? parseFormOptions(match[3]) : null
+    if (kind !== 'invalid_input' || !field) return null
+    const param = entry.params.find(name => PARAMS[name].cli === field)
+    return param ? this.inputStep(entry, state, param, missing, options, inv) : null
+  }
+
+  inputStep(entry, state, param, missing, choices, inv) {
+    const options = choices?.length ? choices.map(({ value, label }, i) => ({
+      id: value,
+      index: i + 1,
+      label: label && label !== value ? `${label} (${value})` : value,
+      cells: { VALUE: value, LABEL: label },
+    })) : null
     state.confirmed = false
     delete state.flags[param]
     const spec = PARAMS[param]
@@ -506,14 +465,14 @@ class VtopService {
       label,
       prompt: options
         ? `Choose ${label.toLowerCase()}: continue with one of the option ids.`
-        : `${match[1].toLowerCase() === 'missing' ? 'Provide' : 'Correct'} ${label.toLowerCase()} (${FORMATS[spec.type]}). cli-top: ${detail}`,
+        : `${missing ? 'Provide' : 'Correct'} ${label.toLowerCase()} (${FORMATS[spec.type]}).`,
       multiple: false,
       inputType: options ? 'option' : spec.type,
       format: options ? 'one of options[].id' : FORMATS[spec.type],
       ...(spec.description ? { description: spec.description } : {}),
       options: options ? options.map(publicOption) : [],
     }
-    return this.pendingResult(entry, inv.tables ? inv : null, state, 'needs_input', view, options)
+    return this.pendingResult(entry, inv, state, 'needs_input', view, options)
   }
 
   async sync({ username, password, commands, flags, fresh, onEntry, signal }) {
@@ -527,7 +486,7 @@ class VtopService {
     })
     const syncEntry = this.catalog.get('sync')
     const shared = this.catalog.normalizeParams(syncEntry, flags || {})
-    delete shared.commands
+    if (shared.semester === 'list') throw new ValidationError('List semesters on a single command', 'semester')
     const userTag = this.tokens.userTag(creds.username)
     const ck = this.credentialKey(creds)
     const results = []
@@ -578,7 +537,7 @@ class VtopService {
     this.counters.spawns++
     const request = {
       cliCommand: 'sync',
-      args: this.catalog.toCliArgs({ ...shared, commands: cliCommands.join(',') }),
+      args: [...this.catalog.toCliArgs(shared), '--commands', cliCommands.join(',')],
       username: creds.username,
       password: creds.password,
       timeoutMs: this.config.cliTimeoutMs * 2,
@@ -591,11 +550,10 @@ class VtopService {
       if (top.kind === 'error') return { error: top.error }
       const byCommand = new Map()
       for (const raw of parseSyncEntries(outcome.envelope.structured_data)) {
-        const shaped = this.shapeEnvelope({ output: raw.output, structured_data: raw.structured_data }, outcome.scrub)
+        const shaped = this.shapeEnvelope(raw, outcome.scrub)
         const inv = this.classify(
           { ...shaped, version: top.version, regNo: top.regNo, storedFiles: [], cliDurationMs: top.cliDurationMs },
-          { error: raw.error },
-          ''
+          raw
         )
         byCommand.set(raw.command, inv)
       }
@@ -711,18 +669,6 @@ function describeSelection(picked, options) {
   return labels.length > 3 ? `${labels.slice(0, 3).join(', ')} +${labels.length - 3} more` : labels.join(', ')
 }
 
-function parseFormOptions(text) {
-  return [...String(text).matchAll(/\s*([^,(]+?)(?:\s*\(([^)]*)\))?\s*(?:,|$)/g)]
-    .filter(m => m[1] && m[1].trim())
-    .map((m, i) => ({
-      id: m[1].trim(),
-      index: i + 1,
-      label: m[2] ? `${m[2].trim()} (${m[1].trim()})` : m[1].trim(),
-      cells: { VALUE: m[1].trim(), LABEL: (m[2] || '').trim() },
-      text: `${m[1]} ${m[2] || ''}`,
-    }))
-}
-
 function confirmationStep(entry, flags) {
   const summary = Object.fromEntries(Object.entries(flags).filter(([key]) => key !== 'apply'))
   const lines = Object.entries(summary).map(([key, value]) => `${humanize(key)}: ${value}`)
@@ -737,4 +683,4 @@ function confirmationStep(entry, flags) {
   }
 }
 
-module.exports = { VtopService, parseFormOptions, parseSelectChoice }
+module.exports = { VtopService, parseSelectChoice }

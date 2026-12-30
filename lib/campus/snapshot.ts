@@ -1,7 +1,7 @@
 import { asArray, asRecord, asText, getRawText, isRecord } from '@/lib/hub/guards'
-import { extractCliTables, stripAnsiCodes } from '@/lib/hub/parsers/utils'
+import { stripAnsiCodes } from '@/lib/hub/parsers/utils'
 import { timeLabel } from './time'
-import { normalizePart, snapshotCommand } from './normalize'
+import { campusPart, normalizePart, snapshotCommand, snapshotData } from './normalize'
 import type { CampusPart } from './types'
 
 export function campusSnapshot(part: CampusPart, raw: unknown, at: Date) {
@@ -32,7 +32,7 @@ export function snapshotRows(result: {
   structured_data?: unknown
   fetchedAt?: string
 }): RecordRow[] {
-  const { command, summary } = result
+  const { command } = result
   if (command === 'timetable' || command === 'attendance' || command === 'marks') {
     const parsed = normalizePart(command, result, new Date(result.fetchedAt ?? Date.now()))
     if (parsed?.classes) {
@@ -61,8 +61,8 @@ export function snapshotRows(result: {
       }))
     }
   }
-  const tables = asArray(asRecord(result.structured_data)?.tables)?.filter(isRecord)
-  const records = tables?.length ? tables : extractCliTables(summary)
+  const data = snapshotData(result, campusPart(command))
+  const records = asArray(data.tables)?.filter(isRecord) ?? []
   return records.flatMap(table => {
     const headers = asArray(table.headers)?.map(h => asText(h)?.trim().toLowerCase())
     if (!headers) return []

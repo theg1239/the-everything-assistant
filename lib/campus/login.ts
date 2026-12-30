@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { AUTH_REJECTED_ERROR_KINDS } from '@/lib/vtop-errors'
 import { claimMs } from './store'
 import { getVTOPCredentialsForUser, type VTOPCredentials } from '@/lib/vtop-credential-store'
 
@@ -45,8 +46,9 @@ export async function whenFree<T>(work: () => Promise<T | 'busy'>, signal?: Abor
 }
 
 export async function pauseLogin({ userId, claimedAt, errors }: Login, reason: string | undefined) {
+  if (!reason || !AUTH_REJECTED_ERROR_KINDS.has(reason)) return
   await prisma.campusSync.updateMany({
     where: { userId, claimedAt },
-    data: { pausedAt: new Date(), errors: { ...errors, login: reason ?? 'login_failed' } },
+    data: { pausedAt: new Date(), errors: { ...errors, login: reason } },
   })
 }

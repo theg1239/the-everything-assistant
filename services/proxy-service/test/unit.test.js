@@ -5,36 +5,23 @@ const assert = require('node:assert/strict')
 const path = require('path')
 
 const { parseEnvelope } = require('../src/cli/envelope')
-const { classifyAuthFailure, classifyExecutionError } = require('../src/cli/errors')
 const { Catalog, ValidationError } = require('../src/catalog')
 const { TokenSealer } = require('../src/workflow/token')
-const { buildOptions, renderTable } = require('../src/cli/output')
 const { Scheduler } = require('../src/scheduler')
-const { parseFormOptions, parseSelectChoice } = require('../src/service')
+const { parseSelectChoice } = require('../src/service')
 
 const catalog = Catalog.fromFile(path.resolve(__dirname, '../../../hub-capabilities.json'))
 
 describe('envelope parsing', () => {
   it('finds the JSON line after human-readable login text', () => {
-    const stdout = '\nInvalid LoginId/Password. Please check your cli-top config and try again...\n{"success":false,"command":"profile","error":{"kind":"auth_failed","message":"failed to initialize VTOP session"}}\n'
-    const { envelope, preamble } = parseEnvelope(stdout)
-    assert.equal(envelope.error.kind, 'auth_failed')
-    assert.match(preamble, /Invalid LoginId/)
-    assert.equal(classifyAuthFailure(envelope.error.message, preamble), 'invalid_credentials')
+    const stdout = 'Invalid LoginId/Password\n{"success":false,"command":"profile","error":{"kind":"vtop_unavailable"}}\n'
+    assert.equal(parseEnvelope(stdout).envelope.error.kind, 'vtop_unavailable')
   })
 
   it('reports non-JSON output', () => {
     const { envelope, problem } = parseEnvelope('This version of cli-top has been decommissioned.\n')
     assert.equal(envelope, null)
     assert.match(problem, /no JSON/)
-  })
-
-  it('classifies execution errors', () => {
-    assert.equal(classifyExecutionError('missing --leave-code'), 'invalid_input')
-    assert.equal(classifyExecutionError('leave request already pending'), 'conflict')
-    assert.equal(classifyExecutionError('Post "https://vtop.vit.ac.in/x": dial tcp: i/o timeout'), 'vtop_unavailable')
-    assert.equal(classifyExecutionError('no material uploaded'), 'not_found')
-    assert.equal(classifyExecutionError('unsupported proxy command: foo'), 'unsupported_command')
   })
 })
 
@@ -56,10 +43,10 @@ describe('catalog', () => {
 
   it('accepts only exact machine values (no natural-language fields)', () => {
     const entry = catalog.get('course-page')
-    assert.deepEqual(catalog.normalizeParams(entry, { course: 2, faculty: '1', materials: 'all', fuzzyIndex: 2 }), { course: 2, faculty: 1, materials: '0' })
+    assert.deepEqual(catalog.normalizeParams(entry, { course: 2, faculty: '1', materials: 'all' }), { course: 2, faculty: 1, materials: '0' })
     assert.deepEqual(catalog.normalizeParams(entry, { materials: [1, 3, 4] }), { materials: '1,3,4' })
-    assert.equal(catalog.normalizeParams(entry, { semester: 'list' }).semester, 9999)
-    for (const legacy of ['courseQuery', 'semesterQuery', 'facultyQuery', 'materialQuery']) {
+    assert.equal(catalog.normalizeParams(entry, { semester: 'list' }).semester, 'list')
+    for (const legacy of ['courseQuery', 'semesterQuery', 'facultyQuery', 'materialQuery', 'fuzzyIndex', 'interactiveStep', 'debug', 'd']) {
       assert.throws(() => catalog.normalizeParams(entry, { [legacy]: 'dsa' }), err => err.field === legacy)
     }
     assert.throws(() => catalog.normalizeParams(entry, { course: 'CSE2001' }), /positive integer option index/)
@@ -111,19 +98,6 @@ describe('select choices', () => {
     for (const bad of ['module 2', 'everything', '0', '4-2', '1,9', [], ['x'], 'ALL']) {
       assert.throws(() => parseSelectChoice(multi, bad, ids), err => err.validIds.includes('all'), String(bad))
     }
-  })
-
-  it('parses VTOP form option lists', () => {
-    assert.deepEqual(parseFormOptions('CC1 (Hostel Office), CC2 (Academic Block), RAW').map(o => [o.id, o.label]), [
-      ['CC1', 'Hostel Office (CC1)'],
-      ['CC2', 'Academic Block (CC2)'],
-      ['RAW', 'RAW'],
-    ])
-  })
-
-  it('renders tables in cli-top box format', () => {
-    const text = renderTable({ headers: ['A', 'B'], rows: [['1', 'two']] })
-    assert.deepEqual(text.split('\n'), ['    A │ B   ', '    ──┼────', '    1 │ two '])
   })
 })
 

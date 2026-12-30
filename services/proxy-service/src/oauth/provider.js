@@ -1,8 +1,7 @@
-const { randomUUID, createHmac, timingSafeEqual } = require('crypto')
+const { randomUUID, randomBytes, createCipheriv, createDecipheriv, createHmac, timingSafeEqual } = require('crypto')
 const path = require('path')
 const { createClientsStore } = require('./client-store')
 const { renderConsentPage: renderConsentTemplate } = require('./templates')
-const CryptoJS = require('crypto-js')
 const {
   InvalidRequestError,
   InvalidGrantError,
@@ -26,6 +25,8 @@ function buildRedirectUrl(base, params) {
 }
 
 class VtopOAuthProvider {
+  #credentialKey = randomBytes(32)
+
   constructor(options = {}) {
     this.clientsStore =
       options.clientsStore ||
@@ -177,8 +178,10 @@ class VtopOAuthProvider {
       throw new InvalidRequestError('Username and password are required')
     }
 
-    const sessionKey = CryptoJS.lib.WordArray.random(256 / 8).toString()
-    const encryptedPassword = CryptoJS.AES.encrypt(password, sessionKey).toString()
+    const iv = randomBytes(12)
+    const cipher = createCipheriv('aes-256-gcm', this.#credentialKey, iv)
+    cipher.setAAD(Buffer.from(consent.clientId))
+    const sealed = Buffer.concat([cipher.update(JSON.stringify({ username, password })), cipher.final()])
     const resourceUrl = consent.resource ? new URL(consent.resource) : undefined
 
     const code = randomUUID()
@@ -189,11 +192,7 @@ class VtopOAuthProvider {
       redirectUri: consent.redirectUri,
       resource: resourceUrl,
       state: consent.state,
-      credentials: {
-        username,
-        encryptedPassword,
-        sessionKey,
-      },
+      credentials: { iv, sealed, tag: cipher.getAuthTag() },
       expiresAt: Date.now() + this.codeTtlMs,
     })
 
@@ -346,7 +345,13 @@ class VtopOAuthProvider {
       scopes: data.scopes,
       expiresAt: Math.floor(data.expiresAt / 1000),
       resource: data.resource?.href,
-      credentials: data.credentials,
+      credentials: () => {
+        const { iv, sealed, tag } = data.credentials
+        const decipher = createDecipheriv('aes-256-gcm', this.#credentialKey, iv)
+        decipher.setAAD(Buffer.from(data.clientId))
+        decipher.setAuthTag(tag)
+        return JSON.parse(Buffer.concat([decipher.update(sealed), decipher.final()]).toString())
+      },
     }
   }
 

@@ -3,11 +3,6 @@
 const KINDS = {
   missing_credentials: { status: 400, requiresCredentials: true, message: 'VTOP username and password are required.' },
   invalid_credentials: { status: 401, requiresCredentials: true, message: 'VTOP rejected the username or password.' },
-  login_failed: {
-    status: 401,
-    requiresCredentials: true,
-    message: 'VTOP did not accept the login. Check your credentials; VTOP may also be having trouble right now.',
-  },
   account_locked: {
     status: 423,
     message: 'VTOP locked this account after too many failed logins. Reset the password on VTOP, then update it here.',
@@ -51,30 +46,4 @@ function kindInfo(kind) {
   }
 }
 
-const NETWORK_PATTERN =
-  /(dial tcp|i\/o timeout|connection (refused|reset)|no such host|unexpected EOF|\bEOF\b|TLS handshake|context deadline exceeded|Client\.Timeout|server misbehaving|network is unreachable|Session Timed Out|status 5\d\d|50[234] (Bad Gateway|Service Unavailable|Gateway Timeout))/i
-
-function classifyAuthFailure(message, preamble) {
-  const text = `${preamble || ''}\n${message || ''}`
-  if (/missing VTOP credentials/i.test(message)) return 'missing_credentials'
-  if (/Maximum Fail Attempts/i.test(text)) return 'account_locked'
-  if (/Invalid (LoginId|Username)\/Password|Invalid Credentials/i.test(text)) return 'invalid_credentials'
-  if (/Captcha could not be solved/i.test(text)) return 'captcha_failed'
-  if (/invalid VTOP credentials/i.test(message)) return 'login_failed'
-  return 'vtop_unavailable'
-}
-
-function classifyExecutionError(message) {
-  const text = String(message || '')
-  if (/unsupported proxy command/i.test(text)) return 'unsupported_command'
-  if (/rate limit exceeded/i.test(text)) return 'rate_limited'
-  if (/already pending|already registered|full or unavailable/i.test(text)) return 'conflict'
-  if (/^(missing|invalid) --|must be|cannot contain|must contain|use YYYY-MM-DD|use a time like/i.test(text)) {
-    return 'invalid_input'
-  }
-  if (NETWORK_PATTERN.test(text)) return 'vtop_unavailable'
-  if (/no material uploaded|not found|no [a-z ]+ found|no question papers|nothing to/i.test(text)) return 'not_found'
-  return 'execution_error'
-}
-
-module.exports = { KINDS, ProxyError, kindInfo, classifyAuthFailure, classifyExecutionError, NETWORK_PATTERN }
+module.exports = { KINDS, ProxyError, kindInfo }

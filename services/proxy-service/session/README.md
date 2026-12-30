@@ -1,7 +1,39 @@
-# Session binary
+# cli-top session build
 
-Run `./build.sh /tmp/cli-top-build` with Go 1.25 or later. It checks out the pinned ACM-VIT/cli-top source, applies the five ordered patches, runs a loopback test and produces a Linux amd64 executable. Copy cli-top to ../binary and source.tar.gz here. The container ships 2.12.2+tea.session.2. BINARY_PATH also accepts the original one-run client.
+The proxy ships `2.12.2+tea.session.3` for Linux amd64. [ADR 0014](../../../docs/adr/0014-vtop-proxy.md) covers the design. Use the [proxy guide](../README.md) to run or deploy it.
 
-The modifications dated 2026-12-30 fix assignment CSRF handling and add a private stdin protocol and read-only form discovery. The fourth is upstream pull request 344: leave types and night slip addresses come from the live form. The fifth sends VTOP one request at a time with a short pause between them, as a person would. They are licensed under GNU GPL version 3 like upstream. When distributing the binary, provide the complete patched source tree from the output, this script, patches, notice and LICENSE alongside it under the same terms. Keep upstream copyright and licence notices.
+## Build and install
 
-The first JSON line includes username, password, command and args. Subsequent lines include only command and args. Each reply uses the proxy envelope. The child owns JSESSIONID, SERVERID, CSRF and the authorized registration number in memory. No refresh on session expiry. The proxy may replay reads only. The idle limit is 90 seconds and the hard limit is five minutes.
+Use Go 1.25 or later, Git and tar in this directory. The script checks out the pinned commit, applies patches 01 to 06, runs the loopback tests and builds the binary and source archive together.
+
+```sh
+out=$(mktemp -d)
+./build.sh "$out"
+cp "$out/cli-top" ../binary
+cp "$out/source.tar.gz" .
+```
+
+## Test the shipped source
+
+The archive already includes every patch. Extract it into an empty directory and run the offline tests there.
+
+```sh
+src=$(mktemp -d)
+tar -xzf source.tar.gz -C "$src"
+(cd "$src" && go test ./cmd ./helpers -count=1 -run '^Test(Proxy|InvalidSessionInput|Pace)')
+```
+
+## Protocol
+
+Start `binary proxy --session`. Wait for `cli-top-session-v1`. Write one JSON object per line to stdin. Send credentials only on the first line.
+
+```json
+{"username":"student","password":"demo","command":"marks","args":["--semester","list"]}
+{"command":"marks","args":["--semester","1"]}
+```
+
+Each line gets one JSON reply. Use `error.kind` for failures, `error.field` and `error.options` for form inputs and `structured_data` for tables and choices. Sessions end after 90 idle seconds or five minutes total.
+
+## Distribution
+
+Our changes dated 2026-12-30 cover assignment CSRF, sessions, form discovery, leave and night slip fields, request pacing and structured results. They use GNU GPL version 3 like upstream. Distribute the matching complete source archive, build script, patches, this notice and LICENSE with the binary. Keep upstream copyright and licence notices.

@@ -39,7 +39,7 @@ describe('multi-step workflows', () => {
       res.json.step.options.map(o => o.label),
       ['CSE1001 — Problem Solving and Programming', 'CSE2001 — Data Structures and Algorithms', 'MAT1011 — Calculus for Engineers']
     )
-    assert.match(res.json.output, /│/, 'legacy text table of options')
+    assert.equal(res.json.output, res.json.step.prompt)
     assert.ok(res.json.continuation.startsWith('v1.'))
     for (const encoding of ['utf8', 'base64url', 'hex']) {
       assert.ok(!res.json.continuation.includes(Buffer.from(secret).toString(encoding)))
@@ -125,14 +125,17 @@ describe('multi-step workflows', () => {
     assert.deepEqual(p.readLog().at(-1).argv.slice(4), ['--course', '2', '--faculty', '1', '--materials', '0'])
   })
 
-  it("re-runs for stable numbering when cli-top's own search is ambiguous (no proxy matching)", async () => {
-    const res = await start('course-page', { flags: { course: 1, faculty: 'an' } }, creds('21BCE0302'))
+  it('keeps original numbers in one run when a search is ambiguous', async () => {
+    const res = await start('course-page', { flags: { course: 1, faculty: 'sh' } }, creds('21BCE0302'))
     assert.equal(res.json.status, 'needs_selection')
     assert.equal(res.json.step.id, 'faculty')
     assert.deepEqual(res.json.step.options.map(o => [o.id, o.label]), [['1', 'Anuj Kumar'], ['2', 'Anjali Sharma'], ['3', 'Ravi Shankar']])
-    assert.equal(res.json.step.cliQuery, 'an')
+    assert.equal(res.json.step.cliQuery, 'sh')
     const runs = p.readLog().filter(e => e.argv[1] === '21BCE0302').map(e => e.argv.slice(4))
-    assert.deepEqual(runs, [['--course', '1', '--faculty', 'an'], ['--course', '1']])
+    assert.deepEqual(runs, [['--course', '1', '--faculty', 'sh']])
+    const next = await cont(res.json.continuation, '3')
+    assert.equal(next.json.step.id, 'materials')
+    assert.deepEqual(p.readLog().at(-1).argv.slice(4), ['--course', '1', '--faculty', '3'])
   })
 
   it('lists semesters on request and takes the semester by option id', async () => {
@@ -152,7 +155,7 @@ describe('multi-step workflows', () => {
     res = await cont(res.json.continuation, '1')
     assert.equal(res.json.status, 'completed')
     const marksRuns = p.readLog().filter(e => e.argv[1] === '21BCE0303' && e.argv[3] === 'marks')
-    assert.deepEqual(marksRuns.map(r => r.argv.slice(4)), [['--semester', '9999'], ['--semester', '1']])
+    assert.deepEqual(marksRuns.map(r => r.argv.slice(4)), [['--semester', 'list'], ['--semester', '1']])
 
     const relative = await start('marks', { flags: { semester: 'previous' } }, creds('21BCE0303'))
     assert.equal(relative.status, 400)
@@ -373,10 +376,22 @@ describe('sync', () => {
     for (const entry of res.json.results) {
       assert.equal(entry.success, true)
       assert.equal(typeof entry.result.data, 'string')
-      assert.match(entry.result.data, /│/)
+      assert.ok(entry.result.tables[0].rows.length)
     }
     assert.equal(p.readLog().filter(e => e.argv[1] === '21BCE0400').length, 1)
     assert.deepEqual(p.readLog().at(-1).argv.slice(3), ['sync', '--commands', 'profile,attendance,da'])
+  })
+
+  it('keeps table headings, course totals and CGPA in the sync result', async () => {
+    const res = await p.post('/sync', { ...creds('21BCE0410'), commands: ['marks', 'timetable', 'exams', 'cgpa'] })
+    const [marks, timetable, exams, grades] = res.json.results.map(entry => entry.result.structured_data)
+    assert.equal(marks.schema, 2)
+    assert.equal(marks.tables[0].heading, 'Problem Solving')
+    assert.equal(marks.tables[0].courseCode, 'CSE1001')
+    assert.equal(marks.tables[0].total, '12.60/15')
+    assert.equal(timetable.tables[0].heading, 'Monday')
+    assert.equal(exams.tables[0].heading, 'MID-TERM EXAMS')
+    assert.equal(grades.cgpa, '8.91')
   })
 
   it('answers cached commands without spawning and shares cache with /vtop', async () => {

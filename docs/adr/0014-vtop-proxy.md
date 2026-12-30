@@ -17,8 +17,15 @@
 **Nothing is guessed** (`src/catalog.js`, `src/service.js`)
 
 - Flags are on a list per command and checked before the program sees them. A value that starts with `-` is refused, because cli-top would read it as a flag.
-- When cli-top asks for a choice, the caller gets every option in its order and answers with an id. Only a single option is taken without asking.
-- Old spellings of a flag are accepted at the edge and turned into one name.
+- A search with several matches returns all options in their original order. This keeps the same ids without another visit. Asking for semester `list` returns the real options.
+- A listing always stops for a choice. Even a single course or teacher must match before the app can use its files. Other tasks may take a single option automatically.
+- The proxy rejects unknown flags. Only aliases that map to a supported argument are accepted.
+
+**Results**
+
+- The CLI knows which request failed. It reports a refused login, a locked account, a captcha failure or an outage separately. Only the first two pause visits. A failed home page says nothing about the password.
+- Form errors carry a field and any choices. Tables carry their own headings and marks include the course and total. Text is for display.
+- The proxy ships first. It keeps display text and adds schema 2 to structured results. Saved pages without a version still need the old text reader until the next successful sync.
 
 **Speed**
 
@@ -34,6 +41,7 @@
 
 **Tokens** (`src/workflow/token.js`)
 
+- HTTP callers send the login over HTTPS. For MCP, OAuth stores credentials encrypted in memory with a process key and binds them to the client. The caller gets an opaque token. Restarting clears these grants.
 - An unfinished task travels as a sealed token with its checked flags, its options and who it belongs to. Any instance can continue it after a restart.
 
 **Closing down**

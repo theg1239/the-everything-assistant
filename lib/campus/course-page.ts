@@ -62,32 +62,28 @@ export async function listCoursePage(
   slots: Set<string> | undefined,
   signal: AbortSignal
 ) {
-  let result = catalog
-  const flags: Record<string, string> = {}
-  if (result.step?.id === 'course') {
-    const index = choice(result, 'course', option => matchesCourse(option, course))
-    if (!index) return null
-    flags.course = index
-    result = await lookup(login, 'course-page', flags, signal)
-  }
-  if (result.step?.id === 'faculty') {
-    const index = choice(result, 'faculty', option => {
-      const name = field(option, /^(?:faculty(?: name)?|name)$/i) ?? option.label
-      const slot = field(option, /^slot$/i)
-      if (
-        slot &&
-        slots &&
-        !slot
-          .toUpperCase()
-          .split(/[+, ]+/)
-          .some(s => slots.has(s))
-      )
-        return false
-      return !!course.faculty && clean(name) === clean(course.faculty)
-    })
-    if (!index) return null
-    flags.faculty = index
-    result = await lookup(login, 'course-page', flags, signal)
-  }
+  const courseId = choice(catalog, 'course', option => matchesCourse(option, course))
+  if (!courseId) return null
+  const flags: Record<string, string> = { course: courseId }
+  let result = await lookup(login, 'course-page', flags, signal)
+  if (result.errorKind === 'not_found') return { result, flags }
+  const index = choice(result, 'faculty', option => {
+    const name = field(option, /^(?:faculty(?: name)?|name)$/i) ?? option.label
+    const slot = field(option, /^slot$/i)
+    if (
+      slot &&
+      slots &&
+      !slot
+        .toUpperCase()
+        .split(/[+, ]+/)
+        .some(s => slots.has(s))
+    )
+      return false
+    return !!course.faculty && clean(name) === clean(course.faculty)
+  })
+  if (!index) return null
+  flags.faculty = index
+  result = await lookup(login, 'course-page', flags, signal)
+  if (result.errorKind !== 'not_found' && result.step?.id !== 'materials') return null
   return { result, flags }
 }

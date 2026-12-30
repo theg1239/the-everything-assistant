@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { Attributes, Tag } from '@/lib/answers/registry'
 import { evaluate, figure } from '@/lib/answers/formula'
 
@@ -9,6 +9,11 @@ export type Runtime = {
   inputs: ReadonlyMap<string, number>
   change: (name: string, value: number) => void
   ask?: (question: string) => void
+  checklist?: {
+    items: readonly string[]
+    ticks: Record<string, boolean>
+    tick: (text: string, checked: boolean) => void
+  }
   children?: ReactNode
 }
 
@@ -104,26 +109,13 @@ export function Columns({ children }: Runtime) {
   )
 }
 
-export function Chart({ data, inputs }: Props<'Chart'>) {
-  const rows = data.rows.map(
-    ([label, v]) => [label, typeof v === 'string' ? evaluate(v, inputs) : v] as const
-  )
-  const scale = Math.max(1, ...rows.map(([, n]) => Math.abs(n ?? 0)))
+const Bars = lazy(() => import('./hub/chart'))
+
+export function Chart(props: Props<'Chart'>) {
   return (
-    <ul className={panel}>
-      {rows.map(([label, value], i) => (
-        <li className="py-2 text-sm tabular-nums" key={i}>
-          <div className="flex justify-between gap-2">
-            <span>{label}</span>
-            {figure(value, data.unit)}
-          </div>
-          <div
-            className="mt-2 h-2 rounded-full bg-primary"
-            style={{ width: `${(100 * Math.abs(value ?? 0)) / scale}%` }}
-          />
-        </li>
-      ))}
-    </ul>
+    <Suspense fallback={<div style={{ minHeight: props.data.rows.length * 52 }} />}>
+      <Bars {...props} panel={panel} />
+    </Suspense>
   )
 }
 
@@ -157,16 +149,16 @@ export function Schedule({ data }: Props<'Schedule'>) {
   )
 }
 
-export function Checklist({ data, id }: Props<'Checklist'>) {
+export function Checklist({ data, id, checklist }: Props<'Checklist'>) {
   const key = 'answer-checks:' + id
   const [checks, setChecks] = useState('')
   useEffect(() => {
     try {
-      setChecks(localStorage.getItem(key) ?? '')
+      if (!checklist) setChecks(localStorage.getItem(key) ?? '')
     } catch {
       /* Storage may be disabled. */
     }
-  }, [key])
+  }, [key, checklist])
   return (
     <div className={panel}>
       {data.items.map((item, i) => (
@@ -177,8 +169,11 @@ export function Checklist({ data, id }: Props<'Checklist'>) {
           <input
             className="size-5 shrink-0 accent-primary"
             type="checkbox"
-            checked={checks[i] === '1'}
+            checked={
+              checklist ? checklist.ticks[checklist.items[i] ?? item] === true : checks[i] === '1'
+            }
             onChange={e => {
+              if (checklist) return checklist.tick(checklist.items[i] ?? item, e.target.checked)
               const next =
                 checks.padEnd(i, '0').slice(0, i) +
                 (e.target.checked ? '1' : '0') +

@@ -50,6 +50,10 @@ export class VtopProxy extends DurableObject {
 
   async ready() {
     const container = this.ctx.container
+    const { kv } = this.ctx.storage
+    // A release leaves the running container on its old image. Replace it on the first request after.
+    const image = JSON.stringify(container.images.proxy)
+    if (container.running && kv.get('image') !== image) await container.destroy()
     if (!container.running) {
       container.start({
         image: container.images.proxy,
@@ -65,6 +69,7 @@ export class VtopProxy extends DurableObject {
           RESULT_CACHE_MAX_ENTRIES: '500',
         },
       })
+      kv.put('image', image)
       await container.setInactivityTimeout(idleMs)
     }
     const port = container.getTcpPort(3001)

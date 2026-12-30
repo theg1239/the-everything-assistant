@@ -18,10 +18,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
 import { warmChatMarkdown } from './chat-markdown'
-import { ToolsDropdown } from '@/components/tools-dropdown'
 import type { Attachment } from '@/types/attachment'
 import { AttachmentPreview } from '@/components/attachment-preview'
-import type { MCPClientConfig } from '@/lib/mcp-config'
 import { useStore } from 'zustand'
 import { CHAT_COMPOSER_INPUT_ID, type ChatInputStore } from '@/lib/stores/chat-input-store'
 
@@ -44,9 +42,6 @@ interface MultimodalInputProps {
   maxLength?: number
   autoFocus?: boolean
   showAttachments?: boolean
-  onToolSelect?: (toolId: string) => void
-  selectedTool?: string
-  onMCPConfigsChange?: (configs: MCPClientConfig[]) => void
   /** Read lazily when an autocomplete request fires, so streaming messages don't re-render the input. */
   getRecentMessages?: () => RecentMessage[]
   disabled?: boolean
@@ -266,15 +261,12 @@ const PureMultimodalInput = ({
   isLoading,
   lastPrompt,
   promptHistory = [],
-  placeholder,
+  placeholder = 'ask anything...',
   className,
   stop,
   maxLength = 1000,
   autoFocus = true,
   showAttachments = true,
-  onToolSelect,
-  selectedTool,
-  onMCPConfigsChange,
   getRecentMessages,
   disabled = false,
   attachments = [],
@@ -323,23 +315,6 @@ const PureMultimodalInput = ({
     }
     const pct = Math.round(amount * 100)
     return `color-mix(in oklab, ${color} ${100 - pct}%, white ${pct}%)`
-  }
-
-  const getPlaceholderText = () => {
-    if (!selectedTool) return placeholder || 'ask anything...'
-
-    switch (selectedTool) {
-      case 'web-search':
-        return 'search the web for the latest info'
-      case 'vtop-query':
-        return 'ask about your VTOP data (marks, attendance, timetable)'
-      case 'past-papers':
-        return 'find past papers for any course'
-      case 'mess-menu':
-        return 'ask about the mess menu'
-      default:
-        return placeholder || 'ask anything...'
-    }
   }
 
   const safeInput = input ?? ''
@@ -870,7 +845,7 @@ const PureMultimodalInput = ({
                 setIsFocused(true)
               }}
               onBlur={() => setIsFocused(false)}
-              placeholder={getPlaceholderText()}
+              placeholder={placeholder}
               className="min-h-[52px] max-h-[200px] w-full resize-none border-0 bg-transparent px-3 sm:px-4 py-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
               disabled={inputDisabled}
               autoComplete="off"
@@ -909,14 +884,6 @@ const PureMultimodalInput = ({
                   multiple
                   className="hidden"
                   onChange={handleFileChange}
-                />
-              </div>
-
-              <div className={cn(disabled && 'pointer-events-none opacity-50')}>
-                <ToolsDropdown 
-                  onToolSelect={onToolSelect} 
-                  selectedTool={selectedTool}
-                  onMCPConfigsChange={onMCPConfigsChange}
                 />
               </div>
 

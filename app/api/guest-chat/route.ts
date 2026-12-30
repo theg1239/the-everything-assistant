@@ -143,8 +143,6 @@ export async function POST(req: Request) {
     }
 
     const { systemMessages } = buildSystemPrompt({
-      prefersWebSearch: false,
-      effectivePreferredTool: undefined,
       memoryContext: '',
       isMemoryEnabled: false,
       sessionUser: { isGuest: true },

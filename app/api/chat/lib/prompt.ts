@@ -53,41 +53,19 @@ capabilities: ${capabilities}
 }
 
 export function buildSystemPrompt(options: {
-  prefersWebSearch: boolean
-  effectivePreferredTool?: string
   memoryContext: string
   isMemoryEnabled: boolean
   sessionUser?: SessionUser
   channel?: string
-}): { systemMessages: { role: 'system'; content: string }[]; prefersWebSearch: boolean } {
-  const {
-    prefersWebSearch,
-    effectivePreferredTool,
-    memoryContext,
-    isMemoryEnabled,
-    sessionUser,
-    channel,
-  } = options
-
-  const toolPreferenceGuidance =
-    !prefersWebSearch && effectivePreferredTool
-      ? `
-
-IMPORTANT: The user has specifically selected the "${effectivePreferredTool}" tool. When responding to their query, you should prioritize using this tool if it's relevant to their question. Available tools and their purposes:
-
-- vtop-query: Use queryVTOP for personal VTOP data like grades, attendance, timetable  
-- past-papers: Use findPastPapers for examination papers and course materials
-- mess-menu: Use getMessMenu for hostel dining information
-
-If the user's query is relevant to the selected tool "${effectivePreferredTool}", use it even if other tools might also be applicable.`
-      : ''
+}): { systemMessages: { role: 'system'; content: string }[] } {
+  const { memoryContext, isMemoryEnabled, sessionUser, channel } = options
 
   const memoryGuidance =
     memoryContext && isMemoryEnabled
       ? `\n\n<memory_context>\n  <instructions>Use the following information to provide more personalized and relevant responses.</instructions>\n  ${memoryContext}\n</memory_context>`
       : ''
 
-  const dynamicBlocks = [buildDateTimeContext(), buildSessionPersona(sessionUser, channel), toolPreferenceGuidance, memoryGuidance]
+  const dynamicBlocks = [buildDateTimeContext(), buildSessionPersona(sessionUser, channel), memoryGuidance]
     .filter(Boolean)
     .join('\n\n')
 
@@ -109,17 +87,5 @@ If the user's query is relevant to the selected tool "${effectivePreferredTool}"
     content: `${dynamicBlocks}\n\n${continuationRules}`,
   }
 
-  const webSearchPrompt = `You are a VIT assistant that uses the web search tool to gather the latest information before answering. Search when the user asks for facts, current events, or details you are unsure about. Summarize findings in a friendly, trustworthy tone and cite the retrieved information in natural language.`
-
-  if (prefersWebSearch) {
-    return {
-      systemMessages: [{ role: 'system', content: webSearchPrompt } as const],
-      prefersWebSearch: true,
-    }
-  }
-
-  return {
-    systemMessages: [coreSystemMessage, dynamicSystemMessage],
-    prefersWebSearch: false,
-  }
+  return { systemMessages: [coreSystemMessage, dynamicSystemMessage] }
 }

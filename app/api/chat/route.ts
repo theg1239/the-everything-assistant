@@ -41,8 +41,6 @@ import type { MCPClientConfig } from '@/lib/mcp-config'
 import { createDirectToolCallStream } from './lib/messages'
 import { parseChatRequestPayload } from './lib/request'
 import { generateChatTitle } from './lib/chat-title'
-import { getGroupConfig, preferredToolToGroupId } from '@/lib/search/group-config'
-import { loadConfiguredTools } from '@/lib/search/tool-loader'
 import { parseVTOPData } from './lib/vtop-parser'
 import {
   getToolInputPayload,
@@ -198,15 +196,9 @@ export async function POST(req: Request) {
     if (!payload) {
       return new Response('Invalid request body', { status: 400 })
     }
-    const { id: requestedChatId, directToolCall, preferredTool, thinkHarder } = payload
+    const { id: requestedChatId, directToolCall, thinkHarder } = payload
     const uiMessages: AppUIMessage[] = payload.messages ?? []
     const messages = uiMessagesToLegacyMessages(uiMessages)
-    const lastMetadata: unknown = uiMessages.at(-1)?.metadata
-    const metadataPreferredTool =
-      isRecord(lastMetadata) && typeof lastMetadata.preferredTool === 'string'
-        ? lastMetadata.preferredTool
-        : undefined
-    const effectivePreferredTool = preferredTool || metadataPreferredTool
 
     const normalizedChatId =
       typeof requestedChatId === 'string' && requestedChatId.trim().length > 0
@@ -337,58 +329,18 @@ export async function POST(req: Request) {
         musicPlayerState: payload.musicPlayerState,
       })
     )
-    const prefersWebSearch = effectivePreferredTool === 'web-search'
     let tools: ToolSet = baseTools
 
     if (Object.keys(mcpResult.tools).length > 0) {
       tools = { ...tools, ...mcpResult.tools }
     }
 
-    if (prefersWebSearch) {
-      try {
-        tools = {
-          ...tools,
-          web_search: openai.tools.webSearch({ searchContextSize: 'medium' }),
-        }
-      } catch (error) {
-        console.error('Failed to initialize OpenAI web search tool:', error)
-      }
-    }
-
-    // Scira-style group filtering: if the user chose a preferred tool, trim
-    // the tool registry down to that group's allowlist so the model stops
-    // reaching for irrelevant tools. Unknown/missing selection keeps the full
-    // registry intact.
-    const groupId = preferredToolToGroupId(effectivePreferredTool)
-    const group = getGroupConfig(groupId)
-    const groupSystemAddition = groupId ? (group.systemPrompt ?? '') : ''
-    if (groupId) {
-      const filtered: ToolSet = {}
-      for (const [name, tool] of Object.entries(loadConfiguredTools(tools, group))) {
-        if (tool) filtered[name] = tool
-      }
-      if (Object.keys(filtered).length > 0) {
-        tools = filtered
-        if (chatDebug()) {
-          console.log(`[Chat] Applied tool group "${group.id}" -> ${Object.keys(tools).join(', ')}`)
-        }
-      }
-    }
-
-    const { systemMessages, prefersWebSearch: finalPrefersWebSearch } = buildSystemPrompt({
-      prefersWebSearch,
-      effectivePreferredTool,
+    const { systemMessages } = buildSystemPrompt({
       memoryContext,
       isMemoryEnabled,
       sessionUser: { name: session.user.name, email: session.user.email },
       channel: 'web',
     })
-
-    // Append the group's system preamble so the model knows it's operating in
-    // a narrowed tool scope (matches how Scira routes per-group prompts).
-    if (groupSystemAddition) {
-      systemMessages.push({ role: 'system', content: groupSystemAddition })
-    }
 
     const enhancedMessages = enhanceMessagesWithToolContext(messages, directToolCallResult)
 
@@ -443,7 +395,7 @@ export async function POST(req: Request) {
       instructions,
       messages: finalMessages,
       model,
-    } = await prepareFinalMessages(enhancedMessages, systemMessages, finalPrefersWebSearch, {
+    } = await prepareFinalMessages(enhancedMessages, systemMessages, {
       thinkHarder: thinkHarder ?? false,
       isAdmin,
     })

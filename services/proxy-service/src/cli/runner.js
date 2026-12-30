@@ -39,6 +39,7 @@ class CliRunner {
     this.config = config
     this.latestJson = latestJson
     this.logger = logger
+    this.sessions = new Map()
     this.binaryChecked = false
     fs.mkdirSync(config.runRoot, { recursive: true, mode: 0o700 })
   }
@@ -100,7 +101,7 @@ class CliRunner {
    * @returns {Promise<object>} outcome: { envelope, preamble, problem, exitCode, signal, timedOut,
    *   spawnError, stderrTail, durationMs, downloads, scrub(text), cleanup() }
    */
-  async run({ cliCommand, args = [], username, password, timeoutMs }) {
+  async run({ cliCommand, args = [], username, password, timeoutMs, signal }) {
     this.ensureBinary()
     const { runDir, home } = await this.prepareRunDir()
     const started = Date.now()
@@ -127,9 +128,13 @@ class CliRunner {
         return
       }
       trackChild(child)
+      const abort = () => child.kill('SIGKILL')
+      if (signal?.aborted) abort()
+      signal?.addEventListener('abort', abort, { once: true })
       const finish = result => {
         if (settled) return
         settled = true
+        signal?.removeEventListener('abort', abort)
         clearTimeout(timer)
         clearTimeout(killTimer)
         resolve(result)

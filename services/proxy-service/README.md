@@ -1,12 +1,16 @@
 # VTOP Proxy Service
 
 The Everything Assistant calls this authenticated HTTP service for VTOP. The service runs
-[cli-top](https://cli-top.acmvit.in) v2.12.1 (Linux amd64, committed as `./binary`).
+[cli-top](https://cli-top.acmvit.in) 2.12.2+tea.session.1 (Linux amd64, committed as `./binary`).
 The Cloudflare image disables the optional bot MCP and OAuth server.
 
-It talks to cli-top **only through its machine-facing proxy protocol**
-(`cli-top proxy <username> <password> <command> [flags]`, see `cmd/proxy_command.go` in the
-cli-top source). There is no text-prompt scraping and no stdin automation.
+The [session build](session/README.md) takes credentials over stdin. A stock build
+falls back to one process per command. POST /vtop accepts a random sessionId of
+16 to 64 URL-safe characters. The proxy binds it to the login, carries it through
+continuations and limits reuse to five minutes with a 90 second idle timeout.
+Use listing to stop at every choice, including a single option. Supply form
+for read-only leave or night slip fields. A stock client cannot discover forms.
+With ?stream=1 each line carries a progress message or the final result.
 
 ```bash
 npm install
@@ -364,19 +368,6 @@ with HMAC-SHA256 and expire with the file (`FILE_TTL_SECONDS`, default 1 h). Res
 from disk with the right `Content-Type`, `Content-Length`, RFC 5987 `Content-Disposition`,
 `nosniff` and a sandbox CSP; append `&inline=1` to view PDFs inline. Files are deleted on expiry
 and the store is wiped at startup; total size is capped by `FILE_STORE_MAX_BYTES`.
-
-### Legacy endpoints
-
-- `POST /vtop-interactive` / `POST /vtop-interactive-continue`: course-page only; same response
-  shape as before (`step`, `options[{number, id, description, text, values}]`, `nextStep`,
-  `sessionData`, `interactiveState`, `completed`, `downloadInfo.servedFiles[{name, downloadUrl,
-  size, expiry}]`), backed by the generic engine. They take **exact selections only**:
-  `flags` are course-page flags (option indices; `materialSelection` = `materials`), `sessionData`
-  must be the continuation token from the previous response, and `selection` must be option id(s)
-  as for `/vtop/continue` (`"0"` still means all materials). `semesterQuery`/`courseQuery`/
-  `facultyQuery`/`materialQuery`, free-text selections and pre-token JSON `sessionData` are
-  rejected with 400 `invalid_input` / `token_invalid`.
-- `GET /download/:fileId` answers 410 (old unsigned links).
 
 ### Other
 

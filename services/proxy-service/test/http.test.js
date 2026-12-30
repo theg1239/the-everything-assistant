@@ -19,7 +19,7 @@ describe('authentication', () => {
   })
 
   it('rejects missing and wrong keys on every protected route', async () => {
-    for (const route of ['/vtop', '/vtop/continue', '/sync', '/vtop-sync', '/vtop-interactive', '/vtop-interactive-continue']) {
+    for (const route of ['/vtop', '/vtop/continue', '/sync', '/vtop-sync']) {
       const none = await p.post(route, { command: 'profile', ...creds() }, { Authorization: '' })
       assert.equal(none.status, 401, route)
       assert.equal(none.json.errorKind, 'unauthorized')
@@ -151,7 +151,7 @@ describe('input validation and argv safety', () => {
     assert.equal(p.spawns(), 0)
     await p.post('/vtop', { command: 'calendar', ...creds('21BCE0009'), flags: { semester: '2', classGroup: 1 } })
     const [entry] = p.readLog()
-    assert.deepEqual(entry.argv, ['proxy', '21BCE0009', 'pw', 'calendar', '--semester', '2', '--class-group', '1'])
+    assert.deepEqual(entry.argv, ['proxy', '21BCE0009', '[hidden]', 'calendar', '--semester', '2', '--class-group', '1'])
   })
 })
 

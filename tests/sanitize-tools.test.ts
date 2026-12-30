@@ -62,17 +62,11 @@ test('strips credentials from OpenAI-style function.arguments (string and object
   assert.deepEqual(fromObject, { function: { name: 'queryVTOP', arguments: { command: 'marks' } } })
 })
 
-test('leaves unparseable function.arguments as-is instead of throwing', () => {
-  const warn = console.warn
-  console.warn = () => {}
-  try {
-    const [sanitized] = sanitizeToolInvocations([
-      { function: { name: 'queryVTOP', arguments: '{not json' } },
-    ])
-    assert.deepEqual(sanitized, { function: { name: 'queryVTOP', arguments: '{not json' } })
-  } finally {
-    console.warn = warn
-  }
+test('discards malformed VTOP arguments while keeping the rest of the saved call', () => {
+  const [sanitized] = sanitizeToolInvocations([
+    { function: { name: 'queryVTOP', arguments: '{"password":"secret"' } },
+  ])
+  assert.deepEqual(sanitized, { function: { name: 'queryVTOP' } })
 })
 
 test('does not strip fields from other tools', () => {

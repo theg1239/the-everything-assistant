@@ -21,27 +21,13 @@ export type VTOPToolCall = {
 interface VTOPToolHandlerProps {
   children: React.ReactNode
   toolInvocations?: VTOPToolCall[]
-  onCredentialsSubmit?: (
-    credentials: { username: string; encryptedPassword: string },
-    originalToolCall: VTOPToolCall
-  ) => void
+  onCredentialsSubmit?: (originalToolCall: VTOPToolCall) => void
 }
 
 const commandOf = (tool: VTOPToolCall) =>
   readString(asRecord(tool.result)?.command) || readString(tool.args?.command)
 
 const detailOf = (event: Event) => (event instanceof CustomEvent ? asRecord(event.detail) : null)
-
-/**
- * The browser never holds the VTOP password: when the account is linked, the server resolves
- * the stored credentials, so the handler only passes the linked username along.
- */
-const linkedCredentials = () => {
-  const status = getCachedVTOPCredentialStatus()
-  return status?.linked && status.username
-    ? { username: status.username, encryptedPassword: '' }
-    : null
-}
 
 export function VTOPToolHandler({
   children,
@@ -50,7 +36,6 @@ export function VTOPToolHandler({
 }: VTOPToolHandlerProps) {
   const [showCredentialsDialog, setShowCredentialsDialog] = useState(false)
   const [pendingToolCall, setPendingToolCall] = useState<VTOPToolCall | null>(null)
-  const [command, setCommand] = useState('')
   const [dismissedToolCallIds, setDismissedToolCallIds] = useState<Set<string>>(new Set())
   const [disclaimerShownIds] = useState<Set<string>>(new Set())
 
@@ -77,7 +62,7 @@ export function VTOPToolHandler({
       const triggerToolCallId = readString(detail?.toolCallId)
       const linkOnly = detail?.linkOnly
 
-      const savedCredentials = linkedCredentials()
+      const savedCredentials = getCachedVTOPCredentialStatus()?.linked
       const triggeredCall = triggerToolCallId
         ? toolInvocations?.find(tool => tool.toolCallId === triggerToolCallId)
         : undefined
@@ -95,7 +80,7 @@ export function VTOPToolHandler({
             }
           }
 
-          onCredentialsSubmit(savedCredentials, vtopToolCall)
+          onCredentialsSubmit(vtopToolCall)
           return
         }
       }
@@ -137,7 +122,6 @@ export function VTOPToolHandler({
 
       const commandToRun = commandOf(resolvedToolCall) || triggerCommand || 'attendance'
 
-      setCommand(commandToRun)
       setPendingToolCall(resolvedToolCall)
       dispatchDisclaimer(resolvedToolCall, commandToRun)
       if (
@@ -182,18 +166,14 @@ export function VTOPToolHandler({
       if (vtopToolCall) {
         setPendingToolCall(vtopToolCall)
         const cmd = commandOf(vtopToolCall) || 'VTOP command'
-        setCommand(cmd)
         dispatchDisclaimer(vtopToolCall, cmd)
       }
     }
   }, [toolInvocations, showCredentialsDialog])
 
-  const handleCredentialsSubmit = (credentials: {
-    username: string
-    encryptedPassword: string
-  }) => {
+  const handleCredentialsSubmit = () => {
     if (onCredentialsSubmit && pendingToolCall) {
-      onCredentialsSubmit(credentials, pendingToolCall)
+      onCredentialsSubmit(pendingToolCall)
     }
     setShowCredentialsDialog(false)
     setPendingToolCall(null)
@@ -219,7 +199,6 @@ export function VTOPToolHandler({
         isOpen={showCredentialsDialog}
         onClose={handleCredentialsClose}
         onSubmit={handleCredentialsSubmit}
-        command={command}
       />
     </>
   )

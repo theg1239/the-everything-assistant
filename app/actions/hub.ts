@@ -34,7 +34,6 @@ import {
   type HubVTOPRefreshResult,
   type PersonalHubState,
   type PersonalHubSnapshot,
-  type VTOPCredentialPayload,
 } from '@/types/hub'
 
 /** Lenient read of a VTOP tool/proxy payload: wrong-typed fields become undefined. */
@@ -221,31 +220,14 @@ type VTOPCommandOutcome =
 async function executeVTOPCommand(
   userId: string,
   command: HubVTOPCommand,
-  extras: Record<string, unknown> = {},
-  credentials?: VTOPCredentials
+  extras: Record<string, unknown> = {}
 ): Promise<VTOPCommandOutcome> {
   const executeVtop = getToolExecutor(createVITTools(userId), 'queryVTOP')
   if (!executeVtop) {
     throw new Error('VTOP tool is unavailable')
   }
 
-  const creds = credentials ?? (await getUserVTOPCredentials(userId))
-  if (!creds) {
-    return {
-      ok: false,
-      requiresCredentials: true,
-      errorKind: 'missing_credentials',
-      error: 'VTOP credentials are not linked',
-    }
-  }
-
-  const args: Record<string, unknown> = {
-    command,
-    ...extras,
-    username: creds.username,
-    password: creds.password,
-  }
-
+  const args = { ...extras, command }
   const raw = await executeVtop(args, `vtop-${Date.now()}`)
   // A rejected/missing login must reach the UI as a re-link prompt, not a formatted snapshot.
   if (requiresVtopCredentials(raw)) {
@@ -260,15 +242,9 @@ async function executeVTOPCommand(
   return { ok: true, formatted: await formatAndPersistVTOPResult(userId, command, raw) }
 }
 
-/**
- * `_legacyCredentials` (browser-held, deprecated `encryptedPassword` form) is accepted for
- * signature compatibility with existing clients but ignored: the proxy is always called with
- * the user's server-stored credentials (legacy cookies are migrated server-side).
- */
 export async function refreshVTOPSnapshotAction(
   command: HubVTOPCommand,
-  extras: Record<string, unknown> = {},
-  _legacyCredentials?: VTOPCredentialPayload
+  extras: Record<string, unknown> = {}
 ): Promise<HubVTOPRefreshResult> {
   const userId = await requireUser()
   const outcome = await executeVTOPCommand(userId, command, extras)
@@ -346,7 +322,7 @@ export async function syncCoreHubSnapshots(requested: HubVTOPCommand[] = [...HUB
     console.error('[hub/actions] batch sync failed, falling back to sequential refresh:', error)
     await mapWithConcurrency(commands, HUB_SYNC_CONCURRENCY, async command => {
       try {
-        const outcome = await executeVTOPCommand(userId, command, {}, creds)
+        const outcome = await executeVTOPCommand(userId, command)
         if (outcome.ok) updatedCount++
       } catch (fallbackError) {
         console.error('[hub/actions] fallback refresh failed', command, fallbackError)

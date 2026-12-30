@@ -28,7 +28,7 @@ const safeJsonClone = (value: unknown): JsonValue => {
   }
 }
 
-const stripCredentials = (args: JsonObject) => {
+export function stripCredentials(args: Record<string, unknown>) {
   delete args.password
   delete args.username
   delete args.encryptedPassword
@@ -39,7 +39,9 @@ const stripCredentials = (args: JsonObject) => {
 export function isQueryVtopInvocation(tool: unknown): boolean {
   if (!isRecord(tool)) return false
   return (
-    tool.toolName === 'queryVTOP' || (isRecord(tool.function) && tool.function.name === 'queryVTOP')
+    tool.type === 'tool-queryVTOP' ||
+    tool.toolName === 'queryVTOP' ||
+    (isRecord(tool.function) && tool.function.name === 'queryVTOP')
   )
 }
 
@@ -56,9 +58,11 @@ export function sanitizeToolInvocations(toolInvocations: readonly unknown[]): Js
       return sanitizedTool
     }
 
-    if (isJsonObject(sanitizedTool.args)) {
-      stripCredentials(sanitizedTool.args)
+    for (const field of ['args', 'input']) {
+      const args = sanitizedTool[field]
+      if (isJsonObject(args)) stripCredentials(args)
     }
+    delete sanitizedTool.rawInput
 
     const fn = sanitizedTool.function
     if (isJsonObject(fn) && fn.arguments) {
@@ -74,13 +78,14 @@ export function sanitizeToolInvocations(toolInvocations: readonly unknown[]): Js
         if (args !== undefined) {
           fn.arguments = typeof rawArguments === 'string' ? JSON.stringify(args) : args
         }
-      } catch (e) {
-        console.warn('Failed to parse function arguments for sanitization:', e)
+      } catch {
+        delete fn.arguments
       }
     }
 
-    const result = sanitizedTool.result
-    if (isJsonObject(result)) {
+    for (const result of [sanitizedTool.result, sanitizedTool.output]) {
+      if (!isJsonObject(result)) continue
+      stripCredentials(result)
       if (isJsonObject(result.args)) {
         stripCredentials(result.args)
       }

@@ -19,7 +19,7 @@ import {
   type VTOPCredentialRepository,
   type VTOPCredentialRow,
 } from '../lib/vtop-credential-store'
-import { decryptLegacyVTOPCookies, encodeLegacyProxyPassword } from '../lib/vtop-legacy-credentials'
+import { decryptLegacyVTOPCookies } from '../lib/vtop-legacy-credentials'
 
 const KEY_A = bytesToBase64(new Uint8Array(32).fill(0xa1))
 const KEY_B = bytesToBase64(new Uint8Array(32).fill(0xb2))
@@ -310,13 +310,6 @@ test('legacy cookie decrypt: static fixture made by the old client with crypto-j
     decryptLegacyVTOPCookies(encodeURIComponent('{"username":1}'), masterKeyCookie),
     null
   )
-})
-
-test('legacy proxy encoding round-trips through crypto-js like the proxy decrypts it', () => {
-  const encoded = encodeLegacyProxyPassword('pa:::ss')
-  const [cipher, key] = encoded.split(':::')
-  assert.ok(cipher && key)
-  assert.equal(CryptoJS.AES.decrypt(cipher, key).toString(CryptoJS.enc.Utf8), 'pa:::ss')
 })
 
 test('legacy import: imports into an account without credentials', async () => {

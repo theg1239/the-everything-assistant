@@ -13,13 +13,7 @@ import {
 interface VTOPCredentialsDialogProps {
   isOpen: boolean
   onClose: () => void
-  /**
-   * Called after the credentials were stored server-side. `encryptedPassword` is always `''`:
-   * the password never comes back to the browser, and an empty one makes the server use the
-   * stored credentials. (Shape kept for existing consumers.)
-   */
-  onSubmit: (credentials: { username: string; encryptedPassword: string }) => void
-  command: string
+  onSubmit: () => void
 }
 
 export function VTOPCredentialsDialog({ isOpen, onClose, onSubmit }: VTOPCredentialsDialogProps) {
@@ -64,7 +58,7 @@ export function VTOPCredentialsDialog({ isOpen, onClose, onSubmit }: VTOPCredent
         new CustomEvent('vtopCredentialsLinked', { detail: { username: linkedAs } })
       )
       onClose()
-      onSubmit({ username: linkedAs, encryptedPassword: '' })
+      onSubmit()
     } catch (err) {
       const message =
         err instanceof VTOPCredentialsRequestError

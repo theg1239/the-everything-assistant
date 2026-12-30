@@ -1,3 +1,4 @@
+import { getClientIp, detectHostingPlatform } from './guest-quota'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
@@ -130,16 +131,8 @@ export function tooManyAttemptsResponse(): NextResponse {
   )
 }
 
-/** Best-effort client IP (Cloudflare, then common proxy headers). */
-export function requestIp(request: Request): string {
-  const headers = request.headers
-  const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  return (
-    headers.get('cf-connecting-ip')?.trim() ||
-    headers.get('x-real-ip')?.trim() ||
-    forwarded ||
-    'unknown'
-  )
+export function requestIp(request: Pick<Request, 'headers'>): string {
+  return getClientIp(request.headers, detectHostingPlatform()) ?? 'unknown'
 }
 
 /**

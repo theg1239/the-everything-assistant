@@ -180,14 +180,7 @@ export function vtopParamsFor(command: string): readonly string[] {
   return PARAMS_BY_COMMAND.get(command) ?? []
 }
 
-/**
- * Credentials sent to the proxy: plaintext `password` over the authenticated channel, or the
- * DEPRECATED legacy `encryptedPassword` (+ `sessionKey`, or `cipher:::key`) form.
- */
-export type VtopCredentialFields = { username: string } & (
-  | { password: string }
-  | { encryptedPassword: string; sessionKey?: string }
-)
+type VtopCredentialFields = { username: string; password: string }
 
 /** POST /vtop: start a command with exact cli-top flags (option indices, dates, ids). */
 export type VtopRunRequest = VtopCredentialFields & {
@@ -219,13 +212,20 @@ export class VtopProxyUnavailableError extends Error {
 export function vtopProxyBaseUrl(): string {
   const url = new URL(process.env.VTOP_PROXY_URL || 'http://localhost:3001')
   const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
-  if (url.protocol !== 'https:' && !isLocal) throw new Error('VTOP_PROXY_URL must use https')
+  if (
+    url.protocol !== 'https:' &&
+    !(isLocal && url.protocol === 'http:' && process.env.NODE_ENV !== 'production')
+  ) {
+    throw new Error('VTOP_PROXY_URL must use https')
+  }
   return url.href.replace(/\/+$/, '')
 }
 
 /** Throws in production when the key is missing, instead of sending a request the proxy rejects. */
 export function vtopProxyHeaders(): Record<string, string> {
-  const key = process.env.VTOP_PROXY_API_KEY || process.env.PROXY_API_KEY
+  const key =
+    process.env.VTOP_PROXY_API_KEY?.trim() ||
+    (process.env.NODE_ENV !== 'production' && process.env.PROXY_API_KEY?.trim())
   if (!key && process.env.NODE_ENV === 'production') {
     throw new Error('VTOP_PROXY_API_KEY is not configured: the VTOP proxy requires it')
   }
@@ -249,6 +249,7 @@ export async function callVtopProxy(
     response = await fetch(`${vtopProxyBaseUrl()}${path}`, {
       method: 'POST',
       headers: vtopProxyHeaders(),
+      redirect: 'error',
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     })

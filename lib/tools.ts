@@ -24,7 +24,6 @@ import { getVTOPCredentialsForUser } from './vtop-credential-store'
 import {
   VtopProxyUnavailableError,
   callVtopProxy,
-  type VtopCredentialFields,
 } from './vtop-proxy'
 import {
   autoAdvanceSelections,
@@ -1021,24 +1020,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         const isWrite = Boolean(input.apply || continuation)
         const { flags, ignored } = buildVtopFlags(input)
 
-        // ---- Direct proxy call with the user's server-side stored credentials.
-        let credentials: VtopCredentialFields | null = null
-        if (input.username && input.password) {
-          credentials = { username: input.username, password: input.password }
-        } else if (input.username && input.encryptedPassword) {
-          credentials = {
-            username: input.username,
-            encryptedPassword: input.encryptedPassword,
-            ...(input.sessionKey ? { sessionKey: input.sessionKey } : {}),
-          }
-        } else {
-          try {
-            const stored = await getVTOPCredentialsForUser(userId)
-            if (stored) credentials = { username: stored.username, password: stored.password }
-          } catch (error) {
-            console.error('[queryVTOP] reading stored VTOP credentials failed:', getErrorMessage(error))
-          }
-        }
+        const credentials = await getVTOPCredentialsForUser(userId).catch(() => null)
         if (!credentials) return VTOP_CREDENTIALS_REQUIRED(command)
 
         const attempts = isWrite ? 1 : 2
@@ -1056,13 +1038,12 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
                   })
             // Resolve selection steps the user's own message already determines with one fast
             // Decisions call each, instead of a chat-model round trip per step.
-            const stored = credentials
             const { result, decided } = await autoAdvanceSelections({
               result: firstResult,
               request: latestUserText(messages),
               command,
               continueWith: (next, nextChoice) =>
-                callVtopProxy('/vtop/continue', { ...stored, continuation: next, choice: nextChoice }),
+                callVtopProxy('/vtop/continue', { ...credentials, continuation: next, choice: nextChoice }),
               abortSignal,
             })
             last = {

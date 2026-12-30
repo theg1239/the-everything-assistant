@@ -1,29 +1,12 @@
 import { NextResponse } from 'next/server'
 import { auth, authAllowingPendingMfa } from '@/lib/auth'
-import { logSecurityEvent } from '@/lib/mfa'
 import { importLegacyVTOPCookiesForUser } from '@/lib/server-vtop-credentials'
 import { VTOPCredentialsConfigError } from '@/lib/vtop-credential-crypto'
 import {
   LEGACY_VTOP_COOKIES,
-  vtopCredentialInputSchema,
   type VTOPCredentialStatus,
 } from '@/lib/vtop-credential-schema'
-import {
-  deleteVTOPCredentials,
-  hasVTOPCredentials,
-  saveVTOPCredentials,
-  VTOPCredentialValidationError,
-} from '@/lib/vtop-credential-store'
-import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
-
-/**
- * The signed-in user's VTOP credentials, stored encrypted server-side. No method ever returns
- * the password.
- *
- *   GET    -> { linked, username? }  (also migrates + expires the legacy cookies)
- *   PUT    { username, password } -> { linked: true, username }  (rate limited)
- *   DELETE -> { linked: false }
- */
+import { hasVTOPCredentials } from '@/lib/vtop-credential-store'
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
@@ -56,7 +39,8 @@ async function unauthorized(request: Request) {
   const response = json({ error: 'Unauthorized' }, 401)
   // Fully signed out (not merely mid-MFA): drop legacy cookies so the next account to sign in
   // on this browser (shared lab PCs) can never import them.
-  if (!(await authAllowingPendingMfa())) withLegacyCookiesExpired(request, response)
+  if (await authAllowingPendingMfa()) return json({ error: 'Verify your identity first.' }, 403)
+  withLegacyCookiesExpired(request, response)
   return response
 }
 
@@ -73,48 +57,5 @@ export async function GET(request: Request) {
     return withLegacyCookiesExpired(request, json(status))
   } catch (error) {
     return serverError('GET', error)
-  }
-}
-
-export async function PUT(request: Request) {
-  const session = await auth()
-  if (!session?.user?.id) return unauthorized(request)
-  const userId = session.user.id
-
-  try {
-    await enforceUserRateLimit(userId)
-  } catch (error) {
-    if (error instanceof UserRateLimitError) {
-      return json({ error: 'Too many attempts. Please wait and try again.' }, 429)
-    }
-    return serverError('rate limit', error)
-  }
-
-  const body: unknown = await request.json().catch(() => null)
-  const parsed = vtopCredentialInputSchema.safeParse(body)
-  if (!parsed.success) {
-    return json({ error: parsed.error.issues[0]?.message ?? 'Invalid VTOP credentials.' }, 400)
-  }
-
-  try {
-    const { username } = await saveVTOPCredentials(userId, parsed.data)
-    await logSecurityEvent(userId, 'vtop_credentials_linked', {}, request)
-    return withLegacyCookiesExpired(request, json({ linked: true, username }))
-  } catch (error) {
-    if (error instanceof VTOPCredentialValidationError) return json({ error: error.message }, 400)
-    return serverError('PUT', error)
-  }
-}
-
-export async function DELETE(request: Request) {
-  const session = await auth()
-  if (!session?.user?.id) return unauthorized(request)
-  const userId = session.user.id
-  try {
-    await deleteVTOPCredentials(userId)
-    await logSecurityEvent(userId, 'vtop_credentials_unlinked', {}, request)
-    return withLegacyCookiesExpired(request, json({ linked: false }))
-  } catch (error) {
-    return serverError('DELETE', error)
   }
 }

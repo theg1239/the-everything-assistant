@@ -1,4 +1,9 @@
 import * as z from 'zod'
+import {
+  isQueryVtopInvocation,
+  sanitizeSingleToolInvocation,
+  stripCredentials,
+} from '@/lib/sanitize-tools'
 
 import type { AppUIMessage } from '@/lib/ai-message-conversion'
 import type { JsonValue } from '@/types/tools'
@@ -89,6 +94,7 @@ const normalizeToolCall = (value: unknown): ToolCallPayload | undefined => {
       }, {})
     : undefined
 
+  if (value.toolName === 'queryVTOP' && normalizedArgs) stripCredentials(normalizedArgs)
   return {
     toolName: value.toolName,
     toolCallId: typeof value.toolCallId === 'string' ? value.toolCallId : undefined,
@@ -154,7 +160,16 @@ export const parseChatRequestPayload = (value: unknown): ChatRequestPayload | nu
     // The server builds every instruction itself. Client-supplied `system` messages
     // would otherwise be promoted to model instructions (prompt injection), so they
     // are dropped here rather than rejected: stored histories may still contain them.
-    payload.messages = value.messages.filter(message => message.role !== 'system')
+    const messages = value.messages
+      .filter(message => message.role !== 'system')
+      .map(message => ({
+        ...message,
+        parts: message.parts.map(part =>
+          isQueryVtopInvocation(part) ? sanitizeSingleToolInvocation(part) : part
+        ),
+      }))
+    if (!messages.every(isUIMessageLike)) return null
+    payload.messages = messages
   }
 
   const musicPlayerState = musicPlayerStateSchema.safeParse(value.musicPlayerState)

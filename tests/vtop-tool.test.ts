@@ -1,11 +1,8 @@
+import { parseChatRequestPayload } from '../app/api/chat/lib/request'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { callVtopProxy, type VtopProxyResult } from '../lib/vtop-proxy'
-import {
-  buildVtopFlags,
-  queryVTOPInputSchema,
-  toQueryVTOPResult,
-} from '../lib/vtop-tool'
+import { buildVtopFlags, queryVTOPInputSchema, toQueryVTOPResult } from '../lib/vtop-tool'
 import { vtopWorkflowChoiceSchema } from '../lib/vtop-workflow-choice'
 
 const courseStep: VtopProxyResult = {
@@ -232,4 +229,23 @@ test('workflow card choices are structured (ids, values or booleans), never free
     vtopWorkflowChoiceSchema.safeParse({ ...base, continuation: '', choice: '1' }).success,
     false
   )
+})
+
+test('VTOP tool, direct calls and old message parts keep commands without login fields', () => {
+  const args = {
+    command: 'marks',
+    username: 'other',
+    password: 'secret',
+    encryptedPassword: 'cipher',
+    sessionKey: 'key',
+  }
+  const payload = parseChatRequestPayload({
+    directToolCall: { toolName: 'queryVTOP', args },
+    messages: [{ id: 'old', role: 'assistant', parts: [{ type: 'tool-queryVTOP', input: args }] }],
+  })
+  assert.deepEqual(queryVTOPInputSchema.parse(args), { command: 'marks' })
+  assert.deepEqual(payload?.directToolCall?.args, { command: 'marks' })
+  assert.deepEqual(payload?.messages?.[0].parts, [
+    { type: 'tool-queryVTOP', input: { command: 'marks' } },
+  ])
 })

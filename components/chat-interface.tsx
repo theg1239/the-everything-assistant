@@ -750,7 +750,6 @@ interface VtopCredentialsContext {
  * merges its result into the transcript. Errors are reported with toasts, never thrown.
  */
 const submitVtopCredentials = async (
-  credentials: { username: string; encryptedPassword: string },
   originalToolCall: VtopOriginalToolCall | null | undefined,
   {
     chatId,
@@ -809,7 +808,7 @@ const submitVtopCredentials = async (
       const toolInvocationPayload: LegacyToolInvocation = {
         toolCallId: toolCallId,
         toolName: 'queryVTOP',
-        args: { command, username: credentials.username },
+        args: { command },
         state: 'call',
         result: undefined,
       }
@@ -849,12 +848,7 @@ const submitVtopCredentials = async (
         messages: legacyMessagesToUiMessages(messages),
         directToolCall: {
           toolName: 'queryVTOP',
-          args: {
-            command,
-            username: credentials.username,
-            password: credentials.encryptedPassword,
-            ...originalToolCall?.args,
-          },
+          args: { ...originalToolCall?.args, command },
           toolCallId: toolCallId,
         },
         id: resolvedChatId,
@@ -2186,10 +2180,9 @@ function PureChatInterfaceComponent({
   }, [])
 
   const handleVTOPCredentials = (
-    credentials: { username: string; encryptedPassword: string },
     originalToolCall: VtopOriginalToolCall | null | undefined
   ) =>
-    submitVtopCredentials(credentials, originalToolCall, {
+    submitVtopCredentials(originalToolCall, {
       chatId,
       resolvedChatId,
       messages,

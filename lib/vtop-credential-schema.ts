@@ -26,7 +26,7 @@ export const vtopPasswordSchema = z
   .max(VTOP_PASSWORD_MAX_LENGTH, `Password must be at most ${VTOP_PASSWORD_MAX_LENGTH} characters.`)
   .refine(value => value.trim().length > 0, 'Enter your VTOP password.')
 
-/** Body of `PUT /api/user/vtop-credentials`. The password is deliberately not trimmed. */
+/** Input to the link action. The password is deliberately not trimmed. */
 export const vtopCredentialInputSchema = z.object({
   username: vtopUsernameSchema,
   password: vtopPasswordSchema,
@@ -34,7 +34,7 @@ export const vtopCredentialInputSchema = z.object({
 
 export type VTOPCredentialInput = z.infer<typeof vtopCredentialInputSchema>
 
-/** Response of every `/api/user/vtop-credentials` method. Never contains the password. */
+/** Public link status. Never contains the password. */
 export const vtopCredentialStatusSchema = z.object({
   linked: z.boolean(),
   username: z.string().optional(),

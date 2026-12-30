@@ -2,6 +2,7 @@ import { createGuardrails, generateSecret, generateURI, verifySync } from 'otpli
 import { createHash, createHmac, randomBytes, randomInt } from 'crypto'
 import { hexEquals } from './code-hash'
 import qrcode from 'qrcode'
+import { getClientIp, detectHostingPlatform } from './guest-quota'
 import nodemailer from 'nodemailer'
 
 export const TOTP_PERIOD_SECONDS = 30
@@ -201,17 +202,12 @@ export async function logSecurityEvent(
   userId: string,
   action: string,
   details: Record<string, unknown> = {},
-  request?: Request
+  request?: Pick<Request, 'headers'>
 ) {
   try {
     const { prisma } = await import('./prisma')
 
-    const ipAddress =
-      request?.headers.get('cf-connecting-ip') ||
-      request?.headers.get('x-forwarded-for') ||
-      request?.headers.get('x-real-ip') ||
-      'unknown'
-
+    const ipAddress = request && getClientIp(request.headers, detectHostingPlatform())
     const userAgent = request?.headers.get('user-agent') || 'unknown'
 
     await prisma.securityLog.create({
@@ -219,7 +215,7 @@ export async function logSecurityEvent(
         userId,
         event: action,
         method: typeof details.method === 'string' ? details.method : null,
-        ipAddress: Array.isArray(ipAddress) ? ipAddress[0] : ipAddress,
+        ipAddress: ipAddress ?? 'unknown',
         userAgent,
       },
     })

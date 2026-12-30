@@ -233,7 +233,7 @@
     display: block;
   }
   .place {
-    font-size: 0.8125rem;
+    font-size: min(0.8125rem, 3.4vw);
   }
 }
 

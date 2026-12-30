@@ -46,5 +46,13 @@ export default async function SharePage({ params }: SharePageProps) {
       createdAt: msg.created_at,
     }))
 
-  return <ChatInterface initialMessages={messages} chatId={generateUUID()} chatTitle={title} />
+  return (
+    <ChatInterface
+      key={id}
+      shareId={id}
+      initialMessages={messages}
+      chatId={generateUUID()}
+      chatTitle={title}
+    />
+  )
 }

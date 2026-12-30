@@ -35,7 +35,7 @@ type Scene = {
 }
 
 const wide: Scene = {
-  size: [1440, 336],
+  size: [1440, 352],
   horizon: 268,
   far: [
     { of: auditorium, x: -330, y: 270, scale: 0.7 },
@@ -46,9 +46,9 @@ const wide: Scene = {
   tower: { x: 392, y: 270, scale: 0.235 },
   places: [
     { tool: 'past papers', of: library, x: 26, y: 288, scale: 0.8, span: [1, 19.6] },
-    { tool: 'mess menu', of: canteen, x: 276, y: 302, scale: 0.86, span: [19.6, 33.8] },
+    { tool: 'mess menu', of: canteen, x: 276, y: 296, scale: 0.86, span: [19.6, 33.8] },
     { tool: 'syllabi', of: sjt, x: 474, y: 284, scale: 0.84, span: [33.8, 54.6] },
-    { tool: 'faculty', of: smv, x: 798, y: 300, scale: 0.78, span: [54.6, 76.8] },
+    { tool: 'faculty', of: smv, x: 798, y: 296, scale: 0.78, span: [54.6, 76.8] },
     { tool: 'placements', of: mb, x: 1090, y: 288, scale: 0.68, span: [76.8, 94.8] },
   ],
   trees: [

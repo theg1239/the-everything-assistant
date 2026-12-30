@@ -8,6 +8,7 @@ import { useTheme } from 'next-themes'
 import { Archive, ArrowLeft, Bookmark, Cap, Plug, Shield, Sliders, X } from '@/components/icons'
 import { plainName } from '@/lib/utils'
 import { isRecord } from '@/lib/json'
+import { showTutorial } from '@/components/tutorial'
 import { useMFA } from '@/contexts/mfa-context'
 import { useMemorySettings } from '@/hooks/use-memories'
 import { deleteAccountAction } from '@/app/actions/account'
@@ -24,7 +25,6 @@ import { Confirm, Entry, iconButton, useLayerHistory } from './settings/controls
 interface SettingsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onTriggerOnboarding?: () => void
   initialSection?: string
 }
 
@@ -53,7 +53,6 @@ export function SettingsDialog({
   open,
   onOpenChange,
   initialSection,
-  onTriggerOnboarding,
 }: SettingsDialogProps) {
   const [page, setPage] = useState<Page | null>(initialSection === 'feedback' ? 'feedback' : null)
   useEffect(() => {
@@ -79,7 +78,6 @@ export function SettingsDialog({
         setPage(null)
         onOpenChange(false)
       }}
-      tutorial={onTriggerOnboarding}
     />
   )
 }
@@ -88,12 +86,10 @@ function Settings({
   page,
   navigate,
   close,
-  tutorial,
 }: {
   page: Page | null
   navigate: (page: Page | null) => void
   close: () => void
-  tutorial?: () => void
 }) {
   const { data: session } = useSession()
   const user = session?.user
@@ -247,7 +243,10 @@ function Settings({
               <div className="text-[1.0625rem] font-semibold">{name}</div>
               <div className="text-sm text-muted-foreground">{user?.email}</div>
             </div>
-            <nav className="-mt-5 rounded-b-3xl bg-card px-[1.25rem] pb-3 pt-9 min-[761px]:space-y-1 min-[761px]:bg-transparent min-[761px]:px-0">
+            <nav
+              hidden={phone && !!page}
+              className="-mt-5 rounded-b-3xl bg-card px-[1.25rem] pb-3 pt-9 min-[761px]:space-y-1 min-[761px]:bg-transparent min-[761px]:px-0"
+            >
               {nav.map(([key, Icon, status]) => (
                 <button
                   key={key}
@@ -268,8 +267,9 @@ function Settings({
             </nav>
             <div className="mx-4 mt-2 flex flex-wrap gap-x-6 text-sm font-medium text-muted-foreground min-[761px]:mr-8 min-[761px]:mt-auto min-[761px]:justify-between">
               <button
-                className="min-h-[2.75rem]"
+                className="min-h-[2.75rem] aria-[current]:text-primary"
                 data-page="feedback"
+                aria-current={!index && section === 'feedback' ? 'page' : undefined}
                 onClick={() => navigate('feedback')}
               >
                 feedback
@@ -278,8 +278,7 @@ function Settings({
                 className="min-h-[2.75rem]"
                 onClick={() => {
                   close()
-                  if (tutorial) tutorial()
-                  else window.dispatchEvent(new CustomEvent('triggerOnboarding'))
+                  showTutorial()
                 }}
               >
                 view tutorial

@@ -10,8 +10,8 @@ export const metadata = linkPreview('timetable', {
 })
 
 const taught = (rows: Partial<SlotRow>[]) =>
-  rows.flatMap(({ start, days }) =>
-    start && days && Object.keys(days).length ? [{ start, days }] : []
+  rows.flatMap(({ start, end, days }) =>
+    start && end && days && Object.keys(days).length ? [{ start, end, days }] : []
   )
 const slots = { theory: taught(schema.theory), lab: taught(schema.lab) }
 

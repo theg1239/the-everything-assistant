@@ -15,6 +15,28 @@ export async function deleteChat(id: string): Promise<Result<null>> {
   )
 }
 
+export async function removeFromHistory(id: string): Promise<Result<null>> {
+  return runAction(ownedChat, id, async (actor, chatId) =>
+    (await db.removeFromHistory(chatId, actor.id))
+      ? { ok: true, data: null }
+      : { ok: false, code: 'not_found' }
+  )
+}
+
+export async function finishDelete(id: string): Promise<Result<null>> {
+  return runAction(ownedChat, id, async (actor, chatId) => {
+    await db.finishDelete(chatId, actor.id)
+    return { ok: true, data: null }
+  })
+}
+
+export async function stopSharing(id: string): Promise<Result<null>> {
+  return runAction(ownedChat, id, async (actor, chatId) => {
+    await db.stopSharing(chatId, actor.id)
+    return { ok: true, data: null }
+  })
+}
+
 export async function restoreChat(id: string): Promise<Result<null>> {
   return runAction(ownedChat, id, async (actor, chatId) =>
     (await db.restoreChat(chatId, actor.id))

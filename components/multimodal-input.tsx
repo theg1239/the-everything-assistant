@@ -1,6 +1,7 @@
 'use client'
 
 import type React from 'react'
+import { toast } from 'sonner'
 import { useRef, useEffect, useCallback, memo, useState } from 'react'
 import { ArrowUp, Bulb, Paperclip, Stop, X } from '@/components/icons'
 import { Button } from '@/components/ui/button'
@@ -10,7 +11,7 @@ import { warmChatMarkdown } from './chat-markdown'
 import type { Attachment } from '@/types/attachment'
 import { AttachmentPreview } from '@/components/attachment-preview'
 import { useStore } from 'zustand'
-import { CHAT_COMPOSER_INPUT_ID, type ChatInputStore } from '@/lib/stores/chat-input-store'
+import type { ChatInputStore } from '@/lib/stores/chat-input-store'
 
 type PdfLibModule = typeof import('pdf-lib')
 type Html2CanvasModule = typeof import('html2canvas')
@@ -21,10 +22,10 @@ type RecentMessage = { role: 'user' | 'assistant'; content: string }
 interface MultimodalInputProps {
   /** Composer text lives in this store so typing doesn't re-render the owner of the input. */
   inChat: boolean
+  inputId: string
   inputStore: ChatInputStore
   handleSubmit: (e: React.FormEvent<HTMLFormElement>) => void
   isLoading: boolean
-  lastPrompt?: string
   promptHistory?: string[]
   placeholder?: string
   className?: string
@@ -256,11 +257,11 @@ const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
 }
 
 const PureMultimodalInput = ({
+  inputId,
   inputStore,
   inChat,
   handleSubmit,
   isLoading,
-  lastPrompt,
   promptHistory = [],
   placeholder = 'ask anything...',
   className,
@@ -351,6 +352,7 @@ const PureMultimodalInput = ({
       if (maxLength && value.length <= maxLength) {
         warmChatMarkdown()
         onInteract?.()
+        setHistoryIndex(-1)
         setInput(value)
         // Clear ghost suggestion immediately on input change to avoid stale suggestions
         setGhostSuggestion('')
@@ -364,6 +366,7 @@ const PureMultimodalInput = ({
   const acceptSuggestion = useCallback(() => {
     if (!ghostSuggestion) return
     const nextValue = `${safeInput}${ghostSuggestion}`
+    setHistoryIndex(-1)
     setInput(nextValue)
     setGhostSuggestion('')
     requestAnimationFrame(() => {
@@ -399,63 +402,24 @@ const PureMultimodalInput = ({
       }
 
       if (
-        e.key === 'ArrowUp' &&
+        (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
         !e.shiftKey &&
         !e.altKey &&
         !e.metaKey &&
         !e.ctrlKey &&
-        promptHistory.length > 0
+        promptHistory.length
       ) {
+        const recalling = historyIndex >= 0 && input === promptHistory[historyIndex]
+        if (!recalling && (input || e.key === 'ArrowDown')) return
         e.preventDefault()
-        const baseline = historyIndex < 0 && input.trim() ? promptHistory.length : historyIndex
-        const nextIndex = baseline < 0 ? promptHistory.length - 1 : Math.max(0, baseline - 1)
-        const nextValue = promptHistory[nextIndex] ?? lastPrompt ?? ''
-        setHistoryIndex(nextIndex)
-        setInput(nextValue)
+        const current = recalling ? historyIndex : promptHistory.length
+        const next = e.key === 'ArrowUp' ? Math.max(0, current - 1) : current + 1
+        setHistoryIndex(next < promptHistory.length ? next : -1)
+        setInput(promptHistory[next] ?? '')
         requestAnimationFrame(() => {
           adjustHeight()
           const el = textareaRef.current
-          if (el) {
-            const len = nextValue.length
-            el.selectionStart = len
-            el.selectionEnd = len
-            el.focus()
-          }
-        })
-        return
-      }
-
-      if (
-        e.key === 'ArrowDown' &&
-        !e.shiftKey &&
-        !e.altKey &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        promptHistory.length > 0
-      ) {
-        e.preventDefault()
-        const nextIndex = historyIndex < 0 ? -1 : historyIndex + 1
-        if (nextIndex >= promptHistory.length) {
-          setHistoryIndex(-1)
-          setInput('')
-          requestAnimationFrame(() => {
-            adjustHeight()
-            textareaRef.current?.focus()
-          })
-          return
-        }
-        const nextValue = promptHistory[nextIndex] ?? ''
-        setHistoryIndex(nextIndex)
-        setInput(nextValue)
-        requestAnimationFrame(() => {
-          adjustHeight()
-          const el = textareaRef.current
-          if (el) {
-            const len = nextValue.length
-            el.selectionStart = len
-            el.selectionEnd = len
-            el.focus()
-          }
+          if (el) el.setSelectionRange(el.value.length, el.value.length)
         })
         return
       }
@@ -474,7 +438,6 @@ const PureMultimodalInput = ({
     [
       input,
       isLoading,
-      lastPrompt,
       promptHistory,
       historyIndex,
       adjustHeight,
@@ -507,6 +470,36 @@ const PureMultimodalInput = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const addingFiles = useRef(false)
+  const addFiles = useCallback(
+    async (files: File[]) => {
+      if (!onSelectFiles) return
+      if (addingFiles.current) {
+        toast.info('files are still uploading. try again in a moment')
+        return
+      }
+      const slots = Math.max(0, maxAttachments - attachments.length - uploadingAttachments.length)
+      const skipped = files.slice(slots)
+      if (skipped.length) {
+        toast.error(
+          `${maxAttachments} files max. skipped ${skipped.map(file => file.name).join(', ')}`
+        )
+      }
+      addingFiles.current = true
+      try {
+        const processed: File[] = []
+        for (const file of files.slice(0, slots)) {
+          const upload = isDocLikeFile(file) ? await convertDocLikeToPdf(file) : file
+          if (upload) processed.push(upload)
+        }
+        if (processed.length) await onSelectFiles(processed)
+      } finally {
+        addingFiles.current = false
+      }
+    },
+    [onSelectFiles, maxAttachments, attachments.length, uploadingAttachments.length]
+  )
+
   const handlePaste = useCallback(
     async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
       if (!onSelectFiles || !allowAttachments || inputDisabled) return
@@ -529,49 +522,10 @@ const PureMultimodalInput = ({
 
       if (!eligible.length) return
 
-      const availableSlots = Math.max(
-        0,
-        maxAttachments - attachments.length - uploadingAttachments.length
-      )
-      if (availableSlots <= 0) return
-
-      // Prevent inserting the image blob url into the textarea when only files are being pasted
-      if (!dt.getData('text')) {
-        e.preventDefault()
-      }
-
-      const toUpload = eligible.slice(0, availableSlots)
-      const processed: File[] = []
-
-      for (const file of toUpload) {
-        if (isDocLikeFile(file)) {
-          const converted = await convertDocLikeToPdf(file)
-          if (converted) {
-            processed.push(converted)
-          }
-          continue
-        }
-        processed.push(file)
-      }
-
-      if (!processed.length) return
-
-      try {
-        await onSelectFiles(processed)
-      } catch (error) {
-        console.error('failed to add pasted files', error)
-      }
+      if (!dt.getData('text')) e.preventDefault()
+      await addFiles(eligible)
     },
-    [
-      onSelectFiles,
-      allowAttachments,
-      inputDisabled,
-      maxAttachments,
-      attachments.length,
-      uploadingAttachments.length,
-      isDocLikeFile,
-      convertDocLikeToPdf,
-    ]
+    [onSelectFiles, allowAttachments, inputDisabled, addFiles]
   )
 
   const handleFileButton = useCallback(() => {
@@ -581,30 +535,11 @@ const PureMultimodalInput = ({
 
   const handleFileChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (!onSelectFiles) return
-      const files = e.target.files
-      if (files && files.length > 0) {
-        const incoming = Array.from(files)
-        const processed: File[] = []
-
-        for (const file of incoming) {
-          if (isDocLikeFile(file)) {
-            const converted = await convertDocLikeToPdf(file)
-            if (converted) {
-              processed.push(converted)
-            }
-            continue
-          }
-          processed.push(file)
-        }
-
-        if (processed.length) {
-          await onSelectFiles(processed)
-        }
-      }
-      if (fileInputRef.current) fileInputRef.current.value = ''
+      const files = Array.from(e.target.files ?? [])
+      e.target.value = ''
+      if (files.length) await addFiles(files)
     },
-    [onSelectFiles, convertDocLikeToPdf, isDocLikeFile]
+    [addFiles]
   )
 
   useEffect(() => {
@@ -712,7 +647,7 @@ const PureMultimodalInput = ({
               </div>
             )}
             <Textarea
-              id={CHAT_COMPOSER_INPUT_ID}
+              id={inputId}
               ref={textareaRef}
               value={safeInput}
               onChange={handleInputChange}
@@ -733,7 +668,7 @@ const PureMultimodalInput = ({
               placeholder={placeholder}
               enterKeyHint="send"
               rows={1}
-              className="block max-h-32 min-h-11 w-full resize-none rounded-xl border-0 bg-transparent px-2 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
+              className="block !max-h-32 min-h-11 w-full resize-none rounded-xl border-0 bg-transparent px-2 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
               disabled={inputDisabled}
               autoComplete="off"
               maxLength={maxLength}
@@ -747,10 +682,7 @@ const PureMultimodalInput = ({
           <div
             className={cn(
               'flex flex-wrap items-center gap-1 text-muted-foreground',
-              !inChat &&
-                (isSignedIn
-                  ? 'p-2 pt-0'
-                  : 'absolute bottom-1 right-2')
+              !inChat && (isSignedIn ? 'p-2 pt-0' : 'absolute bottom-1 right-2')
             )}
           >
             {showAttachments && allowAttachments && (
@@ -759,7 +691,11 @@ const PureMultimodalInput = ({
                   type="button"
                   className="chat-icon"
                   onClick={handleFileButton}
-                  disabled={inputDisabled || attachments.length >= maxAttachments}
+                  disabled={
+                    inputDisabled ||
+                    !!uploadingAttachments.length ||
+                    attachments.length >= maxAttachments
+                  }
                   aria-label="attach files"
                 >
                   <Paperclip size={18} />
@@ -788,10 +724,7 @@ const PureMultimodalInput = ({
             )}
             <div className="ml-auto flex items-center gap-2">
               {showCharacterCount && isSignedIn && isNearLimit && (
-                <span
-                  className="text-[.8125rem] tabular-nums text-warning"
-                  id="composer-charcount"
-                >
+                <span className="text-[.8125rem] tabular-nums text-warning" id="composer-charcount">
                   {characterCount}/{maxLength}
                 </span>
               )}

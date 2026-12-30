@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { CampusWalk } from './campus-walk'
 import { primary, Sheet } from './settings/controls'
+import { hasSeenTutorial } from './tutorial'
 
 const seen = 'seen-pwa-install-prompt'
 
@@ -13,7 +14,7 @@ export function PWAInstallDialog() {
     if (
       /iPad|iPhone|iPod/.test(navigator.userAgent) &&
       !window.matchMedia('(display-mode: standalone)').matches &&
-      localStorage.getItem('onboarding-completed') &&
+      hasSeenTutorial() &&
       !localStorage.getItem(seen)
     )
       setOpen(true)

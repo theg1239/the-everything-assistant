@@ -83,6 +83,27 @@ export function campusFacts(state: CampusState, now: Date, calendar = keyDates):
       'today’s classes in order'
     )
   }
+  const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+  for (const [day, name] of weekdays.entries()) {
+    const slots = state.classes.filter(c => c.weekday === day).sort((a, b) => a.start - b.start)
+    if (!slots.length) continue
+    let date = today + ((day - weekday + 7) % 7)
+    while (holidays.has(date)) date += 7
+    const prefix = 'week_' + name
+    add(
+      prefix,
+      label(new Date(date * dayMs).toISOString()),
+      'next teaching date for ' + name + ', including today'
+    )
+    for (const slot of slots) {
+      const range = timeLabel(slot.start) + (slot.end === null ? '' : ' to ' + timeLabel(slot.end))
+      add(
+        prefix + '_' + shortId(slot.course),
+        slot.title + ' at ' + range + (slot.room ? ' in ' + slot.room : ''),
+        name + ' weekly timetable'
+      )
+    }
+  }
   let end: number | null = null
   let gap = 0
   let start = 0
@@ -128,11 +149,12 @@ export function campusFacts(state: CampusState, now: Date, calendar = keyDates):
     add(code + '_faculty', course.faculty, name + ' faculty')
     const a = course.attendance
     if (a) {
-      add(code + '_attended', a.attended, name + ' classes attended')
-      add(code + '_total', a.total, name + ' classes held')
+      const unit = a.hoursPerSession === 2 ? 'labs' : 'classes'
+      add(code + '_attended', a.attended, name + ' hours attended')
+      add(code + '_total', a.total, name + ' hours held')
       add(code + '_percent', a.percent, name + ' attendance percentage')
-      add(code + '_can_miss', a.canMiss, name + ' classes you can miss at 75%')
-      add(code + '_must_attend', a.mustAttend, name + ' consecutive classes needed for 75%')
+      add(code + '_can_miss', a.canMiss, name + ' ' + unit + ' you can miss at 75%')
+      add(code + '_must_attend', a.mustAttend, name + ' consecutive ' + unit + ' needed for 75%')
     }
     for (const mark of course.marks) {
       const prefix = code + '_' + slug(mark.name)
@@ -143,12 +165,13 @@ export function campusFacts(state: CampusState, now: Date, calendar = keyDates):
   for (const d of state.deadlines) {
     if (d.done) continue
     const prefix = 'da_' + slug(d.course).slice(0, 10) + '_' + itemName(d.course, d.title, d.id)
-    const about = d.course + ' ' + d.title
+    const unnamed = d.course === d.title
+    const about = d.course + ' · ' + (unnamed ? 'next assignment' : d.title)
     add(prefix + '_title', d.title, about + ' title')
     add(
       prefix + '_due',
       label(d.day) + (d.time === null ? '' : ' at ' + timeLabel(d.time)),
-      about + ' due date'
+      about + (unnamed ? ' due' : ' due date')
     )
     add(prefix + '_in', until(d.day, d.time), 'time until ' + about + ' is due')
   }

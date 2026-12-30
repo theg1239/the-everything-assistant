@@ -18,6 +18,7 @@ const musicPlayerStateSchema = z.object({
   shuffle: z.boolean(),
   trackCount: z.number(),
   tracks: z.array(trackSchema),
+  upNext: z.array(trackSchema).default([]),
 })
 
 export type MusicPlayerState = z.infer<typeof musicPlayerStateSchema>

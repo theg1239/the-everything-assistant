@@ -92,6 +92,10 @@ export const Grid = /* @__PURE__ */ draw({
   line: box(4, 4, 7, 7, 2) + box(4, 13, 7, 7, 2) + box(13, 13, 7, 7, 2),
   solid: box(12.5, 3.5, 8, 8, 2.4),
 })
+export const Campus = /* @__PURE__ */ draw({
+  lit: 'M8.5 20V7.5L12 4.5l3.5 3V20z',
+  line: 'M8.5 11H4v9M15.5 11H20v9M2.5 20h19M12 10v1.5M12 14.5V16',
+})
 export const Sun = /* @__PURE__ */ draw({
   lit: circle(12, 12, 4),
   line: 'M12 3v1.8M12 19.2V21M3 12h1.8M19.2 12H21M5.6 5.6l1.3 1.3M17.1 17.1l1.3 1.3M5.6 18.4l1.3-1.3M17.1 6.9l1.3-1.3',

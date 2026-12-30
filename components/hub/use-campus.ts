@@ -19,7 +19,7 @@ export function factSource(fact: string): CampusPart | undefined {
   const name = fact.replace(/_\d+$/, '')
   if (name.endsWith('_faculty')) return 'timetable'
   if (name.startsWith('next_day_off')) return 'calendar'
-  if (/^(today_|gap_|next_)/.test(name)) return 'timetable'
+  if (/^(today_|week_|gap_|next_)/.test(name)) return 'timetable'
   if (name.startsWith('da_')) return 'da'
   if (name.startsWith('exam_')) return 'exams'
   if (name.startsWith('leave_')) return 'leave'

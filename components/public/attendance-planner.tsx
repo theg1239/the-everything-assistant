@@ -18,6 +18,7 @@ export function AttendancePlanner() {
   const [attended, setAttended] = useState(27)
   const [missed, setMissed] = useState(5)
   const { rate, spare, owed } = plan(attended, missed)
+  const held = attended + missed > 0
   const sticks = [
     ...Array<string>(attended).fill('bg-primary'),
     ...Array<string>(missed).fill('bg-edge'),
@@ -32,11 +33,13 @@ export function AttendancePlanner() {
             (owed ? 'text-warning' : '')
           }
         >
-          {(rate * 100).toFixed(1)}
+          {held ? (rate * 100).toFixed(1) : '0'}
           <span className="text-[.5em]">%</span>
         </span>
         <span className="mt-4 block text-xl">
-          {owed
+          {!held
+            ? 'no classes yet'
+            : owed
             ? `attend ${classes(owed)} to reach 75%`
             : spare
               ? `you can miss ${classes(spare)}`

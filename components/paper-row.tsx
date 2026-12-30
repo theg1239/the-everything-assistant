@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from '@/components/icons'
 import { webUrl } from '@/lib/output-url'
 import { cn } from '@/lib/utils'
+import { fileNumbers } from './artifacts/paper-files'
 import { Steady } from '@/components/ui/steady'
 
 export interface PaperRowItem {
@@ -259,6 +260,26 @@ export function PaperCard({
   )
   const showRowTitles = distinctCodes > 1
 
+  const files = useMemo(
+    () =>
+      fileNumbers(
+        papers,
+        paper => {
+          const slot = extractSlot(paper)
+          return [
+            paper.courseCode,
+            paper.examType || paper.title,
+            paper.year,
+            slot,
+            paper.source,
+            extractExtraDetail(paper, slot),
+          ].join('|')
+        },
+        paper => paper.url
+      ),
+    [papers]
+  )
+
   const updateExam = (exam: string | null) => {
     setSelectedExam(exam)
     setPage(0)
@@ -288,10 +309,12 @@ export function PaperCard({
           <h2 className="text-[1.3125rem] font-semibold leading-[1.3] tracking-[-0.035em] text-foreground break-words">
             {title ?? count}
           </h2>
-          <p hidden={!title} className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-muted-foreground tabular-nums">
-            {courseCode && <span>{courseCode}</span>}
-            <span>{count}</span>
-          </p>
+          {title && (
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-muted-foreground tabular-nums">
+              {courseCode && <span>{courseCode}</span>}
+              <span>{count}</span>
+            </p>
+          )}
         </div>
 
         {years.length > 0 && (
@@ -372,6 +395,7 @@ export function PaperCard({
                 showRowTitles && exam ? paper.title : undefined,
                 paper.source?.trim(),
                 extractExtraDetail(paper, slot),
+                files.get(paper.url),
               ]
               return (
                 <PaperRow

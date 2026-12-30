@@ -18,7 +18,7 @@ export function campusStream(userId: string, options: Pick<SyncOptions, 'force' 
         .then(async code => {
           if (closed) return
           if (code === 'ok') send({ type: 'done', state: await readCampus(userId) })
-          else send({ type: 'error', code })
+          else send({ type: 'error', code: code === 'captcha_failed' ? 'unavailable' : code })
         })
         .catch(() => send({ type: 'error', code: 'unavailable' }))
         .finally(() => {

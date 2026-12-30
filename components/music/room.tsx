@@ -133,7 +133,14 @@ export function RoomStrip() {
     <div className="flex min-h-11 items-center gap-2">
       <div role="status" className="flex min-w-0 flex-1 items-center gap-3 text-sm">
         {others.length > 0 && <Faces people={others} />}
-        {status === 'lost' ? 'reconnecting' : !others.length && 'only you so far'}
+        {status === 'lost' ? (
+          <span className="min-w-0 leading-tight">
+            <span className="block">reconnecting</span>
+            <span className="block text-xs text-muted-foreground">mute on video</span>
+          </span>
+        ) : (
+          !others.length && 'only you so far'
+        )}
       </div>
       <button
         type="button"

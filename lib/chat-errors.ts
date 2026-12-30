@@ -69,7 +69,7 @@ export function classifyChatError(error: unknown): ChatErrorInfo {
     return {
       kind: 'rate_limit',
       scope: body?.type === 'user_rate_limit' ? 'user' : 'model',
-      message: body?.message ?? body?.error,
+      message: body?.message,
       resetTime: body?.resetTime,
     }
   }

@@ -253,11 +253,6 @@ export default async function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="msapplication-TileColor" content="#070a13" />
         <meta name="msapplication-tap-highlight" content="no" />
-        <link rel="canonical" href="https://www.everything-assistant.com" />
-        <meta
-          name="viewport"
-          content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
-        />
         <style>{`
           :root {
             --vh: 1vh;

@@ -14,8 +14,9 @@ export function SongCard({ song }: { song: Song }) {
     <button
       type="button"
       aria-label={(playing ? 'pause ' : 'play ') + song.title}
+      disabled={now.offline}
       onClick={() => (on ? controls.play() : playSong(song))}
-      className="group flex w-full max-w-sm items-center gap-3 rounded-2xl bg-card p-2 pr-4 text-left shadow-press transition-transform duration-150 active:scale-[.985]"
+      className="group flex w-full max-w-sm items-center gap-3 rounded-2xl bg-card p-2 pr-4 text-left shadow-press transition-transform duration-150 active:scale-[.985] disabled:opacity-50"
     >
       <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-xl bg-well">
         {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -31,6 +31,7 @@ export function GpaPlanner() {
   const done = Number(before.credits)
   const known = cgpa > 0 && cgpa <= 10 && done > 0
   const overall = known ? (cgpa * done + term.earned) / (done + term.credits) : undefined
+  const wrong = before.cgpa !== '' && !(cgpa >= 0 && cgpa <= 10)
   const change = (id: number, part: Partial<Course>) =>
     setCourses(courses.map(course => (course.id === id ? { ...course, ...part } : course)))
   return (
@@ -51,7 +52,10 @@ export function GpaPlanner() {
       </output>
       <ul className="mt-8 grid gap-2">
         {courses.map((course, i) => (
-          <li key={course.id} className="flex items-center gap-2">
+          <li
+            key={course.id}
+            className="flex flex-wrap items-center justify-between gap-2 max-sm:pb-3 sm:flex-nowrap"
+          >
             <select
               aria-label={`credits, course ${i + 1}`}
               value={course.credits}
@@ -67,7 +71,7 @@ export function GpaPlanner() {
             <div
               role="radiogroup"
               aria-label={`grade, course ${i + 1}`}
-              className="grid min-w-0 flex-1 grid-cols-7 rounded-xl bg-well p-1 shadow-press"
+              className="grid min-w-0 flex-1 grid-cols-7 rounded-xl bg-well p-1 shadow-press max-sm:order-1 max-sm:basis-full"
             >
               {(Object.keys(points) as Grade[]).map(grade => (
                 <button
@@ -76,7 +80,7 @@ export function GpaPlanner() {
                   role="radio"
                   aria-checked={grade === course.grade}
                   onClick={() => change(course.id, { grade })}
-                  className="min-h-9 rounded-lg text-[.9375rem] text-muted-foreground transition-colors duration-150 hover:text-foreground aria-checked:bg-primary aria-checked:font-medium aria-checked:text-primary-foreground"
+                  className="min-h-9 rounded-lg max-sm:min-h-11 text-[.9375rem] text-muted-foreground transition-colors duration-150 hover:text-foreground aria-checked:bg-primary aria-checked:font-medium aria-checked:text-primary-foreground"
                 >
                   {grade}
                 </button>
@@ -87,7 +91,7 @@ export function GpaPlanner() {
               aria-label={`remove course ${i + 1}`}
               disabled={courses.length === 1}
               onClick={() => setCourses(courses.filter(({ id }) => id !== course.id))}
-              className="-mr-2 grid size-9 shrink-0 place-items-center rounded-xl text-muted-foreground hover:text-foreground disabled:opacity-30"
+              className="-mr-2 grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:text-foreground disabled:opacity-30"
             >
               <X size={15} aria-hidden />
             </button>
@@ -123,11 +127,16 @@ export function GpaPlanner() {
               max={max}
               step="any"
               value={before[key]}
+              aria-invalid={(key === 'cgpa' && wrong) || undefined}
+              aria-describedby={key === 'cgpa' && wrong ? 'cgpa-range' : undefined}
               onChange={event => setBefore({ ...before, [key]: event.target.value })}
               className={field + ' w-full px-3 text-left text-base text-foreground'}
             />
           </label>
         ))}
+        <p id="cgpa-range" role="status" className="col-span-2 min-h-5 text-sm text-warning">
+          {wrong && 'cgpa goes from 0 to 10'}
+        </p>
       </div>
     </>
   )

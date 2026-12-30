@@ -1,16 +1,11 @@
 import { descriptions } from './tool-descriptions'
-import { tool } from 'ai'
+import { tool, type Tool, type ToolExecutionOptions } from 'ai'
 import { searchTool, extractTool } from '@parallel-web/ai-sdk-tools'
 import * as z from 'zod'
 import { searchPapers } from './papers/search'
 import { EXAM_TYPES } from './scrapers/exam-type'
 import { parsePlacementData, scrapePlacementInfo } from './scrapers/placement-scraper'
-import {
-  getMessMenu,
-  formatMenuItems,
-  getAvailableDateRange,
-  organizeMenuByMealType,
-} from './scrapers/mess-menu-scraper'
+import { getMessMenu, formatMenuItems, organizeMenuByMealType } from './scrapers/mess-menu-scraper'
 import {
   MAX_COURSE_SEARCH_LIMIT,
   getCourseByCode,
@@ -111,8 +106,6 @@ const syllabusEntrySchema: z.ZodType<SyllabusEntry> = z.union([
   }),
 ])
 
-const syllabusListSchema = z.array(syllabusEntrySchema)
-
 type FacultyData = z.infer<typeof facultyDataSchema>
 
 /** Per-call tool tracing; off unless CHAT_DEBUG=true (these run on the chat hot path). */
@@ -204,7 +197,8 @@ function coursesTaughtBy(
   return allCourses
     .filter(course => {
       const courseKey = facultyJoinKey(course.FACULTY)
-      const sameFaculty = courseKey.length > 0 && (courseKey.includes(key) || key.includes(courseKey))
+      const sameFaculty =
+        courseKey.length > 0 && (courseKey.includes(key) || key.includes(courseKey))
       return (
         sameFaculty &&
         (!courseFilter ||
@@ -256,27 +250,89 @@ function syllabusCandidate(entry: SyllabusEntry): SyllabusCandidate[] {
   ]
 }
 
+// A provider may ignore cancellation or wait for its own retries before rejecting.
+async function readWithLimit<T>(parent: AbortSignal | undefined, read: (signal: AbortSignal) => T) {
+  parent?.throwIfAborted()
+  const controller = new AbortController()
+  const signal = parent ? AbortSignal.any([parent, controller.signal]) : controller.signal
+  const timer = setTimeout(() => controller.abort(), 20_000)
+  const stopped = Promise.withResolvers<null>()
+  const stop = () => stopped.resolve(null)
+  signal.addEventListener('abort', stop)
+  try {
+    const result = await Promise.race([read(signal), stopped.promise])
+    parent?.throwIfAborted()
+    return result
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', stop)
+  }
+}
+
+function limitedLookup<I, O>(lookup: Tool<I, O>) {
+  return {
+    ...lookup,
+    execute: async (input: I, options: ToolExecutionOptions<unknown>) => {
+      const result = await readWithLimit(options.abortSignal, abortSignal =>
+        lookup.execute!(input, { ...options, abortSignal })
+      )
+      return result ?? { success: false, message: 'lookup timed out' }
+    },
+  }
+}
+
 export function createVITTools(userId: string, options: VITToolsOptions = {}) {
-  const toolOptions = options
   const sessionUser = options.sessionUser
 
   const webTools =
-    options.webEnabled ?? Boolean(process.env.PARALLEL_API_KEY?.trim())
+    (options.webEnabled ?? Boolean(process.env.PARALLEL_API_KEY?.trim()))
       ? {
-          webSearch: tool({
-            execute: searchTool.execute!,
-            description: descriptions.webSearch.description,
-            inputSchema: z.object({
-              search_queries: z.array(z.string()).min(1).max(3).describe(descriptions.webSearch.search_queries),
-              objective: z.string().nullish().describe(descriptions.webSearch.objective),
-              mode: z.enum(['turbo','fast','basic','advanced']).nullable().default('advanced').describe(descriptions.webSearch.mode),
-            }),
-          }),
+          webSearch: limitedLookup(
+            tool({
+              execute: searchTool.execute!,
+              description: descriptions.webSearch.description,
+              inputSchema: z.object({
+                search_queries: z
+                  .array(z.string())
+                  .min(1)
+                  .max(3)
+                  .describe(descriptions.webSearch.search_queries),
+                objective: z.string().nullish().describe(descriptions.webSearch.objective),
+                mode: z
+                  .enum(['turbo', 'fast', 'basic', 'advanced'])
+                  .nullable()
+                  .default('advanced')
+                  .describe(descriptions.webSearch.mode),
+              }),
+            })
+          ),
           webExtract: tool({
-            execute: extractTool.execute!,
+            execute: async ({ urls, objective }, options) => {
+              const pages = await Promise.all(
+                [...new Set(urls)].map(async url => {
+                  try {
+                    const page = await readWithLimit(options.abortSignal, abortSignal =>
+                      extractTool.execute!({ urls: [url], objective }, { ...options, abortSignal })
+                    )
+                    if (page && 'results' in page && page.results.length) return page.results
+                  } catch {
+                    options.abortSignal?.throwIfAborted()
+                  }
+                  return []
+                })
+              )
+              const results = pages.flat()
+              const missed = pages.filter(page => !page.length).length
+              return {
+                results,
+                ...(missed && {
+                  message: `${missed} ${missed === 1 ? 'page' : 'pages'} could not be read`,
+                }),
+              }
+            },
             description: descriptions.webExtract.description,
             inputSchema: z.object({
-              urls: z.array(z.string()).min(1).describe(descriptions.webExtract.urls),
+              urls: z.array(z.string()).min(1).max(20).describe(descriptions.webExtract.urls),
               objective: z.string().nullish().describe(descriptions.webExtract.objective),
             }),
           }),
@@ -284,16 +340,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       : {}
 
   const findPastPapersInputSchema = z.object({
-    course: z
-      .string()
-      .trim()
-      .min(2)
-      .max(100)
-      .describe(descriptions.findPastPapers.course),
-    examType: z
-      .enum(EXAM_TYPES)
-      .optional()
-      .describe(descriptions.findPastPapers.examType),
+    course: z.string().trim().min(2).max(100).describe(descriptions.findPastPapers.course),
+    examType: z.enum(EXAM_TYPES).optional().describe(descriptions.findPastPapers.examType),
     year: z
       .string()
       .regex(/^\d{4}$/, 'year must be four digits, e.g. 2023')
@@ -316,7 +364,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     return { success: true, issueUrl: result.data.issueUrl, message }
   }
 
-  return {
+  const tools = {
     ...webTools,
     ...createKnowledgeTools(),
     ...createMemoryTool(userId),
@@ -324,17 +372,29 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     submitFeedback: tool({
       description: descriptions.submitFeedback.description,
       inputSchema: z.object({
-        title: feedbackRequestSchema.options[0].shape.title.describe(descriptions.submitFeedback.title),
-        body: feedbackRequestSchema.options[0].shape.body.describe(descriptions.submitFeedback.body),
+        title: feedbackRequestSchema.options[0].shape.title.describe(
+          descriptions.submitFeedback.title
+        ),
+        body: feedbackRequestSchema.options[0].shape.body.describe(
+          descriptions.submitFeedback.body
+        ),
       }),
       execute: async ({ title, body }, { abortSignal }) =>
-        sendIssue({ type: 'feedback', title, body }, 'feedback submitted to GitHub issues', abortSignal),
+        sendIssue(
+          { type: 'feedback', title, body },
+          'feedback submitted to GitHub issues',
+          abortSignal
+        ),
     }),
     contributeKnowledge: tool({
       description: descriptions.contributeKnowledge.description,
       inputSchema: z.object({
-        title: feedbackRequestSchema.options[1].shape.contribution.shape.title.describe(descriptions.contributeKnowledge.title),
-        body: feedbackRequestSchema.options[1].shape.contribution.shape.body.describe(descriptions.contributeKnowledge.body),
+        title: feedbackRequestSchema.options[1].shape.contribution.shape.title.describe(
+          descriptions.contributeKnowledge.title
+        ),
+        body: feedbackRequestSchema.options[1].shape.contribution.shape.body.describe(
+          descriptions.contributeKnowledge.body
+        ),
       }),
       execute: async ({ title, body }, { abortSignal }) =>
         sendIssue(
@@ -342,7 +402,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             type: 'contribution',
             contribution: { title: title || 'knowledge update', body },
           },
-          'knowledge contribution logged for review', abortSignal
+          'knowledge contribution logged for review',
+          abortSignal
         ),
     }),
     findPastPapers: tool({
@@ -350,23 +411,27 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       inputSchema: findPastPapersInputSchema,
       execute: async ({ course, examType, year }, { abortSignal }) => {
         try {
-          const { codes, papers, unavailable } = await searchPapers(course, examType, year, abortSignal)
+          const { codes, papers, unavailable } = await searchPapers(
+            course,
+            examType,
+            year,
+            abortSignal
+          )
           const byCourse = Map.groupBy(papers, paper => paper.courseCode)
           const shown = codes.filter(code => byCourse.has(code))
-          const perCourse = shown.length > 1 ? 5 : 20
           const courses = shown
-            .map(code => ({ code, name: getCourseByCode(code)?.name, total: byCourse.get(code)!.length }))
+            .map(code => ({
+              code,
+              name: getCourseByCode(code)?.name,
+              total: byCourse.get(code)!.length,
+            }))
             .sort((a, b) => b.total - a.total)
-            .slice(0, 5)
           const filters = [examType?.toUpperCase(), year].filter(Boolean).join(' ')
           return {
             success: courses.length > 0,
             courses,
             papers: courses.flatMap(({ code }) =>
-              byCourse
-                .get(code)!
-                .sort((a, b) => b.year.localeCompare(a.year))
-                .slice(0, perCourse)
+              byCourse.get(code)!.sort((a, b) => b.year.localeCompare(a.year))
             ),
             totalFound: papers.length,
             unavailable,
@@ -380,6 +445,13 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           console.error('[findPastPapers] failed', error)
           return { success: false, papers: [], message: 'Past papers are unavailable right now.' }
         }
+      },
+      toModelOutput: ({ output }) => {
+        const groups = Map.groupBy(output.papers, paper => paper.courseCode)
+        const papers = [...groups.values()]
+          .slice(0, 5)
+          .flatMap(group => group.slice(0, groups.size > 1 ? 5 : 20))
+        return { type: 'text', value: JSON.stringify({ ...output, papers }) }
       },
     }),
     searchCourseCatalog: tool({
@@ -423,15 +495,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         school: z
           .enum(['smec', 'score', 'scope', 'sbst', 'sce', 'scheme', 'select', 'sense'])
           .describe(descriptions.getCourseInfo.school),
-        courseQuery: z
-          .string()
-          .trim()
-          .min(1)
-          .describe(descriptions.getCourseInfo.courseQuery),
-        slot: z
-          .string()
-          .optional()
-          .describe(descriptions.getCourseInfo.slot),
+        courseQuery: z.string().trim().min(1).describe(descriptions.getCourseInfo.courseQuery),
+        slot: z.string().optional().describe(descriptions.getCourseInfo.slot),
       }),
       execute: async ({ school, courseQuery, slot }) => {
         try {
@@ -443,7 +508,16 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           )
 
           if (slot) {
-            filteredCourses = filteredCourses.filter(course => course.SLOT === slot)
+            const requested = slot
+              .toUpperCase()
+              .split('+')
+              .map(part => part.trim())
+            filteredCourses = filteredCourses.filter(course => {
+              const parts = course.SLOT.toUpperCase()
+                .split('+')
+                .map(part => part.trim())
+              return requested.every(part => parts.includes(part))
+            })
           }
 
           if (filteredCourses.length === 0) {
@@ -461,6 +535,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             code: course.CODE,
             title: course.TITLE,
             faculty: course.FACULTY,
+            venue: course.VENUE,
             slot: course.SLOT,
             type: course.TYPE,
           }))
@@ -495,10 +570,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           .min(1)
           .optional()
           .describe(descriptions.getFacultyInfo.facultyName),
-        includeCourses: z
-          .boolean()
-          .optional()
-          .describe(descriptions.getFacultyInfo.includeCourses),
+        includeCourses: z.boolean().optional().describe(descriptions.getFacultyInfo.includeCourses),
         school: z
           .enum(['smec', 'score', 'scope', 'sbst', 'sce', 'scheme', 'select', 'sense'])
           .optional()
@@ -550,7 +622,9 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
                 if (!facultyNameValue) continue
                 if (facultyFilter) {
                   const words = nameWords(facultyNameValue)
-                  const hits = facultyFilter.filter(part => words.some(word => word.startsWith(part)))
+                  const hits = facultyFilter.filter(part =>
+                    words.some(word => word.startsWith(part))
+                  )
                   if (hits.length < facultyFilter.length || !facultyFilter.length) {
                     if (hits.some(part => part.length > 2)) similar.add(facultyNameValue)
                     continue
@@ -634,26 +708,25 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     getPlacementInfo: tool({
-      description: descriptions.getPlacementInfo.description,
+      description:
+        'Count placement offers and distinct students. Always pass the requested year. If there is no data for it, say that first and do not substitute other years. CTC is not take-home pay.',
       inputSchema: z.object({
-        year: z.string().optional().describe(descriptions.getPlacementInfo.year),
-        companyFilter: z
+        year: z
           .string()
+          .trim()
           .optional()
-          .describe(descriptions.getPlacementInfo.companyFilter),
-        combineWitch: z
-          .boolean()
-          .optional()
-          .default(false)
-          .describe(descriptions.getPlacementInfo.combineWitch),
+          .describe(
+            'Requested year or academic year, e.g. 2024 or 2024-2025. Omit to include undated offers.'
+          ),
+        companyFilter: z.string().optional().describe(descriptions.getPlacementInfo.companyFilter),
         campus: z
           .enum(['Vellore', 'Chennai', 'Amaravati', 'Bhopal'])
           .optional()
-          .describe(descriptions.getPlacementInfo.campus),
+          .describe('Only offers with this campus on record.'),
       }),
-      execute: async ({ year, companyFilter, combineWitch, campus }, { abortSignal }) => {
-        const raw = await scrapePlacementInfo(year, companyFilter, combineWitch, campus)
-        if (!raw.success || !userId) return { ...raw, campus }
+      execute: async ({ year, companyFilter, campus }, { abortSignal }) => {
+        const raw = await scrapePlacementInfo(year, companyFilter, campus)
+        if (!raw.data?.companies.length || !userId) return { ...raw, campus }
         abortSignal?.throwIfAborted()
         const parsed = await parsePlacementData(raw, userId, companyFilter, abortSignal)
         if (!parsed.success) return { ...raw, campus }
@@ -704,7 +777,11 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
 
           const [only] = matches
           if (matches.length === 1 && only) {
-            return { success: true, ...only, message: `Found syllabus for ${only.code || only.title || query}` }
+            return {
+              success: true,
+              ...only,
+              message: `Found syllabus for ${only.code || only.title || query}`,
+            }
           }
           if (matches.length > 1) {
             return {
@@ -735,26 +812,31 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     getMessMenu: tool({
-      description: descriptions.getMessMenu.description,
+      description:
+        descriptions.getMessMenu.description +
+        ' For when a dish is next, call once with dish and today’s date. This searches every published day from that date. Never probe individual days or dates outside the returned range.',
       inputSchema: z.object({
-        hostelType: z
-          .enum(['mens', 'ladies'])
-          .describe(descriptions.getMessMenu.hostelType),
-        messType: z
-          .enum(['special', 'veg', 'nonveg'])
-          .describe(descriptions.getMessMenu.messType),
+        hostelType: z.enum(['mens', 'ladies']).describe(descriptions.getMessMenu.hostelType),
+        messType: z.enum(['special', 'veg', 'nonveg']).describe(descriptions.getMessMenu.messType),
         date: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')
           .optional()
           .describe(descriptions.getMessMenu.date),
+        dish: z
+          .string()
+          .trim()
+          .min(1)
+          .max(80)
+          .optional()
+          .describe('Food to find across the published menu, e.g. paneer. Omit for a single day.'),
         mealType: z
           .enum(['breakfast', 'lunch', 'snacks', 'dinner'])
           .optional()
           .describe(descriptions.getMessMenu.mealType),
       }),
-      execute: async ({ hostelType, messType, date, mealType }, { abortSignal }) => {
-        const result = await getMessMenu(hostelType, messType, date, mealType, abortSignal)
+      execute: async ({ hostelType, messType, date, mealType, dish }, { abortSignal }) => {
+        const result = await getMessMenu(hostelType, messType, date, mealType, abortSignal, dish)
 
         if (result.success && result.data?.todayMenu) {
           const organizedTodayMenu = organizeMenuByMealType(result.data.todayMenu.menu)
@@ -770,15 +852,6 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
               weekMenu: undefined,
               formattedMenu,
             },
-          }
-        } else if (!result.success && result.error) {
-          const dateRange = await getAvailableDateRange(hostelType, messType)
-          if (dateRange) {
-            return {
-              ...result,
-              message: `${result.message} Available menu dates: ${dateRange.start} to ${dateRange.end}`,
-              availableDateRange: dateRange,
-            }
           }
         }
 
@@ -928,5 +1001,15 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         }
       },
     }),
+  }
+
+  return {
+    ...tools,
+    knowledgeBase: limitedLookup(tools.knowledgeBase),
+    musicPlayer: limitedLookup(tools.musicPlayer),
+    getSyllabus: limitedLookup(tools.getSyllabus),
+    getCourseInfo: limitedLookup(tools.getCourseInfo),
+    getFacultyInfo: limitedLookup(tools.getFacultyInfo),
+    getPlacementInfo: limitedLookup(tools.getPlacementInfo),
   }
 }

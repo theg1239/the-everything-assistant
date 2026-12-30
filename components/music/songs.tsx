@@ -171,7 +171,14 @@ export function Songs() {
   const player = useMiniPlayerStore()
   const [text, setText] = useState('')
   const { playlists, activePlaylistId, currentId, selectPlaylist, deletePlaylist } = player
-  const shown = songList(player).filter(track => isLink(text) || matches(track, text))
+  const queued = player.upNext.flatMap(id => {
+    const track = player.tracks.find(item => item.id === id)
+    return track && track.id !== currentId && (isLink(text) || matches(track, text)) ? [track] : []
+  })
+  const queuedIds = new Set(queued.map(track => track.id))
+  const shown = songList(player).filter(
+    track => !queuedIds.has(track.id) && (isLink(text) || matches(track, text))
+  )
   return (
     <>
       <Field
@@ -206,20 +213,33 @@ export function Songs() {
           )}
         </div>
       )}
-      <ul className="py-1">
-        {shown.map(track => (
-          <Row
-            key={track.id}
-            song={track}
-            note={player.upNext.includes(track.id) ? 'up next' : undefined}
-            on={track.id === currentId}
-            onClick={() => player.playTrack(track.id)}
-          >
-            <More track={track} />
-          </Row>
-        ))}
-      </ul>
-      {!shown.length && (
+      {queued.length > 0 && (
+        <div className="pt-2">
+          <h3 className="px-2 pb-1 text-[.8125rem] font-normal text-muted-foreground">up next</h3>
+          <ul>
+            {queued.map(track => (
+              <Row key={track.id} song={track} onClick={() => player.playTrack(track.id)}>
+                <More track={track} />
+              </Row>
+            ))}
+          </ul>
+        </div>
+      )}
+      {shown.length > 0 && (
+        <ul className="py-1">
+          {shown.map(track => (
+            <Row
+              key={track.id}
+              song={track}
+              on={track.id === currentId}
+              onClick={() => player.playTrack(track.id)}
+            >
+              <More track={track} />
+            </Row>
+          ))}
+        </ul>
+      )}
+      {!queued.length && !shown.length && (
         <p role="status" className="px-2 py-3 text-sm text-muted-foreground">
           {text ? 'not in your songs. paste a youtube link to add it.' : 'no songs yet'}
         </p>
@@ -231,11 +251,13 @@ export function Songs() {
 /** What the room plays next. Typing looks through your own songs to add from. */
 export function Queue() {
   const room = useRoom(state => state.room)
+  const offline = useRoom(state => state.status !== 'in')
   const tracks = useMiniPlayerStore(state => state.tracks)
   const { data: session } = useSession()
   const [text, setText] = useState('')
   const name = plainName(session?.user?.name)
   const add = (song: Song | null) => {
+    if (offline) throw new Error('reconnecting')
     if (song) tell({ do: 'add', song }, name)
   }
   const searching = text.trim() && !isLink(text)
@@ -257,7 +279,7 @@ export function Queue() {
                 key={track.id}
                 song={track}
                 label={(has ? 'already in the queue: ' : 'add ') + track.title}
-                onClick={has ? undefined : () => add(song)}
+                onClick={has || offline ? undefined : () => add(song)}
               >
                 <span aria-hidden className="chat-icon">
                   {has ? <Check size={18} /> : <Plus size={18} />}
@@ -279,11 +301,12 @@ export function Queue() {
               key={song.key}
               song={song}
               note={song.by && 'added by ' + (song.by === name ? 'you' : song.by)}
-              onClick={() => tell({ do: 'pick', key: song.key })}
+              onClick={offline ? undefined : () => tell({ do: 'pick', key: song.key })}
             >
               <button
-                className="chat-icon song-more"
+                className="chat-icon song-more disabled:opacity-40"
                 aria-label={'remove ' + song.title}
+                disabled={offline}
                 onClick={() => tell({ do: 'remove', key: song.key })}
               >
                 <X size={16} />

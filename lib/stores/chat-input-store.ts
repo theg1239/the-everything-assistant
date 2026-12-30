@@ -19,3 +19,25 @@ export const createChatInputStore = (initialInput = ''): ChatInputStore =>
     input: initialInput,
     setInput: input => set({ input }),
   }))
+
+export function syncChatDraft(
+  store: ChatInputStore,
+  key: string,
+  sending: () => boolean,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+) {
+  function save({ input }: ChatInputState) {
+    try {
+      if (input) storage.setItem(key, input)
+      else if (!sending()) storage.removeItem(key)
+    } catch {}
+  }
+
+  const state = store.getState()
+  if (state.input) save(state)
+  else {
+    const draft = storage.getItem(key)
+    if (draft) state.setInput(draft)
+  }
+  return store.subscribe(save)
+}

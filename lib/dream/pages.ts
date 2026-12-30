@@ -7,11 +7,20 @@ import { readCampus } from '../campus/store'
 import { context, reader } from './context'
 import { writeDream } from './agent'
 
+const answer = z.string().max(500)
+const tick = z.boolean()
+const input = z.number().min(-1e12).max(1e12)
+export const markChangesSchema = z.strictObject({
+  answers: z.record(z.string().max(500), answer.nullable()),
+  ticks: z.record(z.string().max(500), tick.nullable()),
+  inputs: z.record(z.string().max(64), input.nullable()),
+})
+
 export const marksSchema = z
   .strictObject({
-    answers: z.record(z.string().max(500), z.string().max(500)).default({}),
-    ticks: z.record(z.string().max(500), z.boolean()),
-    inputs: z.record(z.string().max(64), z.number().min(-1e12).max(1e12)),
+    answers: z.record(z.string().max(500), answer).default({}),
+    ticks: z.record(z.string().max(500), tick),
+    inputs: z.record(z.string().max(64), input),
   })
   .refine(
     m =>
@@ -20,6 +29,8 @@ export const marksSchema = z
       Object.keys(m.answers).length <= 64
   )
 
+export const savedMarks = marksSchema.catch({ ticks: {}, inputs: {}, answers: {} })
+
 export function pageView(row: Row): HubPage {
   return {
     id: row.id,
@@ -27,7 +38,7 @@ export function pageView(row: Row): HubPage {
     title: row.title,
     body: row.body,
     writtenBy: row.writtenBy === 'dream' ? 'dream' : 'student',
-    marks: marksSchema.catch({ ticks: {}, inputs: {}, answers: {} }).parse(row.marks),
+    marks: savedMarks.parse(row.marks),
     createdAt: row.createdAt.toISOString(),
   }
 }

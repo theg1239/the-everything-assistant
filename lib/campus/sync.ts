@@ -3,7 +3,7 @@ import { isRecord } from '@/lib/json'
 import { omitVtopCredentials } from '@/lib/sanitize-tools'
 import { callVtopSync } from '@/lib/vtop-proxy'
 import { listVTOPSnapshots } from '@/lib/vtop-snapshots'
-import { classifyVtopFailure } from '@/lib/vtop-errors'
+import { AUTH_REJECTED_ERROR_KINDS } from '@/lib/vtop-errors'
 import type { HubVTOPCommand } from '@/types/hub'
 import { campusPart, normalizePart, resultShape, snapshotCommand } from './normalize'
 import { withCampusLogin, pauseLogin, type Login } from './login'
@@ -22,7 +22,7 @@ export type SyncOptions = {
   signal?: AbortSignal
 }
 
-type Outcome = 'ok' | 'link' | 'busy' | 'unavailable'
+type Outcome = 'ok' | 'link' | 'busy' | 'unavailable' | 'captcha_failed'
 
 function proxyCommand(part: CampusPart): HubVTOPCommand | null {
   const command = snapshotCommand(part)
@@ -51,7 +51,7 @@ export async function syncSnapshots(
       listVTOPSnapshots(userId, [...commands]),
       prisma.campusSync.findUnique({
         where: { userId },
-        select: { updatedAt: true, pausedAt: true },
+        select: { updatedAt: true, pausedAt: true, errors: true },
       }),
     ])
     const previous = new Map(saved.map(row => [campusPart(row.command) ?? row.command, row]))
@@ -65,9 +65,13 @@ export async function syncSnapshots(
       })
     )
     // Decide before claiming the login, so a page that needs nothing never signs in.
-    if (!pending.size && !last?.pausedAt) return 'ok'
+    if (!pending.size && !last?.pausedAt) {
+      if (isRecord(last?.errors) && last.errors.login === 'captcha_failed') return 'captcha_failed'
+      return 'ok'
+    }
     return await withCampusLogin<Outcome>(userId, async login => {
       const { claimedAt, errors } = login
+      delete errors.login
       let stored = 0
 
       async function fail(parts: CampusPart[], error: string) {
@@ -89,13 +93,16 @@ export async function syncSnapshots(
         const response = await callVtopSync(login.credentials, [...pending], options)
         for await (const entries of streamBatches(response)) {
           const batch = new Map<CampusPart, Record<string, unknown>>()
-          let rejected = false
+          let rejected: string | undefined
           for (const entry of entries) {
-            if (
-              classifyVtopFailure(entry) === 'auth_rejected' ||
-              classifyVtopFailure(entry.result) === 'auth_rejected'
-            ) {
-              rejected = true
+            const kinds = [entry.errorKind, isRecord(entry.result) && entry.result.errorKind]
+            rejected = kinds.find(
+              (kind): kind is string =>
+                typeof kind === 'string' && AUTH_REJECTED_ERROR_KINDS.has(kind)
+            )
+            if (rejected) break
+            if (kinds.includes('captcha_failed')) {
+              errors.login = 'captcha_failed'
               break
             }
             if (!response.ok || entry.type === 'error') {
@@ -150,16 +157,19 @@ export async function syncSnapshots(
             }
           }
           if (rejected) {
-            await pauseLogin(login)
+            await pauseLogin(login, rejected)
             pending.clear()
             return 'link'
           }
+          if (errors.login === 'captcha_failed') return 'captcha_failed'
           if (complete || !response.ok) break
         }
       } finally {
         await fail(
           [...pending].flatMap(command => campusPart(command) ?? []),
-          'sync interrupted'
+          errors.login === 'captcha_failed'
+            ? 'the sign-in check failed. try again later.'
+            : 'sync interrupted'
         )
       }
       if (extra) {

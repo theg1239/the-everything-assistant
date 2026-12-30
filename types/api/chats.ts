@@ -48,5 +48,6 @@ export const storedMessagesSchema = z.array(
     toolInvocations: z.array(storedToolInvocationSchema).optional(),
     attachments: z.array(storedAttachmentSchema).optional(),
     createdAt: z.string(),
+    metadata: z.object({ vote: z.boolean() }).optional(),
   })
 )

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Download, Paper, Search, X } from '@/components/icons'
 import { usePdfDock } from '@/contexts/pdf-dock-context'
 import { useVtopOutput } from '@/contexts/vtop-context'
@@ -17,7 +17,7 @@ const icon =
   'grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[.08] hover:text-foreground ' +
   focusRing
 type Send = (event: StudentAction) => void
-type Body = { card: TaskCard; send: Send; head: ReactNode }
+type Body = { card: TaskCard; send: Send }
 
 const Window = ({ children }: { children: ReactNode }) => (
   <div className="overflow-hidden">{children}</div>
@@ -28,7 +28,7 @@ const Tray = ({ children }: { children: ReactNode }) => (
   </div>
 )
 
-function Choices({ card, send, head }: Body) {
+function Choices({ card, send }: Body) {
   const [query, search] = useState('')
   const [picked, set] = useState<string[]>([])
   const options = card.options ?? []
@@ -48,7 +48,6 @@ function Choices({ card, send, head }: Body) {
   return (
     <>
       <Window>
-        {head}
         {!!card.choices?.length && <Trail card={card} send={send} />}
         {options.length > 6 && (
           <label className="flex items-center gap-3 border-b border-foreground/[.07] px-5 text-muted-foreground">
@@ -226,7 +225,8 @@ function Documents({ card, send }: { card: TaskCard; send: Send }) {
 }
 
 function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; callId: string }) {
-  const [card, set] = useState(initial)
+  const [local, set] = useState(initial)
+  const card = initial.revision > local.revision ? initial : local
   const [progress, show] = useState('')
   const [error, fail] = useState('')
   const [link, open] = useState(false)
@@ -235,11 +235,15 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
   const title = useRef<HTMLHeadingElement>(null)
   const output = useVtopOutput()
   const path = '/api/vtop/tasks'
+  const enabled = !!output
+  const publish = useEffectEvent((next: TaskCard) => output?.(tool, callId, next))
   useEffect(() => {
-    set(current => (initial.revision > current.revision ? initial : current))
-  }, [initial.revision])
-  useEffect(() => {
-    if (!output || ['submitted', 'refused', 'cancelled'].includes(card.status)) return
+    if (
+      !enabled ||
+      progress ||
+      ['submitted', 'refused', 'cancelled', 'completed'].includes(card.status)
+    )
+      return
     const abort = new AbortController()
     const pending = ['working', 'checking'].includes(card.status)
     let checks = 0
@@ -251,9 +255,10 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
           return
         }
         const next = taskCard.parse(await response.json())
+        if (abort.signal.aborted) return
         if (next.revision > card.revision) {
           set(next)
-          output?.(tool, callId, next)
+          publish(next)
         } else if (pending && !abort.signal.aborted && ++checks < 40)
           timer = setTimeout(refresh, 3000)
       } catch {
@@ -265,7 +270,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       clearTimeout(timer)
       abort.abort()
     }
-  }, [card.taskId, card.revision, card.status])
+  }, [card.taskId, card.revision, card.status, progress, enabled])
   async function send(event: StudentAction) {
     if (controller.current) return
     const abort = new AbortController()
@@ -294,6 +299,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
             show(plain(data.message))
             continue
           }
+          abort.signal.throwIfAborted()
           const next = taskCard.parse(data.card)
           set(next)
           output?.(tool, callId, next)
@@ -302,13 +308,28 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
         }
       }
     } catch {
+      if (abort.signal.aborted) {
+        // Working on a step moves the saved task one revision on.
+        void fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            taskId: card.taskId,
+            revision: card.revision + 1,
+            event: { action: 'cancel' } satisfies StudentAction,
+          }),
+          keepalive: true,
+        }).catch(() => {})
+        const stopped = { ...card, status: 'cancelled' as const, message: 'stopped' }
+        set(stopped)
+        output?.(tool, callId, stopped)
+        return
+      }
       if (event.action === 'submit') set({ ...card, status: 'checking', message: 'checking vtop' })
       fail(
-        abort.signal.aborted
-          ? 'stopped'
-          : event.action === 'submit'
-            ? 'couldn’t verify submission. check vtop before applying again.'
-            : 'couldn’t load this step. try again.'
+        event.action === 'submit'
+          ? 'couldn’t verify submission. check vtop before applying again.'
+          : 'couldn’t load this step. try again.'
       )
     } finally {
       controller.current = null
@@ -348,7 +369,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       ) : (
         message('text-[.9375rem] font-medium')
       )}
-      {!request && stop}
+      {card.status === 'select' && stop}
       {active && !progress && (
         <button
           type="button"
@@ -363,18 +384,21 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       )}
     </div>
   )
-  const retry = ['error', 'unknown', 'checking', 'working'].includes(card.status) && !progress && (
-    <button
-      type="button"
-      className={secondary + ' ml-auto'}
-      onClick={() => send({ action: 'resume' })}
-    >
-      {['checking', 'unknown'].includes(card.status) ? 'check status' : 'try again'}
-    </button>
-  )
-  const body = { card, send, head }
+  const retry = card.errorKind !== 'unsupported_command' &&
+    card.errorKind !== 'account_locked' &&
+    ['error', 'unknown', 'checking', 'working'].includes(card.status) &&
+    !progress && (
+      <button
+        type="button"
+        className={secondary + ' ml-auto'}
+        onClick={() => send({ action: 'resume' })}
+      >
+        {['checking', 'unknown'].includes(card.status) ? 'check status' : 'try again'}
+      </button>
+    )
   return (
     <section className="min-w-0 [overflow-wrap:anywhere]">
+      {head}
       <fieldset
         disabled={!!progress || !output}
         className={
@@ -383,10 +407,9 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
         }
       >
         {card.status === 'select' ? (
-          <Choices key={card.revision} {...body} />
+          <Choices key={card.revision} card={card} send={send} />
         ) : (
           <Window>
-            {head}
             {!!card.choices?.length && <Trail card={card} send={send} />}
             {card.status === 'form' && <RequestForm key={card.revision} card={card} send={send} />}
             {request && <RequestPass fields={card.fields!} />}
@@ -434,6 +457,10 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
               </button>
             </>
           )}
+        </Tray>
+      ) : progress && card.status !== 'select' ? (
+        <Tray>
+          <div className="ml-auto">{stop}</div>
         </Tray>
       ) : card.status === 'form' ? (
         <Tray>

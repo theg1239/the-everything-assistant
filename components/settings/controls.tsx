@@ -101,7 +101,11 @@ export function Entry({
     <button
       id={id}
       className={
-        row + ' hover:bg-secondary disabled:opacity-60 ' + (danger ? 'text-destructive' : '')
+        row +
+        ' transition-colors disabled:opacity-60 ' +
+        (danger
+          ? 'text-destructive hover:text-destructive/75'
+          : 'hover:text-primary active:text-primary')
       }
       onClick={onClick}
       disabled={disabled}

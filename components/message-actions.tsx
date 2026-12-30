@@ -7,6 +7,7 @@ import { vote } from '@/app/actions/vote'
 import { Cap, Check, Copy, Retry, ThumbsDown, ThumbsUp } from '@/components/icons'
 
 interface MessageActionsProps {
+  vote?: boolean
   messageId: string
   chatId: string
   content: string
@@ -16,6 +17,7 @@ interface MessageActionsProps {
 }
 
 export function MessageActions({
+  vote: savedVote,
   messageId,
   chatId,
   content,
@@ -23,7 +25,7 @@ export function MessageActions({
   onRegenerate,
   isGuest = false,
 }: MessageActionsProps) {
-  const [isUpvoted, setIsUpvoted] = useState<boolean | null>(null)
+  const [isUpvoted, setIsUpvoted] = useState(savedVote)
   const [copied, setCopied] = useState(false)
 
   const handleVote = async (next: boolean) => {

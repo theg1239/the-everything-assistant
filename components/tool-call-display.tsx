@@ -101,6 +101,19 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
         <Thinking>{readString(asRecord(raw)?.message)}</Thinking>
       </p>
     )
+  const resumed = asRecord(raw)
+  if (
+    name === 'queryVTOP' &&
+    resumed?.taskId &&
+    Number(resumed.revision) > 1 &&
+    resumed.status === 'completed' &&
+    resumed.data
+  )
+    return (
+      <ArtifactDisplay
+        result={{ type: 'workflow', data: { ...resumed, toolName: name, toolCallId } }}
+      />
+    )
   if (result?.type === 'workflow') return <ArtifactDisplay result={result} />
   const traceOnly = [
     'webSearch',
@@ -167,13 +180,14 @@ function foundNothing(tool: ToolCallInput) {
 /** A record the assistant looked up for itself. The answer says what it found. */
 function readQuietly(tool: ToolCallInput) {
   const result = asRecord(tool.result)
-  if (foundNothing(tool)) return true
-  return (
-    tool.toolName === 'queryVTOP' &&
-    !!result?.taskId &&
-    ['completed', 'error', 'cancelled'].includes(readString(result.status) ?? '') &&
-    !(Array.isArray(result.files) && result.files.length)
-  )
+  if (tool.toolName === 'queryVTOP' && result?.taskId) {
+    return (
+      result.status === 'completed' &&
+      Number(result.revision) === 1 &&
+      !(Array.isArray(result.files) && result.files.length)
+    )
+  }
+  return foundNothing(tool)
 }
 
 export const ToolCallDisplay = memo(function ToolCallDisplay({

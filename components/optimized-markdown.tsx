@@ -3,6 +3,7 @@
 import { imageUrl, webUrl } from '@/lib/output-url'
 import 'katex/dist/katex.min.css'
 import { memo, Suspense, use, useEffect, useSyncExternalStore } from 'react'
+import { normalizeMath } from '@/lib/markdown-math'
 import { Streamdown } from 'streamdown'
 import {
   contentMayContainMath,
@@ -23,7 +24,8 @@ const getClientSnapshot = () => true
 const getServerSnapshot = () => false
 
 function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownProps) {
-  const needsMath = contentMayContainMath(content)
+  const markdown = normalizeMath(content)
+  const needsMath = contentMayContainMath(markdown)
   const loadedPluginsWithMath = useSyncExternalStore(
     subscribeStreamdownPluginsWithMath,
     getStreamdownPluginsWithMath,
@@ -74,7 +76,7 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
         code: true,
       }}
     >
-      {content}
+      {markdown}
     </Streamdown>
   )
 }

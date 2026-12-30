@@ -3,6 +3,8 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  DeleteObjectsCommand,
+  ListObjectsV2Command,
   NoSuchKey,
 } from '@aws-sdk/client-s3'
 
@@ -70,4 +72,19 @@ export async function readUpload(key: string) {
 
 export async function deleteUpload(key: string) {
   await getS3Client().send(new DeleteObjectCommand(location(key)))
+}
+
+export async function deleteUploads(prefix: string) {
+  const { Bucket } = location(prefix)
+  for (;;) {
+    const page = await getS3Client().send(new ListObjectsV2Command({ Bucket, Prefix: prefix }))
+    const Objects = (page.Contents ?? []).map(({ Key }) => ({ Key }))
+    if (Objects.length) {
+      const { Errors } = await getS3Client().send(
+        new DeleteObjectsCommand({ Bucket, Delete: { Objects } })
+      )
+      if (Errors?.length) throw new Error('Could not delete every upload')
+    }
+    if (!page.IsTruncated) return
+  }
 }

@@ -38,7 +38,8 @@ declare module 'cloudflare:workers' {
         body: ReadableStream
         httpMetadata?: Partial<UploadMetadata['httpMetadata']>
       } | null>
-      delete(key: string): Promise<void>
+      delete(keys: string | string[]): Promise<void>
+      list(options: { prefix: string }): Promise<{ objects: { key: string }[]; truncated: boolean }>
     }
   }
 }

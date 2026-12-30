@@ -45,8 +45,8 @@ export function webAuthnRelyingParty(): { rpID: string; origin: string } {
     return { rpID: 'localhost', origin: 'http://localhost:3000' }
   }
   return {
-    rpID: process.env.WEBAUTHN_RP_ID || 'everything-assistant.com',
-    origin: process.env.WEBAUTHN_ORIGIN || 'https://everything-assistant.com',
+    rpID: process.env.WEBAUTHN_RP_ID || 'www.everything-assistant.com',
+    origin: process.env.WEBAUTHN_ORIGIN || 'https://www.everything-assistant.com',
   }
 }
 

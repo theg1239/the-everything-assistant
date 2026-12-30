@@ -58,10 +58,10 @@ export async function generateMetadata({ params }: SubjectPageProps): Promise<Me
     openGraph: {
       title,
       description,
-      url: `https://everything-assistant.com/features/past-papers/subject/${subject}`,
+      url: `https://www.everything-assistant.com/features/past-papers/subject/${subject}`,
     },
     alternates: {
-      canonical: `https://everything-assistant.com/features/past-papers/subject/${subject}`,
+      canonical: `https://www.everything-assistant.com/features/past-papers/subject/${subject}`,
     },
   }
 }

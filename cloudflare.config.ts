@@ -80,6 +80,7 @@ export default defineConfig(({ mode }) => ({
     entrypoint: './worker/index.ts',
     compatibilityDate: '2026-12-17',
     compatibilityFlags: ['nodejs_compat', 'global_fetch_strictly_public'],
+    domains: ['www.everything-assistant.com', 'everything-assistant.com'],
     triggers: [triggers.scheduled({ schedule: '*/5 * * * *' })],
     limits: { cpuMs: 30000 },
     assets: { notFoundHandling: 'none' },

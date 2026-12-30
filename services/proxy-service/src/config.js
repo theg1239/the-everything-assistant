@@ -131,7 +131,7 @@ function loadConfig(env = process.env) {
 
     allowedOrigins: env.ALLOWED_ORIGINS
       ? env.ALLOWED_ORIGINS.split(',').map(origin => origin.trim())
-      : ['https://everything-assistant.com', 'http://localhost:3000'],
+      : ['https://www.everything-assistant.com', 'http://localhost:3000'],
 
     manifestPath: resolveManifestPath(env),
     version: require('../package.json').version,

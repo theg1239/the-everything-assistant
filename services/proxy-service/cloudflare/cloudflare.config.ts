@@ -21,7 +21,7 @@ export default defineConfig({
       PROXY_API_KEY: bindings.secret(),
       PROXY_TOKEN_SECRET: bindings.secret(),
       PROXY_PUBLIC_URL: bindings.text('https://vtop-proxy.ishaan2014.workers.dev'),
-      ALLOWED_ORIGINS: bindings.text('https://everything-assistant.com'),
+      ALLOWED_ORIGINS: bindings.text('https://www.everything-assistant.com'),
     },
   },
   containers: [proxy],

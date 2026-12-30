@@ -1,5 +1,4 @@
-import { nanoid } from 'nanoid'
-import { uploadKey, uploadPath } from './upload-access'
+import { temporaryId, uploadKey, uploadPath } from './upload-access'
 import { storeUpload } from '@/lib/upload-storage'
 import { type VtopFile, vtopProxyBaseUrl } from './vtop-proxy'
 
@@ -31,7 +30,7 @@ export async function keepFiles(
       throw Error('download unavailable')
     const data = await response.arrayBuffer()
     const pdf = new TextDecoder().decode(data.slice(0, 5)) === '%PDF-'
-    const id = nanoid()
+    const id = temporaryId()
     const name = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120) || 'document'
     const expires = Date.now() + 30 * 86400000
     const contentType = pdf ? 'application/pdf' : 'application/octet-stream'

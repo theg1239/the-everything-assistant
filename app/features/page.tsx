@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     title: 'features | the everything assistant',
     description:
       'VTOP integration, past papers search, mess menu, attendance, grades, timetable, and academic calendar.',
-    url: 'https://everything-assistant.com/features',
+    url: 'https://www.everything-assistant.com/features',
     images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'the everything assistant' }],
   },
   twitter: {
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     description: 'VTOP integration, past papers search, mess menu, and campus tools.',
   },
   alternates: {
-    canonical: 'https://everything-assistant.com/features',
+    canonical: 'https://www.everything-assistant.com/features',
   },
 }
 
@@ -67,14 +67,14 @@ const jsonLd = {
   '@type': 'ItemList',
   name: 'The Everything Assistant Features',
   description: 'Campus tools in The Everything Assistant',
-  url: 'https://everything-assistant.com/features',
+  url: 'https://www.everything-assistant.com/features',
   numberOfItems: FEATURES.length,
   itemListElement: FEATURES.map((feature, index) => ({
     '@type': 'ListItem',
     position: index + 1,
     name: feature.title,
     description: feature.description,
-    url: `https://everything-assistant.com${feature.href}`,
+    url: `https://www.everything-assistant.com${feature.href}`,
   })),
 }
 

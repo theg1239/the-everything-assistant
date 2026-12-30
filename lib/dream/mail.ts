@@ -71,7 +71,7 @@ export function renderMail(
   id: string,
   base = process.env.NEXTAUTH_URL ||
     process.env.NEXT_PUBLIC_BASE_URL ||
-    'https://everything-assistant.com',
+    'https://www.everything-assistant.com',
   secret = process.env.NEXTAUTH_SECRET
 ) {
   function link(action: Action) {

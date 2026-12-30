@@ -7,10 +7,10 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'mess menu | the everything assistant',
     description: 'Check daily breakfast, lunch, snacks, and dinner menus by hostel and mess type.',
-    url: 'https://everything-assistant.com/features/mess-menu',
+    url: 'https://www.everything-assistant.com/features/mess-menu',
   },
   alternates: {
-    canonical: 'https://everything-assistant.com/features/mess-menu',
+    canonical: 'https://www.everything-assistant.com/features/mess-menu',
   },
 }
 

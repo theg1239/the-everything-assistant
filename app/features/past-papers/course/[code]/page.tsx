@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title,
       description,
       type: 'website',
-      url: `https://everything-assistant.com/features/past-papers/course/${code.toLowerCase()}`,
+      url: `https://www.everything-assistant.com/features/past-papers/course/${code.toLowerCase()}`,
       siteName: 'the everything assistant',
     },
     twitter: {
@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       description,
     },
     alternates: {
-      canonical: `https://everything-assistant.com/features/past-papers/course/${code.toLowerCase()}`,
+      canonical: `https://www.everything-assistant.com/features/past-papers/course/${code.toLowerCase()}`,
     },
   }
 }

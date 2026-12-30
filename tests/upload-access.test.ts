@@ -1,7 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMemoryAccessStore } from '../lib/access-state'
-import { reserveUpload, modelUploadUrl, modelReadKey, uploadKey } from '../lib/upload-access'
+import {
+  reserveUpload,
+  modelUploadUrl,
+  modelReadKey,
+  temporaryId,
+  uploadKey,
+  uploadPrefixes,
+} from '../lib/upload-access'
 
 test('concurrent upload reservations enforce both student windows', async () => {
   let now = 0
@@ -30,6 +37,13 @@ test('model access grants expire and bind the file and owner without modifying t
   const signed = modelUploadUrl(url, 'one')
   assert.equal(modelReadKey(url), null)
   assert.equal(modelReadKey(signed), uploadKey('one', id))
+  const temporary = temporaryId()
+  const download = modelUploadUrl(new URL('/api/files/upload?id=' + temporary, url), 'one')
+  assert.equal(modelReadKey(download), uploadKey('one', temporary))
+  assert.match(uploadKey('one', temporary), /^temp\//)
+  const prefixes = uploadPrefixes('one')
+  assert.ok(prefixes.some(prefix => uploadKey('one', id).startsWith(prefix)))
+  assert.ok(prefixes.some(prefix => uploadKey('one', temporary).startsWith(prefix)))
   for (const [name, value] of [
     ['id', 'b'.repeat(21)],
     ['owner', '0'.repeat(64)],

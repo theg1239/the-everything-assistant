@@ -7,10 +7,10 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'attendance | the everything assistant',
     description: 'Check course attendance, slot breakdown, and 75% projections from VTOP.',
-    url: 'https://everything-assistant.com/features/vtop/attendance',
+    url: 'https://www.everything-assistant.com/features/vtop/attendance',
   },
   alternates: {
-    canonical: 'https://everything-assistant.com/features/vtop/attendance',
+    canonical: 'https://www.everything-assistant.com/features/vtop/attendance',
   },
 }
 

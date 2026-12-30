@@ -2,6 +2,8 @@
 
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { uploadPrefixes } from '@/lib/upload-access'
+import { deleteUploads } from '@/lib/upload-storage'
 import { clearCurrentSessionVerification, hasFreshMfa } from '@/lib/session'
 import { MFA_STEP_UP_REQUIRED, type DeleteAccountResult } from '@/types/api/mfa'
 
@@ -22,6 +24,8 @@ export async function deleteAccountAction(): Promise<DeleteAccountResult> {
     return { ok: false, error: MFA_STEP_UP_REQUIRED }
   }
 
+  // Files go first. If this fails the account is still there and deletion can be tried again.
+  await Promise.all(uploadPrefixes(userId).map(deleteUploads))
   await prisma.$transaction(async tx => {
     await tx.webAuthnCredential.deleteMany({ where: { userId } })
     await tx.tokenUsage.deleteMany({ where: { userId } })

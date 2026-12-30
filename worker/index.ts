@@ -25,6 +25,12 @@ export default {
     })
   },
   fetch(request: Request, bindings: typeof env, ctx: Context) {
+    // Passkeys and sign-in cookies belong to www.
+    const url = new URL(request.url)
+    if (url.hostname === 'everything-assistant.com') {
+      url.hostname = 'www.everything-assistant.com'
+      return Response.redirect(url.href, 308)
+    }
     const scope = new RequestLifetime()
     return lifetime.run(scope, async () => {
       let sent: Promise<void> | undefined
@@ -46,7 +52,7 @@ export default {
         const headers = new Headers(response.headers)
         for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value)
         const sketch =
-          new URL(request.url).pathname === '/hub/sketch' &&
+          url.pathname === '/hub/sketch' &&
           response.headers.get('Content-Security-Policy') === sketchPolicy
         headers.set('Content-Security-Policy', sketch ? sketchPolicy : policy)
         if (sketch) headers.set('X-Frame-Options', 'SAMEORIGIN')

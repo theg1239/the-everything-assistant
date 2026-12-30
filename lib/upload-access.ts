@@ -1,16 +1,25 @@
 import { createHash, createHmac } from 'node:crypto'
+import { nanoid } from 'nanoid'
 import { hexEquals } from './code-hash'
 import type { AccessStore } from './access-state'
 
 export const uploadPath = '/api/files/upload'
-export function uploadKey(userId: string, file: string) {
-  const owner = createHash('sha256').update(userId).digest('hex')
-  return `${owner}/${file}`
-}
+
+const ownerOf = (userId: string) => createHash('sha256').update(userId).digest('hex')
+// VTOP downloads have a 22 character id. The bucket deletes everything under temp/ after 31 days.
+const keyFor = (owner: string, file: string) =>
+  file.length === 22 ? `temp/${owner}/${file}` : `${owner}/${file}`
+
+export const temporaryId = () => 't' + nanoid()
+export const uploadKey = (userId: string, file: string) => keyFor(ownerOf(userId), file)
+export const uploadPrefixes = (userId: string) => [
+  `${ownerOf(userId)}/`,
+  `temp/${ownerOf(userId)}/`,
+]
 
 export function fileId(url: URL) {
   const id = url.searchParams.get('id')
-  return id && /^[\w-]{21}$/.test(id) ? id : null
+  return id && /^t?[\w-]{21}$/.test(id) ? id : null
 }
 
 function signature(key: string, expires: string) {
@@ -34,7 +43,7 @@ export function modelUploadUrl(url: URL, userId: string) {
   const signed = new URL(uploadPath, url.origin)
   signed.search = new URLSearchParams({
     id: file,
-    owner: key.slice(0, 64),
+    owner: ownerOf(userId),
     expires,
     sig: signature(key, expires),
   }).toString()
@@ -54,7 +63,7 @@ export function modelReadKey(url: URL) {
     Number(expires) <= Date.now()
   )
     return null
-  const key = `${owner}/${file}`
+  const key = keyFor(owner, file)
   return hexEquals(sig, signature(key, expires)) ? key : null
 }
 

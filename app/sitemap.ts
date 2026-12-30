@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { COURSE_MAP } from '@/lib/course-map'
 
-const BASE_URL = 'https://everything-assistant.com'
+const BASE_URL = 'https://www.everything-assistant.com'
 
 const featurePages = [
   { url: '/features', changeFrequency: 'weekly' as const, priority: 0.95 },

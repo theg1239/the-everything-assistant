@@ -8,3 +8,11 @@ export async function storeUpload(upload: ChatUpload) {
 
 export const readUpload = (key: string) => env.UPLOADS.get(key)
 export const deleteUpload = (key: string) => env.UPLOADS.delete(key)
+
+export async function deleteUploads(prefix: string) {
+  for (;;) {
+    const { objects, truncated } = await env.UPLOADS.list({ prefix })
+    if (objects.length) await env.UPLOADS.delete(objects.map(object => object.key))
+    if (!truncated) return
+  }
+}

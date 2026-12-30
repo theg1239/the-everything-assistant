@@ -14,7 +14,7 @@ export default function PrivacyPolicyPage() {
           privacy policy
         </h1>
         <p className="mt-2 text-[0.8125rem] text-muted-foreground tabular-nums">
-          Effective June 25, 2025
+          Effective December 30, 2026
         </p>
       </div>
 
@@ -24,9 +24,9 @@ export default function PrivacyPolicyPage() {
             1. Introduction
           </h2>
           <p>
-            This Privacy Policy (&quot;Policy&quot;) explains how we collect, use, and protect
-            your information when you use this assistant (&quot;we&quot;, &quot;us&quot;). By
-            accessing or using the assistant, you agree to this Policy.
+            This Privacy Policy (&quot;Policy&quot;) explains how we collect, use, and protect your
+            information when you use this assistant (&quot;we&quot;, &quot;us&quot;). By accessing
+            or using the assistant, you agree to this Policy.
           </p>
         </section>
 
@@ -53,9 +53,19 @@ export default function PrivacyPolicyPage() {
           <ul className="list-disc space-y-2 pl-5">
             <li>Session data and anonymous analytics to operate and maintain the service.</li>
             <li>
+              Your chats, memories and uploads are stored with your account. You can delete chats
+              and memories at any time. Deleting your account deletes all three.
+            </li>
+            <li>Files fetched from VTOP are deleted after about 30 days.</li>
+            <li>
               Your VTOP password is encrypted on our server (AES-256-GCM), never stored in
-              plaintext, used only to fetch your VTOP data on request, and deleted when you
-              unlink or delete your account.
+              plaintext, used only to fetch your VTOP data and send requests you approve, and
+              deleted when you unlink or delete your account.
+            </li>
+            <li>
+              If you turn on overnight writing, an agent signs in to VTOP for you each night. It
+              reads your chats, memories and VTOP records to write your page and any email you asked
+              for. You can turn it off in settings.
             </li>
           </ul>
         </section>
@@ -73,8 +83,8 @@ export default function PrivacyPolicyPage() {
           </h2>
           <p>
             AI model requests are processed through OpenAI. When web search or page extraction is
-            used, relevant queries or URLs may also be sent to Parallel. Their handling of data
-            is governed by their respective Terms of Service and Privacy Policies.
+            used, relevant queries or URLs may also be sent to Parallel. Their handling of data is
+            governed by their respective Terms of Service and Privacy Policies.
           </p>
         </section>
 
@@ -93,8 +103,8 @@ export default function PrivacyPolicyPage() {
             7. Data Security
           </h2>
           <p>
-            We implement standard security measures to protect your data against unauthorized
-            access or disclosure.
+            We implement standard security measures to protect your data against unauthorized access
+            or disclosure.
           </p>
         </section>
 
@@ -103,8 +113,7 @@ export default function PrivacyPolicyPage() {
             8. Retention
           </h2>
           <p>
-            Data is retained only as long as necessary to provide the service or meet legal
-            duties.
+            Data is retained only as long as necessary to provide the service or meet legal duties.
           </p>
         </section>
 
@@ -113,8 +122,8 @@ export default function PrivacyPolicyPage() {
             9. Your Rights
           </h2>
           <p>
-            You may request access, correction, or deletion of your Personal Data by contacting
-            us at the address below.
+            You may request access, correction, or deletion of your Personal Data by contacting us
+            at the address below.
           </p>
         </section>
 
@@ -123,8 +132,8 @@ export default function PrivacyPolicyPage() {
             10. Updates
           </h2>
           <p>
-            We may update this Policy to reflect changes in practices or legal requirements. We
-            will notify users of significant changes.
+            We may update this Policy to reflect changes in practices or legal requirements. We will
+            notify users of significant changes.
           </p>
         </section>
 

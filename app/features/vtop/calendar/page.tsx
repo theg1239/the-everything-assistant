@@ -7,10 +7,10 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'academic calendar | the everything assistant',
     description: 'Check exam dates, holidays, and semester schedules.',
-    url: 'https://everything-assistant.com/features/vtop/calendar',
+    url: 'https://www.everything-assistant.com/features/vtop/calendar',
   },
   alternates: {
-    canonical: 'https://everything-assistant.com/features/vtop/calendar',
+    canonical: 'https://www.everything-assistant.com/features/vtop/calendar',
   },
 }
 

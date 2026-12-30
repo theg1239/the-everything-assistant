@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 
-const BASE_URL = 'https://everything-assistant.com'
+const BASE_URL = 'https://www.everything-assistant.com'
 
 export default function robots(): MetadataRoute.Robots {
   return {

@@ -34,7 +34,7 @@ const geistSans = Geist({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_BASE_URL || 'https://everything-assistant.com'
+    process.env.NEXT_PUBLIC_BASE_URL || 'https://www.everything-assistant.com'
   ),
   title: {
     default: 'the everything assistant',
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
   description:
     'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
   manifest: '/manifest.webmanifest',
-  authors: [{ name: 'The Everything Assistant', url: 'https://everything-assistant.com' }],
+  authors: [{ name: 'The Everything Assistant', url: 'https://www.everything-assistant.com' }],
   creator: 'The Everything Assistant',
   publisher: 'The Everything Assistant',
   robots: {
@@ -71,7 +71,7 @@ export const metadata: Metadata = {
     title: 'the everything assistant',
     description:
       'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
-    url: 'https://everything-assistant.com',
+    url: 'https://www.everything-assistant.com',
     siteName: 'the everything assistant',
     images: [
       {
@@ -96,7 +96,7 @@ export const metadata: Metadata = {
     google: process.env.GOOGLE_SITE_VERIFICATION,
   },
   alternates: {
-    canonical: 'https://everything-assistant.com',
+    canonical: 'https://www.everything-assistant.com',
   },
   other: {
     'google-site-verification': process.env.GOOGLE_SITE_VERIFICATION || '',
@@ -153,20 +153,20 @@ export default async function RootLayout({
               '@graph': [
                 {
                   '@type': 'WebSite',
-                  '@id': 'https://everything-assistant.com/#website',
-                  url: 'https://everything-assistant.com',
+                  '@id': 'https://www.everything-assistant.com/#website',
+                  url: 'https://www.everything-assistant.com',
                   name: 'the everything assistant',
                   description:
                     'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
                   publisher: {
-                    '@id': 'https://everything-assistant.com/#organization',
+                    '@id': 'https://www.everything-assistant.com/#organization',
                   },
                   potentialAction: [
                     {
                       '@type': 'SearchAction',
                       target: {
                         '@type': 'EntryPoint',
-                        urlTemplate: 'https://everything-assistant.com/?q={search_term_string}',
+                        urlTemplate: 'https://www.everything-assistant.com/?q={search_term_string}',
                       },
                       'query-input': 'required name=search_term_string',
                     },
@@ -175,31 +175,31 @@ export default async function RootLayout({
                 },
                 {
                   '@type': 'Organization',
-                  '@id': 'https://everything-assistant.com/#organization',
+                  '@id': 'https://www.everything-assistant.com/#organization',
                   name: 'The Everything Assistant',
-                  url: 'https://everything-assistant.com',
+                  url: 'https://www.everything-assistant.com',
                   logo: {
                     '@type': 'ImageObject',
-                    '@id': 'https://everything-assistant.com/#logo',
+                    '@id': 'https://www.everything-assistant.com/#logo',
                     inLanguage: 'en-US',
-                    url: 'https://everything-assistant.com/icons/icon-512.png',
-                    contentUrl: 'https://everything-assistant.com/icons/icon-512.png',
+                    url: 'https://www.everything-assistant.com/icons/icon-512.png',
+                    contentUrl: 'https://www.everything-assistant.com/icons/icon-512.png',
                     width: 512,
                     height: 512,
                     caption: 'The Everything Assistant',
                   },
                   image: {
-                    '@id': 'https://everything-assistant.com/#logo',
+                    '@id': 'https://www.everything-assistant.com/#logo',
                   },
                   sameAs: [],
                 },
                 {
                   '@type': 'WebApplication',
-                  '@id': 'https://everything-assistant.com/#webapp',
+                  '@id': 'https://www.everything-assistant.com/#webapp',
                   name: 'The Everything Assistant',
                   description:
                     'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
-                  url: 'https://everything-assistant.com',
+                  url: 'https://www.everything-assistant.com',
                   applicationCategory: 'EducationalApplication',
                   operatingSystem: 'Any',
                   browserRequirements: 'Requires JavaScript. Requires HTML5.',
@@ -221,7 +221,7 @@ export default async function RootLayout({
                 },
                 {
                   '@type': 'FAQPage',
-                  '@id': 'https://everything-assistant.com/#faq',
+                  '@id': 'https://www.everything-assistant.com/#faq',
                   mainEntity: [
                     {
                       '@type': 'Question',
@@ -261,7 +261,7 @@ export default async function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="msapplication-TileColor" content="#070a13" />
         <meta name="msapplication-tap-highlight" content="no" />
-        <link rel="canonical" href="https://everything-assistant.com" />
+        <link rel="canonical" href="https://www.everything-assistant.com" />
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"

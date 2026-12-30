@@ -8,10 +8,10 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'past papers | the everything assistant',
     description: 'Search FAT, CAT 1, CAT 2, and quiz past papers by course code or title.',
-    url: 'https://everything-assistant.com/features/past-papers',
+    url: 'https://www.everything-assistant.com/features/past-papers',
   },
   alternates: {
-    canonical: 'https://everything-assistant.com/features/past-papers',
+    canonical: 'https://www.everything-assistant.com/features/past-papers',
   },
 }
 

@@ -7,10 +7,10 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'VTOP | the everything assistant',
     description: 'Check VTOP attendance, marks, grades, timetable, and exam dates through chat.',
-    url: 'https://everything-assistant.com/features/vtop',
+    url: 'https://www.everything-assistant.com/features/vtop',
   },
   alternates: {
-    canonical: 'https://everything-assistant.com/features/vtop',
+    canonical: 'https://www.everything-assistant.com/features/vtop',
   },
 }
 

@@ -7,10 +7,10 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'grades | the everything assistant',
     description: 'Check semester grades, CAT and FAT marks, and CGPA history from VTOP.',
-    url: 'https://everything-assistant.com/features/vtop/grades',
+    url: 'https://www.everything-assistant.com/features/vtop/grades',
   },
   alternates: {
-    canonical: 'https://everything-assistant.com/features/vtop/grades',
+    canonical: 'https://www.everything-assistant.com/features/vtop/grades',
   },
 }
 

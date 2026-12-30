@@ -2,22 +2,9 @@ import { Entry, primary } from '@/components/settings/controls'
 import type { HubVTOPCommand, PersonalHubSnapshot } from '@/types/hub'
 import { timestamp } from '../schedule'
 
-const commands = {
-  profile: 'profile',
-  attendance: 'attendance',
-  timetable: 'timetable',
-  marks: 'marks',
-  grades: 'grades',
-  cgpa: 'CGPA',
-  exams: 'exam schedule',
-  receipts: 'fee receipts',
-  'library-dues': 'library dues',
-  hostel: 'hostel info',
-  da: 'digital assignments',
-  'course-page': 'course materials',
-  leave: 'leave status',
-  msg: 'messages',
-} satisfies Partial<Record<HubVTOPCommand, string>>
+import { listHubCapabilities } from '@/lib/hub/capabilities'
+
+const commands = listHubCapabilities().filter(item => item.command !== 'sync')
 
 interface Props {
   linked: boolean
@@ -55,9 +42,9 @@ export default function VTOPPanel({ linked, busy, onLink, run, snapshots, show }
         {busy ? 'refreshing…' : 'refresh from VTOP'}
       </h2>
       <div className="divide-y divide-border">
-        {(Object.keys(commands) as (keyof typeof commands)[]).map(key => (
+        {commands.map(({ command: key, title }) => (
           <Entry key={key} disabled={busy} onClick={() => run(key)}>
-            {commands[key]}
+            {title.toLowerCase()}
           </Entry>
         ))}
       </div>

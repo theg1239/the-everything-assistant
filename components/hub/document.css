@@ -111,3 +111,31 @@
 .study-document .answer-part output {
   font-size: clamp(1.75rem, 9vw, 2.75rem);
 }
+[data-study] header button {
+  border: 0;
+}
+.study-document .answer-part,
+.study-document .answer-part > *,
+.study-document .answer-part button,
+.study-document .answer-columns,
+[data-study] footer {
+  border-color: hsl(var(--border));
+}
+.study-document .study-prose h1 .study-fact {
+  font-weight: inherit;
+}
+.study-document .study-fact {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study-document[aria-busy='true'] > :last-child {
+    animation: study-enter 175ms ease-out;
+  }
+  @keyframes study-enter {
+    from {
+      opacity: 0.5;
+      transform: translateY(3px);
+    }
+  }
+}

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { snapshotRows } from '@/lib/campus/snapshot'
 import { Steady } from '@/components/ui/steady'
 import { Share } from '@/components/icons'
 import { SafeHtml } from '@/components/safe-html'
@@ -15,14 +16,19 @@ export function ResultBottomSheet({
   onClose: () => void
   onShare: (text: string) => void
 }) {
+  const rows = useMemo(() => snapshotRows(result), [result])
+  const details = rows.length
+    ? rows
+        .map(row => [row.heading, row.title, ...row.details].filter(Boolean).join(' · '))
+        .join('\n')
+    : /[─│┌┬┼]|^.+\s+\|\s+.+$/m.test(result.summary)
+      ? ''
+      : result.summary
   const [tab, setTab] = useState(
-    result.formatted_content ? 'insights' : result.summary ? 'details' : 'raw'
+    result.formatted_content ? 'insights' : details ? 'details' : 'raw'
   )
+  const summary = details || result.formatted_content?.replace(/<[^>]+>/g, ' ').trim()
   function share() {
-    const summary =
-      result.summary ||
-      result.formatted_content?.replace(/<[^>]+>/g, ' ').trim() ||
-      JSON.stringify(result)
     onShare(((result.title ? result.title + ' · ' : '') + summary).slice(0, 2000))
   }
   return (
@@ -31,7 +37,7 @@ export function ResultBottomSheet({
       <div className="flex flex-wrap items-center gap-4 text-sm">
         {[
           ...(result.formatted_content ? ['insights'] : []),
-          ...(result.summary ? ['details'] : []),
+          ...(details ? ['details'] : []),
           'raw',
         ].map(name => (
           <button
@@ -43,10 +49,12 @@ export function ResultBottomSheet({
             {name}
           </button>
         ))}
-        <button className="ml-auto flex min-h-11 items-center gap-2" onClick={share}>
-          <Share size={16} />
-          share
-        </button>
+        {summary && (
+          <button className="ml-auto flex min-h-11 items-center gap-2" onClick={share}>
+            <Share size={16} />
+            share
+          </button>
+        )}
       </div>
       <Steady>
         {tab === 'insights' && result.formatted_content ? (
@@ -57,7 +65,21 @@ export function ResultBottomSheet({
             />
           </div>
         ) : tab === 'details' ? (
-          <p className="whitespace-pre-wrap">{result.summary}</p>
+          rows.length ? (
+            <ul className="divide-y divide-border">
+              {rows.map(({ heading, title, details }, i) => (
+                <li key={i} className="py-3">
+                  {heading && heading !== rows[i - 1]?.heading && (
+                    <h3 className="mb-2 font-semibold">{heading}</h3>
+                  )}
+                  <p className="font-medium">{title}</p>
+                  <p className="text-sm text-muted-foreground">{details.join(' · ')}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="whitespace-pre-wrap">{details}</p>
+          )
         ) : (
           <pre className="whitespace-pre-wrap text-sm">{JSON.stringify(result, null, 2)}</pre>
         )}

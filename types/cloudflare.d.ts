@@ -1,3 +1,7 @@
 declare module 'cloudflare:workers' {
-  export const env: { ASSETS: { fetch(url: string): Promise<Response> } }
+  type UploadMetadata = Pick<import('../lib/upload-storage').ChatUpload, 'httpMetadata' | 'customMetadata'>
+  export const env: {
+    ASSETS: { fetch(url: string): Promise<Response> }
+    UPLOADS: { put(key: string, body: ArrayBuffer, options: UploadMetadata): Promise<unknown> }
+  }
 }

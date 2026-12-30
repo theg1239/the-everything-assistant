@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
+import { storeUpload } from '@/lib/upload-storage'
 import { nanoid } from 'nanoid'
 import { auth } from '@/lib/auth'
 
@@ -31,38 +31,6 @@ function detectUploadType(bytes: Uint8Array): UploadType | null {
   return null
 }
 
-const getEnv = (key: string) => process.env[key]
-
-const getS3Client = () => {
-  const endpoint = getEnv('R2_ENDPOINT')
-  const accessKeyId = getEnv('R2_ACCESS_KEY_ID')
-  const secretAccessKey = getEnv('R2_SECRET_ACCESS_KEY')
-
-  if (!endpoint || !accessKeyId || !secretAccessKey) {
-    throw new Error('Missing R2 credentials (R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)')
-  }
-
-  return new S3Client({
-    region: 'auto',
-    endpoint,
-    credentials: {
-      accessKeyId,
-      secretAccessKey,
-    },
-  })
-}
-
-const buildPublicUrl = (bucket: string, key: string) => {
-  const base = getEnv('R2_PUBLIC_BASE_URL') || getEnv('R2_ENDPOINT')
-  if (!base) return ''
-
-  const trimmed = base.replace(/\/$/, '')
-  if (getEnv('R2_PUBLIC_BASE_URL')) {
-    return `${trimmed}/${encodeURIComponent(key)}`
-  }
-  return `${trimmed}/${bucket}/${encodeURIComponent(key)}`
-}
-
 export async function POST(request: Request) {
   const session = await auth()
   if (!session?.user?.id) {
@@ -71,11 +39,6 @@ export async function POST(request: Request) {
 
   if (request.body === null) {
     return NextResponse.json({ error: 'Request body is empty' }, { status: 400 })
-  }
-
-  const bucket = getEnv('R2_UPLOAD_BUCKET')
-  if (!bucket) {
-    return NextResponse.json({ error: 'R2_UPLOAD_BUCKET is not configured' }, { status: 500 })
   }
 
   try {
@@ -92,7 +55,7 @@ export async function POST(request: Request) {
     }
 
     const arrayBuffer = await file.arrayBuffer()
-    const buffer = Buffer.from(arrayBuffer)
+    const buffer = new Uint8Array(arrayBuffer)
 
     const detected = detectUploadType(buffer)
     if (!detected) {
@@ -105,22 +68,15 @@ export async function POST(request: Request) {
     const safeName = file.name?.replace(/[^a-zA-Z0-9._-]/g, '_') || 'upload'
     const key = `${session.user.id}/${Date.now()}-${nanoid(8)}-${safeName}`
 
-    const client = getS3Client()
-    await client.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: key,
-        Body: buffer,
-        ContentType: detected.contentType,
-        ContentDisposition: `${detected.inline ? 'inline' : 'attachment'}; filename="${safeName}"`,
-        Metadata: {
-          uploader: session.user.id,
-          originalName: safeName,
-        },
-      })
-    )
-
-    const url = buildPublicUrl(bucket, key)
+    const url = await storeUpload({
+      key,
+      body: arrayBuffer,
+      httpMetadata: {
+        contentType: detected.contentType,
+        contentDisposition: `${detected.inline ? 'inline' : 'attachment'}; filename="${safeName}"`,
+      },
+      customMetadata: { uploader: session.user.id, originalName: safeName },
+    })
 
     return NextResponse.json({
       url,

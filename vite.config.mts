@@ -13,6 +13,10 @@ export default defineConfig({
         replacement: localPath('./prisma/generated-worker/client.ts'),
       },
       {
+        find: '@/lib/upload-storage',
+        replacement: localPath('./worker/upload-storage.ts'),
+      },
+      {
         find: '@/lib/runtime',
         replacement: localPath('./lib/runtime.ts'),
         customResolver(id) {

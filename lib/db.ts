@@ -128,9 +128,14 @@ export async function createUser(email: string, name: string, image?: string): P
   return { ...user, email: user.email ?? email }
 }
 
-export async function getChats(userId: string, limit = 15, offset = 0, archived = false): Promise<Chat[]> {
+export async function getChats(
+  userId: string,
+  limit = 15,
+  offset = 0,
+  archived = false
+): Promise<Chat[]> {
   return prisma.chat.findMany({
-    where: { userId, archived },
+    where: { userId, archived, path: { not: '' } },
     orderBy: [{ updated_at: 'desc' }, { id: 'desc' }],
     take: limit,
     skip: offset,
@@ -144,6 +149,7 @@ export async function getChat(id: string, userId: string): Promise<Chat | null> 
       where: {
         id,
         userId,
+        path: { not: '' },
       },
       select: {
         id: true,
@@ -162,28 +168,57 @@ export async function getChat(id: string, userId: string): Promise<Chat | null> 
 }
 
 export async function createChatShare(chatId: string, userId: string) {
-  const chat = await prisma.chat.findUnique({
-    where: { id: chatId, userId },
-    select: {
-      title: true,
-      shares: {
-        where: { userId, revoked: false },
-        orderBy: { createdAt: 'desc' },
-        take: 1,
-        select: { id: true, createdAt: true },
+  return prisma.$transaction(async tx => {
+    const chat = await tx.chat.findUnique({
+      where: { id: chatId, userId, path: { not: '' } },
+      select: {
+        title: true,
+        shares: {
+          where: { userId, revoked: false },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { id: true, createdAt: true },
+        },
+        messages: { orderBy: { created_at: 'desc' }, take: 1, select: { created_at: true } },
       },
-      messages: { orderBy: { created_at: 'desc' }, take: 1, select: { created_at: true } },
-    },
+    })
+    if (!chat) return null
+    // A link shows the chat as it was when shared, so new messages need a new link.
+    const [latest] = chat.shares
+    const [lastMessage] = chat.messages
+    if (latest && (!lastMessage || lastMessage.created_at <= latest.createdAt)) return latest
+    return tx.chatShare.create({
+      data: { chatId, userId, title: chat.title },
+      select: { id: true },
+    })
   })
-  if (!chat) return null
-  // A link shows the chat as it was when shared, so new messages need a new link.
-  const [latest] = chat.shares
-  const [lastMessage] = chat.messages
-  if (latest && (!lastMessage || lastMessage.created_at <= latest.createdAt)) return latest
-  return prisma.chatShare.create({
-    data: { chatId, userId, title: chat.title },
-    select: { id: true },
+}
+
+export async function stopSharing(chatId: string, userId: string) {
+  await prisma.chatShare.updateMany({
+    where: { chatId, userId, revoked: false },
+    data: { revoked: true },
   })
+}
+
+// An archived chat keeps its route. A deleted chat has no route while Undo holds the row.
+export async function removeFromHistory(id: string, userId: string) {
+  return prisma.$transaction(async tx => {
+    const result = await tx.chat.updateMany({
+      where: { id, userId, archived: false },
+      data: { archived: true, path: '' },
+    })
+    if (!result.count) return false
+    await tx.chatShare.updateMany({
+      where: { chatId: id, userId, revoked: false },
+      data: { revoked: true },
+    })
+    return true
+  })
+}
+
+export async function finishDelete(id: string, userId: string) {
+  await prisma.chat.deleteMany({ where: { id, userId, archived: true, path: '' } })
 }
 
 export async function getChatShareWithMessages(
@@ -193,7 +228,7 @@ export async function getChatShareWithMessages(
     // One query: the messages come with the chat (`relationJoins`), instead of a second
     // round trip after the share lookup. Same order as `getMessages`.
     const row = await prisma.chatShare.findFirst({
-      where: { id: shareId, revoked: false },
+      where: { id: shareId, revoked: false, chat: { path: { not: '' } } },
       include: {
         chat: {
           select: {
@@ -403,7 +438,7 @@ export async function getTokenUsageSummary() {
 export async function restoreChat(id: string, userId: string) {
   const result = await prisma.chat.updateMany({
     where: { id, userId, archived: true },
-    data: { archived: false },
+    data: { archived: false, path: `/chat/${id}` },
   })
   return result.count > 0
 }

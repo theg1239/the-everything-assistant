@@ -35,7 +35,7 @@ import {
 } from '@/components/icons'
 import { MusicRow } from '@/components/music/music-row'
 import { useSidebar } from '@/contexts/sidebar-context'
-import { deleteChat as deleteOwnedChat, restoreChat } from '@/app/actions/chats'
+import { finishDelete, removeFromHistory, restoreChat } from '@/app/actions/chats'
 import { toast } from 'sonner'
 import { readJson } from '@/lib/http'
 import { isRecord } from '@/lib/json'
@@ -365,18 +365,35 @@ export function Sidebar({ isOpen }: SidebarProps) {
     dataset.on = dataset.on ? 'moving' : 'placed'
   })
 
-  const finishDelete = async (chat: Chat) => {
-    const result = await deleteOwnedChat(chat.id).catch(() => null)
-    if (!result?.ok) toast.error('couldn’t delete. chat is in archives')
-  }
+  const pendingKey = `chat-delete:${session?.user?.id}`
+  const finalize = useCallback(
+    async (id: string) => {
+      const result = await finishDelete(id).catch(() => null)
+      if (!result?.ok) return void toast.error('couldn’t finish deleting')
+      try {
+        if (sessionStorage.getItem(pendingKey) === id) sessionStorage.removeItem(pendingKey)
+      } catch {}
+    },
+    [pendingKey]
+  )
+  useEffect(() => {
+    try {
+      const id = sessionStorage.getItem(pendingKey)
+      if (id) void finalize(id)
+    } catch {}
+  }, [pendingKey, finalize])
 
   const change = async (chat: Chat, action: 'rename' | 'archive' | 'delete', title = '') => {
     if (saving) return
     setSaving(true)
-    const result = await updateHistory({
-      id: chat.id,
-      change: action === 'rename' ? { title } : { archived: true },
-    }).catch(() => null)
+    const result = await (
+      action === 'delete'
+        ? removeFromHistory(chat.id)
+        : updateHistory({
+            id: chat.id,
+            change: action === 'rename' ? { title } : { archived: true },
+          })
+    ).catch(() => null)
     setSaving(false)
     if (!result?.ok) return void toast.error('couldn’t update chat')
     setMenu(undefined)
@@ -389,8 +406,10 @@ export function Sidebar({ isOpen }: SidebarProps) {
     }
     setChats(current => current.filter(item => item.id !== chat.id))
     if (action === 'delete') {
-      // Keep the row recoverable until undo is dismissed or another deletion replaces it.
-      if (pending) void finishDelete(pending)
+      if (pending) void finalize(pending.id)
+      try {
+        sessionStorage.setItem(pendingKey, chat.id)
+      } catch {}
       setPending(chat)
     } else toast('chat archived')
     if (window.location.pathname === chat.path) router.push('/')
@@ -401,6 +420,9 @@ export function Sidebar({ isOpen }: SidebarProps) {
     const result = await restoreChat(chat.id).catch(() => null)
     setSaving(false)
     if (!result?.ok) return void toast.error('couldn’t restore chat')
+    try {
+      sessionStorage.removeItem(pendingKey)
+    } catch {}
     setPending(undefined)
     setChats(current =>
       [chat, ...current.filter(item => item.id !== chat.id)].sort(
@@ -612,7 +634,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
             className="chat-icon"
             aria-label="dismiss undo"
             onClick={() => {
-              void finishDelete(pending)
+              void finalize(pending.id)
               setPending(undefined)
             }}
           >

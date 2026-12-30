@@ -122,6 +122,7 @@ interface ChatInterfaceProps {
   /** Whether older persisted messages exist beyond `initialMessages`. */
   hasEarlierMessages?: boolean
   chatId?: string
+  shareId?: string
   chatTitle?: string
 }
 
@@ -335,6 +336,7 @@ function PureChatInterfaceComponent({
   initialMessages = [],
   hasEarlierMessages = false,
   chatId,
+  shareId,
   chatTitle,
 }: ChatInterfaceProps) {
   // Composer text lives in a per-instance store (subscribed by MultimodalInput) so typing doesn't
@@ -375,7 +377,7 @@ function PureChatInterfaceComponent({
   const contentRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const [resolvedChatId, setResolvedChatId] = useState(() => chatId ?? generateUUID())
-  const shared = initialMessages[0]?.metadata?.sharedHistory === true
+  const shared = !!shareId
   const [persisted, setPersisted] = useState(initialMessages.length > 0 && !shared)
   const guestRef = useRef<ReturnType<typeof useGuestSession> | null>(null)
   const guestTurn = useRef({ prompt: '', start: 0 })
@@ -651,6 +653,7 @@ function PureChatInterfaceComponent({
 
   const guest = useGuestSession({
     isGuest,
+    shared,
     resolvedChatId,
     uiMessages,
     inputStore,
@@ -658,7 +661,9 @@ function PureChatInterfaceComponent({
     setShowFullChat,
     onSendPendingQuestion: setInput,
   })
-  guestRef.current = guest
+  useLayoutEffect(() => {
+    guestRef.current = guest
+  }, [guest])
   const streaming = status === 'submitted' || status === 'streaming'
   const resumeId =
     !isGuest &&
@@ -913,6 +918,7 @@ function PureChatInterfaceComponent({
   }
 
   const newChat = () => {
+    if (shared) return router.push('/')
     if (isGuest) guest.resetGuestConversation()
     else if (window.location.pathname !== '/') return router.push('/')
     else {
@@ -1267,13 +1273,20 @@ function PureChatInterfaceComponent({
 }
 
 export const ChatInterface = memo(
-  ({ initialMessages = [], hasEarlierMessages, chatId, chatTitle }: ChatInterfaceProps) => {
+  ({
+    initialMessages = [],
+    hasEarlierMessages,
+    chatId,
+    shareId,
+    chatTitle,
+  }: ChatInterfaceProps) => {
     return (
       <RateLimitProvider>
         <PureChatInterfaceComponent
           initialMessages={initialMessages}
           hasEarlierMessages={hasEarlierMessages}
           chatId={chatId}
+          shareId={shareId}
           chatTitle={chatTitle}
         />
       </RateLimitProvider>
@@ -1282,6 +1295,7 @@ export const ChatInterface = memo(
   (prevProps, nextProps) => {
     return (
       prevProps.chatId === nextProps.chatId &&
+      prevProps.shareId === nextProps.shareId &&
       prevProps.hasEarlierMessages === nextProps.hasEarlierMessages &&
       prevProps.chatTitle === nextProps.chatTitle &&
       prevProps.initialMessages?.length === nextProps.initialMessages?.length &&

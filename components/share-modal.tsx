@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Chain, Share, X } from '@/components/icons'
 import { toast } from 'sonner'
-import { shareChat } from '@/app/actions/chats'
+import { shareChat, stopSharing } from '@/app/actions/chats'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
 import { chatHistoryPageResponseSchema } from '@/lib/chat-history'
 import { readJson } from '@/lib/http'
@@ -49,6 +49,16 @@ export function ShareModal({ chatId, onOpenChange, title }: ShareModalProps) {
     })
     return () => controller.abort()
   }, [chatId, onOpenChange])
+
+  const [stopping, setStopping] = useState(false)
+  const revoke = async () => {
+    setStopping(true)
+    const result = await stopSharing(chatId).catch(() => null)
+    setStopping(false)
+    if (!result?.ok) return void toast.error('couldn’t stop sharing')
+    onOpenChange(false)
+    toast.success('sharing stopped')
+  }
 
   const copy = async () => {
     if (!share) return
@@ -122,6 +132,9 @@ export function ShareModal({ chatId, onOpenChange, title }: ShareModalProps) {
                 >
                   reddit
                 </a>
+                <button className="min-h-11 px-1" onClick={revoke} disabled={stopping}>
+                  stop sharing
+                </button>
               </div>
             </>
           ) : (

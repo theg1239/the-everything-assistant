@@ -1,63 +1,326 @@
-.street {
-  --ground: hsl(var(--workspace));
-  display: flex;
-  flex: none;
-  align-items: flex-end;
-  gap: clamp(8px, 1.6vw, 32px);
-  width: 100%;
-  margin-top: auto;
-  padding: 24px max(clamp(20px, 3vw, 56px), (100% - 1400px) / 2)
-    max(18px, env(safe-area-inset-bottom));
-  overflow-x: clip;
+/*
+ * Campus building palette and compound scene styles.
+ * All tints belong to one low-saturation family centred on the app's violet primary.
+ * No gradients, no heavy filters, rem units throughout.
+ */
+
+:global(:root) {
+  --tint-violet: 257 52% 42%;
+  --tint-indigo: 234 44% 43%;
+  --tint-slate: 214 38% 41%;
+  --tint-mauve: 284 38% 43%;
+  --tint-rose: 334 36% 45%;
+  --tint-teal: 192 40% 37%;
+  --campus-foliage: 186 28% 39%;
+  --campus-road: 248 16% 79%;
+  --campus-lawn: 210 22% 83%;
 }
 
-.plot {
-  position: relative;
-  flex: var(--w) 1 0;
-  color: hsl(var(--muted-foreground));
-  font-size: 0.875rem;
-  text-align: center;
-  animation: raise 520ms cubic-bezier(0.2, 0.8, 0.25, 1) calc(var(--i) * 55ms) backwards;
+:global(.dark) {
+  --tint-violet: 257 82% 79%;
+  --tint-indigo: 234 74% 78%;
+  --tint-slate: 214 62% 75%;
+  --tint-mauve: 284 62% 78%;
+  --tint-rose: 334 56% 77%;
+  --tint-teal: 192 52% 70%;
+  --campus-foliage: 188 38% 62%;
+  --campus-road: 222 36% 14%;
+  --campus-lawn: 218 38% 12%;
 }
 
-.plot::after {
-  position: absolute;
-  inset: auto -100vw 44px;
-  border-top: 1px solid hsl(var(--primary) / 0.4);
-  content: '';
-  pointer-events: none;
+/* Per-building architectural tint mapping */
+.building {
+  --ink: var(--tint-violet);
+  stroke: hsl(var(--ink));
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
-.plot svg {
-  width: 100%;
-  height: auto;
-  transition: translate 260ms cubic-bezier(0.2, 0.8, 0.25, 1);
+.building[data-tint='violet'] {
+  --ink: var(--tint-violet);
 }
 
-.plot span {
-  display: block;
-  min-height: 44px;
-  padding-top: 13px;
-  transition: color 160ms;
+.building[data-tint='indigo'] {
+  --ink: var(--tint-indigo);
 }
 
-.plot:focus-visible {
-  outline-offset: 4px;
+.building[data-tint='slate'] {
+  --ink: var(--tint-slate);
+}
+
+.building[data-tint='mauve'] {
+  --ink: var(--tint-mauve);
+}
+
+.building[data-tint='rose'] {
+  --ink: var(--tint-rose);
+}
+
+.building[data-tint='teal'] {
+  --ink: var(--tint-teal);
+}
+
+.building path {
+  vector-effect: non-scaling-stroke;
+}
+
+.mass {
+  fill: color-mix(in srgb, hsl(var(--ink)) 7%, var(--ground, hsl(var(--workspace))));
+  stroke-opacity: 0.85;
+}
+
+.roof {
+  fill: color-mix(in srgb, hsl(var(--ink)) 12%, var(--ground, hsl(var(--workspace))));
+  stroke-opacity: 0.72;
+}
+
+.side {
+  fill: color-mix(in srgb, hsl(var(--ink)) 21%, var(--ground, hsl(var(--workspace))));
+  stroke-opacity: 0.82;
+}
+
+.detail {
+  fill: none;
+  stroke-opacity: 0.5;
+}
+
+.window {
+  fill: hsl(var(--ink));
+  fill-opacity: 0.14;
+  stroke-opacity: 0.45;
+}
+
+.glass {
+  fill: hsl(var(--ink));
+  fill-opacity: 0.2;
+  stroke-opacity: 0.62;
 }
 
 .room {
-  fill: hsl(var(--primary));
-  fill-opacity: var(--glow, 0.55);
-  stroke-opacity: 0.55;
-  transition: fill-opacity 320ms ease-out calc(var(--n) * 12ms);
+  fill: hsl(var(--ink));
+  fill-opacity: var(--glow, 0.52);
+  stroke-opacity: 0.68;
+  transition: fill-opacity 320ms ease-out calc(var(--n, 0) * 12ms);
 }
 
-.plot .room,
-.facade .room {
-  animation: switch-on 500ms ease-out calc(700ms + var(--n) * 90ms) backwards;
+/* Architectural trees */
+.tree {
+  stroke: hsl(var(--campus-foliage));
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.tree path {
+  vector-effect: non-scaling-stroke;
+}
+
+.foliage {
+  fill: color-mix(in srgb, hsl(var(--campus-foliage)) 11%, var(--ground, hsl(var(--workspace))));
+  stroke-opacity: 0.68;
+}
+
+.foliageShade {
+  fill: color-mix(in srgb, hsl(var(--campus-foliage)) 21%, var(--ground, hsl(var(--workspace))));
+  stroke: none;
+}
+
+.trunk {
+  fill: none;
+  stroke-opacity: 0.75;
+}
+
+/* Campus compound scene (desktop wide panorama + mobile staggered 2-tier compound) */
+.compound {
+  --ground: hsl(var(--workspace));
+  position: relative;
+  flex: none;
+  width: 100%;
+  margin-top: auto;
+  padding: 0.75rem max(clamp(1rem, 2.5vw, 3rem), (100% - 94rem) / 2)
+    max(1rem, env(safe-area-inset-bottom));
+  overflow-x: clip;
+}
+
+.compound[data-quiet] {
+  pointer-events: none;
+  user-select: none;
+  padding-bottom: 0;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.sceneSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.desktopStage {
+  display: block;
+}
+
+.mobileStage {
+  display: none;
+}
+
+/* Landscape & sitework layers */
+.hills {
+  fill: color-mix(in srgb, hsl(var(--tint-indigo)) 5%, var(--ground));
+  stroke: hsl(var(--tint-indigo));
+  stroke-opacity: 0.24;
+  vector-effect: non-scaling-stroke;
+}
+
+.hillsNear {
+  fill: color-mix(in srgb, hsl(var(--tint-violet)) 7%, var(--ground));
+  stroke: hsl(var(--tint-violet));
+  stroke-opacity: 0.3;
+  vector-effect: non-scaling-stroke;
+}
+
+.lawn {
+  fill: color-mix(in srgb, hsl(var(--campus-lawn)) 55%, var(--ground));
+  stroke: hsl(var(--campus-foliage));
+  stroke-opacity: 0.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.road {
+  fill: color-mix(in srgb, hsl(var(--campus-road)) 70%, var(--ground));
+  stroke: hsl(var(--tint-slate));
+  stroke-opacity: 0.34;
+  vector-effect: non-scaling-stroke;
+}
+
+.pathLine {
+  fill: none;
+  stroke: hsl(var(--tint-slate));
+  stroke-opacity: 0.28;
+  vector-effect: non-scaling-stroke;
+}
+
+.wall {
+  fill: color-mix(in srgb, hsl(var(--tint-slate)) 12%, var(--ground));
+  stroke: hsl(var(--tint-slate));
+  stroke-opacity: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.lampPost {
+  fill: none;
+  stroke: hsl(var(--tint-slate));
+  stroke-opacity: 0.62;
+  vector-effect: non-scaling-stroke;
+}
+
+.lampGlow {
+  fill: hsl(var(--primary));
+  fill-opacity: 0.72;
+  stroke: hsl(var(--primary));
+  stroke-opacity: 0.9;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Distant background buildings sit smaller and quieter */
+.farLayer {
+  opacity: 0.72;
+}
+
+.farLayerMobile {
+  opacity: 0.45;
+}
+
+.farLayer .room,
+.farLayerMobile .room {
+  --glow: 0.22;
+}
+
+/* Interactive building groups inside the SVG */
+.landmark {
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.25, 1);
+  animation: raise 520ms cubic-bezier(0.2, 0.8, 0.25, 1) calc(var(--i, 0) * 55ms) backwards;
+}
+
+.landmark .room {
+  animation: switch-on 500ms ease-out calc(640ms + var(--n, 0) * 85ms) backwards;
+}
+
+.landmark[data-active] {
+  --glow: 0.98;
+  transform: translateY(-0.3125rem);
+}
+
+.compound[data-busy] .room {
+  animation: at-work 1.8s ease-in-out calc(var(--n, 0) * 130ms) infinite alternate;
+}
+
+.compound[data-busy] .hotspotLabel {
+  opacity: 0;
+}
+
+/* Non-overlapping accessible button hotspots aligned to each interactive building */
+.hotspot {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 0.25rem 0.125rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  text-align: center;
+  transition: color 160ms ease-out;
+}
+
+.hotspot:focus-visible {
+  outline: 0.125rem solid hsl(var(--ring));
+  outline-offset: 0.125rem;
+  color: hsl(var(--foreground));
+}
+
+.hotspot[data-active] {
+  color: hsl(var(--foreground));
+}
+
+.hotspotLabel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.9375rem;
+  padding: 0.25rem 0.875rem;
+  border: 0.0625rem solid color-mix(in srgb, hsl(var(--ink, var(--primary))) 38%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--ground) 92%, hsl(var(--ink, var(--primary))) 8%);
+  color: hsl(var(--foreground) / 0.9);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition:
+    color 160ms ease-out,
+    border-color 160ms ease-out,
+    background-color 160ms ease-out,
+    opacity 160ms ease-out;
+}
+
+.hotspot[data-active] .hotspotLabel,
+.hotspot:focus-visible .hotspotLabel {
+  border-color: color-mix(in srgb, hsl(var(--ink, var(--primary))) 65%, transparent);
+  background: color-mix(in srgb, var(--ground) 80%, hsl(var(--ink, var(--primary))) 20%);
+  color: hsl(var(--foreground));
 }
 
 .steam path {
+  fill: none;
   stroke-opacity: 0;
   animation: steam 5s ease-in-out infinite;
 }
@@ -66,57 +329,37 @@
   animation-delay: 1.9s;
 }
 
-.street[data-busy] .room {
-  animation: at-work 1.8s ease-in-out calc(var(--n) * 130ms) infinite alternate;
-}
-
-.street[data-busy] span {
-  opacity: 0;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .plot:hover {
-    color: hsl(var(--foreground));
-  }
-  .plot:hover svg {
-    translate: 0 -5px;
-  }
-  .plot:hover {
-    --glow: 0.95;
-  }
-}
-
-@media (max-width: 760px) {
-  .street {
+@media (max-width: 47.5rem) {
+  .compound {
     --ground: hsl(var(--background));
-    gap: 14px;
-    overflow-x: auto;
-    padding-inline: 20px;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 20px;
-    scrollbar-width: none;
+    padding: 0.5rem 0.75rem max(1rem, env(safe-area-inset-bottom));
   }
-  .plot {
-    flex: none;
-    width: calc(var(--w) * 0.5px);
-    scroll-snap-align: start;
+  .desktopStage {
+    display: none;
   }
-  .plot::after {
-    inset-inline: -20px;
+  .mobileStage {
+    display: block;
+  }
+  .hotspot {
+    min-height: 2.75rem;
+  }
+  .hotspotLabel {
+    min-height: 1.625rem;
+    padding: 0.1875rem 0.625rem;
+    font-size: 0.75rem;
   }
 }
 
 @keyframes raise {
   from {
     opacity: 0;
-    translate: 0 26px;
+    translate: 0 1.25rem;
   }
 }
 
 @keyframes switch-on {
   from {
-    fill-opacity: 0.04;
+    fill-opacity: 0.05;
   }
 }
 
@@ -125,33 +368,34 @@
     fill-opacity: 0.08;
   }
   to {
-    fill-opacity: 0.95;
+    fill-opacity: 0.96;
   }
 }
 
 @keyframes steam {
   0% {
     stroke-opacity: 0;
-    translate: 0 8px;
+    translate: 0 0.5rem;
   }
   40% {
     stroke-opacity: 0.6;
   }
   100% {
     stroke-opacity: 0;
-    translate: 0 -12px;
+    translate: 0 -0.75rem;
   }
 }
 
+/* Sheet header facade */
 .facade {
   --glow: 0.9;
   flex: none;
   width: auto;
-  height: 92px;
+  height: 5.75rem;
 }
 
 .facade .room {
-  animation-delay: calc(160ms + var(--n) * 55ms);
+  animation: switch-on 500ms ease-out calc(160ms + var(--n, 0) * 55ms) backwards;
 }
 
 /* The tutorial walks down the same campus, from dusk to sunrise. */
@@ -162,7 +406,7 @@
 }
 
 .walk {
-  --drop: 0px;
+  --drop: 0rem;
   --sky: color-mix(in srgb, hsl(var(--primary)) var(--dusk), hsl(var(--sidebar)));
   --ground: var(--sky);
   position: absolute;
@@ -177,9 +421,9 @@
   position: absolute;
   left: 50%;
   top: 0;
-  width: 150px;
-  height: 150px;
-  margin-left: -75px;
+  width: 9.375rem;
+  height: 9.375rem;
+  margin-left: -4.6875rem;
   border-radius: 50%;
   background: hsl(var(--primary));
   translate: var(--mx) var(--my);
@@ -223,15 +467,15 @@
   height: 60%;
 }
 
-@media (max-width: 639px) {
+@media (max-width: 39.9375rem) {
   .walk {
-    --drop: 84px;
+    --drop: 5.25rem;
   }
   .near {
-    height: 260px;
+    height: 16.25rem;
   }
   .far {
-    height: 190px;
+    height: 11.875rem;
   }
 }
 
@@ -253,7 +497,7 @@
 }
 
 .stop[data-on] .room {
-  transition-delay: calc(620ms + var(--n) * 55ms);
+  transition-delay: calc(620ms + var(--n, 0) * 55ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -262,10 +506,13 @@
   .stars,
   .far,
   .near,
-  .room {
+  .room,
+  .landmark,
+  .hotspot,
+  .hotspotLabel {
     transition: none !important;
   }
-  .plot,
+  .landmark,
   .room,
   .steam path {
     animation: none !important;

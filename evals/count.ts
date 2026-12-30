@@ -37,11 +37,9 @@ async function count() {
   const chatDir = 'app/api/chat/lib/'
   console.log('| Prompt or schema | A | B |\n| --- | ---: | ---: |')
   row('Core', promptFor('A', {}).instructions[0]!.content, shared)
-  for (const group of ['general', 'campus', 'memory', 'vtop', 'papers', 'web'] as const) {
-    row(group, chat('A', { group }), chat('B', { group }))
-  }
+  row('Signed in', chat('A', {}), chat('B', {}))
   for (const c of [{ guest: true }, { note: 'men’s veg mess' }]) {
-    row(c.guest ? 'Guest' : 'General + one note', chat('A', c), chat('B', c))
+    row(c.guest ? 'Guest' : 'Signed in + one note', chat('A', c), chat('B', c))
   }
   row('Title', template(chatDir + 'chat-title.ts').replace('${userMessage}', user), task('title', { user }))
   const prefix = 'what is my'

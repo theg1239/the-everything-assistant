@@ -3,7 +3,6 @@ import { registerHooks } from 'node:module'
 import { mock } from 'node:test'
 import { asSchema, type ToolSet } from 'ai'
 import { extractTool, searchTool } from '@parallel-web/ai-sdk-tools'
-import { getGroupConfig, type GroupId } from '../lib/search/group-config'
 import { descriptions, type ToolName } from './descriptions'
 import { chatInstructions, memoryMessage, type Session } from './prompts'
 
@@ -28,30 +27,27 @@ hook.deregister()
 
 export const now = new Date('2026-12-31T19:30:00Z')
 export type Variant = 'A' | 'B'
-export type Context = { guest?: boolean; group?: GroupId; note?: string; linked?: boolean; memoryOff?: boolean }
+export type Context = { guest?: boolean; note?: string; linked?: boolean; memoryOff?: boolean }
 const guestRoute = readFileSync('app/api/guest-chat/route.ts', 'utf8')
 const guestText = guestRoute.match(/'(guest preview mode:[^']+)'/)?.[1]
 const guestTools = guestRoute.match(/GUEST_TOOLS[^=]+= new Set\(\[([^\]]+)/)?.[1]?.match(/\w+/g)
 if (!guestText || !guestTools) throw Error('Guest configuration changed. Refresh the baseline adapter.')
 
 export function promptFor(variant: Variant, c: Context) {
-  const group = c.group ?? 'general'
-  const session: Session = c.guest ? { guest: true } : { guest: false, group, linked: c.linked, memoryEnabled: !c.memoryOff }
+  const session: Session = c.guest ? { guest: true } : { guest: false, linked: c.linked, memoryEnabled: !c.memoryOff }
   const notes = c.note ? [{ id: 'm1', content: c.note, updatedAt: '2026-12-01' }] : []
   if (variant === 'B') return { instructions: chatInstructions(session, now), notes: memoryMessage(session, notes) }
 
-  const web = group === 'web'
-  const preferred = { general: undefined, campus: 'campus', papers: 'past-papers', vtop: 'vtop', memory: 'memory', web: 'web-search' }
   mock.timers.enable({ apis: ['Date'], now: now.valueOf() })
   try {
-    const { systemMessages: instructions } = buildSystemPrompt({
-      prefersWebSearch: web, effectivePreferredTool: preferred[group],
+    const options = {
+      prefersWebSearch: false,
       sessionUser: { isGuest: !!c.guest }, channel: c.guest ? 'guest' : 'web',
       isMemoryEnabled: !c.guest && !c.memoryOff,
       memoryContext: c.note ? `\n<memories>\n  <context>Saved information from previous conversations:</context>\n  <memory_list>\n    <memory id="m1">\n      <content>${c.note}</content>\n      <last_updated>12/1/2026</last_updated>\n    </memory>\n  </memory_list>\n</memories>` : '',
-    })
-    const extra = c.guest ? guestText : group === 'general' || web ? '' : getGroupConfig(group).systemPrompt
-    if (extra) instructions.push({ role: 'system', content: extra })
+    }
+    const { systemMessages: instructions } = buildSystemPrompt(options)
+    if (c.guest && guestText) instructions.push({ role: 'system', content: guestText })
     return { instructions, notes: [] }
   } finally {
     mock.timers.reset()
@@ -63,15 +59,7 @@ export const names = Object.keys(descriptions) as ToolName[]
 
 export function offered(c: Context, variant: Variant) {
   if (c.guest) return names.filter(n => guestTools!.includes(n))
-  const group = c.group ?? 'general'
-  const allowed = getGroupConfig(group).tools
-  if (variant === 'A') return names.filter(n => !allowed.length || allowed.includes(n))
-  if (group === 'memory') return names.filter(n => !c.memoryOff && n === 'saveMemory')
-  return names.filter(n => {
-    if (c.memoryOff && n === 'saveMemory') return false
-    if (group === 'general' || allowed.includes(n)) return true
-    return (group === 'campus' || group === 'web') && (n === 'knowledgeBase' || n === 'webSearch')
-  })
+  return names.filter(name => variant === 'A' || !c.memoryOff || name !== 'saveMemory')
 }
 
 export async function specification(name: ToolName, variant: Variant) {

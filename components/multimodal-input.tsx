@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
+import { warmChatMarkdown } from './chat-markdown'
 import { ToolsDropdown } from '@/components/tools-dropdown'
 import type { Attachment } from '@/types/attachment'
 import { AttachmentPreview } from '@/components/attachment-preview'
@@ -291,6 +292,7 @@ const PureMultimodalInput = ({
   const input = useStore(inputStore, state => state.input)
   const setInput = useStore(inputStore, state => state.setInput)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const autoFocusing = useRef(false)
   const [isFocused, setIsFocused] = useState(false)
   const [introPlayed, setIntroPlayed] = useState(false)
   const [historyIndex, setHistoryIndex] = useState<number>(-1)
@@ -362,11 +364,17 @@ const PureMultimodalInput = ({
   useEffect(() => {
     if (textareaRef.current) {
       adjustHeight()
+      if (textareaRef.current === document.activeElement || inputStore.getState().input) {
+        warmChatMarkdown()
+      }
       if (autoFocus && window.innerWidth >= 768) {
+        // Desktop autofocus alone is not a reason to fetch the renderer.
+        autoFocusing.current = true
         textareaRef.current.focus()
+        autoFocusing.current = false
       }
     }
-  }, [adjustHeight, autoFocus])
+  }, [adjustHeight, autoFocus, inputStore])
 
   useEffect(() => {
     const handleResize = () => {
@@ -393,6 +401,7 @@ const PureMultimodalInput = ({
       if (inputDisabled) return
       const value = e.target.value
       if (maxLength && value.length <= maxLength) {
+        warmChatMarkdown()
         setInput(value)
         // Clear ghost suggestion immediately on input change to avoid stale suggestions
         setGhostSuggestion('')
@@ -857,7 +866,11 @@ const PureMultimodalInput = ({
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              onFocus={() => setIsFocused(true)}
+              onPointerDown={warmChatMarkdown}
+              onFocus={() => {
+                if (!autoFocusing.current) warmChatMarkdown()
+                setIsFocused(true)
+              }}
               onBlur={() => setIsFocused(false)}
               placeholder={getPlaceholderText()}
               className="min-h-[52px] max-h-[200px] w-full resize-none border-0 bg-transparent px-3 sm:px-4 py-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"

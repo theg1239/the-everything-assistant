@@ -5,6 +5,14 @@ import { Suspense, type ComponentProps } from 'react'
 
 const Markdown = dynamic(() => import('./optimized-markdown').then(mod => mod.OptimizedMarkdown))
 
+let warmup: Promise<unknown> | undefined
+
+export function warmChatMarkdown() {
+  warmup ??= import('./optimized-markdown').catch(() => {
+    warmup = undefined
+  })
+}
+
 export function ChatMarkdown(props: ComponentProps<typeof Markdown>) {
   if (!props.isAnimating) return <Markdown {...props} />
 

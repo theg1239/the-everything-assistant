@@ -1,27 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { scrapePapersService } from '@/lib/scrapers/papers-scraper'
-import { scrapePapersCodeChef } from '@/lib/scrapers/papers-codechef'
-import { scrapeVITPaperVault } from '@/lib/scrapers/vit-papervault'
-import { scrapeExamCooker } from '@/lib/scrapers/examcooker'
+import { searchPapers } from '@/lib/papers/search'
 import { isCourseCodeFormat, normalizeCourseCode, searchCourseCatalog } from '@/lib/course-map'
 
 export const runtime = 'nodejs'
-
-type ScrapeOutcome =
-  | Awaited<ReturnType<typeof scrapePapersService>>
-  | Awaited<ReturnType<typeof scrapePapersCodeChef>>
-  | Awaited<ReturnType<typeof scrapeVITPaperVault>>
-  | Awaited<ReturnType<typeof scrapeExamCooker>>
-type PapersOf<T> = T extends { papers: ReadonlyArray<infer P> } ? P : never
-type ScrapedPaper = PapersOf<ScrapeOutcome>
-
-function rejectionMessage(reason: unknown): string {
-  if (typeof reason === 'object' && reason !== null && 'message' in reason) {
-    const { message } = reason
-    if (typeof message === 'string' && message) return message
-  }
-  return 'rejected'
-}
 
 /**
  * GET /api/public/papers/search?courseCode=BCSE302L[&examType=cat1][&year=2023]
@@ -81,45 +62,17 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const results = await Promise.allSettled([
-      scrapePapersService(resolvedCourseCode, examType, year),
-      scrapePapersCodeChef(resolvedCourseCode, examType, year),
-      scrapeVITPaperVault(resolvedCourseCode, examType, year),
-      scrapeExamCooker(resolvedCourseCode, examType, year),
-    ])
-
-    const papers: ScrapedPaper[] = []
-    const sources: string[] = []
-    const sourceErrors: Array<{ source: string; error: string }> = []
-
-    const sourceNames = ['VIT Papers Archive', 'CodeChef', 'VIT Paper Vault', 'ExamCooker']
-
-    results.forEach((r, idx) => {
-      const name = sourceNames[idx] || `source_${idx}`
-      if (r.status === 'fulfilled' && r.value) {
-        if (r.value.success) {
-          papers.push(...(r.value.papers || []))
-          sources.push(('source' in r.value && r.value.source) || name)
-        } else {
-          const errMsg = ('error' in r.value && r.value.error) || 'unknown_error'
-          sourceErrors.push({ source: name, error: errMsg })
-        }
-      } else if (r.status === 'rejected') {
-        sourceErrors.push({ source: name, error: rejectionMessage(r.reason) })
-      }
-    })
-
-    const seen = new Set<string>()
-    const deduped = papers.filter(p => {
-      if (!p.url) return false
-      if (seen.has(p.url)) return false
-      seen.add(p.url)
-      return true
-    })
-
+    const { papers, sources, sourceErrors } = await searchPapers('public', resolvedCourseCode, examType, year)
+    if (!papers.length && sourceErrors.length) {
+      return NextResponse.json(
+        { success: false, error: 'incomplete_search', papers, sources, sourceErrors,
+          message: 'Some paper sources are unavailable. Please try again later.' },
+        { status: 503 }
+      )
+    }
     const elapsedMs = Date.now() - started
 
-    if (deduped.length === 0) {
+    if (papers.length === 0) {
       return NextResponse.json({
         success: false,
         courseCode: resolvedCourseCode,
@@ -144,12 +97,12 @@ export async function GET(req: NextRequest) {
       courseCode: resolvedCourseCode,
       examType: examType || null,
       year: year || null,
-      totalFound: deduped.length,
-      papers: deduped,
+      totalFound: papers.length,
+      papers,
       sources: Array.from(new Set(sources)),
       sourceErrors: sourceErrors.length ? sourceErrors : undefined,
       elapsedMs,
-      message: `Found ${deduped.length} paper(s) for ${resolvedCourseCode}${examType ? ' (' + examType + ')' : ''}${year ? ' ' + year : ''}.`,
+      message: `Found ${papers.length} paper(s) for ${resolvedCourseCode}${examType ? ' (' + examType + ')' : ''}${year ? ' ' + year : ''}.`,
     })
   } catch (error) {
     console.error('[public/papers/search] failed:', error)

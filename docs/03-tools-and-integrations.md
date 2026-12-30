@@ -52,7 +52,7 @@ All tools share the rate-limited AI clients defined in `lib/rate-limited-ai.ts`,
 ### Scrapers
 
 - `lib/scrapers/*` implement fetchers for:
-  - `papers-scraper` (internal archive), `papers-codechef`, `vit-papervault`, `examcooker`.
+  - `lib/papers/archive.ts` (PostgreSQL archive), `papers-codechef`, `vit-papervault`, `examcooker`.
   - `placement-scraper.ts` (see §4) and `mess-menu-scraper.ts`.
 - Each scraper normalizes metadata (`title`, `url`, `examType`, `year`, `source`) and deduplicates PDF links.
 - `findPastPapers` takes an exact course code (the model finds it with `searchCourseCatalog` first), `examType` (`cat1` | `cat2` | `fat` | `quiz`) and a four-digit `year`.

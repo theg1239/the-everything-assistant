@@ -1,6 +1,5 @@
 import * as z from 'zod'
 import { getCourseByCode } from '../course-map'
-import { BROWSER_TOOLS_ENABLED } from '../browser-flags'
 
 const paperVaultEntrySchema = z.object({
   subjectName: z.string(),
@@ -10,50 +9,21 @@ const paperVaultEntrySchema = z.object({
   paperSlot: z.string(),
 })
 
-/** A non-array `data` means "no papers"; a malformed entry fails the whole list. */
 const paperVaultListSchema = z.object({
-  data: z
-    .unknown()
-    .transform(data => (Array.isArray(data) ? data : []))
-    .pipe(z.array(paperVaultEntrySchema)),
+  success: z.literal(true).optional(),
+  data: z.array(paperVaultEntrySchema),
 })
 
-export async function scrapeVITPaperVault(courseCode: string, examType?: string, year?: string) {
-  try {
-    const apiResult = await tryVITVaultListAPI(courseCode, examType, year)
-
-    if (apiResult.success) {
-      return apiResult
-    }
-
-    if (!BROWSER_TOOLS_ENABLED) {
-      return {
-        success: false,
-        papers: [],
-        error: 'Browser scraping is disabled (BROWSER_TOOLS_ENABLED = false)',
-        source: 'vitpapervault.in',
-      }
-    }
-
-    console.log('[vitpapervault] API failed, falling back to browser scraping')
-    // return await tryBrowserScraping(courseCode, examType, year)
-    // Browser fallback is disabled; callers treat `undefined` as "no result from this source".
-    return undefined
-  } catch (error) {
-    console.error('Error scraping vitpapervault.in:', error)
-    return {
-      success: false,
-      papers: [],
-      error: error instanceof Error ? error.message : String(error),
-      source: 'vitpapervault.in',
-    }
-  }
-}
-
-async function tryVITVaultListAPI(courseCode: string, examType?: string, year?: string) {
+export async function scrapeVITPaperVault(
+  courseCode: string,
+  examType?: string,
+  year?: string,
+  signal = AbortSignal.timeout(5000)
+) {
   try {
     const resp = await fetch('https://api.vitpapervault.in/api/paper/list', {
       headers: { Accept: 'application/json' },
+      signal,
     })
     if (!resp.ok) throw new Error(`status ${resp.status}`)
 
@@ -99,8 +69,7 @@ async function tryVITVaultListAPI(courseCode: string, examType?: string, year?: 
       source: 'vitpapervault.in',
       searchUrl: 'https://api.vitpapervault.in/api/paper/list',
     }
-  } catch (err) {
-    console.warn('List API failed (network/parse error), falling back:', err)
+  } catch {
     return { success: false, papers: [] }
   }
 }

@@ -1,4 +1,4 @@
-import { cache } from 'react'
+import { cacheRequest } from '@/lib/runtime'
 import { cookies } from 'next/headers'
 import { LEGACY_VTOP_COOKIES } from '@/lib/vtop-credential-schema'
 import type { NextAuthOptions, Session } from 'next-auth'
@@ -216,7 +216,7 @@ export type SessionAllowingPendingMfa = Session & { mfa: SessionMfaState }
  * challenge flow (MFA endpoints, the root layout seeding `useSession()`); everything else
  * must use {@link auth}. Memoised per request in Server Components.
  */
-export const authAllowingPendingMfa = cache(async (): Promise<SessionAllowingPendingMfa | null> => {
+export const authAllowingPendingMfa = cacheRequest(async (): Promise<SessionAllowingPendingMfa | null> => {
   const session = await getServerSession(authOptions)
   if (!session?.user) return null
   return {
@@ -234,7 +234,7 @@ export const authAllowingPendingMfa = cache(async (): Promise<SessionAllowingPen
  * request in Server Components / layouts via React `cache`, so the layout, page and loaders
  * share one lookup. Prefer this over calling `getServerSession(authOptions)` directly.
  */
-export const auth = cache(async (): Promise<Session | null> => {
+export const auth = cacheRequest(async (): Promise<Session | null> => {
   const session = await authAllowingPendingMfa()
   if (!session) return null
   if (session.mfa.required && !session.mfa.verified) return null

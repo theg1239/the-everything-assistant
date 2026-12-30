@@ -1,6 +1,9 @@
 import { env } from 'cloudflare:workers'
 import { lifetime } from './lifetime'
 
+// The Worker lifetime extends through the final streamed chunk, past vinext's header scope.
+export { requestResource as cacheRequest } from '../lib/request-resource'
+
 export function resourceOwner() {
   const request = lifetime.getStore()
   if (!request) throw new Error('Worker I/O requires an active request')

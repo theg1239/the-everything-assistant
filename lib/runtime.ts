@@ -1,3 +1,5 @@
+export { cache as cacheRequest } from 'react'
+
 // The Worker build substitutes worker/runtime.ts in the RSC environment.
 const processScope: { cleanup?: Array<() => Promise<void>> } = {}
 

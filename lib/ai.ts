@@ -1,4 +1,5 @@
 import { wrapLanguageModel } from 'ai'
+import { auth } from './auth'
 import { modelUploadUrl, uploadPath } from './upload-access'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { ProviderOptions } from '@ai-sdk/provider-utils'
@@ -24,7 +25,7 @@ export const openai = Object.assign(
                 part.data.url.pathname !== uploadPath
               )
                 continue
-              userId ??= (await (await import('./auth')).auth())?.user.id
+              userId ??= (await auth())?.user.id
               if (!userId) throw new Error('Sign in to attach files')
               part.data = { type: 'url', url: modelUploadUrl(part.data.url, userId) }
             }

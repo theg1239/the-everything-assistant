@@ -1,16 +1,11 @@
 'use client'
 
 import { arrayBufferToBase64url, base64urlToArrayBuffer } from '@/lib/webauthn-browser'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { signOut, useSession } from 'next-auth/react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { motion } from 'framer-motion'
 import { toast } from 'sonner'
 import { loadMfaStatus, useMFA } from '@/contexts/mfa-context'
-import { LoginFloatingBackground } from '@/components/login-floating-background'
 import { readApiMessage, readJson } from '@/lib/http'
 import { asRecord, errorMessage, readString } from '@/components/narrow'
 import type { AuthenticatorTransport } from '@simplewebauthn/server'
@@ -48,7 +43,7 @@ function webAuthnErrorMessage(error: unknown): string {
     return 'No registered authenticator found. Please check your device settings or try registering again.'
   }
   if (errorName === 'SecurityError') {
-    return 'Security error - this may be due to an insecure connection or invalid configuration.'
+    return 'Security error: this may be due to an insecure connection or invalid configuration.'
   }
   if (errorName === 'AbortError') return 'Authentication was aborted. Please try again.'
   if (errorName === 'ConstraintError') {
@@ -81,8 +76,15 @@ interface MfaChallengeCardProps {
   onVerified: () => void | Promise<void>
   /** Escape hatch under the form: "cancel" for step-up, "sign out" for the login challenge. */
   secondaryAction: { label: string; onClick: () => void }
-  title: React.ReactNode
+  title: ReactNode
+  floating?: boolean
 }
+
+const primaryBtnClass =
+  'inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-primary px-4 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-default disabled:opacity-55'
+
+const subtleBtnClass =
+  'inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-3 text-[0.875rem] font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground disabled:cursor-default disabled:opacity-55'
 
 /**
  * The challenge itself (security key, authenticator/email code, or backup code). Every
@@ -93,6 +95,7 @@ function MfaChallengeCard({
   onVerified,
   secondaryAction,
   title,
+  floating = false,
 }: MfaChallengeCardProps) {
   const [code, setCode] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -115,25 +118,17 @@ function MfaChallengeCard({
   }, [isEmailMethod])
 
   const handleWebAuthnAuth = async () => {
-    if (mfaStatus.mfaMethod !== 'security_key') {
-      return
-    }
+    if (mfaStatus.mfaMethod !== 'security_key') return
 
     setIsLoading(true)
     try {
       const optionsResponse = await fetch('/api/user/mfa/webauthn/authenticate', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
       })
-
-      if (!optionsResponse.ok) {
-        throw new Error('Failed to get authentication options')
-      }
+      if (!optionsResponse.ok) throw new Error('Failed to get authentication options')
 
       const options = await readJson(optionsResponse, webAuthnRequestOptionsSchema)
-
       const allowCredentials: PublicKeyCredentialDescriptor[] | undefined =
         options.allowCredentials && options.allowCredentials.length
           ? options.allowCredentials.map(cred => ({
@@ -149,42 +144,34 @@ function MfaChallengeCard({
         rpId: options.rpId,
         allowCredentials,
         userVerification: options.userVerification,
-        // Server never requests extensions; JSON-form extensions (e.g. PRF)
-        // would need BufferSource conversion before reaching the DOM API.
       }
 
       let credential: PublicKeyCredential | null
       try {
-        const assertion = await navigator.credentials.get({
-          publicKey: authenticationOptions,
-        })
+        const assertion = await navigator.credentials.get({ publicKey: authenticationOptions })
         credential = assertion instanceof PublicKeyCredential ? assertion : null
       } catch (getError) {
         console.error('navigator.credentials.get failed:', getError)
         const getErrorMessage = errorMessage(getError)
-
         if (readString(asRecord(getError)?.name) === 'NotAllowedError') {
           if (getErrorMessage?.includes('cross-origin')) {
             throw new Error(
               "Cross-origin authentication not allowed. Please ensure you're on the correct domain."
             )
-          } else if (getErrorMessage?.includes('timeout')) {
+          }
+          if (getErrorMessage?.includes('timeout')) {
             throw new Error(
               'Authentication timed out. Please try again and respond more quickly to the prompt.'
             )
-          } else {
-            throw new Error(
-              'Authentication was blocked or cancelled. Please ensure Windows Hello/Touch ID is set up and you approve the prompt.'
-            )
           }
+          throw new Error(
+            'Authentication was blocked or cancelled. Please ensure Windows Hello/Touch ID is set up and you approve the prompt.'
+          )
         }
         throw getError
       }
 
-      if (!credential) {
-        throw new Error('No credential received')
-      }
-
+      if (!credential) throw new Error('No credential received')
       const response = credential.response
       if (!(response instanceof AuthenticatorAssertionResponse)) {
         throw new Error('Unexpected credential response')
@@ -192,9 +179,7 @@ function MfaChallengeCard({
 
       const verifyResponse = await fetch('/api/user/mfa/webauthn/verify-auth', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           credential: {
             id: credential.id,
@@ -212,7 +197,6 @@ function MfaChallengeCard({
       })
 
       const data = await readApiMessage(verifyResponse)
-
       if (verifyResponse.ok) {
         toast.success('Authentication successful!')
         await onVerified()
@@ -227,7 +211,7 @@ function MfaChallengeCard({
     }
   }
 
-  const handleVerifyCode = async (e: React.FormEvent) => {
+  const handleVerifyCode = async (e: FormEvent) => {
     e.preventDefault()
     if (!code.trim()) return
 
@@ -242,19 +226,14 @@ function MfaChallengeCard({
     try {
       const response = await fetch('/api/auth/mfa-verify', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(isBackupMode ? { backupCode: code.trim() } : { code: code.trim() }),
       })
 
       const data = await readApiMessage(response)
-
       if (response.ok) {
         toast.success('MFA verification successful!')
-        if (data.message?.includes('remaining')) {
-          toast.info(data.message)
-        }
+        if (data.message?.includes('remaining')) toast.info(data.message)
         await onVerified()
       } else {
         toast.error(data.error || `Invalid ${isBackupMode ? 'backup code' : 'verification code'}`)
@@ -274,89 +253,88 @@ function MfaChallengeCard({
     setCode('')
   }
 
-  return (
-    <Card className="bg-slate-900/80 backdrop-blur-xl border-slate-600/60 shadow-2xl shadow-purple-500/30 relative">
-      <CardHeader className="text-center space-y-4">
-        {title}
-        <CardDescription className="text-slate-200">
-          {isBackupMode
-            ? 'enter your backup code'
-            : mfaStatus.mfaMethod === 'email'
-              ? 'enter the verification code sent to your email'
-              : mfaStatus.mfaMethod === 'security_key'
-                ? 'use your authenticator (Windows Hello, Touch ID, external key, etc.)'
-                : 'enter the code from your authenticator app'}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {!isBackupMode && mfaStatus.mfaMethod === 'security_key' ? (
-          <div className="space-y-4">
-            <div className="text-center">
-              <Button
-                onClick={handleWebAuthnAuth}
-                className="w-full bg-purple-600 hover:bg-purple-700 text-white font-medium py-3 shadow-lg hover:shadow-xl transition-all duration-200"
-                size="lg"
-                disabled={isLoading}
-              >
-                {isLoading ? `authenticating...` : 'authenticate with security key'}
-              </Button>
-            </div>
+  const promptText = isBackupMode
+    ? 'enter your backup code'
+    : mfaStatus.mfaMethod === 'email'
+      ? 'enter the verification code sent to your email'
+      : mfaStatus.mfaMethod === 'security_key'
+        ? 'use your security key or device authenticator'
+        : 'enter the code from your authenticator app'
 
-            <div className="text-center">
-              <Button
-                variant="ghost"
+  const helpText = isBackupMode
+    ? 'having trouble? use your primary sign-in method instead.'
+    : mfaStatus.mfaMethod === 'email'
+      ? 'having trouble? check your email for the latest code.'
+      : mfaStatus.mfaMethod === 'security_key'
+        ? 'having trouble? check that your security key or device lock is ready.'
+        : 'having trouble? check your authenticator app for the latest code.'
+
+  return (
+    <div
+      className={`w-full max-w-[410px] rounded-[24px] bg-popover p-6 text-popover-foreground sm:p-8 ${floating ? 'shadow-float' : 'shadow-lift'}`}
+    >
+      <div className="mb-6 space-y-2">
+        {title}
+        <p className="text-[0.9375rem] leading-[1.45] text-muted-foreground">{promptText}</p>
+      </div>
+
+      <div className="space-y-4">
+        {!isBackupMode && mfaStatus.mfaMethod === 'security_key' ? (
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={() => void handleWebAuthnAuth()}
+              className={primaryBtnClass}
+              disabled={isLoading}
+            >
+              {isLoading ? 'authenticating…' : 'authenticate with security key'}
+            </button>
+            <div className="flex justify-center">
+              <button
+                type="button"
                 onClick={toggleMode}
-                className="text-slate-300 hover:text-white text-sm"
+                className={subtleBtnClass}
                 disabled={isLoading}
               >
                 use backup code instead
-              </Button>
+              </button>
             </div>
           </div>
         ) : (
-          <form onSubmit={handleVerifyCode} className="space-y-4">
-            <div>
-              <Input
+          <form onSubmit={e => void handleVerifyCode(e)} className="space-y-3">
+            <label className="grid gap-1.5 text-[0.875rem] font-medium text-foreground">
+              <span>{isBackupMode ? 'backup code' : 'verification code'}</span>
+              <input
                 type="text"
-                placeholder={isBackupMode ? 'Enter backup code' : 'Enter verification code'}
+                placeholder={isBackupMode ? 'enter backup code' : '000000'}
                 value={code}
                 onChange={e => setCode(e.target.value)}
-                className="bg-slate-800/50 border-slate-600 text-white placeholder-slate-400 text-center text-lg tracking-widest"
+                className="min-h-[48px] w-full rounded-[10px] border-0 bg-well px-3 py-2.5 text-center text-[1rem] tracking-widest text-foreground placeholder:text-muted-foreground shadow-press tabular-nums"
                 maxLength={isBackupMode ? 20 : 6}
                 autoComplete="one-time-code"
                 disabled={isLoading}
                 autoFocus
               />
-            </div>
-            <Button
-              type="submit"
-              className="w-full bg-purple-600 hover:bg-purple-700 text-white font-medium py-3 shadow-lg hover:shadow-xl transition-all duration-200"
-              size="lg"
-              disabled={isLoading || !code.trim()}
-            >
-              {isLoading ? 'verifying...' : 'verify'}
-            </Button>
+            </label>
+            <button type="submit" className={primaryBtnClass} disabled={isLoading || !code.trim()}>
+              {isLoading ? 'verifying…' : 'verify'}
+            </button>
 
-            {!isBackupMode && isEmailMethod && (
-              <div className="text-center">
-                <Button
+            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+              {!isBackupMode && isEmailMethod && (
+                <button
                   type="button"
-                  variant="ghost"
                   onClick={() => void resendEmailCode()}
-                  className="text-slate-300 hover:text-white text-sm"
+                  className={subtleBtnClass}
                   disabled={isLoading || isSendingEmail}
                 >
-                  {isSendingEmail ? 'sending...' : 'resend code'}
-                </Button>
-              </div>
-            )}
-
-            <div className="text-center">
-              <Button
+                  {isSendingEmail ? 'sending…' : 'resend code'}
+                </button>
+              )}
+              <button
                 type="button"
-                variant="ghost"
                 onClick={toggleMode}
-                className="text-slate-300 hover:text-white text-sm"
+                className={subtleBtnClass}
                 disabled={isLoading}
               >
                 {isBackupMode
@@ -366,32 +344,26 @@ function MfaChallengeCard({
                       ? 'use email code instead'
                       : 'use authenticator app instead'
                   : 'use backup code instead'}
-              </Button>
+              </button>
             </div>
           </form>
         )}
-        <div className="text-center">
-          <Button
+
+        <div className="border-t border-border pt-3 flex flex-col items-center gap-2">
+          <button
             type="button"
-            variant="ghost"
             onClick={secondaryAction.onClick}
-            className="text-slate-400 hover:text-white text-sm"
+            className={subtleBtnClass}
             disabled={isLoading}
           >
             {secondaryAction.label}
-          </Button>
+          </button>
+          <p className="text-center text-[0.8125rem] leading-[1.45] text-muted-foreground">
+            {helpText}
+          </p>
         </div>
-        <div className="text-xs text-slate-400 text-center">
-          {isBackupMode
-            ? 'having trouble? try using your primary authentication method instead'
-            : mfaStatus.mfaMethod === 'email'
-              ? 'having trouble? check your email for the latest code'
-              : mfaStatus.mfaMethod === 'security_key'
-                ? 'having trouble? ensure your authenticator is working or device security is set up'
-                : 'having trouble? check your authenticator app for the latest code'}
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }
 
@@ -428,12 +400,22 @@ function useMfaStatus() {
 
 function StatusError({ retry }: { retry: () => void }) {
   return (
-    <div className="relative z-10 space-y-3 text-center text-white">
-      <p role="alert">could not load verification</p>
-      <Button onClick={retry}>retry</Button>
-      <Button variant="ghost" onClick={() => void signOut({ callbackUrl: '/login' })}>
-        sign out
-      </Button>
+    <div className="w-full max-w-[410px] rounded-[24px] bg-popover p-6 text-popover-foreground shadow-lift sm:p-8 space-y-4">
+      <p role="alert" className="text-[0.9375rem] text-foreground">
+        could not load verification.
+      </p>
+      <div className="flex flex-col gap-2">
+        <button type="button" onClick={retry} className={primaryBtnClass}>
+          retry
+        </button>
+        <button
+          type="button"
+          onClick={() => void signOut({ callbackUrl: '/login' })}
+          className={subtleBtnClass}
+        >
+          sign out
+        </button>
+      </div>
     </div>
   )
 }
@@ -455,46 +437,45 @@ export function MFAChallenge() {
 
   if (!mfaStatus) {
     return (
-      <LoginFloatingBackground>
+      <main
+        id="main-content"
+        className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-6 text-foreground"
+      >
         {loadedStatus === 'error' ? (
           <StatusError retry={retry} />
         ) : (
-          <div className="text-center text-4xl font-light text-white drop-shadow-lg">
+          <p className="text-[1.75rem] font-semibold tracking-[-0.04em] text-foreground">
             the everything assistant
-          </div>
+          </p>
         )}
-      </LoginFloatingBackground>
+      </main>
     )
   }
 
   return (
-    <LoginFloatingBackground>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: 'easeOut' }}
-        className="relative z-10 w-full max-w-md"
-      >
-        <MfaChallengeCard
-          mfaStatus={mfaStatus}
-          onVerified={completeVerification}
-          secondaryAction={{
-            label: 'sign out',
-            onClick: () => void signOut({ callbackUrl: '/login' }),
-          }}
-          title={
-            <CardTitle className="text-2xl font-light text-white drop-shadow-lg">
-              verify your identity
-            </CardTitle>
-          }
-        />
-        {loadedStatus === 'error' && (
-          <Button variant="ghost" className="mt-2 w-full text-white" onClick={retry}>
-            retry loading details
-          </Button>
-        )}
-      </motion.div>
-    </LoginFloatingBackground>
+    <main
+      id="main-content"
+      className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-background px-4 py-6 text-foreground"
+    >
+      <MfaChallengeCard
+        mfaStatus={mfaStatus}
+        onVerified={completeVerification}
+        secondaryAction={{
+          label: 'sign out',
+          onClick: () => void signOut({ callbackUrl: '/login' }),
+        }}
+        title={
+          <h1 className="text-[1.75rem] font-semibold leading-[1.2] tracking-[-0.04em] text-foreground">
+            verify your identity
+          </h1>
+        }
+      />
+      {loadedStatus === 'error' && (
+        <button type="button" className={subtleBtnClass} onClick={retry}>
+          retry loading details
+        </button>
+      )}
+    </main>
   )
 }
 
@@ -513,9 +494,9 @@ export function MfaStepUpDialog({
 
   return (
     <Dialog open onOpenChange={open => !open && onCancel()}>
-      <DialogContent className="max-w-md border-0 bg-transparent p-0 shadow-none">
+      <DialogContent className="max-w-[410px] border-0 bg-transparent p-0 shadow-none">
         <DialogDescription className="sr-only">
-          Confirm it's you with your second factor to continue.
+          Confirm it is you with your second factor to continue.
         </DialogDescription>
         {mfaStatus === 'error' ? (
           <>
@@ -527,12 +508,15 @@ export function MfaStepUpDialog({
             mfaStatus={mfaStatus}
             onVerified={onVerified}
             secondaryAction={{ label: 'cancel', onClick: onCancel }}
+            floating
             title={
-              <DialogTitle className="text-2xl font-light text-white">confirm it's you</DialogTitle>
+              <DialogTitle className="text-[1.5rem] font-semibold leading-[1.25] tracking-[-0.035em] text-foreground">
+                confirm it’s you
+              </DialogTitle>
             }
           />
         ) : (
-          <DialogTitle className="py-10 text-center text-sm font-normal text-white">
+          <DialogTitle className="rounded-[24px] bg-popover p-8 text-center text-[0.9375rem] font-normal text-muted-foreground shadow-float">
             loading…
           </DialogTitle>
         )}

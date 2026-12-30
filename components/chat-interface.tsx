@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import dynamic from 'next/dynamic'
 import { useStore } from 'zustand'
 import { useChat } from '@ai-sdk/react'
-import { APICallError, DefaultChatTransport } from 'ai'
+import { DefaultChatTransport } from 'ai'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useSession, signIn } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
@@ -26,7 +26,7 @@ import { ShareModal } from '@/components/share-modal'
 import { HUB_COMMANDS } from '@/types/hub'
 import type { PersonalHubState, HubVTOPCommand } from '@/types/hub'
 import { extractTitleFromContent, generateUUID } from '@/lib/utils'
-import { classifyChatError, parseChatErrorBody } from '@/lib/chat-errors'
+import { classifyChatError } from '@/lib/chat-errors'
 import { sanitizeVtopFields } from '@/lib/sanitize-tools'
 import { classifyVtopFailure } from '@/lib/vtop-errors'
 import UpsellBanner from '@/components/upsell-banner'
@@ -42,7 +42,7 @@ import { chatTitleResponseSchema } from '@/types/api/chats'
 import ScrollToTopButton from '@/components/scroll-to-top-button'
 import { cn } from '@/lib/utils'
 import { useThrottle } from '@/hooks/use-debounce'
-import { useAutoResume } from '@/hooks/use-auto-resume'
+
 import { useOptimizedScroll } from '@/hooks/use-optimized-scroll'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { StreamingErrorDisplay } from '@/components/streaming-error-display'
@@ -271,12 +271,6 @@ interface ChatInterfaceProps {
 const DAILY_BRIEFING_STORAGE_KEY = 'ea.hub.daily-briefing-date'
 
 /** Calls `fn`, swallowing anything it throws. */
-const runIgnoringErrors = (fn: (() => void) | undefined) => {
-  try {
-    fn?.()
-  } catch {}
-}
-
 /** Scrolls a container to its end instantly (no smooth scrolling). */
 const jumpToBottom = (container: HTMLElement) => {
   container.scrollTop = container.scrollHeight
@@ -480,131 +474,13 @@ const uploadAttachmentFiles = async (
   return results.filter((attachment): attachment is Attachment => attachment !== null)
 }
 
-/** Extracts the tool result from a direct VTOP tool-call response (JSON or data-stream frames). */
-function parseVTOPResponse(raw: string): unknown {
-  if (!raw || typeof raw !== 'string') {
-    throw new Error('Empty response')
+function parseVTOPResponse(raw: string) {
+  for (const line of raw.split('\n')) {
+    if (!line.startsWith('data: ') || line === 'data: [DONE]') continue
+    const part: unknown = JSON.parse(line.slice(6))
+    if (isRecord(part) && part.type === 'tool-output-available') return { result: part.output }
   }
-
-  const trimmed = raw.trim()
-
-  if (/^[\[{]/.test(trimmed)) {
-    try {
-      const parsedJson: unknown = JSON.parse(trimmed)
-      return parsedJson
-    } catch {
-    }
-  }
-
-  const lines = raw.replace(/\r/g, '').split('\n')
-  const frameHeader = /^([a-z0-9]):(.*)$/i
-
-  type Frame = { prefix: string; payload: string }
-  const frames: Frame[] = []
-
-  let current: Frame | null = null
-
-  const flush = () => {
-    if (current) {
-      current.payload = current.payload.replace(/\n$/, '')
-      frames.push(current)
-      current = null
-    }
-  }
-
-  lines.forEach((line, i) => {
-    // keep exact spacing; payload might be HTML
-    const m = line.match(frameHeader)
-
-    if (m) {
-      flush()
-      const frame: Frame = { prefix: m[1] ?? '', payload: m[2] ?? '' }
-      if (i < lines.length - 1) frame.payload += '\n' // preserve newline after first line
-      current = frame
-    } else {
-      if (current) {
-        current.payload += line + (i < lines.length - 1 ? '\n' : '')
-      } else {
-      }
-    }
-  })
-  flush()
-
-  const safeParseJSON = (s: string): unknown => {
-    const t = s.trim()
-    if (!/^[\[{]/.test(t)) throw new Error('Not JSON')
-    try {
-      const parsedJson: unknown = JSON.parse(t)
-      return parsedJson
-    } catch (_) {
-      const firstBrace = t.indexOf('{')
-      const lastBrace = t.lastIndexOf('}')
-      const firstBracket = t.indexOf('[')
-      const lastBracket = t.lastIndexOf(']')
-      const sliceObject =
-        firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace
-          ? t.slice(firstBrace, lastBrace + 1)
-          : null
-      const sliceArray =
-        firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket
-          ? t.slice(firstBracket, lastBracket + 1)
-          : null
-      const candidate = sliceObject ?? sliceArray
-      if (!candidate) throw new Error('JSON extract failed')
-      const parsedCandidate: unknown = JSON.parse(candidate)
-      return parsedCandidate
-    }
-  }
-
-  const decodePossibleJSONString = (s: string): string => {
-    const t = s.trim()
-    if (t.startsWith('"') && t.endsWith('"') && !t.includes('\n')) {
-      try {
-        const decoded: unknown = JSON.parse(t) // unescapes \n, \", etc.
-        if (typeof decoded === 'string') return decoded
-      } catch {
-      }
-    }
-    if (t.startsWith('"') && t.endsWith('"')) {
-      return t.slice(1, -1)
-    }
-    return s
-  }
-
-  const toolFrames: unknown[] = []
-  const textChunks: string[] = []
-
-  for (const f of frames) {
-    const payload = f.payload ?? ''
-
-    if (f.prefix === 'a' || f.prefix === '9' || f.prefix === 'e') {
-      const trimmedPayload = payload.trim()
-      try {
-        const parsed = safeParseJSON(trimmedPayload)
-        if (f.prefix === 'a') toolFrames.push(parsed)
-      } catch {
-      }
-    } else if (f.prefix === '0') {
-      textChunks.push(decodePossibleJSONString(payload))
-    } else {
-    }
-  }
-
-  const chosen =
-    [...toolFrames].reverse().find(x => isRecord(x) && 'result' in x) ??
-    [...toolFrames].reverse().find(x => x) // fallback to any 'a' frame
-
-  if (isRecord(chosen) && chosen.result !== undefined) {
-    return { result: chosen.result }
-  }
-  if (chosen) {
-    return { result: chosen } // sometimes the object itself is the result
-  }
-  if (textChunks.length) {
-    return { result: { success: true, output: textChunks.join('\n') } }
-  }
-
-  throw new Error('No parsable tool frames found in streaming response')
+  throw new Error('No tool result')
 }
 
 interface VtopCredentialsContext {
@@ -741,9 +617,8 @@ const submitVtopCredentials = async (
       try {
         parsedResponse = parseVTOPResponse(responseText)
       } catch (err) {
-        console.error('VTOP parse error. Raw response begins with:', responseText.slice(0, 180))
         console.error(err)
-        toast.error('Error processing VTOP response. Please try again.')
+        toast.error('couldn’t load this. try again.')
         setVtopLoading(false)
         return
       }
@@ -897,7 +772,6 @@ function PureChatInterfaceComponent({
   initialMessages = [],
   hasEarlierMessages = false,
   chatId,
-  autoResume = false,
   hubState,
   hubActions,
   chatTitle,
@@ -995,7 +869,6 @@ function PureChatInterfaceComponent({
   const currentChatIdRef = useRef<string | undefined>(chatId)
   const guestRef = useRef<ReturnType<typeof useGuestSession> | null>(null)
   const guestTurn = useRef({ prompt: '', start: 0 })
-  const autoRetryRef = useRef(0)
   const lastUserMessageIdRef = useRef<string | null>(null)
   // Latest committed transcript, for callbacks (useChat's onFinish, composer autocomplete).
   const messagesRef = useRef<LegacyMessage[]>([])
@@ -1298,16 +1171,12 @@ function PureChatInterfaceComponent({
     setMessages: setUiMessages,
     error,
     status,
-    resumeStream,
-    clearError,
   } = useChat<MutableAppMessage>({
     id: resolvedChatId,
     messages: initialUiMessages,
     throttle: throttleText ? 100 : undefined,
     transport: chatTransport,
-    resume: autoResume ?? true,
     onFinish: ({ message }) => {
-      autoRetryRef.current = 0
       if (isGuest) return
       const currentChatId = currentChatIdRef.current
       const metadata: Record<string, unknown> = message.metadata || {}
@@ -1391,14 +1260,8 @@ function PureChatInterfaceComponent({
 
       const classified = classifyChatError(err)
 
-      if (classified.kind === 'stream_abort') {
-        if (autoRetryRef.current < 1) {
-          autoRetryRef.current += 1
-          runIgnoringErrors(clearError)
-          setTimeout(() => {
-            regenerate?.()
-          }, 250)
-        }
+      if (classified.kind === 'session_expired') {
+        setErrorMessage('sign in again to retry.')
         return
       }
 
@@ -1410,25 +1273,8 @@ function PureChatInterfaceComponent({
 
       const contextRateLimit = !!rateLimitError?.isRateLimit
 
-      const responseBody = APICallError.isInstance(err) ? err.responseBody : undefined
-      const friendlyError =
-        parseChatErrorBody(responseBody)?.message ||
-        responseBody ||
-        err.message ||
-        'Sorry, something went wrong while streaming the reply.'
-
-      setUiMessages(prev => [
-        ...prev,
-        {
-          id: generateUUID(),
-          role: 'assistant',
-          parts: [{ type: 'text', text: friendlyError }],
-          metadata: { error: true },
-        },
-      ])
-
       if (!isRateLimit && !contextRateLimit) {
-        toast.error('Something went wrong. Please try again.')
+        setErrorMessage('couldn’t send. try again.')
       }
     },
   })
@@ -1449,7 +1295,6 @@ function PureChatInterfaceComponent({
     if (!lastUser) return
     if (lastUserMessageIdRef.current !== lastUser.id) {
       lastUserMessageIdRef.current = lastUser.id
-      autoRetryRef.current = 0
     }
   }, [uiMessages])
 
@@ -1489,13 +1334,6 @@ function PureChatInterfaceComponent({
   guestRef.current = guest
   const isLoading = status === 'submitted' || status === 'streaming'
   const guestLimitReached = isGuest && !isLoading && guest.quota?.remaining === 0
-
-  useAutoResume({
-    autoResume: autoResume ?? true,
-    initialMessages: initialUiMessages,
-    resumeStream,
-    setMessages: setUiMessages,
-  })
 
   // Use Scira's rAF + near-bottom scroll helper to avoid fighting the user.
   const scrollContainerRef = useRef<HTMLElement | null>(null)
@@ -1698,7 +1536,7 @@ function PureChatInterfaceComponent({
   }, [messages.length, isMobile, isInitialRender, throttledScrollToBottom, autoScrollEnabled])
 
   useEffect(() => {
-    if (!isGuest && error && classifyChatError(error).kind !== 'stream_abort') {
+    if (!isGuest && error) {
       checkForRateLimitError(error)
     }
   }, [error, checkForRateLimitError, isGuest])
@@ -2067,6 +1905,18 @@ function PureChatInterfaceComponent({
       <button className="underline" onClick={guest.retryImport}>retry import</button>
     </div>
   )
+  const stopReply = async () => {
+    const reply = uiMessages.at(-1)
+    // Nothing has arrived yet, so there is no reply id to stop on the server.
+    if (reply?.role !== 'assistant') return void stop()
+    const response = await fetch(`/api/chat/${encodeURIComponent(resolvedChatId)}/stop`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messageId: reply.id }),
+    }).catch(() => null)
+    if (!response?.ok) toast.error('couldn’t stop. try again.')
+  }
+
   const composer = guestLimitReached ? (
     <div className="mx-auto max-w-3xl px-4 py-3">
       <Button className="w-full min-h-11" onClick={() => guest.signIn()}>
@@ -2095,7 +1945,7 @@ function PureChatInterfaceComponent({
         lastPrompt={lastUserMessage}
         promptHistory={promptHistory}
         placeholder="ask anything..."
-        stop={stop}
+        stop={isGuest ? stop : stopReply}
         getRecentMessages={getRecentMessages}
         attachments={attachments}
         onSelectFiles={isGuest ? undefined : handleAttachmentsSelected}

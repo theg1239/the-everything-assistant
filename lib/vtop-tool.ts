@@ -1,3 +1,4 @@
+import { descriptions } from './tool-descriptions'
 /**
  * queryVTOP tool input schema and the pure mapping between tool input, proxy request and tool
  * output. The workflow card shares its event contract through vtop-workflow-choice.ts.
@@ -52,28 +53,20 @@ export const VTOP_MATERIALS_GRAMMAR = /^(all|0|\d+(-\d+)?(,\d+(-\d+)?)*)$/
 export const queryVTOPInputSchema = z.object({
   command: z
     .enum(VTOP_COMMANDS)
-    .describe(
-      'profile; marks/grades/attendance/timetable/exams (exam-schedule) - optional semester; today/tomorrow/dayafter (classes + whether attendance allows skipping); holiday; calendar (asks class group); cgpa; receipts; hostel; library-dues; msg (class-message, announcements); events (campus events, view only); leave (leave-status) and nightslip (status, or apply=true to submit); da (digital assignments: subject -> assignment, downloads the question paper); facility (sports/hostel facility registration); syllabus (download a course syllabus PDF); course-page (download course materials: semester -> course -> faculty -> materials); course-page-archive (same, legacy course page); course-allocation (faculty/slots offered for a curriculum course). When continuing a workflow, repeat the command of the call that returned the continuation.'
-    ),
+    .describe(descriptions.queryVTOP.command),
   continuation: z
     .string()
     .min(1)
     .optional()
-    .describe(
-      'Continue a pending workflow: the `continuation` token from the previous queryVTOP result (status needs_selection / needs_input / needs_confirmation). Send it with `choice` and the same `command`, and no other parameters.'
-    ),
+    .describe(descriptions.queryVTOP.continuation),
   choice: z
     .union([z.string(), z.number().int(), z.boolean(), z.array(z.string())])
     .optional()
-    .describe(
-      'Answer to the pending step (with `continuation`). needs_selection: one `step.options[].id` (e.g. "3"); when step.multiple, an array of ids (["1","4"]), an id range ("1,3-5") or "all". needs_input: the raw value (or one of step.options[].id when options are listed). needs_confirmation: true to submit, false to cancel. Anything else is rejected with errorKind "invalid_input" and `validIds`.'
-    ),
+    .describe(descriptions.queryVTOP.choice),
   semester: z
     .union([vtopOptionIndex, z.literal('list')])
     .optional()
-    .describe(
-      'Semester option index as VTOP lists it (1 = oldest). Omit for the latest semester; "list" returns every semester as a needs_selection step to pick from (e.g. for "last semester").'
-    ),
+    .describe(descriptions.queryVTOP.semester),
   classGroup: vtopOptionIndex
     .optional()
     .describe('Class group option index (calendar/today/tomorrow/holiday).'),
@@ -107,11 +100,11 @@ export const queryVTOPInputSchema = z.object({
   apply: z
     .boolean()
     .optional()
-    .describe('leave/nightslip: submit a NEW application (fill `application`).'),
+    .describe(descriptions.queryVTOP.apply),
   application: vtopApplicationSchema
     .optional()
     .describe('Fields for leave/nightslip applications.'),
-  fresh: z.boolean().optional().describe('Bypass the short-lived cache (user asked to refresh).'),
+  fresh: z.boolean().optional().describe(descriptions.queryVTOP.fresh),
 })
 export type QueryVTOPInput = z.infer<typeof queryVTOPInputSchema>
 

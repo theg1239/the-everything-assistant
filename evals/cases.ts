@@ -1,5 +1,5 @@
 import type { Context } from './baseline'
-import type { ToolName } from './descriptions'
+import type { ToolName } from '../lib/tool-descriptions'
 
 export type Call = { name: ToolName; args: Record<string, unknown>; step: number }
 export type Expect = { name: ToolName; fields: Record<string, string | RegExp>; absent?: string[] }

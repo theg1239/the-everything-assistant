@@ -5,9 +5,11 @@
  *
  * Client-safe (zod + `ai` error classes only); also used server-side for provider 429s.
  */
-import { APICallError, RetryError, TypeValidationError } from 'ai'
+import { APICallError, RetryError } from 'ai'
 import * as z from 'zod'
 import { isRecord } from '@/lib/json'
+
+export const TURN_TIMEOUT_MS = 300_000
 
 /** JSON error bodies sent by the chat routes (see `jsonResponse` in app/api/chat/route.ts). */
 export const chatErrorBodySchema = z
@@ -29,8 +31,7 @@ export type ChatErrorInfo =
       message?: string
       resetTime?: string | number
     }
-  /** The stream ended with an `abort` chunk this client could not validate (transient). */
-  | { kind: 'stream_abort' }
+  | { kind: 'session_expired' }
   | { kind: 'other' }
 
 /** Parses a response body as one of our JSON error bodies; null when it isn't JSON / that shape. */
@@ -58,14 +59,9 @@ function httpFieldsOf(error: unknown): { status?: number; body?: string } {
 }
 
 export function classifyChatError(error: unknown): ChatErrorInfo {
-  if (TypeValidationError.isInstance(error)) {
-    return isRecord(error.value) && error.value.type === 'abort'
-      ? { kind: 'stream_abort' }
-      : { kind: 'other' }
-  }
-
   const { status, body: rawBody } = httpFieldsOf(error)
-  const body = parseChatErrorBody(rawBody)
+  const body = parseChatErrorBody(rawBody ?? (error instanceof Error ? error.message : undefined))
+  if (status === 401 || body?.error === 'SESSION_EXPIRED') return { kind: 'session_expired' }
 
   if (body?.error === 'GUEST_LIMIT') return { kind: 'guest_limit', message: body.message }
 

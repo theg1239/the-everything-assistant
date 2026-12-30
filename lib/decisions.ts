@@ -1,3 +1,4 @@
+import { decisionPrompt } from './prompts'
 import { experimental_decide as decide, type Experimental_DecisionModel } from 'ai'
 
 /**
@@ -62,33 +63,10 @@ export async function pickOption({
   if (options.length === 0 || !request.trim()) return { status: 'undecided', reason: 'no_clear_match' }
   if (options.length > MAX_OPTIONS) return { status: 'undecided', reason: 'too_many_options' }
 
-  const criteria: Record<string, string> = {}
-  for (const option of options) {
-    const detail = option.description ? ` (${option.description})` : ''
-    criteria[option.id] = `Choose when the student is asking for ${option.label}${detail}.`
-  }
-  criteria[NO_CLEAR_MATCH] =
-    `Choose when the request does not clearly identify exactly one of the listed ${subject} options, ` +
-    `fits several of them equally, or asks for a ${subject} that is not listed.`
-
   try {
     const result = await decide({
       model: model ?? (await import('./server-decision-model')).decisionModel(),
-      state: context
-        ? `${context}\nThe student's request: "${request}"`
-        : `The student's request: "${request}"`,
-      questions: {
-        pick: {
-          type: 'choice',
-          // One concern per question (OpenAI Decisions guidance): requests often also name other
-          // workflow details (a faculty, a module, a file type) that belong to other steps.
-          instructions:
-            `Which ${subject} is this request about? The request may also mention other details ` +
-            `(people, modules, file types, dates); only the ${subject} matters here. ` +
-            `Students often use informal abbreviations and nicknames.`,
-          criteria,
-        },
-      },
+      ...decisionPrompt(subject, request, options, context),
       abortSignal,
       maxRetries: 1,
     })

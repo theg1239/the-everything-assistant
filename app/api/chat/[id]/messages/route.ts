@@ -12,7 +12,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     const [session, { id }] = await Promise.all([auth(), params])
     if (!session?.user?.id) {
-      return new Response('Unauthorized', { status: 401 })
+      return Response.json({ error: 'SESSION_EXPIRED' }, { status: 401 })
     }
 
     const searchParams = new URL(request.url).searchParams

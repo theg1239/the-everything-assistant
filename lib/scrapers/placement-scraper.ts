@@ -1,10 +1,10 @@
+import { taskPrompt } from '@/lib/prompts'
 import { generateText, Output } from 'ai'
 import fs from 'fs/promises'
 import path from 'path'
 import Papa from 'papaparse'
 import * as z from 'zod'
-import { defaultProviderOptions, languageModel } from '@/lib/ai'
-import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
+import { languageModel, providerOptions } from '@/lib/ai'
 import { memoizeAsyncByKey, fetchAsset } from '@/lib/static-data'
 
 interface Company {
@@ -108,11 +108,12 @@ async function getProcessedOffers(fileName: string): Promise<readonly PlacementR
 }
 
 function preprocessAndFilterData(records: PlacementRecord[]): PlacementRecord[] {
-  const recordsWithNumericCtc: Array<PlacementRecord & { numericCTC: number | null }> =
-    records.map(record => ({
+  const recordsWithNumericCtc: Array<PlacementRecord & { numericCTC: number | null }> = records.map(
+    record => ({
       ...record,
       numericCTC: convertCtcToNumeric(record.CTC),
-    }))
+    })
+  )
 
   const sorted = recordsWithNumericCtc.sort((a, b) => {
     if (a.Reg_No !== b.Reg_No) {
@@ -257,75 +258,15 @@ export type ParsedPlacementData = z.infer<typeof placementParseSchema> & { error
 export async function parsePlacementData(
   rawData: Pick<PlacementResponse, 'data' | 'year'>,
   userContext: string = '',
-  userId?: string
+  abortSignal?: AbortSignal
 ): Promise<ParsedPlacementData> {
   try {
-    await enforceUserRateLimit(userId)
     const result = await generateText({
       model: languageModel('placementFormatter'),
-      providerOptions: defaultProviderOptions,
+      providerOptions: providerOptions('placementFormatter'),
       output: Output.object({ schema: placementParseSchema }),
-      prompt: `You are a friendly and insightful university career advisor. Your goal is to summarize placement data in a clear, engaging, and easy-to-understand way for students.
-
-USER'S ORIGINAL REQUEST: ${userContext}
-Raw Placement Data: ${JSON.stringify(rawData.data)}
-
-Please analyze this data and generate a response in HTML format. Follow these instructions carefully:
-
-**Overall Summary:**
-- Start with a brief, encouraging summary of the placement season for ${rawData.year}.
-- If a specific company was searched for (check the user's request), focus the entire summary on that company's hiring activity.
-
-**Key Statistics (if no specific company was searched for):**
-- Present the main statistics in a clear list.
-- Use friendly labels (e.g., "Top Salary" instead of "Highest CTC").
-- Include: Total Offers, Highest Salary, Average Salary, and the Number of Companies that have hired so far.
-
-**Top Hiring Companies (if no specific company was searched for):**
-- List the top 5 companies that have made the most offers.
-- For each company, mention the number of students hired and their average salary package.
-
-**Recent Activity:**
-- Mention 3-5 unique, recent placement offers to show current activity.
-- **IMPORTANT**: Do not list the same company and salary package multiple times. Summarize if needed (e.g., "Microsoft made several offers at 55 LPA.").
-- Use the 'date' field from the recent offers to show when they happened.
-
-**Formatting:**
-- Use simple HTML tags: <p>, <strong>, <ul>, <li>.
-- DO NOT use markdown (like ** or #).
-- Keep the tone positive and informative.
-
-**Example for a general query:**
-<p>The 2024-2025 placement season is off to a strong start! Here's a quick look at the numbers:</p>
-<ul>
-  <li><strong>Total Offers:</strong> 150</li>
-  <li><strong>Top Salary:</strong> 55.00 LPA</li>
-  <li><strong>Average Salary:</strong> 12.50 LPA</li>
-  <li><strong>Companies Visited:</strong> 45</li>
-</ul>
-<p><strong>Top Recruiters So Far:</strong></p>
-<ul>
-  <li>TCS Digital: 30 hires (Avg. 7.00 LPA)</li>
-  <li>Microsoft: 12 hires (Avg. 55.00 LPA)</li>
-</ul>
-<p><strong>Recent Buzz:</strong></p>
-<ul>
-  <li>An offer was made by Capgemini for 7.5 LPA in September.</li>
-  <li>Microsoft recently extended several offers around 55 LPA in August.</li>
-</ul>
-
-**Example for a company-specific query (e.g., "Microsoft"):**
-<p>Here's the placement report for Microsoft for the 2024-2025 season:</p>
-<ul>
-  <li><strong>Total Hires:</strong> 12</li>
-  <li><strong>Average Salary:</strong> 55.00 LPA</li>
-  <li><strong>Highest Offer:</strong> 55.00 LPA</li>
-</ul>
-<p>Microsoft has been actively recruiting, with most offers made in August and July for their PPO program.</p>
-
-You can also use HTML formatted tables to display the data in a more structured way.
-Your response should be a single block of HTML content for the 'formatted_content' field.
-`,
+      ...taskPrompt('placement', { ...rawData, user: userContext }),
+      abortSignal,
     })
 
     return result.output

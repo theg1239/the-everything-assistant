@@ -7,7 +7,6 @@ import {
   streamText,
   tool,
   type ModelMessage,
-  type SystemModelMessage,
   type ToolSet,
 } from 'ai'
 import * as z from 'zod'
@@ -16,7 +15,7 @@ import { defaultProviderOptions, languageModel, openai } from '@/lib/ai'
 import { parseChatRequestPayload } from '@/app/api/chat/lib/request'
 import { toToolSet } from '@/app/api/chat/lib/tool-helpers'
 import { uiMessagesToLegacyMessages } from '@/lib/ai-message-conversion'
-import { buildSystemPrompt } from '@/app/api/chat/lib/prompt'
+import { chatInstructions } from '@/lib/prompts'
 import { createBackgroundTasks } from '@/app/api/chat/lib/background'
 import { getModelConfig } from '@/lib/model-registry'
 import { createVITTools } from '@/lib/tools'
@@ -165,26 +164,6 @@ export async function POST(req: Request) {
     const search = await reserveGuestSearch(store, guestId, config)
     if (search.allowed) refundSearch = search.refund
 
-    const { systemMessages } = buildSystemPrompt({
-      memoryContext: '',
-      isMemoryEnabled: false,
-      sessionUser: { isGuest: true },
-      channel: 'guest',
-    })
-
-    const guestGuidance = [
-      'Answer public campus questions fully. Use findPastPapers for exams and searchCourseCatalog for course codes.',
-      search.allowed
-        ? 'For this turn web_search is enabled. Use it at most once for current information.'
-        : 'Web search is unavailable. Flag dates needing verification.',
-      "Only the student's own records need sign-in: call askToSignIn and say so in one line. Answer rules, calculations and general questions yourself.",
-    ].join(' ')
-
-    const instructions: SystemModelMessage[] = [
-      ...systemMessages,
-      { role: 'system', content: guestGuidance },
-    ]
-
     const usageContext = {
       userId: guestUserId,
       chatId: guestChatId,
@@ -210,7 +189,7 @@ export async function POST(req: Request) {
     let finalStepUsageSaved: Promise<boolean> = Promise.resolve(false)
     const result = streamText({
       model: languageModel('chat'),
-      instructions,
+      instructions: chatInstructions({ guest: true, web: search.allowed }, new Date()),
       messages,
       tools,
       maxRetries: 0,

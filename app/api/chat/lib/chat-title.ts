@@ -1,40 +1,28 @@
+import { taskPrompt } from '@/lib/prompts'
 import { generateText } from 'ai'
 
-import { defaultProviderOptions, languageModel } from '@/lib/ai'
+import { languageModel, providerOptions } from '@/lib/ai'
 import { extractTitleFromContent } from '@/lib/utils'
-import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
 
 const TITLE_TIMEOUT_MS = 5000
 
-export async function generateChatTitle(userMessage: string, userId?: string): Promise<string> {
+export async function generateChatTitle(
+  userMessage: string,
+  signal?: AbortSignal
+): Promise<string> {
   try {
     // A message this short is already a usable title; no LLM call needed.
     if (userMessage.trim().length < 10) {
       return extractTitleFromContent(userMessage)
     }
 
-    await enforceUserRateLimit(userId)
     const result = await generateText({
       model: languageModel('chatTitle'),
-      providerOptions: defaultProviderOptions,
-      // Replaces the old Promise.race timeout; this also cancels the request.
-      abortSignal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
-      prompt: `Generate a concise, descriptive title for a chat conversation based on the user's first message. The title should:
-- Be 3-8 words maximum
-- Capture the main topic or intent
-- Be specific but not overly detailed
-- Avoid generic phrases like "New Chat" or "User Question"
-- Use title case formatting
-
-User's first message: "${userMessage}"
-
-Examples:
-- "What's the mess menu today?" → "Today's Mess Menu"
-- "How do I register for courses?" → "Course Registration Help"
-- "Tell me about VIT placements" → "VIT Placement Information"
-- "What are my exam schedules?" → "Exam Schedule Query"
-
-Respond with ONLY the title, nothing else.`,
+      providerOptions: providerOptions('chatTitle'),
+      abortSignal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(TITLE_TIMEOUT_MS)])
+        : AbortSignal.timeout(TITLE_TIMEOUT_MS),
+      ...taskPrompt('title', { user: userMessage }),
       maxOutputTokens: 50,
     })
 

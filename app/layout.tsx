@@ -27,7 +27,6 @@ import {
 } from '@/app/_components/deferred-widgets'
 import { SidebarWrapper } from '@/components/sidebar-wrapper'
 import { NewChatHotkey } from '@/components/new-chat-hotkey'
-import { DataStreamProvider } from '@/components/data-stream-provider'
 import { ChatHistoryDialog } from '@/components/chat-history-dialog'
 import { getLatestBroadcast } from '@/lib/broadcast'
 
@@ -449,18 +448,16 @@ export default async function RootLayout({
             <ScrollToTop />
             {process.env.NODE_ENV === 'development' && <PerformanceMonitor />}
             <QueryProvider>
-              <DataStreamProvider>
-                <SidebarProvider initialOpen={initialSidebarOpen}>
-                  <MFAGate>
-                    <PdfDockProvider>
-                      <SidebarWrapper />
-                      {children}
-                      <PdfDock />
-                      <SpotifyBubble />
-                    </PdfDockProvider>
-                  </MFAGate>
-                </SidebarProvider>
-              </DataStreamProvider>
+              <SidebarProvider initialOpen={initialSidebarOpen}>
+                <MFAGate>
+                  <PdfDockProvider>
+                    <SidebarWrapper />
+                    {children}
+                    <PdfDock />
+                    <SpotifyBubble />
+                  </PdfDockProvider>
+                </MFAGate>
+              </SidebarProvider>
             </QueryProvider>
             <Toaster
               position="top-right"

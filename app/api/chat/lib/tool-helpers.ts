@@ -13,49 +13,6 @@ export const readString = (record: UnknownRecord | null | undefined, key: string
 }
 
 /**
- * The output of a tool call/result/invocation, whichever shape it comes in:
- * legacy invocations use `result`, AI SDK tool results use `output`.
- */
-export function getToolOutput(tool: unknown): unknown {
-  if (!isRecord(tool)) return null
-  return tool.result ?? tool.output ?? null
-}
-
-/** `getToolOutput` when the output is an object (most of our tools return one). */
-export function getToolOutputPayload(tool: unknown): UnknownRecord | null {
-  const output = getToolOutput(tool)
-  return isRecord(output) ? output : null
-}
-
-/** The input of a tool call: legacy invocations use `args`, AI SDK calls use `input`. */
-export function getToolInputPayload(tool: unknown): UnknownRecord | undefined {
-  if (!isRecord(tool)) return undefined
-  const input = tool.args ?? tool.input
-  return isRecord(input) ? input : undefined
-}
-
-export function inferLegacyToolState(tool: unknown, output: unknown): 'result' | 'error' {
-  const state = isRecord(tool) && typeof tool.state === 'string' ? tool.state : ''
-
-  if (isRecord(output)) {
-    if ('success' in output && output.success === false) {
-      return 'error'
-    }
-    return 'result'
-  }
-
-  if (state.includes('error')) {
-    return 'error'
-  }
-
-  if (state.includes('output')) {
-    return 'result'
-  }
-
-  return 'error'
-}
-
-/**
  * A `ToolSet` from a tool map whose entries may be absent (e.g. `createVITTools`
  * only adds `webSearch`/`webExtract` when configured, so they type as optional).
  */
@@ -107,12 +64,17 @@ export function getToolExecutor(
   if (!tool || typeof execute !== 'function') return undefined
   const schema = asSchema(tool.inputSchema)
 
-  return async (input: unknown, toolCallId: string = `${toolName}-${Date.now()}`) => {
+  return async (
+    input: unknown,
+    toolCallId: string = `${toolName}-${Date.now()}`,
+    abortSignal?: AbortSignal
+  ) => {
     const validation = schema.validate ? await schema.validate(input) : null
     if (!validation?.success) throw new ToolInputError(toolName)
     const output: unknown = await execute(validation.value, {
       toolCallId,
       messages: [],
+      abortSignal,
       context: {},
     })
     return output

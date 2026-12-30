@@ -26,6 +26,7 @@ export async function executeDirectToolCall(params: {
   directToolCall: ToolCallPayload
   messages: LegacyMessage[]
   userId: string
+  abortSignal: AbortSignal
 }): Promise<{ result: DirectToolCallResult | null; executed: boolean }> {
   const { directToolCall, messages, userId } = params
 
@@ -58,7 +59,7 @@ export async function executeDirectToolCall(params: {
     const toolArgs: Record<string, JsonValue> =
       directToolCall.args && Object.keys(directToolCall.args).length > 0 ? directToolCall.args : {}
 
-    const rawResult = (await execute(toolArgs, toolCallId)) ?? null
+    const rawResult = (await execute(toolArgs, toolCallId, params.abortSignal)) ?? null
     const structuredResult =
       isRecord(rawResult) && ('success' in rawResult || 'data' in rawResult) ? rawResult : null
 
@@ -76,9 +77,10 @@ export async function executeDirectToolCall(params: {
             structuredResult,
             command,
             recentUserContext(messages),
-            userId
+            params.abortSignal
           )
 
+          if (!parsedData.success) throw Error('VTOP formatting failed')
           Object.assign(structuredResult, {
             parsedData,
             formatted_content: parsedData.formatted_content,
@@ -89,15 +91,15 @@ export async function executeDirectToolCall(params: {
           console.error('Failed to parse VTOP data:', parseError)
         }
       }
-      // Pending steps, file downloads and errors are shown by the VTOP card itself; reply with the
-      // proxy's own text so the result streams straight back (with its card) without a model turn.
       if (!readString(structuredResult, 'formatted_content')) {
         const step = isRecord(structuredResult.step) ? structuredResult.step : null
-        const text =
-          (pending && step ? readString(step, 'prompt') : undefined) ??
-          readString(structuredResult, 'message') ??
-          readString(structuredResult, 'error')
-        if (text) structuredResult.formatted_content = text
+        structuredResult.formatted_content = structuredResult.requiresCredentials
+          ? 'link your account to continue.'
+          : structuredResult.success === false
+            ? 'couldn’t load this. try again.'
+            : ((pending && step ? readString(step, 'prompt') : undefined) ??
+              (structuredResult.data ? undefined : readString(structuredResult, 'message')) ??
+              'check the details below.')
       }
       return toResult(structuredResult, 'result')
     }

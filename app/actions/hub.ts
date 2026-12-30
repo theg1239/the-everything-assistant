@@ -18,10 +18,11 @@ import {
 } from '@/app/api/chat/lib/tool-helpers'
 import { parseHubCommandResult } from '@/lib/hub/parsers'
 import type { RawVTOPResult } from '@/lib/hub/parsers/attendance'
-import { defaultProviderOptions, languageModel } from '@/lib/ai'
+import { languageModel, providerOptions } from '@/lib/ai'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
 import { callVtopSync, vtopProxyHeaders } from '@/lib/vtop-proxy'
 import { saveTokenUsage } from '@/lib/db'
+import { taskPrompt } from '@/lib/prompts'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { listVTOPSnapshots, upsertVTOPSnapshot } from '@/lib/vtop-snapshots'
 import { isRecord, toJsonValue } from '@/lib/json'
@@ -166,22 +167,14 @@ async function formatAndPersistVTOPResult(
   let modelConfig: ReturnType<typeof getModelConfig> | null = null
 
   if (!object) {
-    const prompt = [
-      'You format VTOP portal JSON into a structured digest for the personalized hub.',
-      `Command: ${command}`,
-      'Return valid JSON that matches the provided schema. Preserve all critical data points.',
-      'Raw JSON:',
-      JSON.stringify(raw || {}, null, 2),
-    ].join('\n')
-
     modelConfig = getModelConfig('hubVtop')
 
     await enforceUserRateLimit(userId)
     const response = await generateText({
       model: languageModel('hubVtop'),
-      providerOptions: defaultProviderOptions,
+      providerOptions: providerOptions('hubVtop'),
       output: Output.object({ schema: vtopResultSchema }),
-      prompt,
+      ...taskPrompt('hub', { command, raw }),
     })
 
     object = response.output

@@ -37,7 +37,8 @@ async function submitterReference(identity: string): Promise<string> {
 
 export async function submitFeedback(
   userId: string,
-  input: FeedbackRequest
+  input: FeedbackRequest,
+  signal?: AbortSignal
 ): Promise<Result<{ issueUrl: string }>> {
   if (!userId) return { ok: false, code: 'unauthorized' }
   const config = getRepoConfig()
@@ -65,6 +66,7 @@ export async function submitFeedback(
 
   try {
     const response = await octokit.issues.create({
+      request: { signal },
       owner: config.owner,
       repo: config.repo,
       title: issueTitle,

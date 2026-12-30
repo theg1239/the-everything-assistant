@@ -1,3 +1,4 @@
+import { descriptions } from './tool-descriptions'
 import { embed, tool } from 'ai'
 import * as z from 'zod'
 import { openai } from './ai'
@@ -46,7 +47,7 @@ function rememberInMemory(key: string, embedding: number[]) {
   embeddingMemoryCache.set(key, embedding)
 }
 
-async function embedQuery(query: string): Promise<number[]> {
+async function embedQuery(query: string, abortSignal?: AbortSignal): Promise<number[]> {
   const key = await embeddingCacheKey(query)
   const memo = embeddingMemoryCache.get(key)
   if (memo) return memo
@@ -54,6 +55,7 @@ async function embedQuery(query: string): Promise<number[]> {
   const { embedding } = await embed({
     model: openai.embeddingModel(ragEmbeddingModelId),
     value: query,
+    abortSignal,
   })
   rememberInMemory(key, embedding)
   return embedding
@@ -64,14 +66,14 @@ const debugLog = (...args: unknown[]) => {
 }
 
 const knowledgeBaseInputSchema = z.object({
-  query: z.string().describe('User query requiring university knowledge'),
+  query: z.string().describe(descriptions.knowledgeBase.query),
   max_chunks: z
     .number()
     .int()
     .min(1)
     .max(8)
     .default(4)
-    .describe('Maximum number of context chunks to return (1-8)')
+    .describe(descriptions.knowledgeBase.max_chunks)
     .optional(),
 })
 
@@ -84,11 +86,14 @@ const ragChunkRowSchema = z.object({
 })
 
 /** Embeds `query` and returns the nearest RAG chunks, or the static VIT context on failure. */
-export async function searchKnowledgeBase({ query, max_chunks = 4 }: KnowledgeBaseInput) {
+export async function searchKnowledgeBase(
+  { query, max_chunks = 4 }: KnowledgeBaseInput,
+  { abortSignal }: { abortSignal?: AbortSignal } = {}
+) {
   debugLog('[knowledgeBase] incoming query:', query, { max_chunks })
   try {
     // Pool creation and the (possibly cached) embedding are independent.
-    const [vector, pool] = await Promise.all([embedQuery(query), getRagPool()])
+    const [vector, pool] = await Promise.all([embedQuery(query, abortSignal), getRagPool()])
 
     const { rows } = await pool.query(
       `
@@ -122,7 +127,6 @@ export async function searchKnowledgeBase({ query, max_chunks = 4 }: KnowledgeBa
         metadata: c.metadata,
         score: c.score,
       })),
-      instruction: `You have successfully retrieved relevant information from the knowledge base. You must now provide a comprehensive answer to the user's question: "${query}". Use the information in the chunks above to formulate your response. Format your answer with proper markdown, bullet points, and use a conversational tone.`,
     }
   } catch (err) {
     console.error('[knowledgeBaseTool] Fallback due to error:', err)
@@ -138,8 +142,7 @@ export async function searchKnowledgeBase({ query, max_chunks = 4 }: KnowledgeBa
 
 export function createKnowledgeTools() {
   const knowledgeBase = tool({
-    description:
-      'Retrieve the most relevant chunks from the VIT knowledge base. Use this when you need information about VIT policies, facilities, or general university information. After calling this tool, you MUST continue with a comprehensive response using the retrieved information - do not stop at the tool call.',
+    description: descriptions.knowledgeBase.description,
     inputSchema: knowledgeBaseInputSchema,
     execute: searchKnowledgeBase,
   })

@@ -34,6 +34,7 @@ export type MusicPlayerState = z.infer<typeof musicPlayerStateSchema>
 
 export type ChatRequestPayload = {
   id?: string
+  replaceFrom?: string
   directToolCall?: ToolCallPayload
   messages?: AppUIMessage[]
   musicPlayerState?: MusicPlayerState
@@ -103,39 +104,6 @@ const normalizeToolCall = (value: unknown): ToolCallPayload | undefined => {
   }
 }
 
-export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    z.array(jsonValueSchema),
-    z
-      .object({
-        __schema_placeholder: z.boolean().optional(),
-      })
-      .catchall(jsonValueSchema),
-  ])
-)
-
-export const structuredDataSchema: z.ZodType<Record<string, JsonValue>> = z
-  .object({
-    __schema_placeholder: jsonValueSchema.optional(),
-  })
-  .catchall(jsonValueSchema)
-
-export const stripSchemaPlaceholders = (value: unknown): void => {
-  if (Array.isArray(value)) {
-    value.forEach(stripSchemaPlaceholders)
-    return
-  }
-
-  if (isRecord(value)) {
-    delete value.__schema_placeholder
-    Object.values(value).forEach(stripSchemaPlaceholders)
-  }
-}
-
 export const parseChatRequestPayload = (value: unknown): ChatRequestPayload | null => {
   if (!isRecord(value)) {
     return null
@@ -145,6 +113,12 @@ export const parseChatRequestPayload = (value: unknown): ChatRequestPayload | nu
 
   if (typeof value.id === 'string') {
     payload.id = value.id
+  }
+
+  if (value.replaceFrom !== undefined) {
+    if (typeof value.replaceFrom !== 'string' || !value.replaceFrom.trim() || !payload.id)
+      return null
+    payload.replaceFrom = value.replaceFrom
   }
 
   const directToolCall = normalizeToolCall(value.directToolCall)

@@ -84,7 +84,7 @@ const narrow: Scene = {
 const stand = ({ x, y, scale }: Omit<Spot, 'of'>, foot = 300) =>
   `translate(${x} ${+(y - foot * scale).toFixed(2)}) scale(${scale})`
 
-function Picture({ scene, active }: { scene: Scene; active?: Tool }) {
+function Picture({ scene, active, missing }: { scene: Scene; active?: Tool; missing?: Tool }) {
   const { size, horizon, places } = scene
   const edge = size[0] * 2
   return (
@@ -118,7 +118,11 @@ function Picture({ scene, active }: { scene: Scene; active?: Tool }) {
             style={{ '--i': i } as CSSProperties}
           >
             <g transform={stand(place)}>
-              <Drawing of={place.of} first={i * 2} />
+              {place.tool === missing ? (
+                <path className={styles.missing} d={place.of.mass} />
+              ) : (
+                <Drawing of={place.of} first={i * 2} />
+              )}
             </g>
           </g>
         ))}
@@ -133,9 +137,12 @@ function Picture({ scene, active }: { scene: Scene; active?: Tool }) {
 export function CampusScene({
   open,
   busy = false,
+  missing,
 }: {
   open?: (tool: Tool) => void
   busy?: boolean
+  /** A building that isn't there, only the outline of where it would stand. */
+  missing?: Tool
 }) {
   const [active, setActive] = useState<Tool>()
   const Wrapper = open ? 'nav' : 'div'
@@ -149,7 +156,7 @@ export function CampusScene({
     >
       {[wide, narrow].map(scene => (
         <div key={scene.size[0]} className={scene === wide ? styles.wide : styles.narrow}>
-          <Picture scene={scene} active={active} />
+          <Picture scene={scene} active={active} missing={missing} />
           {open &&
             scene.places.map(({ tool, span: [from, to] }) => (
               <button

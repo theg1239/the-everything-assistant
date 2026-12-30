@@ -19,20 +19,17 @@ import { getModelConfig } from '@/lib/model-registry'
 import { createVITTools } from '@/lib/tools'
 import { saveTokenUsage } from '@/lib/db'
 import { normalizeTokenUsage } from '@/lib/token-usage'
-import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
-import { getRedis } from '@/lib/redis'
+import { UserRateLimitError } from '@/lib/user-rate-limiter'
+import { getAccessStore } from '@/lib/access-store'
 import {
   GUEST_MESSAGE_LIMIT,
   consumeGuestQuota,
   createGuestId,
-  createMemoryGuestQuotaStore,
-  createRedisGuestQuotaStore,
   detectHostingPlatform,
   getClientIp,
   loadGuestQuotaConfig,
   signGuestId,
   verifyGuestCookie,
-  type GuestQuotaStore,
 } from '@/lib/guest-quota'
 
 /**
@@ -76,27 +73,14 @@ const jsonResponse = (body: unknown, status: number) =>
     headers: { 'Content-Type': 'application/json' },
   })
 
-let devQuotaStore: GuestQuotaStore | null = null
-
-/** Redis in deployments; an in-memory store only in local development. */
-function getGuestQuotaStore(): GuestQuotaStore | null {
-  const redis = getRedis()
-  if (redis) return createRedisGuestQuotaStore(redis)
-  if (process.env.NODE_ENV === 'development') {
-    devQuotaStore ??= createMemoryGuestQuotaStore()
-    return devQuotaStore
-  }
-  return null
-}
-
 export async function POST(req: Request) {
   // Usage rows are written after the response (the SDK awaits onStepEnd/onEnd in-stream).
   const background = createBackgroundTasks()
   try {
     const secret = process.env.NEXTAUTH_SECRET
-    const quotaStore = getGuestQuotaStore()
+    const quotaStore = getAccessStore()
     if (!secret || !quotaStore) {
-      console.error('Guest chat disabled: NEXTAUTH_SECRET or Upstash Redis is not configured')
+      console.error('Guest chat disabled: NEXTAUTH_SECRET or AccessState is not configured')
       return jsonResponse({ error: 'UNAVAILABLE', message: 'guest mode is unavailable.' }, 503)
     }
 
@@ -149,14 +133,6 @@ export async function POST(req: Request) {
     }
     const guestUserId = `guest:${guestId}`
 
-    // Quota and per-guest rate limit are independent Redis round trips: run them together.
-    // The quota still decides first (a guest over quota gets the quota response even if the
-    // rate limit also failed); the only extra effect is that a quota-rejected request also
-    // spends a rate-limit token from that guest's own bucket, which the quota (2/day) already
-    // keeps far below the per-minute limit. Both must pass before the model starts.
-    const rateLimitCheck = enforceUserRateLimit(guestUserId)
-    // Handled where it is awaited; this only prevents an unhandled-rejection report meanwhile.
-    rateLimitCheck.catch(() => undefined)
     const quota = await consumeGuestQuota(
       quotaStore,
       { guestId, ip: getClientIp(req.headers, detectHostingPlatform()) },
@@ -165,8 +141,6 @@ export async function POST(req: Request) {
     if (!quota.allowed) {
       return guestLimitResponse()
     }
-
-    await rateLimitCheck
 
     const { systemMessages } = buildSystemPrompt({
       prefersWebSearch: false,

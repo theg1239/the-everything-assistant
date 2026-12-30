@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createMemoryAccessStore } from '../lib/access-state'
 import {
   consumeGuestQuota,
   createGuestId,
-  createMemoryGuestQuotaStore,
   getClientIp,
   loadGuestQuotaConfig,
   signGuestId,
@@ -14,7 +14,7 @@ import {
 const config: GuestQuotaConfig = { perGuestLimit: 2, perIpLimit: 3, windowSeconds: 60 }
 
 test('guest quota allows exactly the per-guest limit, then denies', async () => {
-  const store = createMemoryGuestQuotaStore()
+  const store = createMemoryAccessStore()
   const identity = { guestId: 'guest-a', ip: '203.0.113.9' }
   assert.equal((await consumeGuestQuota(store, identity, config)).allowed, true)
   assert.equal((await consumeGuestQuota(store, identity, config)).allowed, true)
@@ -25,7 +25,7 @@ test('guest quota allows exactly the per-guest limit, then denies', async () => 
 })
 
 test('guest quota caps an IP across fresh guest ids (cookie clearing)', async () => {
-  const store = createMemoryGuestQuotaStore()
+  const store = createMemoryAccessStore()
   const ip = '198.51.100.7'
   const results = []
   for (let i = 0; i < 4; i++) {
@@ -39,7 +39,7 @@ test('guest quota caps an IP across fresh guest ids (cookie clearing)', async ()
 })
 
 test('guest-capped requests do not consume the shared IP budget', async () => {
-  const store = createMemoryGuestQuotaStore()
+  const store = createMemoryAccessStore()
   const ip = '198.51.100.8'
   for (let i = 0; i < 5; i++) await consumeGuestQuota(store, { guestId: 'spammer', ip }, config)
   // spammer used 2 IP slots; a different browser on the same NAT still gets in.
@@ -47,7 +47,7 @@ test('guest-capped requests do not consume the shared IP budget', async () => {
 })
 
 test('unknown IPs share one bucket instead of bypassing the IP cap', async () => {
-  const store = createMemoryGuestQuotaStore()
+  const store = createMemoryAccessStore()
   const results = []
   for (let i = 0; i < 4; i++) {
     results.push((await consumeGuestQuota(store, { guestId: `g${i}`, ip: null }, config)).allowed)
@@ -57,7 +57,7 @@ test('unknown IPs share one bucket instead of bypassing the IP cap', async () =>
 
 test('guest quota window expires', async () => {
   let now = 1_000_000
-  const store = createMemoryGuestQuotaStore(() => now)
+  const store = createMemoryAccessStore(() => now)
   const identity = { guestId: 'guest-b', ip: '203.0.113.10' }
   await consumeGuestQuota(store, identity, config)
   await consumeGuestQuota(store, identity, config)

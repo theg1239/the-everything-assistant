@@ -29,7 +29,7 @@ export type DailyHydrationState = {
 type HubStoreState = {
   page: HubPage
   hubState: PersonalHubState
-  /** False until the server's hub state (streamed to the provider) has been applied. */
+  /** False until the drawer has its initial snapshots. */
   hubStateReady: boolean
   viewerOpen: boolean
   viewerTitle: string
@@ -123,55 +123,33 @@ export const createHubStore = (
 
 const EMPTY_HUB_STATE: PersonalHubState = { isLinked: false, snapshots: [], lastSyncedAt: null }
 
-type SeededHubStore = {
-  store: StoreApi<HubStore>
-  /** The promise the store was seeded from. */
-  source: Promise<PersonalHubState>
-}
-
-/**
- * A store that starts empty (`hubStateReady: false`) and is seeded when `source` resolves. A
- * rejected source leaves the empty state in place (marked ready, i.e. shown as "not linked").
- */
-const createSeededHubStore = (source: Promise<PersonalHubState>): SeededHubStore => {
-  const store = createHubStore(EMPTY_HUB_STATE, false)
-  source.then(
-    hubState => store.setState({ hubState, hubStateReady: true }),
-    () => store.setState({ hubStateReady: true })
-  )
-  return { store, source }
-}
-
 const HubStoreContext = createContext<StoreApi<HubStore> | null>(null)
 
-/**
- * Provides the hub store. `initialState` is a promise so pages can stream the hub state instead of
- * blocking render on it (the hub drawer is closed by default): consumers check `hubStateReady`
- * before showing hub data. A new promise (e.g. after a server re-render) replaces the hub state
- * once it resolves.
- */
+/** The drawer waits for its first open to request the user's snapshots. */
 export function HubStoreProvider({
   children,
   initialState,
 }: {
   children: ReactNode
-  initialState: Promise<PersonalHubState>
+  initialState?: Promise<PersonalHubState>
 }) {
-  const [{ store, source }] = useState(() => createSeededHubStore(initialState))
+  const [store] = useState(() => createHubStore(EMPTY_HUB_STATE, false))
 
   useEffect(() => {
-    if (initialState === source) return
+    if (!initialState) return
     let cancelled = false
     initialState.then(
       hubState => {
         if (!cancelled) store.setState({ hubState, hubStateReady: true })
       },
-      () => undefined
+      () => {
+        if (!cancelled) store.setState({ hubStateReady: true })
+      }
     )
     return () => {
       cancelled = true
     }
-  }, [initialState, source, store])
+  }, [initialState, store])
 
   return <HubStoreContext.Provider value={store}>{children}</HubStoreContext.Provider>
 }

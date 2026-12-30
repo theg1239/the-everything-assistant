@@ -20,6 +20,7 @@ import { ChatHeader } from '@/components/chat-header'
 import { MobilePdfDockButton, DesktopPdfDockButton } from '@/components/pdf-dock'
 import { MultimodalInput } from '@/components/multimodal-input'
 import type { HubActionHandlers } from '@/components/hub/hub'
+import { loadPersonalHubSnapshots } from '@/app/actions/hub'
 import { HubStoreProvider } from '@/components/hub/hub-store'
 import { ShareModal } from '@/components/share-modal'
 import { HUB_COMMANDS } from '@/types/hub'
@@ -275,10 +276,7 @@ interface ChatInterfaceProps {
   hasEarlierMessages?: boolean
   chatId?: string
   autoResume?: boolean
-  /**
-   * The user's hub state, streamed from the server (not awaited before render): the hub drawer
-   * is closed by default and waits for it itself.
-   */
+  /** Link status streams with the page. The drawer requests snapshots on first open. */
   hubState?: Promise<PersonalHubState>
   hubActions?: HubActionHandlers
   chatTitle?: string
@@ -1058,14 +1056,30 @@ function PureChatInterfaceComponent({
   const [hubOpen, setHubOpen] = useState(false)
   const [pendingBriefingAction, setPendingBriefingAction] = useState<HubVTOPCommand | null>(null)
   const [showDailyBriefingLabel, setShowDailyBriefingLabel] = useState(false)
-  const hubStatePromise = hubState ?? EMPTY_HUB_STATE_PROMISE
+  const hubSeed = hubState ?? EMPTY_HUB_STATE_PROMISE
+  const [loadedHub, setLoadedHub] = useState<Promise<PersonalHubState>>()
+  const hubStatePromise = hubActions ? loadedHub : hubSeed
+  const loadedSeed = useRef<Promise<PersonalHubState> | null>(null)
+  useEffect(() => {
+    if (!hubOpen || !hubActions || loadedSeed.current === hubSeed) return
+    loadedSeed.current = hubSeed
+    setLoadedHub(
+      Promise.all([hubSeed, loadPersonalHubSnapshots()])
+        .then(([seed, data]) => ({ ...seed, ...data }))
+        .catch(() => {
+          if (loadedSeed.current === hubSeed) loadedSeed.current = null
+          return hubSeed
+        })
+    )
+  }, [hubOpen, hubActions, hubSeed])
+
   const hubActionHandlers = useMemo<HubActionHandlers>(() => {
     if (hubActions) return hubActions
     return {
-      refreshState: () => hubStatePromise,
-      syncCore: () => hubStatePromise,
+      refreshState: () => hubSeed,
+      syncCore: () => hubSeed,
       syncBatch: async () => ({
-        state: await hubStatePromise,
+        state: await hubSeed,
         updated: [],
         failed: [],
         requiresCredentials: false,
@@ -1077,7 +1091,7 @@ function PureChatInterfaceComponent({
         throw new Error('hub actions are unavailable in this context')
       },
     }
-  }, [hubActions, hubStatePromise])
+  }, [hubActions, hubSeed])
   const [vtopLoading, setVtopLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [hasUserInitiatedConversation, setHasUserInitiatedConversation] = useState(false)
@@ -1253,15 +1267,14 @@ function PureChatInterfaceComponent({
     params.delete(HUB_BRIEFING_ACTION_PARAM)
     const next = params.toString()
     const nextUrl = next ? `${pathname}?${next}` : pathname
-    router.replace(nextUrl, { scroll: false })
-  }, [searchParams, pathname, router])
+    window.history.replaceState(null, '', nextUrl)
+  }, [searchParams, pathname])
 
   useEffect(() => {
-    if (!pendingBriefingAction || !hubOpen) return
+    if (!pendingBriefingAction || !hubOpen || !hubStatePromise) return
     let cancelled = false
     let timeout: number | undefined
-    // The hub is lazy-loaded and waits for the streamed hub state: start the delay once both are
-    // in, so the hub shell is mounted and listening when the action fires.
+    // Wait for the drawer and its snapshots before dispatching a briefing command.
     Promise.all([loadHub().catch(() => undefined), hubStatePromise.catch(() => undefined)])
       .then(() => {
         if (cancelled) return

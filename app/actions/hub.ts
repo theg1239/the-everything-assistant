@@ -2,6 +2,7 @@
 
 import { generateText, Output, type LanguageModelUsage } from 'ai'
 import * as z from 'zod'
+import { cacheSignal } from 'react'
 import { auth } from '@/lib/auth'
 import { createVITTools } from '@/lib/tools'
 import {
@@ -132,10 +133,15 @@ async function requireUser() {
 
 async function buildHubState(userId: string): Promise<PersonalHubState> {
   // Status by user id: the caller already ran auth(), which isn't memoised in server actions.
-  const [{ linked }, rows] = await Promise.all([
+  const [{ linked }, data] = await Promise.all([
     getUserVTOPCredentialStatus(userId),
-    listVTOPSnapshots(userId),
+    readHubSnapshots(userId),
   ])
+  return { isLinked: linked, ...data }
+}
+
+async function readHubSnapshots(userId: string) {
+  const rows = await listVTOPSnapshots(userId)
   const snapshots: PersonalHubSnapshot[] = rows.map(row => {
     const parsed = storedSnapshotSchema.safeParse(row.data)
     const data = parsed.success ? parsed.data : null
@@ -154,7 +160,6 @@ async function buildHubState(userId: string): Promise<PersonalHubState> {
     null
   )
   return {
-    isLinked: linked,
     lastSyncedAt: lastSyncedAt ? lastSyncedAt.toISOString() : null,
     snapshots,
   }
@@ -468,9 +473,18 @@ export async function syncHubSnapshotsBatch(requested: readonly string[]): Promi
   return result({ updated, failed, requiresCredentials: false })
 }
 
-export async function loadPersonalHubState() {
+export async function loadPersonalHubState(): Promise<PersonalHubState> {
   const userId = await requireUser()
-  return buildHubState(userId)
+  // Only Server Component renders have a React cache lifetime. Explicit refreshes and
+  // the briefing email route need the complete state even when the drawer is closed.
+  if (!cacheSignal()) return buildHubState(userId)
+
+  const { linked } = await getUserVTOPCredentialStatus(userId)
+  return { isLinked: linked, snapshots: [], lastSyncedAt: null }
+}
+
+export async function loadPersonalHubSnapshots() {
+  return readHubSnapshots(await requireUser())
 }
 
 export async function runHubToolAction(

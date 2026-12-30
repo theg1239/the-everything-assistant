@@ -2,7 +2,6 @@
 
 import { webUrl } from '@/lib/output-url'
 import { memo } from 'react'
-import { OpenOut } from '@/components/icons'
 
 interface SourceUrlPartProps {
   url: string
@@ -27,7 +26,6 @@ export const SourceUrlPart = memo(function SourceUrlPart({ url, title }: SourceU
       rel="noreferrer noopener"
       className="flex min-h-11 items-center gap-2 text-foreground hover:underline [overflow-wrap:anywhere]"
     >
-      <OpenOut className="h-3 w-3" aria-hidden />
       <span className="min-w-0">{display}</span>
     </a>
   )

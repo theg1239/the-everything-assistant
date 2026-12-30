@@ -7,11 +7,19 @@ const bearer = { Authorization: 'Bearer ' + key }
 const get = (path, headers) => fetch(base + path, { headers, redirect: 'error' })
 const post = (path, headers) => fetch(base + path, { method: 'POST', headers, redirect: 'error' })
 
-for (const path of ['/vtop', '/sync', '/vtop/continue', '/vtop-sync', '/vtop-interactive', '/vtop-interactive-continue']) {
+for (const path of ['/vtop', '/sync', '/vtop/continue', '/vtop-sync']) {
   assert.equal((await post(path)).status, 401, path)
 }
 assert.equal((await get('/stats', { Authorization: 'Bearer invalid' })).status, 401)
-for (const path of ['/mcp', '/mcp/messages', '/register', '/oauth/token', '/oauth/authorize', '/internal/cli-top/latest.json']) {
+for (const path of [
+  '/mcp',
+  '/mcp/messages',
+  '/register',
+  '/oauth/token',
+  '/oauth/authorize',
+  '/vtop-interactive',
+  '/internal/cli-top/latest.json',
+]) {
   assert.equal((await post(path, bearer)).status, 404, path)
 }
 assert.deepEqual(await (await get('/health')).json(), { status: 'ok' })

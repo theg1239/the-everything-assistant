@@ -40,6 +40,18 @@ export function imageUrl(value: unknown) {
   return undefined
 }
 
+/** A readable name for a page that came without a title. */
+export function sourceName(href: string) {
+  const { hostname, pathname } = new URL(href)
+  const site = hostname.replace(/^www\./, '')
+  const page = pathname.split('/').filter(Boolean).pop() ?? ''
+  const name = decodeURIComponent(page.replace(/%(?![\da-f]{2})/gi, ''))
+    .replace(/\.\w{2,5}$/, '')
+    .replace(/[-_+\s]+/g, ' ')
+    .trim()
+  return /[a-z]{3}/i.test(name) && name.length <= 60 ? `${name.toLowerCase()}, ${site}` : site
+}
+
 export function pdfUrlForFrame(value: unknown) {
   const href = webUrl(value)
   if (!href) return

@@ -43,6 +43,7 @@ import {
 import { verifyTurnstileToken } from '@/lib/guest-turnstile'
 
 const GUEST_TOOLS: ReadonlySet<string> = new Set([
+  'knowledgeBase',
   'getMessMenu',
   'getCourseInfo',
   'searchCourseCatalog',
@@ -124,7 +125,9 @@ export async function POST(req: Request) {
     const messages: ModelMessage[] = []
     for (const m of legacyMessages.slice(-GUEST_MAX_HISTORY_MESSAGES)) {
       const text = m.content ?? ''
-      const content = (m.role === 'assistant' ? answerText(text) : text).trim().slice(0, GUEST_MAX_MESSAGE_CHARS)
+      const content = (m.role === 'assistant' ? answerText(text) : text)
+        .trim()
+        .slice(0, GUEST_MAX_MESSAGE_CHARS)
       if (!content || m.role === 'system') continue
       messages.push({ role: m.role, content })
     }

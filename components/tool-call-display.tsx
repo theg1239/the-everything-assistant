@@ -1,9 +1,10 @@
 'use client'
 
 import { memo, useMemo } from 'react'
-import { Checklist, ChevronRight } from '@/components/icons'
+import { Checklist } from '@/components/icons'
 import { isVtopTool } from '@/lib/sanitize-tools'
 import { asRecord, readString } from './narrow'
+import { SourceUrlPart } from './message-parts/source-url-part'
 import { ArtifactDisplay, type ArtifactDisplayProps } from './artifact-display'
 import { getArtifactConfig, lookupLabel, type Result } from './artifacts/results'
 export { getArtifactConfig } from './artifacts/results'
@@ -86,7 +87,7 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
   const login = result?.type === 'login'
   const rejected = login && result.data === 'auth_rejected'
   const failed = error || result?.type === 'error' || rejected
-  const searched = name === 'findPastPapers' || name === 'webSearch'
+  const searched = ['findPastPapers', 'webSearch', 'web_search'].includes(name)
   const verb = pending ? (searched ? 'searching' : 'checking') : searched ? 'searched' : 'checked'
   const summary = failed
     ? 'couldn’t check ' + label
@@ -100,25 +101,33 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
       </p>
     )
   if (result?.type === 'workflow') return <ArtifactDisplay result={result} />
-  const traceOnly = ['webSearch', 'webExtract', 'submitFeedback', 'contributeKnowledge'].includes(
-    name
-  )
+  const traceOnly = [
+    'webSearch',
+    'web_search',
+    'webExtract',
+    'submitFeedback',
+    'contributeKnowledge',
+  ].includes(name)
   return (
     <div className="min-w-0 [overflow-wrap:anywhere]">
       <details
         key={pending ? 'running' : 'finished'}
         className="group/trace text-sm text-muted-foreground"
       >
-        <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-11 w-fit cursor-pointer list-none hover:text-foreground items-center gap-2 [&::-webkit-details-marker]:hidden">
           <Checklist size={17} className="shrink-0" aria-hidden />
           <span role="status">{summary}</span>
-          <ChevronRight size={14} className="shrink-0 group-open/trace:rotate-90" aria-hidden />
         </summary>
         <div className="pb-2 pl-5">
-          {detail(result, label)}
-          {traceOnly && result?.type === 'general' && !!result.data.rows.length && (
-            <ArtifactDisplay result={result} />
-          )}
+          {name === 'web_search' && result?.type === 'general'
+            ? result.data.rows.map(
+                row => row.href && <SourceUrlPart key={row.href} url={row.href} title={row.title} />
+              )
+            : detail(result, label)}
+          {name !== 'web_search' &&
+            traceOnly &&
+            result?.type === 'general' &&
+            !!result.data.rows.length && <ArtifactDisplay result={result} />}
         </div>
       </details>
       {result && (!traceOnly || failed) && (

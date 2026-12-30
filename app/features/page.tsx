@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ChevronRight } from '@/components/icons'
 import { PublicShell } from '@/components/public-shell'
 
 export const metadata: Metadata = {
@@ -104,7 +103,6 @@ export default function FeaturesPage() {
                 {feature.description}
               </span>
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </Link>
         ))}
       </div>

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { asRecord, readArray, readRecords } from '../narrow'
-import { webUrl } from '@/lib/output-url'
+import { sourceName, webUrl } from '@/lib/output-url'
 import { extractCliTables } from '@/lib/hub/parsers/utils'
 
 export type RecordRow = {
@@ -195,10 +195,15 @@ export function general(raw: unknown, toolName?: string): Records {
     .map(text)
     .find(s => s && (!toolName || !s.includes(toolName)))
   if (answer) rows.unshift({ title: answer })
+  const pages = new Map<string, RecordRow>()
   for (const source of readRecords(result?.sources)) {
     const href = webUrl(source.url)
-    if (href) rows.push({ title: text(source.title) || 'source', href })
+    if (!href) continue
+    const { origin, pathname } = new URL(href)
+    const title = text(source.title) || sourceName(href)
+    if (!pages.has(origin + pathname)) pages.set(origin + pathname, { title, href })
   }
+  rows.push(...pages.values())
   const tables = tablesOf(result?.data ?? raw)
   if (!tables.length)
     tables.push(...recordTable(result?.results ?? result?.rows ?? result?.data ?? raw))

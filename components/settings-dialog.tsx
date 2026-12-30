@@ -4,17 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useRef, useState } from 'react'
 import { signOut, useSession } from 'next-auth/react'
 import { useTheme } from 'next-themes'
-import {
-  Archive,
-  ArrowLeft,
-  Bookmark,
-  Cap,
-  ChevronRight,
-  Plug,
-  Shield,
-  Sliders,
-  X,
-} from '@/components/icons'
+import { Archive, ArrowLeft, Bookmark, Cap, Plug, Shield, Sliders, X } from '@/components/icons'
 import { isRecord } from '@/lib/json'
 import { useMFA } from '@/contexts/mfa-context'
 import { useMemorySettings } from '@/hooks/use-memories'
@@ -268,7 +258,6 @@ function Settings({
                       {status}
                     </span>
                   </span>
-                  {phone && <ChevronRight size={16} className="shrink-0 text-muted-foreground" />}
                 </button>
               ))}
             </nav>

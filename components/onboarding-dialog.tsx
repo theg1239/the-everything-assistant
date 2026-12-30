@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { ChevronRight } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { CHAT_COMPOSER_INPUT_ID } from '@/lib/stores/chat-input-store'
@@ -126,7 +125,6 @@ export function OnboardingDialog({ isOpen, onClose }: OnboardingDialogProps) {
                   className="w-full min-h-[44px] py-2.5 flex items-center justify-between gap-3 text-left text-[.9375rem] text-foreground hover:bg-secondary/50 transition-colors duration-150"
                 >
                   <span>{example}</span>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
                 </button>
               ))}
             </div>

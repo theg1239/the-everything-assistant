@@ -20,7 +20,6 @@ import {
   Captions,
   Chain,
   ChevronDown,
-  ChevronRight,
   ChevronUp,
   Minus,
   Music,
@@ -1120,7 +1119,7 @@ export default function SpotifyPlayer({
                                 </div>
                               </div>
                             </button>
-                            {selectedPlaylist ? (
+                            {selectedPlaylist && (
                               <button
                                 onClick={e => {
                                   e.stopPropagation()
@@ -1132,8 +1131,6 @@ export default function SpotifyPlayer({
                               >
                                 <Trash className="h-3.5 w-3.5" />
                               </button>
-                            ) : (
-                              <ChevronRight className="h-4 w-4 text-muted-foreground/50 flex-shrink-0" />
                             )}
                           </div>
                         ))}

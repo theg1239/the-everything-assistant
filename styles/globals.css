@@ -156,6 +156,7 @@
   }
 
   /* Streamdown table styles */
+  [data-streamdown="unordered-list"], [data-streamdown="ordered-list"] {list-style-position: outside; padding-left: 1.4em}
   [data-streamdown="table-wrapper"] {
     width: 100%;
     overflow-x: auto;
@@ -634,6 +635,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  scrollbar-gutter: stable both-edges;
   overflow-anchor: none;
 }
 .chat-thread, .chat-compose {
@@ -739,16 +741,16 @@
   .chat-notch > svg {position: absolute; right: 100%; top: 0}
   .chat-notch button {transform: translateY(-6px)}
   .chat-thread, .chat-compose {width: min(710px, 100% - 48px)}
-  .chat-compose {padding: 6px 0 0}
+  .chat-compose {padding: 14px 0 22px}
   .chat-form .space-composer {
     padding: 12px;
+    margin-inline: 6px;
     border: 1px solid hsl(var(--border));
-    border-bottom: 0;
-    border-radius: 20px 20px 0 0;
+    border-radius: 20px;
     background: hsl(var(--workspace));
     box-shadow: 0 0 0 5px hsl(var(--secondary)), 0 0 0 6px hsl(var(--edge));
   }
-  .chat-form .space-composer:focus-within {outline-offset: -2px}
+  .chat-form .space-composer:focus-within {outline-offset: 0}
   .chat-form .chat-send {border-radius: 12px}
   .chat-form textarea {min-height: 48px}
 }

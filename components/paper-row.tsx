@@ -157,9 +157,6 @@ export function PaperRow({ title, exam, year, slot, archive, link, onOpen }: Pap
         </span>
         {archive && <span className="block text-[.8125rem] text-muted-foreground">{archive}</span>}
       </span>
-      {(href || onOpen) && (
-        <ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden />
-      )}
     </>
   )
   if (onOpen)

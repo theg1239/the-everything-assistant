@@ -17,16 +17,7 @@ import { DefaultChatTransport } from 'ai'
 import { useRouter } from 'next/navigation'
 import { useSession, signIn } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
-import {
-  ChevronDown,
-  Compose,
-  Download,
-  Panel,
-  Search,
-  Share,
-  SignIn,
-  Sliders,
-} from '@/components/icons'
+import { ChevronDown, Compose, Download, Panel, Search, Share, Sliders } from '@/components/icons'
 import { SelectionMenu } from './selection-menu'
 import { Button } from '@/components/ui/button'
 import { SuggestedQuestions } from '@/components/suggested-questions'
@@ -1033,7 +1024,6 @@ function PureChatInterfaceComponent({
 
   const signInButton = isGuest && !guestLimitReached && (
     <Button variant="ghost" onClick={() => guest.signIn()} className="ml-auto min-h-11 px-3">
-      <SignIn className="h-4 w-4 mr-2" aria-hidden="true" />
       sign in
     </Button>
   )

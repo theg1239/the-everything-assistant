@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight } from '@/components/icons'
 import { signIn } from 'next-auth/react'
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -92,7 +91,6 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
           className={`${buttonClass} bg-white text-foreground shadow-lift hover:bg-[#f7f6fb] dark:bg-[#34405f] dark:hover:bg-[#3d4a6d]`}
         >
           try without an account
-          <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
         </Link>
       </div>
 

@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Switch from '@radix-ui/react-switch'
-import { ChevronRight, X } from '@/components/icons'
+import { X } from '@/components/icons'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
@@ -105,7 +105,6 @@ export function Entry({
       disabled={disabled}
     >
       {children}
-      <ChevronRight className="ml-auto size-4 shrink-0" />
     </button>
   )
 }

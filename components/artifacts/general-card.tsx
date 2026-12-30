@@ -1,4 +1,3 @@
-import { ChevronRight } from '@/components/icons'
 import type { Records, RecordRow, Table } from './records'
 
 function Row({ row }: { row: RecordRow }) {
@@ -15,7 +14,6 @@ function Row({ row }: { row: RecordRow }) {
               rel="noopener noreferrer"
             >
               {title}
-              <ChevronRight size={16} className="shrink-0" aria-hidden />
             </a>
           ) : (
             <span className="font-medium">{title}</span>

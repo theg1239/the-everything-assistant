@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, ChevronRight } from '@/components/icons'
+import { ArrowLeft } from '@/components/icons'
 import { PublicShell } from '@/components/public-shell'
 
 interface FeaturePageTemplateProps {
@@ -60,7 +60,6 @@ export function FeaturePageTemplate({
               className="flex min-h-[56px] w-full items-center justify-between gap-3 py-3 text-left text-[1rem] leading-[1.45] text-foreground transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
             >
               <span>{query}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
           ))}
         </div>

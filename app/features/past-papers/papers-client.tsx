@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { ChevronRight, X } from '@/components/icons'
+import { X } from '@/components/icons'
 import { useHydrationSafeField } from '@/lib/hydration-safe'
 import { PaperCard, cleanCourseTitle } from '@/components/paper-row'
 import {
@@ -279,10 +279,6 @@ export function PastPapersClient() {
                       {candidate.code}
                     </span>
                   </span>
-                  <ChevronRight
-                    className="h-4 w-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
                 </button>
               ))}
             </div>
@@ -353,10 +349,6 @@ export function PastPapersClient() {
                       {course.code}
                     </span>
                   </span>
-                  <ChevronRight
-                    className="h-4 w-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
                 </Link>
               ))}
             </div>

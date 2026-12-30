@@ -22,7 +22,7 @@ import { Entry, field, iconButton, primary, Sheet, Toggle } from '../settings/co
 import { Page, PageBar } from '../space'
 import { Bones, Busy, Thinking } from '../ui/pending'
 import { Facade } from '../buildings'
-import { Street } from './street'
+import { CampusScene } from './street'
 import type { Tool } from './lookups'
 import { VTOPCredentialsDialog } from '../vtop-credentials-dialog'
 import { LearnedLine } from './learned'
@@ -391,7 +391,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
                 </div>
               ))}
           </div>
-          <Street busy={writing} open={tool => setLayer({ tool })} />
+          <CampusScene busy={writing} open={tool => setLayer({ tool })} />
         </div>
       )}
       {layer === 'pages' && (

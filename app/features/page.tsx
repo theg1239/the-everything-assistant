@@ -79,7 +79,7 @@ const jsonLd = {
   })),
 }
 
-export default function FeaturesPage() {
+export default async function FeaturesPage() {
   return (
     <PublicShell>
       <script

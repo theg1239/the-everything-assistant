@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { CampusTower } from '@/components/campus-tower'
+import { CampusScene } from '@/components/hub/street'
 
 const pages = [
   ['past papers', '/features/past-papers'],
@@ -64,9 +64,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
-        <div aria-hidden className="pointer-events-none flex justify-center overflow-hidden">
-          <CampusTower className="h-[min(17rem,40vw)] w-auto max-w-none shrink-0 max-sm:h-44" />
-        </div>
+        <CampusScene />
       </footer>
     </div>
   )

@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   },
 }
 
-export default function CalendarPage() {
+export default async function CalendarPage() {
   return (
     <FeaturePage
       title="academic calendar"

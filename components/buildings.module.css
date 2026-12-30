@@ -129,115 +129,44 @@
   stroke-opacity: 0.75;
 }
 
-/* Campus compound scene (desktop wide panorama + mobile staggered 2-tier compound) */
+/* The campus stands on the bottom edge of its page. The ground runs past both sides. */
 .compound {
   --ground: hsl(var(--workspace));
-  position: relative;
   flex: none;
   width: 100%;
   margin-top: auto;
-  padding: 0.75rem max(clamp(1rem, 2.5vw, 3rem), (100% - 94rem) / 2)
-    max(1rem, env(safe-area-inset-bottom));
-  overflow-x: clip;
+  padding: 1rem max(0rem, (100% - 100rem) / 2) 0;
+  overflow: clip;
 }
 
 .compound[data-quiet] {
   pointer-events: none;
-  user-select: none;
-  padding-bottom: 0;
 }
 
-.stage {
+.wide,
+.narrow {
   position: relative;
-  width: 100%;
-  margin-inline: auto;
 }
 
-.sceneSvg {
+.narrow {
+  display: none;
+}
+
+.scene {
   display: block;
   width: 100%;
   height: auto;
   overflow: visible;
 }
 
-.desktopStage {
-  display: block;
+.ground {
+  fill: color-mix(in srgb, hsl(var(--tint-indigo)) 9%, var(--ground));
 }
 
-.mobileStage {
-  display: none;
-}
-
-/* Landscape & sitework layers */
-.hills {
-  fill: color-mix(in srgb, hsl(var(--tint-indigo)) 5%, var(--ground));
-  stroke: hsl(var(--tint-indigo));
-  stroke-opacity: 0.24;
-  vector-effect: non-scaling-stroke;
-}
-
-.hillsNear {
-  fill: color-mix(in srgb, hsl(var(--tint-violet)) 7%, var(--ground));
-  stroke: hsl(var(--tint-violet));
-  stroke-opacity: 0.3;
-  vector-effect: non-scaling-stroke;
-}
-
-.lawn {
-  fill: color-mix(in srgb, hsl(var(--campus-lawn)) 55%, var(--ground));
-  stroke: hsl(var(--campus-foliage));
-  stroke-opacity: 0.25;
-  vector-effect: non-scaling-stroke;
-}
-
-.road {
-  fill: color-mix(in srgb, hsl(var(--campus-road)) 70%, var(--ground));
-  stroke: hsl(var(--tint-slate));
-  stroke-opacity: 0.34;
-  vector-effect: non-scaling-stroke;
-}
-
-.pathLine {
-  fill: none;
-  stroke: hsl(var(--tint-slate));
-  stroke-opacity: 0.28;
-  vector-effect: non-scaling-stroke;
-}
-
-.wall {
-  fill: color-mix(in srgb, hsl(var(--tint-slate)) 12%, var(--ground));
-  stroke: hsl(var(--tint-slate));
-  stroke-opacity: 0.5;
-  vector-effect: non-scaling-stroke;
-}
-
-.lampPost {
-  fill: none;
-  stroke: hsl(var(--tint-slate));
-  stroke-opacity: 0.62;
-  vector-effect: non-scaling-stroke;
-}
-
-.lampGlow {
-  fill: hsl(var(--primary));
-  fill-opacity: 0.72;
-  stroke: hsl(var(--primary));
-  stroke-opacity: 0.9;
-  vector-effect: non-scaling-stroke;
-}
-
-/* Distant background buildings sit smaller and quieter */
-.farLayer {
-  opacity: 0.72;
-}
-
-.farLayerMobile {
-  opacity: 0.45;
-}
-
-.farLayer .room,
-.farLayerMobile .room {
-  --glow: 0.22;
+/* The rest of the campus is only an outline in the distance. */
+.skyline {
+  --glow: 0.1;
+  opacity: 0.34;
 }
 
 /* Interactive building groups inside the SVG */
@@ -259,64 +188,27 @@
   animation: at-work 1.8s ease-in-out calc(var(--n, 0) * 130ms) infinite alternate;
 }
 
-.compound[data-busy] .hotspotLabel {
-  opacity: 0;
-}
-
-/* Non-overlapping accessible button hotspots aligned to each interactive building */
-.hotspot {
+/* A strip of the picture, with its name on the ground below the building. */
+.place {
   position: absolute;
+  inset-block: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  padding: 0 0.25rem 0.125rem;
-  border: 0;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: clamp(0.375rem, 0.9vw, 0.875rem);
   border-radius: 0.75rem;
-  background: transparent;
   color: hsl(var(--muted-foreground));
-  cursor: pointer;
-  text-align: center;
+  font-size: 1rem;
+  white-space: nowrap;
   transition: color 160ms ease-out;
 }
 
-.hotspot:focus-visible {
-  outline: 0.125rem solid hsl(var(--ring));
-  outline-offset: 0.125rem;
+.place:is(:hover, :focus-visible) {
   color: hsl(var(--foreground));
 }
 
-.hotspot[data-active] {
-  color: hsl(var(--foreground));
-}
-
-.hotspotLabel {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 1.9375rem;
-  padding: 0.25rem 0.875rem;
-  border: 0.0625rem solid color-mix(in srgb, hsl(var(--ink, var(--primary))) 38%, transparent);
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--ground) 92%, hsl(var(--ink, var(--primary))) 8%);
-  color: hsl(var(--foreground) / 0.9);
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  transition:
-    color 160ms ease-out,
-    border-color 160ms ease-out,
-    background-color 160ms ease-out,
-    opacity 160ms ease-out;
-}
-
-.hotspot[data-active] .hotspotLabel,
-.hotspot:focus-visible .hotspotLabel {
-  border-color: color-mix(in srgb, hsl(var(--ink, var(--primary))) 65%, transparent);
-  background: color-mix(in srgb, var(--ground) 80%, hsl(var(--ink, var(--primary))) 20%);
-  color: hsl(var(--foreground));
+.compound[data-busy] .place {
+  opacity: 0;
 }
 
 .steam path {
@@ -332,21 +224,16 @@
 @media (max-width: 47.5rem) {
   .compound {
     --ground: hsl(var(--background));
-    padding: 0.5rem 0.75rem max(1rem, env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
   }
-  .desktopStage {
+  .wide {
     display: none;
   }
-  .mobileStage {
+  .narrow {
     display: block;
   }
-  .hotspot {
-    min-height: 2.75rem;
-  }
-  .hotspotLabel {
-    min-height: 1.625rem;
-    padding: 0.1875rem 0.625rem;
-    font-size: 0.75rem;
+  .place {
+    font-size: 0.8125rem;
   }
 }
 
@@ -508,8 +395,7 @@
   .near,
   .room,
   .landmark,
-  .hotspot,
-  .hotspotLabel {
+  .place {
     transition: none !important;
   }
   .landmark,

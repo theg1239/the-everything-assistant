@@ -40,8 +40,7 @@ const box = (x: number, y: number, w: number, h: number) =>
 const range = (count: number) => Array.from({ length: count }, (_, i) => i)
 const grid = (columns: number[], rows: number[], w: number, h: number) =>
   rows.flatMap(y => columns.map(x => box(x, y, w, h)))
-const seg = (...pts: [number, number][]) =>
-  'M' + pts.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')
+const seg = (...pts: [number, number][]) => 'M' + pts.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')
 const poly = (...pts: [number, number][]) => seg(...pts) + 'Z'
 
 /** Shaded right-hand side plane receding by depth `d` from `(x, y)` with height `h`. */
@@ -76,9 +75,7 @@ const sjtRows = range(7).map(r => 98 + r * 23)
 // Paired window bays matching the photo's 2 + 2 + [2 + 2 + 2] + 2 + 2 rhythm
 const sjtCols = [26, 45, 72, 91, 120, 139, 169, 194, 224, 243, 272, 291, 318, 337]
 const sjtFloors: string[][] = sjtRows.map((y, r) =>
-  sjtCols
-    .filter((_, c) => !(r < 2 && (c < 2 || c >= 12)))
-    .map(x => box(x, y, 13, 12))
+  sjtCols.filter((_, c) => !(r < 2 && (c < 2 || c >= 12))).map(x => box(x, y, 13, 12))
 )
 const sjtAll = sjtFloors.flat()
 const sjtLitIdx = [5, 14, 24, 39, 51, 64, 77, 84]
@@ -107,10 +104,7 @@ export const sjt: Building = {
     box(314, 62, 46, 24) +
     // Projecting entrance porte-cochere fascia
     box(130, 256, 120, 15),
-  roof:
-    topBox(18, 86, 344, sjtSideDepth) +
-    topBox(110, 74, 160, 20) +
-    topBox(314, 62, 46, 22),
+  roof: topBox(18, 86, 344, sjtSideDepth) + topBox(110, 74, 160, 20) + topBox(314, 62, 46, 22),
   trim:
     // Outer light-cladding central portal frame (framing middle 4 bays, rows 1..6)
     'M114 256V116h152v140h-20V132H134v124Z' +
@@ -147,9 +141,7 @@ export const sjt: Building = {
     // Subtle centre casement mullions inside front windows
     sjtRows
       .flatMap((y, r) =>
-        sjtCols
-          .filter((_, c) => !(r < 2 && (c < 2 || c >= 12)))
-          .map(x => `M${n(x + 6.5)} ${y}v12`)
+        sjtCols.filter((_, c) => !(r < 2 && (c < 2 || c >= 12))).map(x => `M${n(x + 6.5)} ${y}v12`)
       )
       .join('') +
     // Vertical bay dividers separating wings and center block
@@ -213,9 +205,7 @@ export const mb: Building = {
     box(164, 265, 116, 35),
   glass:
     // Three tall arched dark-glass bays (center taller & wider)
-    archBay(172, 154, 22, 250) +
-    archBay(204, 144, 36, 250) +
-    archBay(250, 154, 22, 250),
+    archBay(172, 154, 22, 250) + archBay(204, 144, 36, 250) + archBay(250, 154, 22, 250),
   line:
     // Wing floor slab bands + receding side slabs
     mbRows
@@ -320,62 +310,122 @@ export const library: Building = {
 }
 
 /**
- * Sir M. Visvesvaraya Block (SMV, "The Hexagon"): 4-storey coffered slab with angled wing.
- * Recognisable for its deep waffle-grid window bays, bold roof fascia, cantilevered entrance
- * canopy over an open central ground-floor breezeway, and angled hexagonal side wing.
+ * Sir M. Visvesvaraya Block (SMV, "the hexagon"): long, low, four floors around a courtyard.
+ * From the front a hexagon shows three faces. Heavy top band, square windows sunk in pairs,
+ * a ledge under each bay, and a deep porch on four square columns that you walk straight through.
  */
-const smvRows = [166, 198, 230, 266]
-const smvCols = [26, 50, 74, 98, 122, 146, 170, 194, 218, 242, 266]
-const smvFrontWins = smvRows.flatMap((y, r) =>
-  smvCols.filter((_, c) => !(r === 3 && c >= 4 && c <= 6)).map(x => box(x, y, 16, 18))
+const smvFront = { x: 58, w: 268, top: 154, foot: 288 }
+const smvTurn = { w: 50, rise: 17 }
+const smvFloor = (row: number) => 168 + row * 30
+/** Windows in each bay from the left, as they are on the building: alone or in twos. */
+const smvBays = [
+  [1, 1, 2],
+  [2, 2, 2],
+  [2, 2, 2],
+  [2, 1, 1],
+]
+const smvLayout = (() => {
+  let x = smvFront.x + 9
+  return smvBays.map(bay => {
+    const from = x
+    const windows = bay.flatMap(count => {
+      const at = range(count).map(k => x + k * 9.5)
+      x += count * 9.5 + 5
+      return at
+    })
+    x += 3.4
+    return { from: from - 2.5, to: x - 5.9, windows }
+  })
+})()
+const smvPorch = { x: 139, w: 106, y: 238, h: 14 }
+const smvBehindPorch = (x: number, row: number) =>
+  row > 1 && x > smvPorch.x - 9 && x < smvPorch.x + smvPorch.w
+const smvWins = range(4).flatMap(row =>
+  smvLayout.flatMap(({ windows }) =>
+    windows.filter(x => !smvBehindPorch(x, row)).map(x => box(x, smvFloor(row) + 7, 8, 13))
+  )
 )
-const smvLitIdx = [2, 8, 15, 22, 28, 35]
-const smvSideDepth = 68
-const smvSideWins = smvRows.flatMap(y => [8, 27, 46].map(o => sideWin(292, y, o, 13, 18)))
+/** A slanted panel on the face that turns away to the left (-1) or the right (1). */
+const smvPanel = (way: -1 | 1, from: number, to: number, y: number, h: number) => {
+  const edge = way > 0 ? smvFront.x + smvFront.w : smvFront.x
+  const at = (t: number): [number, number] => [edge + way * t * smvTurn.w, y - t * smvTurn.rise]
+  const [a, b] = [at(from), at(to)]
+  return poly(a, b, [b[0], b[1] + h], [a[0], a[1] + h])
+}
+const smvTurned = (way: -1 | 1) =>
+  range(4).flatMap(row =>
+    [0.1, 0.38, 0.66].flatMap(t =>
+      [0, 0.12].map(gap => smvPanel(way, t + gap, t + gap + 0.09, smvFloor(row) + 7, 13))
+    )
+  )
+/** The flat roof seen from above. `inset` draws the courtyard in the middle of it. */
+const smvRoof = (inset: number) => {
+  const left = smvFront.x + inset
+  const right = smvFront.x + smvFront.w - inset
+  const turn = smvTurn.w * (1 - inset / 90)
+  const near = smvFront.top - inset * 0.17
+  const far = smvFront.top - 2 * smvTurn.rise + inset * 0.17
+  const middle = (near + far) / 2
+  return poly(
+    [left, near],
+    [left - turn, middle],
+    [left, far],
+    [right, far],
+    [right + turn, middle],
+    [right, near]
+  )
+}
+
+const smvRooms = rooms(smvWins, [3, 9, 16, 24, 31, 38, 45, 53])
 
 export const smv: Building = {
   name: 'faculty',
-  width: 356,
+  width: 384,
   tint: 'slate',
   mass:
-    // Clean monolithic front face of the hexagon
-    box(16, 148, 276, 152) +
-    // Bold flat cantilevered entrance portico
-    box(106, 246, 96, 14),
-  roof: topBox(16, 148, 276, smvSideDepth),
-  trim: topBox(106, 246, 96, 18),
+    box(smvFront.x, smvFront.top, smvFront.w, 146) +
+    smvPanel(-1, 0, 1, smvFront.top, 146) +
+    box(smvPorch.x, smvPorch.y, smvPorch.w, smvPorch.h),
+  roof: smvRoof(0),
+  trim:
+    // Top band, and the porch roof in front of the building
+    box(smvFront.x, smvFront.top, smvFront.w, 11) + topBox(smvPorch.x, smvPorch.y, smvPorch.w, 20),
   side:
-    // Angled right hexagonal wing receding cleanly into depth
-    sideBox(292, 148, smvSideDepth, 152) +
-    // Open central ground-floor breezeway looking through to the sunny inner courtyard
-    box(118, 260, 72, 40) +
-    sideBox(202, 246, 18, 14),
+    smvPanel(1, 0, 1, smvFront.top, 146) +
+    // The way through under the porch
+    box(smvPorch.x + 8, smvPorch.y + smvPorch.h, smvPorch.w - 16, 48),
+  glass: smvRoof(46) + box(172, 262, 40, 26),
   line:
-    // Heavy roof fascia band & projecting floor slab ledges (front + hexagonal wing)
-    [160, 192, 224, 256]
-      .map(
-        y =>
-          `M16 ${y}H292` +
-          seg([292, y], [292 + smvSideDepth * DX, y + smvSideDepth * DY])
+    // The lower edge of the top band and the plinth the building stands out over, round all faces
+    [smvFront.top + 11, smvFront.foot]
+      .map(y =>
+        seg(
+          [smvFront.x - smvTurn.w, y - smvTurn.rise],
+          [smvFront.x, y],
+          [smvFront.x + smvFront.w, y],
+          [smvFront.x + smvFront.w + smvTurn.w, y - smvTurn.rise]
+        )
       )
       .join('') +
-    // Deep recessed coffer piers + window centre mullions
-    range(11)
-      .map(i => `M${22 + i * 24} 160V256`)
-      .join('') +
-    smvRows
-      .flatMap((y, r) =>
-        smvCols
-          .filter((_, c) => !(r === 3 && c >= 4 && c <= 6))
-          .map(x => `M${x + 8} ${y}v18`)
+    // Each bay on each floor sits in a shallow recess with a ledge under its windows
+    range(4)
+      .flatMap(row =>
+        smvLayout
+          .filter(({ from, to }) => row < 2 || to < smvPorch.x || from > smvPorch.x + smvPorch.w)
+          .map(
+            ({ from, to }) =>
+              box(from, smvFloor(row) + 4, to - from, 22) +
+              `M${n(from)} ${smvFloor(row) + 21.5}H${n(to)}`
+          )
       )
       .join('') +
-    // Four sturdy square portico piers + inner courtyard doorway & soffit beams
-    'M112 260V300M122 260V300M186 260V300M196 260V300' +
-    'M136 292H172M146 266V292M162 266V292',
-  ...rooms(smvFrontWins, smvLitIdx),
-  window:
-    smvFrontWins.filter((_, i) => !smvLitIdx.includes(i)).join('') + smvSideWins.join(''),
+    // Porch columns, front pair then back pair, and the beams under its roof
+    [147, 229].map(x => box(x, 252, 8, 48)).join('') +
+    'M162 252V290M167 252V290M217 252V290M222 252V290' +
+    [176, 184, 192, 200, 208].map(x => `M${x} 252L${n(192 + (x - 192) * 0.72)} 259`).join('') +
+    'M155 290H229M182 262V288M192 262V288M202 262V288',
+  lit: smvRooms.lit,
+  window: smvRooms.window + [...smvTurned(-1), ...smvTurned(1)].join(''),
 }
 
 /**
@@ -521,7 +571,10 @@ export const prp: Building = {
   ...rooms(prpWins, prpLitIdx),
   window:
     prpWins.filter((_, i) => !prpLitIdx.includes(i)).join('') +
-    prpRows.slice(2, 7).map(y => sideWin(354, y, 10, 26, 10)).join(''),
+    prpRows
+      .slice(2, 7)
+      .map(y => sideWin(354, y, 10, 26, 10))
+      .join(''),
 }
 
 /**
@@ -565,10 +618,7 @@ export const gandhi: Building = {
     box(60, 168, 72, 92) +
     box(148, 256, 130, 44),
   glass:
-    box(156, 146, 50, 26) +
-    box(216, 196, 50, 28) +
-    box(82, 174, 48, 28) +
-    box(30, 134, 12, 34),
+    box(156, 146, 50, 26) + box(216, 196, 50, 28) + box(82, 174, 48, 28) + box(30, 134, 12, 34),
   line:
     // Crisp concrete frame slabs & terrace railings
     'M140 184H286M140 242H286M52 212H140M52 260H140' +
@@ -581,13 +631,10 @@ export const gandhi: Building = {
     'M216 155h50M216 164h50M156 205h50M156 214h50' +
     // Ground-floor open pilotis columns
     'M70 260V300M116 260V300M162 256V300M214 256V300M266 256V300' +
-    [184, 242]
-      .map(y => seg([286, y], [286 + gandhiDepth * DX, y + gandhiDepth * DY]))
-      .join(''),
+    [184, 242].map(y => seg([286, y], [286 + gandhiDepth * DX, y + gandhiDepth * DY])).join(''),
   // Subtle lit studio corner panes
   lit: [box(156, 146, 18, 26), box(234, 196, 18, 28), box(82, 174, 24, 28)],
-  window:
-    gandhiStudios.join('') + [146, 196].map(y => sideWin(286, y, 10, 24, 26)).join(''),
+  window: gandhiStudios.join('') + [146, 196].map(y => sideWin(286, y, 10, 24, 26)).join(''),
 }
 
 /**
@@ -684,10 +731,7 @@ export const hostelF: Building = {
     'M40 254h92v14c-26-7-66-7-92 0Z',
   roof: topBox(16, 128, 260, hfDepth),
   trim: topBox(40, 254, 92, 14),
-  side:
-    sideBox(276, 128, hfDepth, 172) +
-    box(48, 266, 76, 34) +
-    sideBox(132, 254, 14, 14),
+  side: sideBox(276, 128, hfDepth, 172) + box(48, 266, 76, 34) + sideBox(132, 254, 14, 14),
   line:
     // Recessed double-arch moulding inside each of the 5 roof arches
     range(5)
@@ -695,9 +739,7 @@ export const hostelF: Building = {
       .join('') +
     hfRows
       .map(
-        y =>
-          `M16 ${y + 22}H276` +
-          seg([276, y + 22], [276 + hfDepth * DX, y + 22 + hfDepth * DY])
+        y => `M16 ${y + 22}H276` + seg([276, y + 22], [276 + hfDepth * DX, y + 22 + hfDepth * DY])
       )
       .join('') +
     // Vertical bay piers + inner panel divisions matching F Block's AC-ledge rhythm
@@ -808,12 +850,8 @@ export const gate: Building = {
     box(420, 246, 46, 54),
   line:
     // Stone ashlar horizontal course lines across towers & central monolith
-    [156, 180, 204, 228]
-      .map(y => `M126 ${y}h34M320 ${y}h34`)
-      .join('') +
-    [146, 170, 194, 234, 258, 282]
-      .map(y => `M218 ${y}h44`)
-      .join('') +
+    [156, 180, 204, 228].map(y => `M126 ${y}h34M320 ${y}h34`).join('') +
+    [146, 170, 194, 234, 258, 282].map(y => `M218 ${y}h44`).join('') +
     // Pedestrian pavilion colonnade columns
     'M20 246V300M36 246V300M52 246V300M428 246V300M444 246V300M460 246V300' +
     // Vehicular lane boom barriers & median curb planter

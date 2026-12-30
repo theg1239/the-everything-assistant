@@ -205,11 +205,14 @@ export function Quiz({ data, quiz }: Props<'Quiz'>) {
     const first = quiz.items.findIndex(([q, options]) => !options.includes(quiz.answers[q] ?? ''))
     return first < 0 ? quiz.items.length - 1 : first
   })
-  const [local, pick] = useState<number>()
+  const [local, pick] = useState<number[]>([])
   const index = Math.min(step, data.items.length - 1)
   const [key, options] = quiz?.items[index] ?? data.items[index]!
-  const saved = quiz ? options.indexOf(quiz.answers[key] ?? '') : -1
-  const picked = quiz ? (saved < 0 ? undefined : saved) : local
+  const answers = quiz
+    ? quiz.items.map(([q, choices]) => choices.indexOf(quiz.answers[q] ?? ''))
+    : local
+  const picked = answers[index] === -1 ? undefined : answers[index]
+  const score = data.items.filter((item, i) => answers[i] === item[2]).length
   const last = index + 1 === data.items.length
   const numbered = (i: number) => (data.items.length > 1 ? `${i + 1}. ` : '')
   return (
@@ -228,26 +231,33 @@ export function Quiz({ data, quiz }: Props<'Quiz'>) {
             picked={picked}
             onPick={i => {
               if (quiz) quiz.save({ ...quiz.answers, [key]: options[i]! })
-              else pick(i)
+              else pick([...local, i])
             }}
           />
         </div>
       </div>
-      <button
-        type="button"
-        className={button + (picked === undefined ? ' invisible' : '')}
-        onClick={() => {
-          if (last && quiz) {
-            const answers = { ...quiz.answers }
-            for (const [q] of quiz.items) delete answers[q]
-            quiz.save(answers)
-          }
-          pick(undefined)
-          setIndex((index + 1) % data.items.length)
-        }}
-      >
-        {last ? 'try again' : 'next question'}
-      </button>
+      <div className="flex min-h-11 items-center gap-3">
+        {last && picked !== undefined && (
+          <output className="text-sm font-medium tabular-nums">
+            score {score}/{data.items.length}
+          </output>
+        )}
+        <button
+          type="button"
+          className={button + (picked === undefined ? ' invisible' : '')}
+          onClick={() => {
+            if (last && quiz) {
+              const answers = { ...quiz.answers }
+              for (const [q] of quiz.items) delete answers[q]
+              quiz.save(answers)
+            }
+            if (last) pick([])
+            setIndex((index + 1) % data.items.length)
+          }}
+        >
+          {last ? 'try again' : 'next question'}
+        </button>
+      </div>
     </section>
   )
 }

@@ -15,16 +15,29 @@ test('math in prose, tables and display equations renders with KaTeX', async () 
 \frac{8 \times 4 + 10 \times 3}{7}
 \]
 
-so \[\int_1^e x \ln x\, dx\] is positive.`
+so \[\int_1^e x \ln x\, dx\] is positive.
+
+1. simplify
+   \[
+   du=\frac{1}{x}\,dx
+   \]
+2. substitute
+   \[
+   \begin{aligned}a &= b \\ &= c\end{aligned}
+   \]`
   const { Streamdown } = await import('streamdown')
   const { createMathPlugin } = await import('@streamdown/math')
   const plugins = { math: createMathPlugin({ singleDollarTextMath: true }) }
-  const html = renderToStaticMarkup(
-    createElement(Streamdown, { plugins, mode: 'static' }, normalizeMath(source))
-  )
-  assert.equal(html.match(/class="katex"/g)?.length, 4)
-  assert.match(html, /katex-display/)
-  assert.match(html, /<td[^>]*>.*katex/)
+  for (const mode of ['static', 'streaming'] as const) {
+    const html = renderToStaticMarkup(
+      createElement(Streamdown, { plugins, mode }, normalizeMath(source))
+    )
+    assert.equal(html.match(/class="katex"/g)?.length, 6)
+    assert.match(html, /katex-display/)
+    assert.match(html, /<td[^>]*>.*katex/)
+    assert.match(html, /<annotation[^>]*>du=\\frac/)
+    assert.match(html, /<annotation[^>]*>\\begin\{aligned\}/)
+  }
 })
 
 test('literal math stays intact in code, escaped delimiters and unfinished replies', () => {

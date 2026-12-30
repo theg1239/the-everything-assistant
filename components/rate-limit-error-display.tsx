@@ -3,7 +3,7 @@
 import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Alert, Clock, User, X, Zap } from '@/components/icons'
+import { Clock, User, X, Zap } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { useRateLimit } from '@/contexts/rate-limit-context'
 
@@ -18,30 +18,11 @@ export function RateLimitErrorDisplay() {
 
   if (!mounted || !rateLimitError?.isRateLimit) return null
 
-  const formatResetTime = (resetTime?: string) => {
-    if (!resetTime) return null
-
-    try {
-      const resetDate = new Date(resetTime)
-      const now = new Date()
-      const diffMs = resetDate.getTime() - now.getTime()
-
-      if (diffMs <= 0) return 'now'
-
-      const diffMinutes = Math.ceil(diffMs / (1000 * 60))
-
-      if (diffMinutes < 60) {
-        return `${diffMinutes} minute${diffMinutes !== 1 ? 's' : ''}`
-      } else {
-        const diffHours = Math.ceil(diffMinutes / 60)
-        return `${diffHours} hour${diffHours !== 1 ? 's' : ''}`
-      }
-    } catch {
-      return null
-    }
-  }
-
-  const resetTimeFormatted = formatResetTime(rateLimitError.resetTime)
+  const reset = rateLimitError.resetTime && new Date(rateLimitError.resetTime)
+  const retry =
+    reset && Number.isFinite(reset.getTime())
+      ? `try again at ${reset.toLocaleTimeString().toLowerCase()}`
+      : 'try again in a moment'
 
   const errorDisplay = (
     <AnimatePresence>
@@ -70,15 +51,13 @@ export function RateLimitErrorDisplay() {
                   <Zap className="w-5 h-5 text-orange-500" />
                 )}
               </div>
-              <div>
-                <h3 className="text-lg font-semibold text-foreground">rate limit exceeded</h3>
-                <p className="text-sm text-muted-foreground">
-                  {rateLimitError.userLimit ? 'personal limit reached' : 'service limit reached'}
-                </p>
-              </div>
+              <h3 className="text-lg font-semibold text-foreground">
+                {rateLimitError.userLimit ? 'personal limit reached' : 'service limit reached'}
+              </h3>
             </div>
 
             <Button
+              aria-label="close"
               onClick={clearRateLimitError}
               variant="ghost"
               size="sm"
@@ -88,40 +67,10 @@ export function RateLimitErrorDisplay() {
             </Button>
           </div>
 
-          <div className="px-6 pb-2">
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              {rateLimitError.message ||
-                (rateLimitError.userLimit
-                  ? 'You have exceeded your rate limit. Please wait before sending another message.'
-                  : 'The service is experiencing high demand. Please wait before trying again.')}
-            </p>
-          </div>
-
-          <div className="overflow-hidden rounded-b-2xl">
-            {rateLimitError.resetTime && (
-              <div className="px-6 py-3 bg-muted/30">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Clock className="w-4 h-4 text-orange-500/70" />
-                  <div>
-                    <div>Rate limit resets in {resetTimeFormatted}</div>
-                    {rateLimitError.resetTime && (
-                      <div className="text-xs text-muted-foreground/80">
-                        (at {new Date(rateLimitError.resetTime).toLocaleString()})
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {rateLimitError.userLimit && (
-              <div className="px-6 py-3 border-t border-border/50 bg-muted/10">
-                <p className="text-xs text-muted-foreground/80 text-center">
-                  💡 try shorter messages or wait between requests
-                </p>
-              </div>
-            )}
-          </div>
+          <p className="flex items-center gap-2 px-6 pb-6 text-sm text-muted-foreground">
+            <Clock className="size-4" />
+            {retry}
+          </p>
         </motion.div>
       </motion.div>
     </AnimatePresence>

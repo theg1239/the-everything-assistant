@@ -1437,7 +1437,10 @@ const resolveConfig = (): SessionConfig => {
 
 const resolveProxyConfig = (): ProxyConfig | null => {
   const baseUrl = process.env.CODEX_PROXY_URL?.trim()
-  if (!baseUrl) return null
+  if (!baseUrl) {
+    if (!isCodexConfigured()) throw new Error('CODEX_PROXY_URL is required on this host')
+    return null
+  }
 
   // The proxy refuses unauthenticated requests (the token is what authorises acting for a userId),
   // so a missing token is a misconfiguration; only tolerate it against a local insecure dev proxy.

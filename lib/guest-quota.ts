@@ -11,7 +11,7 @@ import * as z from 'zod'
  * 2. per client IP: a looser cap that bounds cookie-clearing / scripted abuse.
  *
  * Everything here uses Web Crypto and plain strings, so it runs unchanged on the
- * Node runtime (Vercel) and on Cloudflare Workers.
+ * Node runtime and on Cloudflare Workers.
  */
 
 export interface GuestQuotaStore {
@@ -91,13 +91,12 @@ export function createMemoryGuestQuotaStore(now: () => number = Date.now): Guest
   }
 }
 
-export type HostingPlatform = 'vercel' | 'cloudflare' | 'other'
+export type HostingPlatform = 'cloudflare' | 'other'
 
 export function detectHostingPlatform(): HostingPlatform {
   if (typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers') {
     return 'cloudflare'
   }
-  if (process.env.VERCEL) return 'vercel'
   return 'other'
 }
 
@@ -109,24 +108,12 @@ const cleanIp = (value: string | null | undefined): string | null => {
 }
 
 /**
- * The client IP from the header the hosting platform itself sets. The leftmost
- * `X-Forwarded-For` entry is client-controlled almost everywhere, so it is only
- * used where the platform overwrites the header:
- * - Cloudflare: `CF-Connecting-IP` (Cloudflare replaces any client value);
- * - Vercel: `X-Real-IP` / `X-Vercel-Forwarded-For` (Vercel overwrites
- *   `X-Forwarded-For` too and does not forward client-supplied values);
- * - elsewhere: the rightmost `X-Forwarded-For` hop (added by the nearest proxy).
+ * Cloudflare overwrites CF-Connecting-IP. On Node trust the nearest proxy hop.
  */
 export function getClientIp(headers: Headers, platform: HostingPlatform): string | null {
   switch (platform) {
     case 'cloudflare':
       return cleanIp(headers.get('cf-connecting-ip'))
-    case 'vercel':
-      return (
-        cleanIp(headers.get('x-real-ip')) ??
-        cleanIp(headers.get('x-vercel-forwarded-for')?.split(',')[0]) ??
-        cleanIp(headers.get('x-forwarded-for')?.split(',')[0])
-      )
     case 'other':
       return cleanIp(headers.get('x-forwarded-for')?.split(',').at(-1)) ?? cleanIp(headers.get('x-real-ip'))
   }

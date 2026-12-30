@@ -1,0 +1,38 @@
+import handler from 'vinext/server/app-router-entry'
+import type { env } from 'cloudflare:workers'
+import { lifetime, RequestLifetime } from './lifetime'
+
+type Context = {
+  waitUntil(task: Promise<unknown>): void
+  passThroughOnException(): void
+}
+
+export default {
+  fetch(request: Request, bindings: typeof env, ctx: Context) {
+    const scope = new RequestLifetime()
+    return lifetime.run(scope, async () => {
+      let sent: Promise<void> | undefined
+      try {
+        const response = await handler.fetch(request, bindings, {
+          waitUntil: scope.waitUntil,
+          passThroughOnException: () => ctx.passThroughOnException(),
+        })
+        // Assets bypass this handler. Dynamic pages, RSC payloads and APIs are private.
+        const headers = new Headers(response.headers)
+        headers.set('Cache-Control', 'private, no-store, max-age=0')
+        headers.set('CDN-Cache-Control', 'no-store')
+        headers.set('Cloudflare-CDN-Cache-Control', 'no-store')
+        const init = { status: response.status, statusText: response.statusText, headers }
+        if (!response.body) return new Response(null, init)
+
+        const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+        sent = response.body.pipeTo(writable)
+        return new Response(readable, init)
+      } finally {
+        // pipeTo propagates cancellation and errors to the client. Both paths must release the pools.
+        const finish = () => scope.finish()
+        ctx.waitUntil(sent ? sent.then(finish, finish) : finish())
+      }
+    })
+  },
+}

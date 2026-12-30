@@ -3,7 +3,7 @@ import type { NextConfig } from 'next'
 /**
  * Public images aren't content-hashed, so they get a week of fresh caching plus a
  * long stale-while-revalidate window instead of `immutable`. Mirrors public/_headers
- * (which Cloudflare's asset server applies; Vercel uses this).
+ * for Cloudflare's asset server.
  */
 const STATIC_ASSET_CACHE_CONTROL = 'public, max-age=604800, stale-while-revalidate=2592000'
 
@@ -64,7 +64,6 @@ const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: false },
   images: { unoptimized: true },
   reactCompiler: true,
-  serverExternalPackages: ['playwright-core', '@sparticuz/chromium'],
   outputFileTracingExcludes: { '*': ['./ai-chatbot-main/**/*', './services/**/*'] },
   async headers() {
     return [

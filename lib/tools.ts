@@ -37,7 +37,7 @@ import {
 } from './vtop-tool'
 import { getUserMcpToken, refreshUserMcpToken, isExpired as isMcpExpired } from './mcp-tokens'
 import { createMusicPlayerTool, type MusicPlayerToolState } from './music-player-tool'
-import { memoizeAsync, publicAssetUrl } from './static-data'
+import { memoizeAsync, fetchAsset } from './static-data'
 import type {
   FacultyCourseRecord,
   FacultyResultEntry,
@@ -173,7 +173,7 @@ const debugLog = (...args: unknown[]) => {
 
 /** `public/faculty.json` (~520 KB), fetched and validated once per instance. */
 const loadFacultyData = memoizeAsync(async (): Promise<FacultyData> => {
-  const res = await fetch(publicAssetUrl('/faculty.json'))
+  const res = await fetchAsset('/faculty.json')
   if (!res.ok) throw new Error('Could not load faculty.json')
   return facultyDataSchema.parse(await res.json())
 })
@@ -186,7 +186,7 @@ class SyllabiLoadError extends Error {
 
 /** `public/syllabi.json`, fetched and filtered to well-formed entries once per instance. */
 const loadSyllabusEntries = memoizeAsync(async (): Promise<SyllabusEntry[]> => {
-  const res = await fetch(publicAssetUrl('/syllabi.json'))
+  const res = await fetchAsset('/syllabi.json')
   if (!res.ok) throw new SyllabiLoadError(res.status)
   const data: unknown = await res.json()
   // Keep only entries that are a filename or a `{ code, title, file }` record.

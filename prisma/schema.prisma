@@ -4,6 +4,13 @@ generator client {
   output          = "./generated"
 }
 
+generator workerClient {
+  provider        = "prisma-client"
+  runtime         = "workerd"
+  previewFeatures = ["relationJoins"]
+  output          = "./generated-worker"
+}
+
 datasource db {
   provider = "cockroachdb"
 }

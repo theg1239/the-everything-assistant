@@ -16,20 +16,10 @@ const statusKey = (userId: string) => `codex:chatgpt-connected:v1:${userId}`
 /** In-process fallback when Upstash isn't configured (e.g. local dev). */
 const memoryCache = new Map<string, { connected: boolean; expiresAt: number }>()
 
-const isServerlessRuntime = (): boolean =>
-  Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) ||
-  (typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers')
-
-/**
- * Whether this deployment can reach Codex at all: a proxy URL, an explicit
- * `CODEX_BIN`, or a long-lived server that may have `codex` on PATH. Vercel
- * functions and Workers ship no codex binary, so without a proxy every
- * status lookup there would just fail to spawn.
- */
 export function isCodexConfigured(): boolean {
   if (process.env.CODEX_PROXY_URL?.trim()) return true
-  if (process.env.CODEX_BIN?.trim()) return true
-  return !isServerlessRuntime()
+  if (typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers') return false
+  return Boolean(process.env.CODEX_BIN?.trim()) || !process.env.AWS_LAMBDA_FUNCTION_NAME
 }
 
 export async function readCachedChatgptConnected(userId: string): Promise<boolean | null> {

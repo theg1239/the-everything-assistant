@@ -8,7 +8,7 @@ import { ragEmbeddingDim, ragEmbeddingModelId } from '../lib/rag-config'
 import { createOpenAI } from '@ai-sdk/openai'
 import { embed } from 'ai'
 
-import { ragSyncSkipReasons } from './rag-sync-policy'
+import { execFileSync } from 'node:child_process'
 import { syncGeneratedCorpus } from './rag-sync-transaction'
 
 async function assertCurrentHead(sha: string, branch: string) {
@@ -25,16 +25,11 @@ async function assertCurrentHead(sha: string, branch: string) {
 }
 
 async function main() {
-  const skipReasons = ragSyncSkipReasons(process.env)
-  if (skipReasons.length) {
-    console.log(`RAG sync skipped; identity checks not met: ${skipReasons.join(', ')}`)
-    return
+  const [confirm, branch] = process.argv.slice(2)
+  if (confirm !== '--confirm-sync' || !branch || !process.env.DATABASE_URL2 || !process.env.OPENAI_API_KEY) {
+    throw new Error('RAG sync requires --confirm-sync <branch>, DATABASE_URL2 and OPENAI_API_KEY')
   }
-  const sha = process.env.VERCEL_GIT_COMMIT_SHA
-  const branch = process.env.VERCEL_GIT_COMMIT_REF!
-  if (!sha || !process.env.DATABASE_URL2 || !process.env.OPENAI_API_KEY) {
-    throw new Error('RAG sync requires the Vercel commit SHA, DATABASE_URL2 and OpenAI credentials')
-  }
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   await assertCurrentHead(sha, branch)
   const raw =
     getContextForAIPrompt({ includeAll: true, maxLength: 100000 }) +

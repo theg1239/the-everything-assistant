@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { memoizeAsyncByKey, publicAssetUrl } from './static-data'
+import { memoizeAsyncByKey, fetchAsset } from './static-data'
 
 export interface Course {
   CODE: string
@@ -35,7 +35,7 @@ const rawCourseDataSchema = z.record(
  * are shared across requests — callers only filter/map them, never mutate.
  */
 const loadCourseData = memoizeAsyncByKey(async (school: School): Promise<FFCSToolData> => {
-  const response = await fetch(publicAssetUrl(`/ffcs/${school}.json`))
+  const response = await fetchAsset(`/ffcs/${school}.json`)
   if (!response.ok) {
     throw new Error(`Failed to fetch course data for ${school}`)
   }

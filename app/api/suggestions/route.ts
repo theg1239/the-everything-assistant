@@ -14,8 +14,6 @@ const suggestionRequestSchema = z.object({
   conversationHistory: z.array(messageSchema).optional(),
 })
 
-export const maxDuration = 30
-
 export async function POST(request: NextRequest) {
   try {
     // The body is read while the session is looked up (local, no round trip of its own).

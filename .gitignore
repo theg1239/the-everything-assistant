@@ -18,6 +18,7 @@ next-env.d.ts
 
 # prisma
 prisma/generated
+prisma/generated-worker
 
 # env files
 .env
@@ -39,3 +40,7 @@ yarn-error.log*
 # local scratch
 downloads/
 scripts/dump/
+
+.cloudflare/
+.dev.vars*
+.vinext/

@@ -23,7 +23,7 @@ This playbook covers everything that keeps the assistant’s knowledge current: 
 
 - Long-form markdown capturing rankings, admissions, FFCS rules, exam structures, GPA computation, etc.
 - Append sections here when documenting evergreen knowledge.
-- The designated Vercel production build synchronizes the repository corpus after a successful Next.js build (see §2).
+- Sync the repository corpus separately from builds (see §2).
 
 ---
 
@@ -39,9 +39,9 @@ This playbook covers everything that keeps the assistant’s knowledge current: 
   3. Split into overlapping chunks via LangChain.
   4. Embed with the configured OpenAI embedding model and insert rows.
 
-### Automatic Vercel corpus sync
+### Manual corpus sync
 
-The root build runs `scripts/sync-rag-vercel.ts` after `next build`. It only writes for a GitHub production build from the deployment’s source branch of the main Vercel project (`www.everything-assistant.com`); previews, local builds, and other Vercel projects skip it. It requires the existing Vercel `DATABASE_URL2` and `OPENAI_API_KEY` and a provisioned `vit_rag_chunks` table with a compatible vector dimension. It checks the GitHub branch head before preparing and committing changes. A corpus/model fingerprint skips unchanged content; serializable transactions protect concurrent replacements, with bounded retries for serialization conflicts. New vectors are prepared before the generated corpus is replaced transactionally. Legacy `seed-rag-ts` and prior `vercel-rag-sync` rows are replaced; uploaded PDF and custom rows are preserved. Any error fails the build and rolls back the replacement. The sync runs during build, before Vercel promotes the deployment, so a later deployment failure can leave the successfully synced corpus ahead of the live app. Confirm index contents and deployment status independently.
+Builds never sync the corpus. To replace generated chunks manually, run `pnpm exec tsx scripts/sync-rag.ts --confirm-sync <branch>` from a clean checkout of the intended release. This writes to `DATABASE_URL2` and uses `OPENAI_API_KEY`. The script checks the GitHub branch head before preparing and committing the replacement. It preserves custom and uploaded PDF rows.
 
 Do not use `--fresh` as an automatic update: it drops the entire table, including custom and PDF chunks. The manual seeder does not deduplicate generated corpus rows. Existing documents must use a compatible embedding model and dimension.
 
@@ -142,7 +142,7 @@ in the same vector index.
 
 ### Secrets Hygiene
 
-- Never commit `.env`. Use Vercel/System secrets or 1Password.
+- Never commit `.env`. Use Worker secrets or 1Password.
 - `/app/api/knowledge` returns raw RAG chunks — protect it behind middleware if you’re worried about leakage.
 
 ---

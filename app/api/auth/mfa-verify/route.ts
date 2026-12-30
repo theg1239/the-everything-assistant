@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { checkBotId } from 'botid/server'
 import { handleCodeChallenge } from '@/lib/mfa-challenge'
 import { mfaVerifyRequestSchema } from '@/types/api/mfa'
 
@@ -9,13 +8,6 @@ import { mfaVerifyRequestSchema } from '@/types/api/mfa'
  */
 export async function POST(request: Request) {
   try {
-    if (process.env.DISABLE_BOTID !== 'true' && process.env.NODE_ENV !== 'development') {
-      const verification = await checkBotId()
-      if (verification.isBot) {
-        return NextResponse.json({ error: 'Access denied' }, { status: 403 })
-      }
-    }
-
     const rawBody: unknown = await request.json().catch(() => null)
     const parsedBody = mfaVerifyRequestSchema.safeParse(rawBody)
     if (!parsedBody.success) {

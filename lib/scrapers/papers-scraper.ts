@@ -82,10 +82,8 @@ export async function scrapePapersService(
   year?: string
 ): Promise<ScraperResult> {
   try {
-    const baseUrl =
-      process.env.NODE_ENV === 'development'
-        ? 'https://the-everything-assistant-bqip.vercel.app'
-        : process.env.PAPERS_SERVICE_URL || 'https://the-everything-assistant-bqip.vercel.app'
+    const baseUrl = process.env.PAPERS_SERVICE_URL
+    if (!baseUrl) throw new Error('PAPERS_SERVICE_URL is not configured')
 
     const params = new URLSearchParams()
     if (courseCode) params.append('courseCode', courseCode)

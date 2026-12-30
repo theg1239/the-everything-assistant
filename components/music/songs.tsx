@@ -223,7 +223,6 @@ export function Songs() {
               </Row>
             ))}
           </ul>
-          {shown.length > 0 && <div className="mx-2 my-1 border-t border-border" />}
         </div>
       )}
       {shown.length > 0 && (

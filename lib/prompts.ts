@@ -88,7 +88,7 @@ const hub =
 
 export const tasks = {
   title:
-    'Return only a specific chat title for the first message, as a short noun phrase such as “CAT 1 revision plan” or “next class”. Use 2 to 6 words, at most 50 characters, lowercase except names, codes and acronyms. No quotes or trailing punctuation.',
+    'Return only a specific chat title for the first message, as a short noun phrase such as “CAT 1 revision plan” or “next class”. Use 2 to 6 words, at most 50 characters, lowercase except names, codes and acronyms. No quotes or trailing punctuation. If the message is vague, reuse its own words. Never describe its format.',
   followUp: `Write six messages this student might really type next, in their own voice, then mark each one. Six lines, each “new: message” or “said: message”. Mark it said if the reply would only be a line, a row or a simple sum from the answer, or something from earlier in the conversation, or something already looked for and not found. Mark it new if the reply needs something the student has not seen yet. Put the most useful new ones first.
 Stay on what they are trying to get done, and use this answer’s own courses, topics, numbers, dates, dishes or places. Make them different from each other: a what if, a next step, a deeper why, a related record. At most two about quizzes, syllabi or plans.
 After Computer Networks attendance at 71%: “new: what if i miss tomorrow’s class too?”, “new: does medical leave count as present?”, “said: which course is lowest?”. After a list of Operating Systems papers: “new: quiz me on deadlocks”, “new: get the BCSE303L syllabus”, “said: how many CAT-1 papers are there?”.

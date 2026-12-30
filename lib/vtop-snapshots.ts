@@ -22,7 +22,7 @@ export async function listVTOPSnapshots(
   return prisma.vTOPSnapshot.findMany({
     where: {
       userId,
-      ...(commands ? { command: { in: commands } } : {}),
+      command: commands ? { in: commands } : { not: { startsWith: 'document:' } },
     },
     select: snapshotSelect,
     orderBy: { fetchedAt: 'desc' },

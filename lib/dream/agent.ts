@@ -107,6 +107,8 @@ export async function writeDream(
   let conversationRead = false
   const input = {
     ...evidence,
+    lectureDates:
+      'day is the upload date, never a teaching date. Files can be from last year or a whole module uploaded at once. Undated topics are the course outline. Do not infer progress or what was taught this week from uploads.',
     courses: courses.map(({ code, title }) => ({ code, title })),
     request: request && { key: target, wish: request.wish },
   }

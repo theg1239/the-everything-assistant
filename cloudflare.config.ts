@@ -43,7 +43,6 @@ const optionalSettings = [
   'OPENAI_BASE_URL',
   'OPENAI_EMBEDDING_MODEL',
   'OPENAI_MAX_OUTPUT_TOKENS',
-  'PAPERS_SERVICE_URL',
   'R2_PUBLIC_BASE_URL',
   'RAG_EMBEDDING_DIM',
   'RAG_EMBEDDING_MODEL',
@@ -71,7 +70,10 @@ const optionalBindings = Object.fromEntries(
     .map(key => [key, bindings.secret()])
 )
 
-function hyperdrive(key: 'HYPERDRIVE_ID' | 'VECTOR_HYPERDRIVE_ID', mode?: string) {
+function hyperdrive(
+  key: 'HYPERDRIVE_ID' | 'VECTOR_HYPERDRIVE_ID' | 'PAPERS_HYPERDRIVE_ID',
+  mode?: string
+) {
   // Local bindings use the CLI's direct-connection overrides. Never release placeholder IDs.
   if (!mode || mode === 'preview' || mode === 'development') {
     return bindings.hyperdrive({ id: '00000000000000000000000000000000' })
@@ -101,6 +103,7 @@ export default defineConfig(({ mode }) => ({
         : {}),
       HYPERDRIVE: hyperdrive('HYPERDRIVE_ID', mode),
       VECTOR_HYPERDRIVE: hyperdrive('VECTOR_HYPERDRIVE_ID', mode),
+      PAPERS_HYPERDRIVE: hyperdrive('PAPERS_HYPERDRIVE_ID', mode),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       NEXTAUTH_URL: bindings.secret(),

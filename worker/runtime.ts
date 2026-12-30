@@ -7,7 +7,8 @@ export function resourceOwner() {
   return request
 }
 
-export function databaseUrl(name: 'app' | 'vector') {
+export function databaseUrl(name: 'app' | 'vector' | 'papers') {
+  if (name === 'papers') return env.PAPERS_HYPERDRIVE.connectionString
   return (name === 'app' ? env.HYPERDRIVE : env.VECTOR_HYPERDRIVE).connectionString
 }
 

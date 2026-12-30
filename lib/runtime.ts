@@ -5,7 +5,8 @@ export function resourceOwner() {
   return processScope
 }
 
-export function databaseUrl(name: 'app' | 'vector') {
+export function databaseUrl(name: 'app' | 'vector' | 'papers') {
+  if (name === 'papers') return process.env.PAPERS_DATABASE_URL
   return name === 'app' ? process.env.DATABASE_URL : process.env.DATABASE_URL2
 }
 

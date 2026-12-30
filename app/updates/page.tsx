@@ -1,12 +1,13 @@
-import type { Metadata } from 'next'
+import { linkPreview } from '@/lib/link-preview'
 import Image from 'next/image'
 import { listBroadcasts } from '@/lib/broadcast'
 import { PublicShell, publicTitle } from '@/components/public-shell'
 
-export const metadata: Metadata = {
+export const metadata = linkPreview('home', {
   title: 'updates',
-  description: 'Product updates for The Everything Assistant.',
-}
+  description: 'what is new in the everything assistant.',
+  path: '/updates',
+})
 
 const dateFormatter = new Intl.DateTimeFormat('en-US', {
   month: 'short',

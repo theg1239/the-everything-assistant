@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import { linkPreview } from '@/lib/link-preview'
 import { PublicShell } from '@/components/public-shell'
 import { COURSE_MAP } from '@/lib/course-map'
 import { PastPapersClient } from './papers-client'
@@ -16,18 +16,11 @@ const popular = [
 ].map((code): [string, string] => [code, COURSE_MAP[code]!])
 const subjects = Object.entries(SUBJECTS).map(([slug, { name }]): [string, string] => [slug, name])
 
-export const metadata: Metadata = {
+export const metadata = linkPreview('papers', {
   title: 'past papers',
-  description: 'Search FAT, CAT 1, CAT 2, and quiz past papers by course code or title.',
-  openGraph: {
-    title: 'past papers | the everything assistant',
-    description: 'Search FAT, CAT 1, CAT 2, and quiz past papers by course code or title.',
-    url: 'https://www.everything-assistant.com/features/past-papers',
-  },
-  alternates: {
-    canonical: 'https://www.everything-assistant.com/features/past-papers',
-  },
-}
+  description: 'search FAT, CAT 1, CAT 2 and quiz papers by course code or title.',
+  path: '/features/past-papers',
+})
 
 const jsonLd = {
   '@context': 'https://schema.org',

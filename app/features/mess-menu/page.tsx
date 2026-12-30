@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import { linkPreview } from '@/lib/link-preview'
 import { FeaturePage } from '@/components/public/feature-page'
 import { Mess } from '@/components/hub/mess'
 import { indiaDay } from '@/lib/campus/time'
@@ -6,18 +6,11 @@ import { messWeeks } from '@/lib/scrapers/mess-menu-scraper'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
+export const metadata = linkPreview('mess', {
   title: 'mess menu',
-  description: 'Check daily breakfast, lunch, snacks, and dinner menus by hostel and mess type.',
-  openGraph: {
-    title: 'mess menu | the everything assistant',
-    description: 'Check daily breakfast, lunch, snacks, and dinner menus by hostel and mess type.',
-    url: 'https://www.everything-assistant.com/features/mess-menu',
-  },
-  alternates: {
-    canonical: 'https://www.everything-assistant.com/features/mess-menu',
-  },
-}
+  description: 'breakfast, lunch, snacks and dinner, by hostel and mess.',
+  path: '/features/mess-menu',
+})
 
 const jsonLd = {
   '@context': 'https://schema.org',

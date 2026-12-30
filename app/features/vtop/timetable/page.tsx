@@ -1,20 +1,13 @@
-import type { Metadata } from 'next'
+import { linkPreview } from '@/lib/link-preview'
 import { FeaturePage } from '@/components/public/feature-page'
 import { SlotWeek, type SlotRow } from '@/components/public/slot-week'
 import schema from '@/public/ffcs/schemas/vellore.json'
 
-export const metadata: Metadata = {
+export const metadata = linkPreview('timetable', {
   title: 'timetable',
-  description: 'Check daily classes, slot timings, rooms, and faculty from VTOP.',
-  openGraph: {
-    title: 'timetable | the everything assistant',
-    description: 'Check daily classes, slot timings, rooms, and faculty from VTOP.',
-    url: 'https://www.everything-assistant.com/features/vtop/timetable',
-  },
-  alternates: {
-    canonical: 'https://www.everything-assistant.com/features/vtop/timetable',
-  },
-}
+  description: 'your classes, slot timings, rooms and faculty.',
+  path: '/features/vtop/timetable',
+})
 
 const taught = (rows: Partial<SlotRow>[]) =>
   rows.flatMap(({ start, days }) =>

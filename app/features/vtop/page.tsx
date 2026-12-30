@@ -1,19 +1,12 @@
-import type { Metadata } from 'next'
+import { linkPreview } from '@/lib/link-preview'
 import { FeaturePage } from '@/components/public/feature-page'
 import { Attendance } from '@/components/artifacts/attendance'
 
-export const metadata: Metadata = {
-  title: 'VTOP',
-  description: 'Check VTOP attendance, marks, grades, timetable, and exam dates through chat.',
-  openGraph: {
-    title: 'VTOP | the everything assistant',
-    description: 'Check VTOP attendance, marks, grades, timetable, and exam dates through chat.',
-    url: 'https://www.everything-assistant.com/features/vtop',
-  },
-  alternates: {
-    canonical: 'https://www.everything-assistant.com/features/vtop',
-  },
-}
+export const metadata = linkPreview('vtop', {
+  title: 'vtop',
+  description: 'ask for your attendance, marks, grades, timetable and exam dates.',
+  path: '/features/vtop',
+})
 
 const jsonLd = {
   '@context': 'https://schema.org',

@@ -1,10 +1,11 @@
-import type { Metadata } from 'next'
+import { linkPreview } from '@/lib/link-preview'
 import { PublicShell, publicTitle } from '@/components/public-shell'
 
-export const metadata: Metadata = {
+export const metadata = linkPreview('home', {
   title: 'privacy policy',
-  description: 'Privacy policy for The Everything Assistant.',
-}
+  description: 'what the everything assistant stores and how to delete it.',
+  path: '/guidelines/privacy',
+})
 
 export default function PrivacyPolicyPage() {
   return (

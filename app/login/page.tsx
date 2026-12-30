@@ -1,15 +1,10 @@
-import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { safeReturnPath } from '@/lib/safe-return-path'
 import { FrontDoor } from '@/components/front-door'
 import { LoginForm } from '@/components/login-form'
-
-export const metadata: Metadata = {
-  title: 'sign in',
-  description: 'Sign in to The Everything Assistant.',
-}
+import { invitation, linkPreview } from '@/lib/link-preview'
 
 const FOOTER_LINKS = [
   ['/updates', 'updates'],
@@ -26,6 +21,14 @@ interface LoginPageProps {
 
 function firstParam(value?: string | string[]): string | undefined {
   return Array.isArray(value) ? value[0] : value
+}
+
+/** Someone sent a listening link is asked to sign in first, and their chat app follows them here. */
+export async function generateMetadata({ searchParams }: LoginPageProps) {
+  const listening = firstParam((await searchParams).callbackUrl)?.startsWith('/listen/')
+  return listening
+    ? linkPreview('listen', invitation)
+    : linkPreview('home', { title: 'sign in', description: 'sign in to the everything assistant.' })
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {

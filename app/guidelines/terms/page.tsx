@@ -1,10 +1,11 @@
-import type { Metadata } from 'next'
+import { linkPreview } from '@/lib/link-preview'
 import { PublicShell, publicTitle } from '@/components/public-shell'
 
-export const metadata: Metadata = {
+export const metadata = linkPreview('home', {
   title: 'terms of service',
-  description: 'Terms of service for The Everything Assistant.',
-}
+  description: 'the terms for using the everything assistant.',
+  path: '/guidelines/terms',
+})
 
 export default function TermsOfServicePage() {
   return (

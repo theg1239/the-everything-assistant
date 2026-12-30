@@ -1,29 +1,14 @@
-import type { Metadata } from 'next'
+import { linkPreview } from '@/lib/link-preview'
 import { PublicShell, publicTitle } from '@/components/public-shell'
 import { Tiles } from '@/components/public/tiles'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
+export const metadata = linkPreview('home', {
   title: 'features',
-  description:
-    'VTOP integration, past papers search, mess menu, attendance, grades, timetable, and academic calendar.',
-  openGraph: {
-    title: 'features | the everything assistant',
-    description:
-      'VTOP integration, past papers search, mess menu, attendance, grades, timetable, and academic calendar.',
-    url: 'https://www.everything-assistant.com/features',
-    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'the everything assistant' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'features | the everything assistant',
-    description: 'VTOP integration, past papers search, mess menu, and campus tools.',
-  },
-  alternates: {
-    canonical: 'https://www.everything-assistant.com/features',
-  },
-}
+  description: 'past papers, mess menus, attendance, grades, timetable and the academic calendar.',
+  path: '/features',
+})
 
 const FEATURES = [
   {

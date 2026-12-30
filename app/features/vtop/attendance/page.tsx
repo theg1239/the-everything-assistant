@@ -1,19 +1,12 @@
-import type { Metadata } from 'next'
+import { linkPreview } from '@/lib/link-preview'
 import { FeaturePage } from '@/components/public/feature-page'
 import { AttendancePlanner } from '@/components/public/attendance-planner'
 
-export const metadata: Metadata = {
+export const metadata = linkPreview('attendance', {
   title: 'attendance',
-  description: 'Check course attendance, slot breakdown, and 75% projections from VTOP.',
-  openGraph: {
-    title: 'attendance | the everything assistant',
-    description: 'Check course attendance, slot breakdown, and 75% projections from VTOP.',
-    url: 'https://www.everything-assistant.com/features/vtop/attendance',
-  },
-  alternates: {
-    canonical: 'https://www.everything-assistant.com/features/vtop/attendance',
-  },
-}
+  description: 'see how many classes you can miss and stay on 75%.',
+  path: '/features/vtop/attendance',
+})
 
 export default function AttendancePage() {
   return (

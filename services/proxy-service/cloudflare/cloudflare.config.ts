@@ -20,7 +20,7 @@ export default defineConfig({
     env: {
       PROXY_API_KEY: bindings.secret(),
       PROXY_TOKEN_SECRET: bindings.secret(),
-      PROXY_PUBLIC_URL: bindings.text('https://assistant.nptelprep.in'),
+      PROXY_PUBLIC_URL: bindings.text('https://vtop-proxy.ishaan2014.workers.dev'),
       ALLOWED_ORIGINS: bindings.text('https://everything-assistant.com'),
     },
   },

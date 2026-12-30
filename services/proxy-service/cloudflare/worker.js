@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers'
 
 const idleMs = 75 * 60 * 1000
 const api = /^\/(vtop|vtop\/continue|vtop-sync|vtop-interactive|vtop-interactive-continue|sync|stats)\/?$/i
-const publicRoute = /^\/(health\/?|commands\/?|files\/(bundle\/)?[^/]+\/[^/]+\/?|download\/[^/]+\/?)?$/i
+const download = /^\/(files\/(bundle\/)?[^/]+\/[^/]+|download\/[^/]+)\/?$/i
 
 async function authorized(headers, secret) {
   const bearer = headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)
@@ -15,14 +15,18 @@ async function authorized(headers, secret) {
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url)
-    if (!api.test(pathname) && !publicRoute.test(pathname)) return new Response(null, { status: 404 })
+    const isHealth = /^\/health\/?$/i.test(pathname)
+    if (!isHealth && !api.test(pathname) && !download.test(pathname)) return new Response(null, { status: 404 })
     if (!env.PROXY_API_KEY?.trim() || !env.PROXY_TOKEN_SECRET?.trim()) {
       return Response.json(
         { success: false, errorKind: 'auth_not_configured', error: 'Proxy authentication is not configured.' },
         { status: 503 }
       )
     }
-    if (request.method !== 'OPTIONS' && api.test(pathname) && !(await authorized(request.headers, env.PROXY_API_KEY))) {
+    // Container time is billed outside the account's spend caps, so only authenticated calls may start it.
+    if (isHealth) return Response.json({ status: 'ok' })
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204 })
+    if (api.test(pathname) && !(await authorized(request.headers, env.PROXY_API_KEY))) {
       return Response.json(
         { success: false, errorKind: 'unauthorized', error: 'Missing or invalid proxy credentials.' },
         { status: 401, headers: { 'WWW-Authenticate': 'Bearer realm="vtop-proxy"' } }
@@ -80,7 +84,13 @@ export class VtopProxy extends DurableObject {
 
   async fetch(request) {
     try {
-      if (!this.ctx.container.running) this.readiness = undefined
+      if (!this.ctx.container.running) {
+        this.readiness = undefined
+        // Downloads live on the container's disk, so a stopped container has none left to serve.
+        if (download.test(new URL(request.url).pathname)) {
+          return Response.json({ success: false, error: 'This download has expired', errorKind: 'not_found' }, { status: 410 })
+        }
+      }
       this.readiness ??= this.ready()
       await this.readiness
       // Replay only the readiness probe. A VTOP request can submit a form.

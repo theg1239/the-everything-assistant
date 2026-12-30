@@ -68,9 +68,9 @@ The service image uses amd64, while the local network helper needs the host arch
    `npx cf deploy --secrets-file "$SECRETS_FILE"` once. The
    [programmatic configuration](https://developers.cloudflare.com/cf/projects/cloudflare-config/)
    declares the image and its SQLite-backed Durable Object. No separate database setup is needed.
-5. On the published origin, check that `GET /health` reports `binary: true` and
-   `auth: "shared-secret"`, `POST /vtop` without a key returns 401, and `GET /stats`
-   with the key returns 200. Check that `/mcp` and `/oauth/authorize` return 404.
+5. Run `PROXY_BASE_URL=<origin> PROXY_API_KEY=<key> node smoke.mjs`. The Worker answers
+   `GET /health` itself and hides `/` and `/commands`, because container time is billed
+   outside the account's spend caps. Only authenticated calls start the container.
 6. Set the main app's `VTOP_PROXY_URL` to that origin and `VTOP_PROXY_API_KEY` to the
    same value as `PROXY_API_KEY`. Redeploy the app. Verify a permitted account's data and
    a signed download before announcing availability.

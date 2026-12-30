@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-const base = 'http://127.0.0.1:8789'
+const base = process.env.PROXY_BASE_URL || 'http://127.0.0.1:8789'
 const key = process.env.PROXY_API_KEY
 assert.ok(key)
 const bearer = { Authorization: 'Bearer ' + key }
@@ -14,14 +14,13 @@ assert.equal((await get('/stats', { Authorization: 'Bearer invalid' })).status, 
 for (const path of ['/mcp', '/mcp/messages', '/register', '/oauth/token', '/oauth/authorize', '/internal/cli-top/latest.json']) {
   assert.equal((await post(path, bearer)).status, 404, path)
 }
+assert.deepEqual(await (await get('/health')).json(), { status: 'ok' })
+for (const path of ['/', '/commands']) assert.equal((await get(path)).status, 404, path)
+if (process.env.EXPECT_ASLEEP) assert.equal((await get('/files/invalid/file.pdf')).status, 410)
 const start = Date.now()
-const [health, stats] = await Promise.all([get('/health'), get('/stats', bearer)])
-assert.equal(health.status, 200)
+const stats = await get('/stats', bearer)
 assert.equal(stats.status, 200)
-const status = await health.json()
-assert.equal(status.auth, 'shared-secret')
-assert.equal(status.binary, true)
-console.log('Concurrent /health and /stats completed in', Date.now() - start, 'ms')
+console.log('Authenticated /stats completed in', Date.now() - start, 'ms')
 assert.equal((await get('/stats', { 'X-Proxy-Key': key })).status, 200)
 assert.equal((await get('/files/invalid/file.pdf')).status, 403)
 assert.equal((await post('/vtop', bearer)).status, 400)

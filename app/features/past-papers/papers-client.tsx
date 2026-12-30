@@ -2,27 +2,30 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronRight, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ChevronRight, X } from 'lucide-react'
 import { useHydrationSafeField } from '@/lib/hydration-safe'
+import { PaperCard, cleanCourseTitle } from '@/components/paper-row'
 import {
   normalizePaper,
   readPaperSearchResponse,
   type CourseCandidate,
   type NormalizedPaper,
 } from './paper-search-response'
-import { PaperList, PaperListSkeleton } from './paper-list'
 
 const COMMON_COURSES = [
-  { code: 'BCSE202L', name: 'Data Structures and Algorithms' },
-  { code: 'BCSE302L', name: 'Database Systems' },
-  { code: 'BCSE303L', name: 'Operating Systems' },
-  { code: 'BCSE308L', name: 'Computer Networks' },
-  { code: 'BCSE306L', name: 'Artificial Intelligence' },
-  { code: 'BCSE209L', name: 'Machine Learning' },
-  { code: 'BMAT101L', name: 'Calculus' },
-  { code: 'BPHY101L', name: 'Engineering Physics' },
+  { code: 'BCSE202L', name: 'data structures and algorithms' },
+  { code: 'BCSE302L', name: 'database systems' },
+  { code: 'BCSE303L', name: 'operating systems' },
+  { code: 'BCSE308L', name: 'computer networks' },
+  { code: 'BCSE306L', name: 'artificial intelligence' },
+  { code: 'BCSE209L', name: 'machine learning' },
+  { code: 'BMAT101L', name: 'calculus' },
+  { code: 'BPHY101L', name: 'engineering physics' },
 ] as const
+
+const COMMON_COURSE_NAMES = new Map<string, string>(
+  COMMON_COURSES.map(course => [course.code, course.name])
+)
 
 type SearchState =
   | { status: 'idle' }
@@ -32,17 +35,20 @@ type SearchState =
       status: 'results'
       query: string
       courseCode: string
+      courseTitle: string
       papers: NormalizedPaper[]
       partial: boolean
     }
   | { status: 'empty'; query: string; message: string }
   | { status: 'error'; query: string; message: string }
 
-function syncQueryParam(query: string) {
+function syncUrlParams(updates: Record<string, string | null>) {
   if (typeof window === 'undefined') return
   const url = new URL(window.location.href)
-  if (query.trim()) url.searchParams.set('q', query.trim())
-  else url.searchParams.delete('q')
+  for (const [key, value] of Object.entries(updates)) {
+    if (value) url.searchParams.set(key, value)
+    else url.searchParams.delete(key)
+  }
   window.history.replaceState(null, '', url.pathname + url.search)
 }
 
@@ -53,21 +59,25 @@ export function PastPapersClient() {
     setValue: setSearchQuery,
   } = useHydrationSafeField()
   const [state, setState] = useState<SearchState>({ status: 'idle' })
+  const [initialFilters, setInitialFilters] = useState<{
+    exam: string | null
+    year: string | null
+  }>({ exam: null, year: null })
   const abortRef = useRef<AbortController | null>(null)
   const lastSearchRef = useRef('')
 
-  const runSearch = useCallback(async (rawQuery: string) => {
+  const runSearch = useCallback(async (rawQuery: string, knownTitle?: string) => {
     const trimmed = rawQuery.trim()
     lastSearchRef.current = trimmed
     abortRef.current?.abort()
 
     if (!trimmed) {
-      syncQueryParam('')
+      syncUrlParams({ q: null, exam: null, year: null })
       setState({ status: 'idle' })
       return
     }
 
-    syncQueryParam(trimmed)
+    syncUrlParams({ q: trimmed })
     const controller = new AbortController()
     abortRef.current = controller
     setState({ status: 'loading', query: trimmed })
@@ -94,7 +104,7 @@ export function PastPapersClient() {
         setState({
           status: 'empty',
           query: trimmed,
-          message: `No course matched "${trimmed}". Try a course code like BCSE302L.`,
+          message: `no course matched "${trimmed}".`,
         })
         return
       }
@@ -103,7 +113,7 @@ export function PastPapersClient() {
         setState({
           status: 'error',
           query: trimmed,
-          message: data.message || 'Could not load papers. Try again.',
+          message: data.message?.toLowerCase() || 'could not load papers.',
         })
         return
       }
@@ -116,24 +126,32 @@ export function PastPapersClient() {
         setState({
           status: 'empty',
           query: trimmed,
-          message: `No papers found for ${data.courseCode || trimmed}.`,
+          message: `no papers found for ${data.courseCode || trimmed}.`,
         })
         return
       }
 
+      const courseCode = data.courseCode || trimmed.toUpperCase()
+      const derivedTitle =
+        knownTitle ||
+        COMMON_COURSE_NAMES.get(courseCode) ||
+        cleanCourseTitle(papers[0]?.title || courseCode, courseCode)
+
       setState({
         status: 'results',
         query: trimmed,
-        courseCode: data.courseCode || trimmed.toUpperCase(),
+        courseCode,
+        courseTitle: derivedTitle.toLowerCase(),
         papers,
         partial: Boolean(data.partial),
       })
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
+      const offline = typeof navigator !== 'undefined' && !navigator.onLine
       setState({
         status: 'error',
         query: trimmed,
-        message: 'Could not load papers. Try again.',
+        message: offline ? 'offline' : 'search failed',
       })
     }
   }, [])
@@ -154,9 +172,10 @@ export function PastPapersClient() {
     return () => window.clearTimeout(timer)
   }, [searchQuery, runSearch])
 
-  // Restore initial ?q= from URL on mount. Runs after the effect above, which ignores the still-empty field.
+  // Restore initial ?q= (and optional ?exam= / ?year=) from URL on mount.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
+    setInitialFilters({ exam: params.get('exam'), year: params.get('year') })
     const initial = params.get('q')?.trim()
     if (initial) {
       setSearchQuery(initial)
@@ -167,12 +186,16 @@ export function PastPapersClient() {
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
+    setInitialFilters({ exam: null, year: null })
+    syncUrlParams({ exam: null, year: null })
     void runSearch(searchQuery)
   }
 
   const handlePickCandidate = (candidate: CourseCandidate) => {
+    setInitialFilters({ exam: null, year: null })
+    syncUrlParams({ exam: null, year: null })
     setSearchQuery(candidate.code)
-    void runSearch(candidate.code)
+    void runSearch(candidate.code, candidate.name)
   }
 
   const handleClear = () => {
@@ -180,85 +203,84 @@ export function PastPapersClient() {
     void runSearch('')
   }
 
+  const handleFilterChange = useCallback((exam: string | null, year: string | null) => {
+    syncUrlParams({ exam, year })
+  }, [])
+
   return (
-    <div
-      className="min-h-[100dvh] bg-background text-foreground overflow-y-auto"
-      data-allow-touch-scroll
-    >
-      <main id="main-content" className="max-w-[820px] mx-auto px-5 sm:px-6 py-8 sm:py-16 pb-24">
-        <header className="mb-8">
-          <Link
-            href="/features"
-            className="inline-flex items-center gap-2 min-h-[44px] -ml-2 px-2 text-[14px] text-muted-foreground hover:text-foreground transition-colors duration-150"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            features
-          </Link>
-          <h1 className="mt-2 text-[28px] font-semibold leading-[1.2] tracking-[-0.04em]">
-            past papers
-          </h1>
-        </header>
+    <>
+      <h1 className="text-[1.75rem] font-semibold leading-[1.2] tracking-[-0.04em] text-foreground">
+        past papers
+      </h1>
 
-        <form onSubmit={handleSubmit} className="mb-8 space-y-2">
-          <label
-            htmlFor={searchInputId}
-            className="block text-[13px] font-medium text-muted-foreground"
-          >
-            course code or name
-          </label>
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <input
-                id={searchInputId}
-                type="text"
-                inputMode="search"
-                value={searchQuery}
-                onChange={event => setSearchQuery(event.target.value)}
-                placeholder="BCSE302L or Database Systems"
-                autoComplete="off"
-                className="w-full min-h-[44px] rounded-[10px] border border-border bg-card px-3.5 pr-10 text-[16px] text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring transition-colors duration-150"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  aria-label="Clear search"
-                  className="absolute right-0 top-0 h-full min-w-[44px] inline-flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors duration-150"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-            <Button
-              type="submit"
-              disabled={!searchQuery.trim() || state.status === 'loading'}
-              className="min-h-[44px] px-5 rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/90 text-[15px] font-medium shrink-0"
-            >
-              search
-            </Button>
-          </div>
-        </form>
+      <form onSubmit={handleSubmit} className="mt-7 mb-8 flex flex-wrap items-end gap-3">
+        <label
+          htmlFor={searchInputId}
+          className="grid min-w-[min(180px,100%)] flex-1 gap-1.5 text-[0.875rem] font-medium text-foreground"
+        >
+          course code or name
+          <span className="relative flex items-center">
+            <input
+              id={searchInputId}
+              type="search"
+              inputMode="search"
+              value={searchQuery}
+              onChange={event => setSearchQuery(event.target.value)}
+              placeholder="BCSE302L or database systems"
+              autoComplete="off"
+              className={`min-h-[48px] w-full rounded-[10px] border-0 bg-well px-3 py-2.5 text-[1rem] font-normal text-foreground placeholder:text-muted-foreground shadow-press [&::-webkit-search-cancel-button]:hidden ${searchQuery ? 'pr-11' : ''}`}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={handleClear}
+                aria-label="clear search"
+                className="absolute right-0 top-0 inline-flex h-full min-w-[44px] items-center justify-center rounded-[10px] text-muted-foreground transition-colors duration-150 hover:text-foreground"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </span>
+        </label>
 
-        {state.status === 'loading' && <PaperListSkeleton />}
+        <button
+          type="submit"
+          disabled={!searchQuery.trim() || state.status === 'loading'}
+          className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-[10px] bg-primary px-5 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-default disabled:opacity-55"
+        >
+          search
+        </button>
+      </form>
+
+      <div aria-live="polite">
+        {state.status === 'loading' && (
+          <p aria-busy="true" className="text-[0.9375rem] text-muted-foreground">
+            searching…
+          </p>
+        )}
 
         {state.status === 'ambiguous' && (
-          <section aria-label="Matching courses" className="space-y-3">
-            <h2 className="text-[18px] font-semibold leading-[1.4]">choose a course</h2>
-            <div className="divide-y divide-border border-t border-b border-border">
+          <section aria-label="matching courses">
+            <h2 className="mb-1 text-[1.3125rem] font-semibold leading-[1.3] tracking-[-0.035em] text-foreground">
+              choose a course
+            </h2>
+            <div className="divide-y divide-border">
               {state.candidates.map(candidate => (
                 <button
                   key={candidate.code}
                   type="button"
                   onClick={() => handlePickCandidate(candidate)}
-                  className="w-full min-h-[52px] py-3 flex items-center justify-between gap-4 text-left hover:bg-secondary/50 transition-colors duration-150"
+                  className="flex min-h-[68px] w-full items-center justify-between gap-3 py-2.5 text-left transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
                 >
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-mono text-primary">{candidate.code}</div>
-                    <div className="text-[15px] leading-[1.45] text-foreground break-words">
-                      {candidate.name}
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[1rem] font-medium leading-[1.4] text-foreground break-words">
+                      {candidate.name.toLowerCase()}
+                    </span>
+                    <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
+                      {candidate.code}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -266,66 +288,75 @@ export function PastPapersClient() {
         )}
 
         {state.status === 'results' && (
-          <section aria-label={`Papers for ${state.courseCode}`} className="space-y-6">
-            <div className="flex items-baseline justify-between gap-4">
-              <h2 className="text-[18px] font-semibold leading-[1.4] font-mono">
-                {state.courseCode}
-              </h2>
-              <Link
-                href={`/features/past-papers/course/${state.courseCode.toLowerCase()}`}
-                className="inline-flex items-center min-h-[44px] text-[13px] text-primary hover:underline underline-offset-2"
-              >
-                open course page
-              </Link>
-            </div>
-            <PaperList papers={state.papers} partial={state.partial} />
-          </section>
+          <PaperCard
+            key={state.courseCode}
+            title={state.courseTitle}
+            courseCode={state.courseCode}
+            papers={state.papers}
+            partial={state.partial}
+            initialExam={initialFilters.exam}
+            initialYear={initialFilters.year}
+            onFilterChange={handleFilterChange}
+          />
         )}
 
         {state.status === 'empty' && (
-          <p className="text-[15px] text-muted-foreground py-6 border-t border-border">
-            {state.message}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem] text-muted-foreground">
+            <span>{state.message}</span>
+            <button
+              type="button"
+              onClick={handleClear}
+              className="inline-flex min-h-[44px] items-center rounded-[10px] px-2 font-medium text-primary hover:bg-secondary"
+            >
+              all courses
+            </button>
+          </div>
         )}
 
         {state.status === 'error' && (
-          <div className="py-6 border-t border-border space-y-3" role="alert">
-            <p className="text-[15px] text-destructive">{state.message}</p>
-            <Button
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 text-[0.9375rem] text-foreground"
+          >
+            <span>{state.message}</span>
+            <button
               type="button"
-              variant="outline"
               onClick={() => void runSearch(state.query)}
-              className="min-h-[44px] rounded-[10px] border-border"
+              className="inline-flex min-h-[44px] items-center rounded-[10px] px-2.5 font-medium text-primary hover:bg-secondary"
             >
-              try again
-            </Button>
+              retry
+            </button>
           </div>
         )}
 
         {state.status === 'idle' && (
-          <section aria-label="Courses" className="space-y-3">
-            <h2 className="text-[18px] font-semibold leading-[1.4]">courses</h2>
-            <div className="divide-y divide-border border-t border-b border-border">
+          <section aria-label="courses">
+            <h2 className="mb-1 text-[1.3125rem] font-semibold leading-[1.3] tracking-[-0.035em] text-foreground">
+              courses
+            </h2>
+            <div className="divide-y divide-border">
               {COMMON_COURSES.map(course => (
                 <Link
                   key={course.code}
                   href={`/features/past-papers/course/${course.code.toLowerCase()}`}
                   prefetch={false}
-                  className="flex items-center justify-between gap-4 min-h-[52px] py-3 hover:bg-secondary/50 transition-colors duration-150"
+                  className="flex min-h-[68px] items-center justify-between gap-3 py-2.5 transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
                 >
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-mono text-primary">{course.code}</div>
-                    <div className="text-[15px] leading-[1.45] text-foreground break-words">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[1rem] font-medium leading-[1.4] text-foreground break-words">
                       {course.name}
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                    </span>
+                    <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
+                      {course.code}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </Link>
               ))}
             </div>
           </section>
         )}
-      </main>
-    </div>
+      </div>
+    </>
   )
 }

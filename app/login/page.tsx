@@ -8,19 +8,44 @@ export const metadata: Metadata = {
   description: 'Sign in to The Everything Assistant.',
 }
 
-export default async function LoginPage() {
-  const session = await auth()
+interface LoginPageProps {
+  searchParams: Promise<{
+    callbackUrl?: string | string[]
+    error?: string | string[]
+  }>
+}
+
+function firstParam(value?: string | string[]): string | undefined {
+  return Array.isArray(value) ? value[0] : value
+}
+
+/** Keeps return paths strictly on this origin and out of a /login redirect loop. */
+function safeCallbackUrl(raw?: string): string {
+  if (!raw) return '/'
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || /[\\\r\n\0]/.test(trimmed)) {
+    return '/'
+  }
+  if (trimmed === '/login' || trimmed.startsWith('/login?') || trimmed.startsWith('/login/')) {
+    return '/'
+  }
+  return trimmed
+}
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const [session, params] = await Promise.all([auth(), searchParams])
+  const callbackUrl = safeCallbackUrl(firstParam(params.callbackUrl))
 
   if (session?.user) {
-    redirect('/')
+    redirect(callbackUrl)
   }
 
   return (
     <main
       id="main-content"
-      className="min-h-[100dvh] bg-background text-foreground flex items-center justify-center px-5 py-8"
+      className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-6 text-foreground"
     >
-      <LoginForm />
+      <LoginForm callbackUrl={callbackUrl} error={firstParam(params.error)} />
     </main>
   )
 }

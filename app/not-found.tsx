@@ -1,28 +1,25 @@
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
 
 export default function NotFound() {
   return (
     <main
       id="main-content"
-      className="min-h-[100dvh] bg-background text-foreground flex items-center justify-center px-5 py-12"
+      className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-6 text-foreground"
     >
-      <div className="w-full max-w-sm text-center space-y-4">
-        <p className="text-[13px] text-muted-foreground tabular-nums">404</p>
-        <h1 className="text-[28px] font-semibold leading-[1.2] tracking-[-0.04em]">
+      <div className="w-full max-w-[410px] rounded-[24px] bg-popover p-6 text-popover-foreground shadow-lift sm:p-8">
+        <p className="text-[0.8125rem] text-muted-foreground tabular-nums">404</p>
+        <h1 className="mt-1 text-[1.75rem] font-semibold leading-[1.2] tracking-[-0.04em] text-foreground">
           page not found
         </h1>
-        <p className="text-[15px] leading-[1.45] text-muted-foreground">
-          This page does not exist.
+        <p className="mt-2 text-[0.9375rem] leading-[1.5] text-muted-foreground">
+          this page doesn’t exist.
         </p>
-        <div className="pt-2">
-          <Button
-            asChild
-            className="min-h-[44px] px-5 rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/90 text-[15px] font-medium transition-colors duration-150"
-          >
-            <Link href="/">go home</Link>
-          </Button>
-        </div>
+        <Link
+          href="/"
+          className="mt-6 inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-primary px-4 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90"
+        >
+          go home
+        </Link>
       </div>
     </main>
   )

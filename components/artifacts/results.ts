@@ -11,7 +11,7 @@ const records = (rows: RecordRow[], tables?: Records['tables']) =>
   ({ type: 'records', data: { rows, tables } }) as const
 const fallback = (raw: unknown, name?: string) =>
   ({ type: 'general', data: general(raw, name) }) as const
-const course = (r: UnknownRecord) => join(r.code, r.title, r.slot)
+const course = (r: UnknownRecord) => join(r.code, r.title, r.slot, r.venue)
 const menu = (r: UnknownRecord) => {
   const data = asRecord(r.data) ?? r
   const rows = fields(data.todayMenu, ['breakfast', 'lunch', 'snacks', 'dinner'])
@@ -51,7 +51,7 @@ const placement = (r: UnknownRecord): { type: 'placements'; data: Records } => {
   if (text(asRecord(data.statistics)?.['Total Offers']) === '0') {
     return {
       type: 'placements',
-      data: { rows: [{ title: (r.year && text(r.message)) || 'no offers found' }], tables: [] },
+      data: { rows: [{ title: (text(r.year) && text(r.message)) || 'no offers found' }], tables: [] },
     } as const
   }
   const rows = fields(data.statistics, [
@@ -133,7 +133,7 @@ const tools = {
       records(
         readRecords(r.results).map(c => ({
           title: text(c.title) || text(c.code),
-          detail: join(c.code, c.type, c.faculty),
+          detail: join(c.code, c.type, c.faculty, c.venue),
           value: text(c.slot),
         }))
       ),

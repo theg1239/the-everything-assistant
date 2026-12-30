@@ -353,11 +353,9 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           const { codes, papers, unavailable } = await searchPapers(course, examType, year, abortSignal)
           const byCourse = Map.groupBy(papers, paper => paper.courseCode)
           const shown = codes.filter(code => byCourse.has(code))
-          const perCourse = shown.length > 1 ? 5 : 20
           const courses = shown
             .map(code => ({ code, name: getCourseByCode(code)?.name, total: byCourse.get(code)!.length }))
             .sort((a, b) => b.total - a.total)
-            .slice(0, 5)
           const filters = [examType?.toUpperCase(), year].filter(Boolean).join(' ')
           return {
             success: courses.length > 0,
@@ -366,7 +364,6 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
               byCourse
                 .get(code)!
                 .sort((a, b) => b.year.localeCompare(a.year))
-                .slice(0, perCourse)
             ),
             totalFound: papers.length,
             unavailable,
@@ -380,6 +377,11 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           console.error('[findPastPapers] failed', error)
           return { success: false, papers: [], message: 'Past papers are unavailable right now.' }
         }
+      },
+      toModelOutput: ({ output }) => {
+        const groups = Map.groupBy(output.papers, paper => paper.courseCode)
+        const papers = [...groups.values()].slice(0, 5).flatMap(group => group.slice(0, groups.size > 1 ? 5 : 20))
+        return { type: 'text', value: JSON.stringify({ ...output, papers }) }
       },
     }),
     searchCourseCatalog: tool({
@@ -443,7 +445,11 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           )
 
           if (slot) {
-            filteredCourses = filteredCourses.filter(course => course.SLOT === slot)
+            const requested = slot.toUpperCase().split('+').map(part => part.trim())
+            filteredCourses = filteredCourses.filter(course => {
+              const parts = course.SLOT.toUpperCase().split('+').map(part => part.trim())
+              return requested.every(part => parts.includes(part))
+            })
           }
 
           if (filteredCourses.length === 0) {
@@ -461,6 +467,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             code: course.CODE,
             title: course.TITLE,
             faculty: course.FACULTY,
+            venue: course.VENUE,
             slot: course.SLOT,
             type: course.TYPE,
           }))

@@ -1,12 +1,14 @@
 import { z } from 'zod'
 import { webUrl } from '@/lib/output-url'
-import { text } from './records'
+import { fileNumbers } from './paper-files'
+import { join, text } from './records'
 
 const field = z.unknown().transform(text)
 const paper = z
   .object({
     title: field,
     metadata: field,
+    semester: field,
     slot: field,
     year: field,
     academicYear: field,
@@ -32,7 +34,12 @@ const paper = z
       year: p.year || p.academicYear || label.match(/\b20\d{2}(?:[-–]\d{2,4})?\b/)?.[0] || '',
       exam: exam.toUpperCase().replace(/^CAT[- ]?([12])$/, 'CAT-$1'),
       slot: p.slot || label.match(/\b[A-G][12]\b/i)?.[0]?.toUpperCase() || '',
-      archive: p.source || '',
+      archive: join(
+        p.source,
+        (p.semester || label.match(/\b(fall|winter|summer)\b/i)?.[0])
+          ?.toLowerCase()
+          .replace(/ semester$/, '')
+      ),
       link: webUrl(p.link || p.url || p.pdfUrl || p.downloadUrl || p.final_url),
     }
   })
@@ -50,6 +57,14 @@ export const papers = z
     const items = (r.papers ?? r.rankedPapers ?? [])
       .filter(p => p !== null)
       .filter(p => p.link || p.exam || p.code)
+    const files = fileNumbers(
+      items,
+      p => join(p.code, p.exam || p.title, p.year, p.slot, p.archive),
+      p => p.link || ''
+    )
+    for (const item of items) {
+      if (item.link) item.archive = join(item.archive, files.get(item.link))
+    }
     const codes = [...new Set(items.map(p => p.code).filter(Boolean))]
     const code =
       codes.length === 1 ? codes[0] : codes.length ? '' : r.courseCode || r.courses[0]?.code

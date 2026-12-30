@@ -40,7 +40,7 @@ function paperQuery(text: string): Args {
 export const finders = {
   'past papers': {
     tool: 'findPastPapers',
-    ask: 'course, exam or year',
+    ask: 'course name or code',
     empty: 'no papers found',
     args: paperQuery,
   },
@@ -81,7 +81,8 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
   const [text, setText] = useState('')
   const [by, setBy] = useState(Object.keys(kind.by ?? { '': '' })[0]!)
   const [args, setArgs] = useState(kind.first)
-  const { data, isFetching, error } = useLookup(kind.tool, args)
+  const needsCourse = args?.course !== undefined && args.course.length < 2
+  const { data, isFetching, error } = useLookup(kind.tool, needsCourse ? undefined : args)
   const missing =
     data &&
     (data.success === false ||
@@ -110,7 +111,10 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
           maxLength={200}
           enterKeyHint="search"
           autoComplete="off"
-          onChange={e => setText(e.target.value)}
+          onChange={e => {
+            if (needsCourse) setArgs(undefined)
+            setText(e.target.value)
+          }}
           className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground focus-visible:!outline-none"
         />
         <button
@@ -136,7 +140,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
           </div>
         </div>
       )}
-      {!args && own.length > 0 && (
+      {(!args || needsCourse) && own.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {own.map(course => (
             <button
@@ -155,7 +159,11 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
       )}
       {args && (
         <Steady className="-mx-4 min-h-[17.5rem] tabular-nums">
-          {isFetching && !data ? (
+          {needsCourse ? (
+            <p role="status" className="px-4 py-10 text-center text-muted-foreground">
+              add a course name or code
+            </p>
+          ) : isFetching && !data ? (
             <Bones of="results" widths={[52, 88, 74, 82, 60]} className="px-4 pt-4" />
           ) : error || !data || missing ? (
             <p role="status" className="px-4 py-10 text-center text-muted-foreground">

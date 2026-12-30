@@ -3,6 +3,7 @@ import * as z from 'zod'
 import { languageModel, providerOptions } from '@/lib/ai'
 import { parseHubCommandResult } from '@/lib/hub/parsers'
 import { taskPrompt } from '@/lib/prompts'
+import { campusPart } from '@/lib/campus/normalize'
 import { HUB_COMMANDS } from '@/types/hub'
 
 const schema = z.object({
@@ -21,6 +22,9 @@ export async function parseVTOPData(
   const known = HUB_COMMANDS.find(name => name === command)
   const parsed = known && parseHubCommandResult(known, raw)
   if (parsed) return { ...parsed, success: true }
+
+  if (campusPart(command))
+    return { success: false, formatted_content: '', structured_data: undefined, summary: '' }
 
   const options = providerOptions('vtopParser')
   const result = await generateText({

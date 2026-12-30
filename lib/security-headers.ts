@@ -3,10 +3,7 @@ import { documentOrigins, imageOrigins } from './output-url'
 export const sketchPolicy = [
   "default-src 'none'",
   "script-src 'unsafe-inline'",
-  "script-src-attr 'none'",
   "style-src 'unsafe-inline'",
-  // Only a disposable, in-memory worker executes sketch code.
-  'worker-src blob:',
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'self'",

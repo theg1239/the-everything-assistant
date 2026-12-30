@@ -48,6 +48,7 @@ export function extractCliTables(text: string): ParsedTable[] {
       flush()
       continue
     }
+    if (TABLE_SEPARATOR.test(line)) continue
     if (line.includes('│')) {
       buffer.push(line)
     } else {

@@ -96,7 +96,7 @@ All of these tools return structured JSON that the assistant can render as markd
 3. The proxy runs the CLI (`POST /vtop`), continues workflows (`POST /vtop/continue`, which rejects anything that is not an offered option id with `400 invalid_input` + `validIds`), and returns raw JSON + temporary download links.
 4. Server actions in `app/actions/hub.ts` parse output with `lib/hub/parsers/*` and fall back to the configured formatter for the shared `vtopResultSchema`.
 5. Snapshots are stored in Prisma (`VTOPSnapshot`).
-6. Hub panels and the daily briefing overlay (`components/hub/daily-briefing-overlay.tsx`) render structured content or quick insight summaries.
+6. The hub renders the latest checked page with live values from `campusFacts`.
 
 ### Insights & Parsers
 

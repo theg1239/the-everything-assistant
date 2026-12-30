@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createMemoryAccessStore } from '../lib/access-state'
-import { deliverBriefing } from '../lib/hub/briefing-email'
+import { renderMail, readLink } from '../lib/dream/mail'
+import { GET, POST } from '../app/api/hub/mail/route'
 import { sendEmail, type EmailBinding } from '../lib/email/send'
 
-test('parallel briefings share a student quota and leave room for login mail', async t => {
+test('mail preserves prose and case, escapes markup and reserves login quota', async t => {
   const env = process.env
-  process.env = { ...env, EMAIL_DAILY_LIMIT: '8' }
+  process.env = { ...env, EMAIL_DAILY_LIMIT: '8', NEXTAUTH_SECRET: 'test-only' }
   t.after(() => {
     process.env = env
   })
@@ -18,24 +19,23 @@ test('parallel briefings share a student quota and leave room for login mail', a
       return { messageId: 'local' }
     },
   }
-  const read = async () => ({ snapshots: [], lastSyncedAt: null })
-  for (const id of ['one', 'two']) {
-    const actor = { id, email: id + '@example.com' }
-    const results = await Promise.all(
-      Array.from({ length: 10 }, () => deliverBriefing(actor, store, binding, read))
-    )
-    assert.equal(results.filter(r => r === 'sent').length, 3)
-    assert.equal(messages.filter(m => m.to === actor.email).length, 3)
+  const body = 'a'.repeat(300) + '**SJT 402**\n\n<script>bad</script>\n\nlast line'
+  const mail = renderMail({ subject: 'SJT', body }, 'opaque')
+  assert.match(mail.html, /<strong>SJT 402<\/strong>/)
+  assert.match(mail.text, /SJT 402[\s\S]*last line/)
+  assert.doesNotMatch(mail.html, /<script>|gradient/)
+  const stop = new URL(mail.headers['List-Unsubscribe'].slice(1, -1))
+  assert.deepEqual(readLink(stop), { id: 'opaque', action: 'unsubscribe' })
+  assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click')
+  assert.match(await GET(new Request(stop)).text(), /method="post"/)
+  assert.equal((await POST(new Request(stop, { method: 'POST' }))).status, 400)
+  stop.searchParams.set('action', 'up')
+  assert.equal(readLink(stop), null)
+  for (let i = 0; i < 7; i++) {
+    await sendEmail(store, 'briefing', 'one@example.com', 'SJT', mail, binding)
   }
-  assert.equal(
-    await deliverBriefing({ id: 'three', email: 'three@example.com' }, store, binding, read),
-    'limited'
-  )
   assert.equal(messages.length, 6)
-  for (const message of messages) {
-    assert.match(message.text, /link your account/)
-    assert.doesNotMatch(message.html, /—|\bVIT\b|gradient/i)
-  }
+  assert.deepEqual(messages[0]?.headers, mail.headers)
   assert.equal(await sendEmail(store, 'login', 'a@example.com', 'code', ['123'], binding), 'sent')
 })
 

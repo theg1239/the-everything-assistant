@@ -1,5 +1,16 @@
 import type { ContextData } from './index'
 
+// Inclusive starts from the circulars below. Stop at the tentative summer
+// boundary until a calendar confirms the next term.
+const fallStart = '2026-07-06'
+const winterStart = '2026-12-02'
+const summerBoundary = '2027-05-10'
+
+export function semesterStart(day: string) {
+  if (day < fallStart || day >= summerBoundary) return null
+  return day < winterStart ? fallStart : winterStart
+}
+
 export const academicCalendar: ContextData = {
   section: 'academic-calendar',
   title: 'Academic Calendar: Fall 2026-27 and Winter 2026-27',
@@ -69,7 +80,7 @@ The June 24 Fall registration guidelines specify senior and timed-out students, 
 `,
   metadata: {
     semester: 'Winter 2026-27',
-    semesterStart: '2026-12-02',
+    semesterStart: winterStart,
     cat1Window: '2027-01-24 to 2027-01-31',
     cat2Window: '2027-03-07 to 2027-03-14',
     theoryFatStart: '2027-04-19',

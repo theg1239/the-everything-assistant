@@ -41,16 +41,16 @@ export default function Sketch({
     function stop() {
       if (!active) return
       failed.add(key)
-      try {
-        sessionStorage.setItem(key, '1')
-      } catch {}
       fail(true)
     }
     function receive(event: MessageEvent) {
       if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== 'null')
         return
       if (event.data === 'failed') stop()
-      if (event.data === 'ready') clearTimeout(timer)
+      if (event.data === 'ready') {
+        clearTimeout(timer)
+        sessionStorage.removeItem(key)
+      }
       if (typeof event.data === 'number' && Number.isFinite(event.data))
         resize(Math.min(1600, Math.max(44, event.data)))
     }
@@ -60,10 +60,9 @@ export default function Sketch({
       .then(hash => {
         if (!active) return
         key = 'failed-sketch:' + Array.from(new Uint8Array(hash)).join('.')
-        try {
-          if (sessionStorage.getItem(key)) failed.add(key)
-        } catch {}
-        if (failed.has(key)) return fail(true)
+        if (failed.has(key) || sessionStorage.getItem(key)) return fail(true)
+        // Stays behind if the sketch freezes the tab, so a reload shows its description instead.
+        sessionStorage.setItem(key, '1')
         timer = window.setTimeout(stop, 8000)
         enable(true)
       })
@@ -71,6 +70,7 @@ export default function Sketch({
     return () => {
       active = false
       clearTimeout(timer)
+      if (key) sessionStorage.removeItem(key)
       window.removeEventListener('message', receive)
     }
   }, [block.html])

@@ -128,7 +128,7 @@ Chat now exposes two internal tools (`submitFeedback`, `contributeKnowledge`) th
 
 ### Daily briefing
 
-The Worker runs `runBriefingBatch` every five minutes. The `sendBriefing` action uses the session email and accepts no recipient or message fields. Both paths use Cloudflare Email Sending. See [the Worker configuration](cloudflare-workers.md#daily-briefing).
+Every five minutes the Worker schedules due students through `startDue`. Each `Overnight` Workflow refreshes campus data, publishes checked pages and claims any mail before sending through Cloudflare Email Sending. See [the Worker configuration](cloudflare-workers.md#daily-briefing).
 
 ### Paper Ingestion & Progress
 

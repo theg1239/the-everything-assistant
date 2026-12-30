@@ -112,7 +112,8 @@ class VtopService {
     }
 
     const shaped = this.shapeEnvelope(env, outcome.scrub)
-    const stored = outcome.downloads.length ? await this.files.ingest(outcome.downloads, { owner: userTag }) : []
+    // Batch results never expose downloads. Leave them in the run directory for cleanup.
+    const stored = entry.cliCommand !== 'sync' && outcome.downloads.length ? await this.files.ingest(outcome.downloads, { owner: userTag }) : []
     const inv = {
       ...base,
       ...shaped,

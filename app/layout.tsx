@@ -8,7 +8,6 @@ import '@/styles/sidebar-loading.css'
 import '@/styles/mobile-fixes.css'
 import { ThemeProvider } from '@/providers/theme-provider'
 import { SessionProvider } from '@/providers/session-provider'
-import { MemoryProvider } from '@/providers/memory-provider'
 import { SidebarProvider } from '@/contexts/sidebar-context'
 import { SIDEBAR_OPEN_COOKIE } from '@/contexts/sidebar-cookie'
 import QueryProvider from '@/providers/query-provider'
@@ -451,20 +450,18 @@ export default async function RootLayout({
             <ScrollToTop />
             {process.env.NODE_ENV === 'development' && <PerformanceMonitor />}
             <QueryProvider>
-              <MemoryProvider>
-                <DataStreamProvider>
-                  <SidebarProvider initialOpen={initialSidebarOpen}>
-                    <MFAGate>
-                      <PdfDockProvider>
-                        <SidebarWrapper />
-                        {children}
-                        <PdfDock />
-                        <SpotifyBubble />
-                      </PdfDockProvider>
-                    </MFAGate>
-                  </SidebarProvider>
-                </DataStreamProvider>
-              </MemoryProvider>
+              <DataStreamProvider>
+                <SidebarProvider initialOpen={initialSidebarOpen}>
+                  <MFAGate>
+                    <PdfDockProvider>
+                      <SidebarWrapper />
+                      {children}
+                      <PdfDock />
+                      <SpotifyBubble />
+                    </PdfDockProvider>
+                  </MFAGate>
+                </SidebarProvider>
+              </DataStreamProvider>
             </QueryProvider>
             <Toaster
               position="top-right"

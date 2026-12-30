@@ -8,18 +8,16 @@ import * as z from 'zod'
 export type MemoryImportance = 1 | 2 | 3 | 4 | 5
 
 export const memorySchema = z.object({
-  id: z.string().optional(),
   content: z.string().min(1, 'Memory content is required').max(1000, 'Memory is too long'),
   // No `.default([])`: zod 4 applies defaults inside `.partial()`, which would wipe tags on PATCH.
-  // `upsertMemory` fills in `[]` for new memories.
-  tags: z.array(z.string()).optional(),
-  importance: z.number().min(1).max(5).optional(),
+  tags: z.array(z.string().max(100)).max(50).optional(),
+  importance: z.int().min(1).max(5).optional(),
 })
 
 export const memorySettingsSchema = z.object({
   isEnabled: z.boolean().optional(),
-  maxTokens: z.number().min(100).max(10000).optional(),
-  maxOutputTokens: z.number().min(100).max(10000).optional(),
+  maxTokens: z.int().min(100).max(10000).optional(),
+  maxOutputTokens: z.int().min(100).max(10000).optional(),
   autoSave: z.boolean().optional(),
   autoSaveFilter: z.enum(['low', 'medium', 'high']).optional(),
 })
@@ -31,18 +29,6 @@ export interface Memory {
   tags: string[]
   importance: MemoryImportance
   lastUsedAt: Date
-  createdAt: Date
-  updatedAt: Date
-}
-
-export interface MemorySettings {
-  id: string
-  userId: string
-  isEnabled: boolean
-  maxTokens: number
-  maxOutputTokens: number
-  autoSave: boolean
-  autoSaveFilter: string
   createdAt: Date
   updatedAt: Date
 }
@@ -69,47 +55,19 @@ const toMemory = (row: MemoryRow): Memory => ({
 })
 
 export class MemoryService {
-  private readonly MAX_MEMORY_TOKENS = 2000
-  private readonly DEFAULT_IMPORTANCE: MemoryImportance = 3
-
-  private toMemorySettingsResponse(settings: MemorySettingsRow): MemorySettings {
-    const maxTokens = settings.maxTokens
-
-    return {
-      ...settings,
-      maxTokens,
-      maxOutputTokens: maxTokens,
-    }
+  private toMemorySettingsResponse({
+    isEnabled,
+    maxTokens,
+    autoSave,
+    autoSaveFilter,
+  }: MemorySettingsRow) {
+    return { isEnabled, maxTokens, maxOutputTokens: maxTokens, autoSave, autoSaveFilter }
   }
 
-  async upsertMemory(userId: string, data: z.infer<typeof memorySchema>): Promise<Memory> {
-    const { id, ...memoryData } = memorySchema.parse(data)
-
-    if (!memoryData.importance) {
-      memoryData.importance = this.DEFAULT_IMPORTANCE
-    }
-
-    if (!memoryData.tags) {
-      memoryData.tags = []
-    }
-
-    if (id) {
-      const updated = await prisma.memory.update({
-        where: { id, userId },
-        data: {
-          ...memoryData,
-          lastUsedAt: new Date(),
-        },
-      })
-      return toMemory(updated)
-    }
-
+  async createMemory(userId: string, data: z.infer<typeof memorySchema>): Promise<Memory> {
+    const { content, tags = [], importance = 3 } = memorySchema.parse(data)
     const created = await prisma.memory.create({
-      data: {
-        ...memoryData,
-        userId,
-        lastUsedAt: new Date(),
-      },
+      data: { userId, content, tags, importance, lastUsedAt: new Date() },
     })
     return toMemory(created)
   }
@@ -119,7 +77,7 @@ export class MemoryService {
 
     const rows = await prisma.memory.findMany({
       where: { userId },
-      orderBy: [{ importance: 'desc' }, { lastUsedAt: 'desc' }],
+      orderBy: [{ importance: 'desc' }, { lastUsedAt: 'desc' }, { id: 'desc' }],
       skip,
       take: pageSize,
     })
@@ -148,42 +106,31 @@ export class MemoryService {
   ): Promise<Array<{ id: string; content: string; updatedAt: Date }>> {
     return prisma.memory.findMany({
       where: { userId },
-      orderBy: [{ importance: 'desc' }, { lastUsedAt: 'desc' }],
+      orderBy: [{ importance: 'desc' }, { lastUsedAt: 'desc' }, { id: 'desc' }],
       take: limit,
       select: { id: true, content: true, updatedAt: true },
     })
   }
 
-  async getUserMemorySettings(userId: string): Promise<MemorySettings | null> {
-    let settings = await prisma.memorySettings.findUnique({
-      where: { userId },
-    })
-
-    if (!settings) {
-      settings = await prisma.memorySettings.upsert({
-        where: { userId },
-        update: {},
-        create: {
-          userId,
+  async getUserMemorySettings(userId: string) {
+    const row = await prisma.memorySettings.findUnique({ where: { userId } })
+    return row
+      ? this.toMemorySettingsResponse(row)
+      : {
           isEnabled: true,
-          maxTokens: this.MAX_MEMORY_TOKENS,
+          maxTokens: 2000,
+          maxOutputTokens: 2000,
           autoSave: true,
           autoSaveFilter: 'medium',
-        },
-      })
-    }
-
-    return this.toMemorySettingsResponse(settings)
+        }
   }
 
-  async updateMemorySettings(
-    userId: string,
-    data: Partial<z.infer<typeof memorySettingsSchema>>
-  ): Promise<MemorySettings> {
+  async updateMemorySettings(userId: string, data: Partial<z.infer<typeof memorySettingsSchema>>) {
     const settings = memorySettingsSchema.partial().parse(data)
     const resolvedMaxTokens = settings.maxTokens ?? settings.maxOutputTokens
     const { maxTokens: _maxTokens, maxOutputTokens: _maxOutputTokens, ...rest } = settings
-    const dbSettings = resolvedMaxTokens === undefined ? rest : { ...rest, maxTokens: resolvedMaxTokens }
+    const dbSettings =
+      resolvedMaxTokens === undefined ? rest : { ...rest, maxTokens: resolvedMaxTokens }
 
     const result = await prisma.memorySettings.upsert({
       where: { userId },
@@ -195,16 +142,6 @@ export class MemoryService {
     })
 
     return this.toMemorySettingsResponse(result)
-  }
-
-  async toggleMemoryEnabled(userId: string, enabled: boolean): Promise<MemorySettings> {
-    return this.updateMemorySettings(userId, { isEnabled: enabled })
-  }
-
-  async deleteMemory(userId: string, memoryId: string): Promise<void> {
-    await prisma.memory.delete({
-      where: { id: memoryId, userId },
-    })
   }
 
   /**
@@ -223,7 +160,6 @@ export class MemoryService {
       data: {
         ...(content !== undefined ? { content } : {}),
         ...(tags !== undefined ? { tags } : {}),
-        // `upsertMemory` treated a missing/falsy importance as "keep" (it merged the stored one).
         ...(importance ? { importance } : {}),
         lastUsedAt: new Date(),
       },
@@ -235,13 +171,6 @@ export class MemoryService {
   async deleteOwnedMemory(userId: string, memoryId: string): Promise<boolean> {
     const { count } = await prisma.memory.deleteMany({ where: { id: memoryId, userId } })
     return count > 0
-  }
-
-  async getMemory(id: string, userId: string): Promise<Memory | null> {
-    const memory = await prisma.memory.findUnique({
-      where: { id, userId },
-    })
-    return memory ? toMemory(memory) : null
   }
 
   /** One of the user's memories whose stored content is exactly `content` (trimmed), if any. */

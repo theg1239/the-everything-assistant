@@ -21,7 +21,7 @@ export type MemoryResponse = z.infer<typeof memoryResponseSchema>
 /** `GET /api/memories?page&pageSize` returns a bare array (no pagination envelope). */
 export const memoriesResponseSchema = z.array(memoryResponseSchema)
 
-/** `GET` / `PATCH /api/memories/settings` */
+/** `GET /api/memories/settings` */
 export const memorySettingsResponseSchema = z.object({
   isEnabled: z.boolean(),
   autoSave: z.boolean(),

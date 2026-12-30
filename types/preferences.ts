@@ -20,14 +20,20 @@ export const userPreferencesSchema = z.object({
 
 export type UserPreferences = z.infer<typeof userPreferencesSchema>
 
-export const preferencesPatchSchema = z.object({
-  preferences: userPreferencesSchema.optional(),
-  backgroundConfig: backgroundConfigSchema.optional(),
-  followUpSuggestions: z.boolean().optional(),
-  dailyBriefing: dailyBriefingSchema.optional(),
-})
-
-export type PreferencesPatch = z.infer<typeof preferencesPatchSchema>
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+export const preferencesPatchSchema = userPreferencesSchema
+  .extend({
+    dailyBriefing: dailyBriefingSchema
+      .extend({
+        dismissTime: time.optional(),
+        emailTime: time.optional(),
+      })
+      .optional(),
+    backgroundConfig: backgroundConfigSchema
+      .extend({ type: z.string().min(1).max(64).optional() })
+      .optional(),
+  })
+  .refine(patch => Object.keys(patch).length > 0)
 
 /** `GET /api/user/preferences` */
 export const userPreferencesResponseSchema = z.object({

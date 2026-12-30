@@ -56,7 +56,7 @@ export function createMemoryTool(userId: string) {
             }
           }
 
-          const memory = await memoryService.upsertMemory(userId, {
+          const memory = await memoryService.createMemory(userId, {
             content: memoryContent.trim(),
             importance,
             tags: tags || [],
@@ -70,7 +70,7 @@ export function createMemoryTool(userId: string) {
         } catch (error) {
           return {
             success: false,
-            error: (error instanceof Error && error.message) || 'Failed to save memory.',
+            error: 'Failed to save memory.',
           }
         }
       },

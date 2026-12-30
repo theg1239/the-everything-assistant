@@ -31,7 +31,7 @@ test('feedback and contributions spend one user quota before publishing, and ref
   process.env = { ...process.env, NODE_ENV: 'test' }
   assert.deepEqual(await submitFeedback('another', feedback), { ok: false, code: 'unavailable' })
   assert.equal(issues.length, 6)
-  assert.match(issues[0], /u_[0-9a-f]{16}/)
-  assert.match(issues[1], /knowledge-base-contribution/)
+  assert.match(issues[0] ?? '', /u_[0-9a-f]{16}/)
+  assert.match(issues[1] ?? '', /knowledge-base-contribution/)
   assert.ok(issues.every(issue => !issue.includes(user)))
 })

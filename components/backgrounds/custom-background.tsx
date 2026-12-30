@@ -1,16 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { useSession } from 'next-auth/react'
+import { usePreferences } from '@/hooks/use-preferences'
 import { usePathname } from 'next/navigation'
-import * as z from 'zod'
-import { readJson } from '@/lib/http'
-import { userPreferencesSchema } from '@/types/preferences'
-
-/** `GET /api/user/preferences` */
-const preferencesResponseSchema = z.object({ preferences: userPreferencesSchema })
-
 const Aurora = dynamic(() => import('@/components/backgrounds/aurora'), {
   ssr: false,
   loading: () => null,
@@ -262,19 +254,6 @@ const defaultBackgroundConfig = {
 
 type StoredBackgroundConfig = Partial<Omit<BackgroundConfig, 'type'>> & { type?: string }
 
-/**
- * `backgroundToggle` event detail (dispatched by hooks/use-custom-background). `config` holds
- * only the fields that changed; they're merged over the current config.
- */
-export type BackgroundToggleDetail = { config: Partial<BackgroundConfig> }
-
-declare global {
-  interface WindowEventMap {
-    backgroundToggle: CustomEvent<BackgroundToggleDetail>
-    auroraToggle: CustomEvent<{ enabled: boolean }>
-  }
-}
-
 const isBackgroundType = (value: unknown): value is BackgroundType =>
   BACKGROUND_TYPES.some(type => type === value)
 
@@ -289,88 +268,11 @@ const normalizeBackgroundConfig = (config?: StoredBackgroundConfig): BackgroundC
 })
 
 export default function CustomBackground() {
-  const { data: session, status } = useSession()
-  const pathname = usePathname()
-  const [backgroundConfig, setBackgroundConfig] = useState<BackgroundConfig>(() => ({
-    ...defaultBackgroundConfig,
-  }))
-  const [preferencesLoaded, setPreferencesLoaded] = useState(false)
-
-  const isLoginPage = pathname === '/login'
-
-  useEffect(() => {
-    const loadBackgroundPreference = async () => {
-      if (isLoginPage) {
-        setBackgroundConfig(normalizeBackgroundConfig({ type: 'aurora', enabled: true }))
-        setPreferencesLoaded(true)
-        return
-      }
-
-      if (status === 'unauthenticated' || !session?.user?.email) {
-        setBackgroundConfig(normalizeBackgroundConfig())
-        setPreferencesLoaded(true)
-        return
-      }
-
-      if (status === 'authenticated' && session?.user?.email) {
-        try {
-          const response = await fetch('/api/user/preferences')
-          if (response.ok) {
-            const { preferences: prefs } = await readJson(response, preferencesResponseSchema)
-
-            // `backgroundConfig` is the current setting (the route derives it from the legacy
-            // `auroraBackground` flag when none is stored); the flag alone is the fallback.
-            if (prefs.backgroundConfig) {
-              setBackgroundConfig(normalizeBackgroundConfig(prefs.backgroundConfig))
-            } else if (prefs.auroraBackground !== undefined) {
-              setBackgroundConfig(
-                normalizeBackgroundConfig({ type: 'aurora', enabled: prefs.auroraBackground })
-              )
-            } else {
-              setBackgroundConfig(normalizeBackgroundConfig())
-            }
-          }
-        } catch (error) {
-          console.error('Error loading background preference:', error)
-          setBackgroundConfig(normalizeBackgroundConfig())
-        } finally {
-          setPreferencesLoaded(true)
-        }
-      }
-    }
-
-    loadBackgroundPreference()
-  }, [session?.user?.email, status, isLoginPage])
-
-  useEffect(() => {
-    // Updates are partial (e.g. `{ enabled }` from a toggle): merge them so the selected
-    // type and its settings survive.
-    const handleBackgroundToggle = (event: WindowEventMap['backgroundToggle']) => {
-      const { config } = event.detail
-      setBackgroundConfig(prev => ({
-        ...prev,
-        ...config,
-        type: config.type ?? prev.type,
-        enabled: config.enabled ?? prev.enabled,
-      }))
-    }
-
-    const handleAuroraToggle = (event: WindowEventMap['auroraToggle']) => {
-      setBackgroundConfig(prev => ({
-        ...prev,
-        type: 'aurora',
-        enabled: event.detail.enabled,
-      }))
-    }
-
-    window.addEventListener('backgroundToggle', handleBackgroundToggle)
-    window.addEventListener('auroraToggle', handleAuroraToggle)
-
-    return () => {
-      window.removeEventListener('backgroundToggle', handleBackgroundToggle)
-      window.removeEventListener('auroraToggle', handleAuroraToggle)
-    }
-  }, [])
+  const isLoginPage = usePathname() === '/login'
+  const {data, isLoading} = usePreferences(!isLoginPage)
+  const backgroundConfig = normalizeBackgroundConfig(
+    isLoginPage ? {type:'aurora',enabled:true} : data?.backgroundConfig
+  )
 
   const renderBackground = () => {
     if (!backgroundConfig.enabled) {
@@ -675,7 +577,7 @@ export default function CustomBackground() {
     }
   }
 
-  if (!preferencesLoaded) {
+  if (isLoading) {
     return (
       <div className="absolute inset-0 bg-background">
         <div className="absolute inset-0 bg-gradient-to-br from-background via-muted/20 to-background" />

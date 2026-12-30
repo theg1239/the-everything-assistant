@@ -1,5 +1,6 @@
 'use client'
 
+import { hasAnswerTag } from '@/lib/answers/detect'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { vote } from '@/app/actions/vote'
@@ -36,9 +37,12 @@ export function MessageActions({
     }
   }
 
+  const plain = async () => hasAnswerTag(content)
+    ? (await import('@/lib/answers/parse')).answerText(content)
+    : content
   const copyToClipboard = async () => {
     try {
-      await navigator.clipboard.writeText(content)
+      await navigator.clipboard.writeText(await plain())
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch (error) {
@@ -46,9 +50,9 @@ export function MessageActions({
     }
   }
 
-  const createCanvasDocument = () => {
+  const createCanvasDocument = async () => {
     if (onCreateCanvas) {
-      onCreateCanvas(content)
+      onCreateCanvas(await plain())
     }
   }
 

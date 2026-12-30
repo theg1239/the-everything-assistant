@@ -1,8 +1,10 @@
+import { hasAnswerTag } from '@/lib/answers/detect'
 import { registry, type Tag } from './registry'
 
 type Parsed = NonNullable<ReturnType<(typeof registry)[Tag]['parse']>>
 export type Block =
-  | { kind: 'markdown' | 'literal'; text: string }
+  | { kind: 'markdown'; text: string }
+  | { kind: 'literal'; text: string }
   | ({ kind: 'part'; tag: Tag; key: string; children: Block[] } & Parsed)
 
 // A tag occupies one line. Decode only quoted strings or JSON inside braces.
@@ -56,7 +58,7 @@ export function parseAnswer(content: string) {
       markdown.push(line)
       continue
     }
-    if (!/^ {0,3}<\/?(?:[A-Z]|$)/.test(line)) {
+    if (!hasAnswerTag(line)) {
       markdown.push(line)
       continue
     }
@@ -98,7 +100,7 @@ export function parseAnswer(content: string) {
 }
 
 export function answerText(content: string) {
-  if (!/^ {0,3}<\/?(?:[A-Z]|$)/m.test(content)) return content
+  if (!hasAnswerTag(content)) return content
   const { blocks, inputs } = parseAnswer(content)
   const plain = (block: Block): string =>
     block.kind !== 'part'

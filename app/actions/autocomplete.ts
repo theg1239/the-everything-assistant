@@ -1,3 +1,4 @@
+import { answerText } from '@/lib/answers/parse'
 import 'server-only'
 import { taskPrompt } from '@/lib/prompts'
 
@@ -31,7 +32,8 @@ export async function getAutocompleteSuggestion(
     .filter(m => m && (m.role === 'user' || m.role === 'assistant'))
     .slice(-6)
     .map(m => {
-      const normalized = (m.content || '').replace(/\s+/g, ' ').trim().slice(0, 240)
+      const text = m.role === 'assistant' ? answerText(m.content || '') : m.content
+      const normalized = (text || '').replace(/\s+/g, ' ').trim().slice(0, 240)
       const label = m.role === 'assistant' ? 'assistant' : 'student'
       return `${label}: ${normalized}`
     })

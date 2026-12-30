@@ -1,4 +1,6 @@
+import { hasAnswerTag } from '@/lib/answers/detect'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
+import { answerText } from '@/lib/answers/parse'
 import { cn } from '@/lib/utils'
 import { ChatMarkdown } from '@/components/chat-markdown'
 
@@ -14,11 +16,9 @@ const ellipsize = (value: string | undefined, limit = 360) => {
 
 export const deriveSharePreview = (messages: LegacyMessage[]) => {
   const firstUser = messages.find(msg => msg.role === 'user' && msg.content?.trim())
-  const firstAssistant = messages.find(msg => msg.role === 'assistant' && msg.content?.trim())
 
   return {
     question: ellipsize(firstUser?.content, 320),
-    answer: ellipsize(firstAssistant?.content, 520),
   }
 }
 
@@ -48,7 +48,11 @@ export function SharePreviewCard({ title, messages, className, hideTitle }: Shar
             key={message.id ?? index}
             className={cn('py-3', message.role === 'user' && 'font-medium')}
           >
-            <ChatMarkdown id={`share-preview-${index}`} content={message.content ?? ''} />
+            {message.role === 'assistant' && hasAnswerTag(message.content) ? (
+              <p className="whitespace-pre-wrap break-words">{answerText(message.content)}</p>
+            ) : (
+              <ChatMarkdown id={`share-preview-${index}`} content={message.content ?? ''} />
+            )}
           </div>
         ))}
       </div>

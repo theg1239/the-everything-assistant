@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import InteractiveAnswer from '../components/interactive-answer'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -40,4 +42,34 @@ test('render labels as text even when they contain HTML', () => {
   const first = blocks[0]
   assert.ok(first?.kind === 'part')
   assert.match(renderToStaticMarkup(first.render(runtime)), /&lt;img/)
+})
+
+test('Result moves just one matching card and never duplicates an automatic one', () => {
+  function transcript(content: string) {
+    return renderToStaticMarkup(
+      createElement(InteractiveAnswer, {
+        id: 'a',
+        segments: [
+          {
+            type: 'tools',
+            toolCalls: [
+              { toolCallId: 'a', toolName: 'getMessMenu', state: 'result' },
+              { toolCallId: 'b', toolName: 'findPastPapers', state: 'result' },
+            ],
+          },
+          { type: 'text', content },
+        ],
+        render: segment => segment.toolCalls?.map(t => t.toolName).join('') ?? segment.content,
+      })
+    )
+      .replace(/<[^>]+>/g, '')
+      .replace(/\s/g, '')
+  }
+  const result = '<Result tool="getMessMenu" />'
+  assert.equal(
+    transcript('start\n' + result + '\n' + result + '\nend'),
+    'findPastPapersstartgetMessMenuend'
+  )
+  assert.equal(transcript('start\n<Result tool="unknown" />'), 'getMessMenufindPastPapersstart')
+  assert.equal(transcript('start'), 'getMessMenufindPastPapersstart')
 })

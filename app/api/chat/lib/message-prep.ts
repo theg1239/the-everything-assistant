@@ -1,3 +1,4 @@
+import { answerText } from '@/lib/answers/parse'
 import type { FilePart, ModelMessage, TextPart } from 'ai'
 
 import type { LegacyAttachment, LegacyMessage } from '@/lib/ai-message-conversion'
@@ -159,7 +160,8 @@ export function prepareFinalMessages(history: LegacyMessage[]) {
     if (m.role === 'assistant' && m.metadata?.retryable) continue
     const text = m.content
     if (m.role === 'assistant') {
-      if (text.trim()) messages.push({ role: 'assistant', content: text })
+      const content = answerText(text)
+      if (content.trim()) messages.push({ role: 'assistant', content })
       continue
     }
     if (m.role !== 'user') continue

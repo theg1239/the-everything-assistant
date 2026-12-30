@@ -1,3 +1,4 @@
+import { answerText } from '@/lib/answers/parse'
 import { taskPrompt } from '@/lib/prompts'
 import { generateText } from 'ai'
 import { languageModel, providerOptions } from '@/lib/ai'
@@ -30,9 +31,9 @@ export async function generateFollowUpSuggestions(
         capabilities: Object.keys(descriptions),
         history: conversationHistory
           ?.slice(-6)
-          .map(({ role, content }) => ({ role, content: content.slice(0, 500) })),
+          .map(({ role, content }) => ({ role, content: (role === 'assistant' ? answerText(content) : content).slice(0, 500) })),
         user: userMessage,
-        answer: assistantMessage,
+        answer: answerText(assistantMessage),
       }),
       maxOutputTokens: 150,
       providerOptions: providerOptions('followUps'),

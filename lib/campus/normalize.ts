@@ -164,13 +164,19 @@ function courseOf(row: Row, fallback?: unknown): Course | null {
 }
 
 // A lab is held as two class hours at a time, so what can be missed is counted in whole labs.
-function attendance(attended: number, total: number, percentage?: unknown, hours = 1): Attendance {
+function attendance(
+  attended: number,
+  total: number,
+  percentage?: unknown,
+  hours: 1 | 2 = 1
+): Attendance {
   const percent = numeric(percentage)
   return {
     attended,
     total,
     percent:
       percent !== null && percent <= 100 ? percent : Math.round((10000 * attended) / total) / 100,
+    hoursPerSession: hours,
     canMiss: Math.max(0, Math.floor((Math.floor((4 * attended) / 3) - total) / hours)),
     mustAttend: Math.max(0, Math.ceil((3 * total - 4 * attended) / hours)),
   }
@@ -241,7 +247,7 @@ function results(part: 'attendance' | 'marks', records: Row[]) {
         continue
       const prev = course.attendance
       course.attendance = prev
-        ? attendance(prev.attended + attended, prev.total + total)
+        ? attendance(prev.attended + attended, prev.total + total, undefined, prev.hoursPerSession)
         : attendance(attended, total, row.percentage ?? row.percent, lab ? 2 : 1)
     } else {
       const name = text(row.title, row.assessment, row.assessmenttitle, row.name)

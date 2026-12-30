@@ -18,6 +18,7 @@ export type Attendance = {
   attended: number
   total: number
   percent: number
+  hoursPerSession?: 1 | 2
   /** Classes that can still be missed before dropping under the limit. */
   canMiss: number
   /** Classes in a row needed to get back to the limit; 0 when at or above it. */

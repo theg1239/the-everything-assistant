@@ -52,6 +52,8 @@ export async function queryCampus(
     const stored = await read(true)
     if (stored) return stored
   }
+  if (code === 'captcha_failed')
+    return { success: false, errorKind: code, error: 'the sign-in check failed. try again later.' }
   return {
     success: false,
     requiresCredentials: code === 'link',

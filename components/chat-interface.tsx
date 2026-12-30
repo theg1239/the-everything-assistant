@@ -1119,7 +1119,36 @@ function PureChatInterfaceComponent({
     <>
       <VTOPProvider
         output={(tool, toolCallId, output) => {
+          const replacesPrompt = (value: unknown) =>
+            isRecord(value) &&
+            value.taskId === output.taskId &&
+            ['link', 'working'].includes(String(value.status)) &&
+            output.status !== value.status
+          setUiMessages(current =>
+            current.map(message => {
+              const call = message.parts.find(
+                part => 'toolCallId' in part && part.toolCallId === toolCallId
+              )
+              if (!call || !('output' in call) || !replacesPrompt(call.output)) return message
+              return { ...message, parts: message.parts.filter(part => part.type !== 'text') }
+            })
+          )
           void addToolOutput({ tool, toolCallId, output })
+          if (earlierMessages.length)
+            setEarlierMessages(current =>
+              current.map(message => {
+                const calls = message.toolInvocations
+                const call = calls?.find(c => c.toolCallId === toolCallId)
+                if (!calls || !call) return message
+                return {
+                  ...message,
+                  content: replacesPrompt(call.result) ? '' : message.content,
+                  toolInvocations: calls.map(c => (c === call ? { ...c, result: output } : c)),
+                }
+              })
+            )
+          if (latest?.toolInvocations?.some(c => c.toolCallId === toolCallId))
+            setShowFollowUpSuggestions(false)
         }}
       >
         <VTOPCredentialsDialog

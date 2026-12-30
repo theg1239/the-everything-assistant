@@ -127,6 +127,10 @@ export type CampusState = {
   courses: Course[]
   deadlines: Deadline[]
   exams: Exam[]
+  dues?: number
+  leave?: Leave[]
+  cgpa?: number
+  profile?: Record<string, string>
   changes: CampusChange[]
   /** The current version of each page, today first. */
   pages: HubPage[]
@@ -138,3 +142,5 @@ export type SyncEvent =
   | { type: 'part'; part: CampusPart; status: PartStatus }
   | { type: 'done'; state: CampusState }
   | { type: 'error'; code: 'link' | 'busy' | 'unavailable' }
+
+export type Leave = { from: string; to: string; status: string }

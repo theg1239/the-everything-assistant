@@ -1,9 +1,155 @@
+import { dayMs, indiaClock, timeLabel } from './time'
 import type { CampusState, Fact } from './types'
 
-/**
- * Every value a page may refer to at this moment, including ones that move with the clock such as
- * `next_class` and `next_in`. Pure, so the server, the browser and the email agree.
- */
-export function campusFacts(_state: CampusState, _now: Date): Fact[] {
-  throw new Error('campus facts are not built yet')
+function duration(minutes: number): string {
+  if (minutes === 0) return 'now'
+  if (minutes < 0) return duration(-minutes) + ' ago'
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor(minutes / 60) % 24
+  const rest = minutes % 60
+  return [
+    days && (days === 1 ? '1 day' : days + ' days'),
+    hours && hours + ' hr',
+    rest && rest + ' min',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+const dayLabel = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+})
+const label = (day: string) => dayLabel.format(new Date(day)).toLowerCase()
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+
+function shortId(id: string) {
+  let hash = 0
+  for (const c of id) hash = Math.imul(hash, 31) + c.charCodeAt(0)
+  return (hash >>> 0).toString(36)
+}
+
+export function campusFacts(state: CampusState, now: Date): Fact[] {
+  const facts: Fact[] = []
+  const names = new Set<string>()
+  function add(name: string, value: Fact['value'] | null | undefined, about: string) {
+    if (value == null || value === '') return
+    const base = /^[a-z]/.test(name) ? name : 'c_' + name
+    let unique =
+      base.length <= 32 ? base : base.slice(0, 13) + '_' + shortId(base) + '_' + base.slice(-10)
+    for (let i = 2; names.has(unique); i++) unique = base.slice(0, 25) + '_' + i
+    names.add(unique)
+    facts.push({ name: unique, value, about })
+  }
+
+  const clock = indiaClock(now)
+  const weekday = clock.getUTCDay()
+  const minute = clock.getUTCHours() * 60 + clock.getUTCMinutes()
+  const today = Math.floor(+clock / dayMs)
+  const until = (day: string, time: number | null) => {
+    const days = Date.parse(day) / dayMs - today
+    if (time !== null) return duration(days * 1440 + time - minute)
+    return days === 0 ? 'today' : duration(days * 1440)
+  }
+  const classes = state.classes.filter(c => c.weekday === weekday).sort((a, b) => a.start - b.start)
+  if (state.classes.length || state.sync.parts.timetable.syncedAt) {
+    add('today_count', classes.length, 'number of classes today')
+    add(
+      'today_classes',
+      classes
+        .map(c => c.title + ' at ' + timeLabel(c.start) + (c.room ? ' in ' + c.room : ''))
+        .join(', ') || 'no classes',
+      'today’s classes in order'
+    )
+  }
+  let end: number | null = null
+  let gap = 0
+  let start = 0
+  for (const slot of classes) {
+    if (end !== null && slot.start - end > gap) {
+      gap = slot.start - end
+      start = end
+    }
+    end = slot.end === null ? null : Math.max(slot.end, end ?? 0)
+  }
+  if (gap) {
+    add('gap_minutes', gap, 'longest break between classes today, in minutes')
+    add('gap_start', timeLabel(start), 'start of the longest break today')
+    add('gap_end', timeLabel(start + gap), 'end of the longest break today')
+    add('gap_length', duration(gap), 'longest break today')
+  }
+  let next
+  let wait = Infinity
+  for (const slot of state.classes) {
+    const delta = ((slot.weekday - weekday + 7) * 1440 + slot.start - minute) % (7 * 1440)
+    if (delta < wait) {
+      next = slot
+      wait = delta
+    }
+  }
+  if (next) {
+    add('next_class', next.title, 'next class')
+    add('next_room', next.room, 'room for the next class')
+    add('next_start', timeLabel(next.start), 'start of the next class')
+    add('next_in', duration(wait), 'time until the next class')
+    add('next_minutes', wait, 'minutes until the next class')
+  }
+  for (const course of state.courses) {
+    const code = slug(course.code)
+    const name = course.title
+    add(code + '_faculty', course.faculty, name + ' faculty')
+    const a = course.attendance
+    if (a) {
+      add(code + '_attended', a.attended, name + ' classes attended')
+      add(code + '_total', a.total, name + ' classes held')
+      add(code + '_percent', a.percent, name + ' attendance percentage')
+      add(code + '_can_miss', a.canMiss, name + ' classes you can miss at 75%')
+      add(code + '_must_attend', a.mustAttend, name + ' consecutive classes needed for 75%')
+    }
+    for (const mark of course.marks) {
+      const prefix = code + '_' + slug(mark.name)
+      add(prefix + '_score', mark.scored, name + ' ' + mark.name + ' score')
+      add(prefix + '_max', mark.max, name + ' ' + mark.name + ' maximum')
+    }
+  }
+  for (const d of state.deadlines) {
+    if (d.done) continue
+    const prefix = 'da_' + slug(d.course).slice(0, 10) + '_' + shortId(d.id)
+    const about = d.course + ' ' + d.title
+    add(prefix + '_title', d.title, about + ' title')
+    add(
+      prefix + '_due',
+      label(d.day) + (d.time === null ? '' : ' at ' + timeLabel(d.time)),
+      about + ' due date'
+    )
+    add(prefix + '_in', until(d.day, d.time), 'time until ' + about + ' is due')
+  }
+  for (const exam of state.exams) {
+    const prefix = 'exam_' + slug(exam.course).slice(0, 10) + '_' + shortId(exam.id)
+    const about = exam.title + ' ' + exam.kind
+    add(prefix + '_day', label(exam.day), about + ' day')
+    add(prefix + '_time', exam.time === null ? null : timeLabel(exam.time), about + ' start')
+    add(prefix + '_venue', exam.venue, about + ' venue')
+    add(prefix + '_seat', exam.seat, about + ' seat')
+    add(prefix + '_in', until(exam.day, exam.time), 'time until ' + about)
+  }
+  add('library_dues', state.dues, 'library dues in rupees')
+  add('cgpa', state.cgpa, 'cumulative grade point average')
+  for (const leave of state.leave ?? []) {
+    const prefix = 'leave_' + shortId(leave.from + '/' + leave.to)
+    add(
+      prefix + '_status',
+      leave.status.toLowerCase(),
+      'leave from ' + leave.from + ' to ' + leave.to
+    )
+    add(prefix + '_from', leave.from, 'leave starts')
+    add(prefix + '_to', leave.to, 'leave ends')
+  }
+  return facts
 }

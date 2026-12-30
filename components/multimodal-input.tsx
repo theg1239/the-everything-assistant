@@ -1,7 +1,7 @@
 'use client'
 
 import type React from 'react'
-import { useRef, useEffect, useCallback, memo, useState, useTransition } from 'react'
+import { useRef, useEffect, useCallback, memo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowUpIcon,
@@ -18,7 +18,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
 import { ToolsDropdown } from '@/components/tools-dropdown'
-import { getAutocompleteSuggestionAction } from '@/app/actions/autocomplete'
 import type { Attachment } from '@/types/attachment'
 import { AttachmentPreview } from '@/components/attachment-preview'
 import type { MCPClientConfig } from '@/lib/mcp-config'
@@ -296,10 +295,8 @@ const PureMultimodalInput = ({
   const [introPlayed, setIntroPlayed] = useState(false)
   const [historyIndex, setHistoryIndex] = useState<number>(-1)
   const [ghostSuggestion, setGhostSuggestion] = useState('')
-  const [, startSuggestionTransition] = useTransition()
   const borderRef = useRef<HTMLDivElement | null>(null)
-  const suggestionRequestRef = useRef(0)
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const autocomplete = useRef<AbortController | null>(null)
   const [borderMetrics, setBorderMetrics] = useState<{
     width: number
     height: number
@@ -399,8 +396,7 @@ const PureMultimodalInput = ({
         setInput(value)
         // Clear ghost suggestion immediately on input change to avoid stale suggestions
         setGhostSuggestion('')
-        // Cancel any pending autocomplete request
-        suggestionRequestRef.current++
+        autocomplete.current?.abort()
         adjustHeight()
       }
     },
@@ -537,6 +533,7 @@ const PureMultimodalInput = ({
       e.preventDefault()
       if (inputDisabled) return
       if (input.trim() && !isLoading) {
+        autocomplete.current?.abort()
         handleSubmit(e)
         setInput('')
         setGhostSuggestion('')
@@ -690,61 +687,37 @@ const PureMultimodalInput = ({
   }, [])
 
   useEffect(() => {
-    // Clear any pending debounce timer
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current)
-      debounceTimerRef.current = null
-    }
+    const partial = safeInput.trim()
+    const field = textareaRef.current
+    setGhostSuggestion('')
+    if (!isSignedIn || !isFocused || inputDisabled || partial.length < 6 || /[.!?]$/.test(partial)) return
+    if (field?.selectionStart !== safeInput.length || field.selectionEnd !== safeInput.length) return
 
-    if (!isFocused || isLoading || disabled) {
-      setGhostSuggestion('')
-      return
-    }
-
-    const trimmed = safeInput.trim()
-    if (trimmed.length < 6) {
-      setGhostSuggestion('')
-      return
-    }
-
-    const caretAtEnd =
-      textareaRef.current &&
-      textareaRef.current.selectionStart === safeInput.length &&
-      textareaRef.current.selectionEnd === safeInput.length
-
-    if (!caretAtEnd) return
-
-    const requestId = ++suggestionRequestRef.current
-    
-    // Debounce: wait 400ms after user stops typing before fetching suggestion
-    debounceTimerRef.current = setTimeout(() => {
-      startSuggestionTransition(async () => {
-        // Don't clear suggestion immediately to avoid flicker
-        const recentMessages = getRecentMessages ? getRecentMessages() : []
-        try {
-          const suggestion = await getAutocompleteSuggestionAction({
-            partial: trimmed,
-            recentMessages,
-          })
-          // Only update if this is still the latest request
-          if (suggestionRequestRef.current === requestId) {
-            setGhostSuggestion(suggestion)
-          }
-        } catch (error) {
-          if (suggestionRequestRef.current === requestId) {
-            setGhostSuggestion('')
-          }
-        }
-      })
-    }, 400)
-
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current)
-        debounceTimerRef.current = null
+    const controller = new AbortController()
+    autocomplete.current = controller
+    const { signal } = controller
+    const timer = setTimeout(async () => {
+      const recentMessages = (getRecentMessages?.() ?? []).slice(-6).map(({ role, content }) => ({
+        role,
+        content: content.replace(/\s+/g, ' ').trim().slice(0, 240),
+      }))
+      try {
+        const response = await fetch('/autocomplete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ partial, recentMessages }),
+          priority: 'low',
+          signal,
+        })
+        const suggestion = response.ok ? await response.text() : ''
+        if (!signal.aborted) setGhostSuggestion(suggestion)
+      } catch {
+        // Suggestions are optional. A failed request must leave the draft alone.
       }
-    }
-  }, [safeInput, isFocused, isLoading, disabled, startSuggestionTransition, getRecentMessages])
+    }, 400)
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+    return () => controller.abort()
+  }, [safeInput, isSignedIn, isFocused, inputDisabled, getRecentMessages])
 
   return (
     <div className={cn('relative w-full flex justify-center', className)}>

@@ -490,7 +490,7 @@ const PureMessageBubble = ({
 
   return (
     <motion.div
-      initial={isLoading ? { y: 5, opacity: 0 } : false}
+      initial={isLoading && isUser ? { y: 5, opacity: 0 } : false}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.3, ease: 'easeOut' }}
       className="w-full mx-auto max-w-3xl px-4 group/message"

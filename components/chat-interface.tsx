@@ -1436,6 +1436,7 @@ function PureChatInterfaceComponent({
     })
   }, [resolvedChatId, selectedTool, isGuest])
 
+  const [throttleText, setThrottleText] = useState(false)
   const {
     messages: uiMessages = [],
     sendMessage,
@@ -1449,7 +1450,7 @@ function PureChatInterfaceComponent({
   } = useChat<MutableAppMessage>({
     id: resolvedChatId,
     messages: initialUiMessages,
-    experimental_throttle: 100,
+    throttle: throttleText ? 100 : undefined,
     transport: chatTransport,
     resume: autoResume ?? true,
     onFinish: ({ message }) => {
@@ -1572,6 +1573,12 @@ function PureChatInterfaceComponent({
   // Per-message cached conversion: unchanged UI messages keep their legacy object, so only the
   // streaming message gets a new object each throttled tick and memoized bubbles skip the rest.
   const messages = useMemo(() => cachedUiMessagesToLegacyMessages(uiMessages), [uiMessages])
+  // A text-start or reasoning update can consume the SDK's leading notification.
+  // Start throttling only once this turn has actually rendered readable text.
+  const latest = messages.at(-1)
+  const hasStreamingText = status === 'streaming' && latest?.role === 'assistant' && !!latest.content.trim()
+  if (throttleText !== hasStreamingText) setThrottleText(hasStreamingText)
+
   const showFullChat = fullChatRequested || (initialMessages.length > 0 && messages.length > 0)
 
   useEffect(() => {

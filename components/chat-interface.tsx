@@ -1452,7 +1452,7 @@ function PureChatInterfaceComponent({
         ) : (
           <div className={cn('chat-floor', sidebarOpen && !isGuest && 'history-open')}>
             <div className="chat-panel">
-              <header className="chat-bar">
+              <div className="chat-bar" role="banner">
                 {!isGuest && (
                   <button
                     aria-label={sidebarOpen ? 'close sidebar' : 'open sidebar'}
@@ -1515,7 +1515,7 @@ function PureChatInterfaceComponent({
                     </button>
                   </div>
                 )}
-              </header>
+              </div>
               <div
                 className="chat-scroll"
                 data-allow-touch-scroll

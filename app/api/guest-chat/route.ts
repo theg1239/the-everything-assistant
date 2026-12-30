@@ -15,7 +15,7 @@ import { cookies } from 'next/headers'
 import { languageModel, openai, providerOptions } from '@/lib/ai'
 import { parseChatRequestPayload } from '@/app/api/chat/lib/request'
 import { toToolSet } from '@/app/api/chat/lib/tool-helpers'
-import { uiMessagesToLegacyMessages } from '@/lib/ai-message-conversion'
+import { messageText } from '@/lib/chat-message'
 import { chatInstructions } from '@/lib/prompts'
 import { createBackgroundTasks } from '@/app/api/chat/lib/background'
 import { readSettings } from '@/lib/settings'
@@ -135,11 +135,10 @@ export async function POST(req: Request) {
         : generateId()
 
     const uiMessages = payload.messages ?? []
-    const legacyMessages = uiMessagesToLegacyMessages(uiMessages)
 
     const messages: ModelMessage[] = []
-    for (const m of legacyMessages.slice(-GUEST_MAX_HISTORY_MESSAGES)) {
-      const text = m.content ?? ''
+    for (const m of uiMessages.slice(-GUEST_MAX_HISTORY_MESSAGES)) {
+      const text = messageText(m)
       const content = (m.role === 'assistant' ? answerText(text) : text)
         .trim()
         .slice(0, GUEST_MAX_MESSAGE_CHARS)

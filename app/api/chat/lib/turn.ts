@@ -1,6 +1,6 @@
 import { TURN_TIMEOUT_MS } from '@/lib/chat-errors'
 import { generateId } from 'ai'
-import type { LegacyMessage } from '@/lib/ai-message-conversion'
+import type { StoredMessage } from '@/lib/chat-message'
 import { CHAT_HISTORY_PAGE_SIZE } from '@/lib/chat-history'
 import { toMessage } from '@/lib/db'
 import { prisma } from '@/lib/prisma'
@@ -32,7 +32,7 @@ function marker(id: string, status: TurnStatus) {
 export async function beginTurn(
   userId: string,
   chatId: string,
-  question: LegacyMessage,
+  question: StoredMessage,
   replaceFrom?: string
 ) {
   const id = generateId()
@@ -110,7 +110,7 @@ export async function beginTurn(
         },
       })
     }
-    const history: LegacyMessage[] = latest.reverse().map(toMessage)
+    const history: StoredMessage[] = latest.reverse().map(toMessage)
     if (previous?.id !== question.id) history.push(question)
     await tx.message.create({
       data: {

@@ -1,6 +1,6 @@
 import { isVtopTool } from '@/lib/sanitize-tools'
 import { z } from 'zod'
-import { webUrl } from '@/lib/output-url'
+import { syllabusUrl, webUrl } from '@/lib/output-url'
 import { classifyVtopFailure } from '@/lib/vtop-errors'
 import { asRecord, readRecords, type UnknownRecord } from '../narrow'
 import { academic } from './academic'
@@ -100,11 +100,7 @@ const syllabus = (r: UnknownRecord) => {
       return {
         title: text(item.title) || filename || 'syllabus',
         detail: text(item.code),
-        href: webUrl(
-          item.url ||
-            (filename &&
-              'https://storage.googleapis.com/examcooker/syllabi/' + encodeURIComponent(filename))
-        ),
+        href: webUrl(item.url || (filename && syllabusUrl(filename))),
       }
     }),
   } as const

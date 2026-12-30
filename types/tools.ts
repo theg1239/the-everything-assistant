@@ -1,10 +1,5 @@
 export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue }
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
 export type FacultyCourseRecord = {
   code?: string
@@ -50,15 +45,6 @@ export type FacultyResultEntry = {
   image?: string
   courses?: FacultyCourseRecord[]
 } & Record<string, JsonValue | undefined>
-
-export type SyllabusEntry =
-  | string
-  | {
-      code?: string
-      title?: string
-      file?: string
-      filename?: string
-    }
 
 export type ToolInvocationState = 'partial-call' | 'call' | 'result' | 'error' | string
 

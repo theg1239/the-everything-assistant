@@ -4,18 +4,11 @@ import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { asRecord, readString } from '@/components/narrow'
 import { controls, playSong, queueSong } from '@/lib/listen/now-playing'
+import type { ToolCall } from '@/lib/chat-message'
 import { songSchema } from '@/lib/listen/room'
 import { useRoom } from '@/lib/listen/use-room'
 import { useMiniPlayerStore, type Loop } from '@/lib/stores/useMiniPlayerStore'
 import { SongCard } from './song-card'
-
-type Invocation = {
-  toolName?: string
-  toolCallId?: string
-  id?: string
-  state?: string
-  result?: unknown
-}
 
 const KEY = 'ea.musicPlayer.processedToolIds'
 
@@ -69,20 +62,14 @@ async function apply(result: Record<string, unknown>) {
   }
 }
 
-export function AnswerMusic({
-  toolInvocations = [],
-  live,
-}: {
-  toolInvocations?: Invocation[]
-  live: boolean
-}) {
+export function AnswerMusic({ tools, live }: { tools: ToolCall[]; live: boolean }) {
   const seen = useRef(new Set<string>())
   const written = useRef(false)
   const turn = useRef<Promise<unknown>>(Promise.resolve())
-  const done = toolInvocations.flatMap(tool => {
-    const id = tool.toolCallId || tool.id
+  const done = tools.flatMap(tool => {
+    const id = tool.toolCallId
     const result = asRecord(tool.result)
-    return tool.toolName === 'musicPlayer' && tool.state === 'result' && id && result?.success
+    return tool.toolName === 'musicPlayer' && tool.state === 'result' && result?.success
       ? { id, result }
       : []
   })

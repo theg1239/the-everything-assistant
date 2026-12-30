@@ -1,9 +1,9 @@
 import { queryOptions } from '@tanstack/react-query'
-import type { LegacyMessage } from '@/lib/ai-message-conversion'
+import type { AppUIMessage } from '@/lib/chat-message'
 import { chatHistoryPageResponseSchema } from '@/lib/chat-history'
 import { readJson } from '@/lib/http'
 
-type SavedChat = { title: string; messages: LegacyMessage[]; hasMore: boolean }
+type SavedChat = { title: string; messages: AppUIMessage[]; hasMore: boolean }
 
 export const chatQuery = (id: string) =>
   queryOptions<SavedChat | null>({

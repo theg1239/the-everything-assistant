@@ -1,5 +1,5 @@
 import type { InferUIMessageChunk, UIMessageStreamWriter } from 'ai'
-import type { AppUIMessage } from '@/lib/ai-message-conversion'
+import type { AppUIMessage } from '@/lib/chat-message'
 import { webSources } from '@/lib/chat-sources'
 
 type Chunk = InferUIMessageChunk<AppUIMessage>

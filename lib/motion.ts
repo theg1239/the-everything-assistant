@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom'
+
 const EASE = 'cubic-bezier(.2,.8,.25,1)'
 
 let pressed: { x: number; y: number } | null = null
@@ -44,10 +46,7 @@ export function revealTheme(event: { clientX: number; clientY: number }, change:
   const { clientX: x, clientY: y } = event
   const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
   document.documentElement.dataset.theming = ''
-  const reveal = document.startViewTransition(async () => {
-    change()
-    await new Promise(done => setTimeout(done, 40))
-  })
+  const reveal = document.startViewTransition(() => flushSync(change))
   reveal.ready
     .then(() =>
       document.documentElement.animate(

@@ -23,12 +23,13 @@ import { feedbackRequestSchema } from '@/types/api/feedback'
 import { vtopTools } from './vtop-tool'
 import { createMusicPlayerTool, type MusicPlayerToolState } from './music-player-tool'
 import { memoizeAsync, fetchAsset } from './static-data'
+import { loadSyllabi } from './syllabi'
+import { syllabusUrl } from './output-url'
 import type {
   FacultyCourseRecord,
   FacultyResultEntry,
   FacultySchoolRecord,
   JsonValue,
-  SyllabusEntry,
 } from '@/types/tools'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -98,16 +99,6 @@ const facultySchoolSchema = z.object({
 
 const facultyDataSchema: z.ZodType<FacultySchoolRecord[]> = z.array(facultySchoolSchema)
 
-const syllabusEntrySchema: z.ZodType<SyllabusEntry> = z.union([
-  z.string(),
-  z.object({
-    code: z.string().optional(),
-    title: z.string().optional(),
-    file: z.string().optional(),
-    filename: z.string().optional(),
-  }),
-])
-
 type FacultyData = z.infer<typeof facultyDataSchema>
 
 const debugLog = (...args: unknown[]) => {
@@ -118,24 +109,6 @@ const loadFacultyData = memoizeAsync(async (): Promise<FacultyData> => {
   const res = await fetchAsset('/faculty.json')
   if (!res.ok) throw new Error('Could not load faculty.json')
   return facultyDataSchema.parse(await res.json())
-})
-
-class SyllabiLoadError extends Error {
-  constructor(readonly status: number) {
-    super(`Could not load syllabi.json (${status})`)
-  }
-}
-
-const loadSyllabusEntries = memoizeAsync(async (): Promise<SyllabusEntry[]> => {
-  const res = await fetchAsset('/syllabi.json')
-  if (!res.ok) throw new SyllabiLoadError(res.status)
-  const data: unknown = await res.json()
-  return Array.isArray(data)
-    ? data.flatMap(entry => {
-        const parsedEntry = syllabusEntrySchema.safeParse(entry)
-        return parsedEntry.success ? [parsedEntry.data] : []
-      })
-    : []
 })
 
 type VITToolsOptions = {
@@ -207,36 +180,7 @@ function coursesTaughtBy(
     }))
 }
 
-const SYLLABUS_BASE_URL = 'https://storage.googleapis.com/examcooker/syllabi/'
 const SYLLABUS_MATCH_LIMIT = 10
-
-type SyllabusCandidate = {
-  filename: string
-  code: string | null
-  title: string | null
-  url: string
-}
-
-function syllabusCandidate(entry: SyllabusEntry): SyllabusCandidate[] {
-  const fields: Exclude<SyllabusEntry, string> = typeof entry === 'string' ? { file: entry } : entry
-  const filename = fields.file || fields.filename || (fields.code ? `${fields.code}.pdf` : '')
-  if (!filename) return []
-  const base = (filename.split('/').pop() || filename).replace(/\.[^.]+$/, '')
-  const [codePart = '', titlePart = ''] = base.split(/_(.+)/)
-  const parsedTitle = titlePart
-    .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\b\w/g, char => char.toUpperCase())
-  return [
-    {
-      filename,
-      code: fields.code || codePart || null,
-      title: fields.title || parsedTitle || null,
-      url: `${SYLLABUS_BASE_URL}${filename}`,
-    },
-  ]
-}
 
 async function readWithLimit<T>(parent: AbortSignal | undefined, read: (signal: AbortSignal) => T) {
   parent?.throwIfAborted()
@@ -771,36 +715,28 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       }),
       execute: async ({ query }) => {
         try {
-          let entries: SyllabusEntry[]
-          try {
-            entries = await loadSyllabusEntries()
-          } catch (loadError) {
-            if (!(loadError instanceof SyllabiLoadError)) throw loadError
-            console.error('[getSyllabus] could not load syllabi.json', loadError.status)
-            return {
-              success: false,
-              error: loadError.message,
-            }
-          }
-
-          const candidates = entries.flatMap(syllabusCandidate)
+          const syllabi = await loadSyllabi()
           const needle = query.toLowerCase()
-          const exact = candidates.filter(candidate => candidate.code?.toLowerCase() === needle)
-          const matches = exact.length
-            ? exact
-            : candidates.filter(
-                candidate =>
-                  containsText(candidate.code ?? undefined, needle) ||
-                  containsText(candidate.title ?? undefined, needle) ||
-                  containsText(candidate.filename, needle)
-              )
+          const exact = syllabi.filter(({ code }) => code.toLowerCase() === needle)
+          const matches = (
+            exact.length
+              ? exact
+              : syllabi.filter(entry =>
+                  Object.values(entry).some(value => containsText(value, needle))
+                )
+          ).map(({ code, title, file }) => ({
+            filename: file,
+            code,
+            title,
+            url: syllabusUrl(file),
+          }))
 
           const [only] = matches
           if (matches.length === 1 && only) {
             return {
               success: true,
               ...only,
-              message: `Found syllabus for ${only.code || only.title || query}`,
+              message: `Found syllabus for ${only.code}`,
             }
           }
           if (matches.length > 1) {

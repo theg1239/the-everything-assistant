@@ -1,4 +1,5 @@
-import type { LegacyAttachment, LegacyMessage } from '@/lib/ai-message-conversion'
+import type { StoredMessage } from '@/lib/chat-message'
+import type { Attachment } from '@/types/attachment'
 import { checkMCPServerUrl } from '@/lib/mcp-url-policy'
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024
@@ -6,7 +7,7 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024
 const isUpload = (url: string) =>
   url.startsWith(process.env.NEXT_PUBLIC_BASE_URL + '/api/files/upload?')
 
-async function opens(file: LegacyAttachment, get: typeof fetch) {
+async function opens(file: Attachment, get: typeof fetch) {
   if (isUpload(file.url)) return true
   if (!checkMCPServerUrl(file.url.replace(/^http:/i, 'https:')).ok) return false
   try {
@@ -17,14 +18,14 @@ async function opens(file: LegacyAttachment, get: typeof fetch) {
       response.ok &&
       Number(response.headers.get('content-length')) <= MAX_FILE_BYTES &&
       (/^(application|binary)\/octet-stream$/.test(type) ||
-        type.split('/')[0] === file.contentType?.split('/')[0])
+        type.split('/')[0] === file.contentType.split('/')[0])
     )
   } catch {
     return false
   }
 }
 
-export async function dropUnreadableFiles(messages: LegacyMessage[], get: typeof fetch = fetch) {
+export async function dropUnreadableFiles(messages: StoredMessage[], get: typeof fetch = fetch) {
   return Promise.all(
     messages.map(async message => {
       const files = message.attachments

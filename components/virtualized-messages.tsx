@@ -2,7 +2,7 @@ import { Busy, Thinking } from '@/components/ui/pending'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronUp } from '@/components/icons'
 import { MessageBubble, type MaximizedItem } from '@/components/message-bubble'
-import type { LegacyMessage } from '@/lib/ai-message-conversion'
+import type { AppUIMessage } from '@/lib/chat-message'
 import { FollowUpSuggestions } from '@/components/follow-up-suggestions'
 import { Button } from '@/components/ui/button'
 
@@ -23,7 +23,7 @@ const restoreScrollAnchor = ({ container, fromBottom }: ScrollAnchor) => {
 }
 
 interface VirtualizedMessagesProps {
-  messages: LegacyMessage[]
+  messages: AppUIMessage[]
   chatId?: string
   isLoading: boolean
   isGuest?: boolean
@@ -37,7 +37,7 @@ interface VirtualizedMessagesProps {
   lastUserMessage?: string
   conversationHistory?: { role: 'user' | 'assistant'; content: string }[]
   onSuggestionClick?: (suggestion: string) => void
-  onRevise?: (message: LegacyMessage, text?: string) => void
+  onRevise?: (message: AppUIMessage, text?: string) => void
   firstEditableId?: string
   working?: string
   hasEarlier?: boolean

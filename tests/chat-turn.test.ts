@@ -75,7 +75,7 @@ test('regenerating the last answer keeps every question exactly once', async t =
 
 test('the owner sees a saved downvote when reopening a page of answers', async t => {
   const { getMessagesPage } = await import('../lib/db')
-  const { toClientMessage, chatHistoryPageResponseSchema } = await import('../lib/chat-history')
+  const { toStoredMessage, chatHistoryPageResponseSchema } = await import('../lib/chat-history')
   const { message } = prisma
   Object.assign(prisma, {
     message: {
@@ -89,7 +89,7 @@ test('the owner sees a saved downvote when reopening a page of answers', async t
   const response = Response.json({
     ...page,
     title: 'a chat',
-    messages: page.messages.map(toClientMessage),
+    messages: page.messages.map(toStoredMessage),
   })
   const chat = chatHistoryPageResponseSchema.parse(await response.json())
   assert.equal(chat.messages[0]?.metadata?.vote, false)

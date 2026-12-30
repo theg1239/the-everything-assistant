@@ -1,27 +1,19 @@
 'use client'
 
 import { useMemo } from 'react'
-import {
-  legacyMessagesToUiMessages,
-  uiMessagesToLegacyMessages,
-  type LegacyMessage,
-} from '@/lib/ai-message-conversion'
+import type { AppUIMessage } from '@/lib/chat-message'
 import { MessageBubble } from './message-bubble'
 
-export function SharePreviewCard({ messages }: { messages: LegacyMessage[] }) {
+export function SharePreviewCard({ messages }: { messages: AppUIMessage[] }) {
   const preview = useMemo(
     () =>
-      uiMessagesToLegacyMessages(
-        legacyMessagesToUiMessages(
-          messages
-            .filter(message => message.role !== 'system')
-            .map(message => ({
-              ...message,
-              attachments: undefined,
-              metadata: { sharedHistory: true },
-            }))
-        )
-      ),
+      messages
+        .filter(message => message.role !== 'system')
+        .map(message => ({
+          ...message,
+          parts: message.parts.filter(part => part.type !== 'file'),
+          metadata: { sharedHistory: true },
+        })),
     [messages]
   )
 

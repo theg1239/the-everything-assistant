@@ -23,24 +23,3 @@ export const prisma: PrismaClient =
         },
       })
     : nodeClient()
-
-export async function checkDatabaseConnection(): Promise<boolean> {
-  try {
-    await prisma.$queryRaw`SELECT 1`
-    return true
-  } catch (error) {
-    console.error('Database connection failed:', error)
-    return false
-  }
-}
-
-export function withQueryTimer<T>(operation: string, queryFn: () => Promise<T>): Promise<T> {
-  const start = Date.now()
-
-  return queryFn().finally(() => {
-    const duration = Date.now() - start
-    if (duration > 1000) {
-      console.warn(`Slow query detected: ${operation} took ${duration}ms`)
-    }
-  })
-}

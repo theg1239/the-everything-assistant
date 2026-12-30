@@ -11,115 +11,59 @@ import { AnswerMusic } from './music/answer-music'
 import { MessageActions } from './message-actions'
 import { QuestionEditor } from './question-editor'
 import { lazy, Suspense, memo, useMemo, useState, useId, type ComponentProps } from 'react'
-import type { LegacyMessage } from '@/lib/ai-message-conversion'
+import {
+  messageFiles,
+  messageText,
+  messageTools,
+  type AppUIMessage,
+  type ToolCall,
+} from '@/lib/chat-message'
+import { isRecord } from '@/lib/json'
 import { FileTile } from '@/components/file-tile'
 import { Book, Pencil, Retry } from '@/components/icons'
-import { generateId, isToolUIPart } from 'ai'
-import type { Attachment } from '@/types/attachment'
+import { isToolUIPart } from 'ai'
 
 const InteractiveAnswer = lazy(() => import('./interactive-answer'))
 const ToolCallDisplay = dynamic(() =>
   import('./tool-call-display').then(mod => mod.ToolCallDisplay)
 )
 
-export type NormalizedToolInvocation = {
-  toolCallId: string
-  toolName: string
-  args?: Record<string, unknown>
-  result?: unknown
-  state?: 'partial-call' | 'call' | 'result' | 'error'
-  error?: string
-  providerExecuted?: boolean
-}
-
 export type MaximizedItem = NonNullable<ComponentProps<typeof ToolCallDisplay>['maximizedItem']>
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
+const HIDDEN = ['knowledgeBase', 'saveMemory', 'askToSignIn']
 
-const readString = (value: unknown): string | undefined =>
-  typeof value === 'string' ? value : undefined
-
-const readAttachmentName = (metadata: unknown): string | undefined =>
-  isRecord(metadata) ? readString(metadata.attachmentName) : undefined
-
-const mapUiStateToLegacyState = (state?: string): NormalizedToolInvocation['state'] => {
-  switch (state) {
-    case 'input-streaming':
-      return 'partial-call'
-    case 'input-available':
-      return 'call'
-    case 'output-error':
-      return 'error'
-    case 'output-available':
-    default:
-      return 'result'
+function segmentsOf(parts: AppUIMessage['parts'], tools: ToolCall[]) {
+  const segments: Segment[] = []
+  const sources = new Map<string, { url: string; title?: string }>()
+  const left = new Map(tools.map(tool => [tool.toolCallId, tool]))
+  let last: Segment | undefined
+  const into = (type: Segment['type']) => {
+    if (last?.type !== type) segments.push((last = { type }))
+    return last
   }
-}
-
-const deriveToolNameFromType = (type?: string, fallback = 'tool') => {
-  if (!type) return fallback
-  if (type.startsWith('tool-')) return type.replace('tool-', '')
-  return fallback
-}
-
-const normalizeToolInvocations = (message: LegacyMessage): NormalizedToolInvocation[] => {
-  const normalized: NormalizedToolInvocation[] = []
-  const seen = new Set<string>()
-
-  if (Array.isArray(message.parts)) {
-    message.parts.forEach((part, index) => {
-      if (!part || typeof part !== 'object' || typeof part.type !== 'string') return
-      if (!isToolUIPart(part)) return
-      const raw: Record<string, unknown> = part
-
-      const toolName =
-        typeof raw.toolName === 'string'
-          ? raw.toolName
-          : deriveToolNameFromType(part.type, `tool-${index}`)
-      const toolCallId = part.toolCallId || `${toolName}-${message.id || 'message'}-${index}`
-      const input = part.input ?? raw.args
-
-      const invocation: NormalizedToolInvocation = {
-        toolCallId,
-        toolName,
-        args: isRecord(input) ? input : undefined,
-        result: part.output ?? raw.result,
-        state: mapUiStateToLegacyState(part.state),
-        error: part.errorText,
-        providerExecuted: part.providerExecuted,
-      }
-
-      normalized.push(invocation)
-      seen.add(toolCallId)
-    })
+  for (const part of parts) {
+    if (part.type === 'reasoning' && part.text.trim()) {
+      const segment = into('reasoning')
+      segment.reasoningText = [segment.reasoningText, part.text.trim()].filter(Boolean).join('\n\n')
+    } else if (part.type === 'text' && part.text.trim()) {
+      const segment = into('text')
+      segment.content = [segment.content, part.text].filter(Boolean).join('\n\n')
+    } else if (part.type === 'source-url') {
+      sources.set(part.url, sources.get(part.url) ?? { url: part.url, title: part.title })
+    } else if (isToolUIPart(part)) {
+      const tool = left.get(part.toolCallId)
+      if (!tool || tool.toolName === 'musicPlayer') continue
+      left.delete(part.toolCallId)
+      const segment = into('tools')
+      segment.toolCalls = [...(segment.toolCalls ?? []), tool]
+    }
   }
-
-  if (Array.isArray(message.toolInvocations)) {
-    message.toolInvocations.forEach((tool, index) => {
-      const toolCallId = tool.toolCallId || generateId()
-      if (seen.has(toolCallId)) return
-      normalized.push({
-        toolCallId,
-        toolName: tool.toolName || `tool-${index}`,
-        args: tool.args,
-        result: tool.result,
-        state: tool.state,
-        error: tool.error,
-        providerExecuted:
-          'providerExecuted' in tool && typeof tool.providerExecuted === 'boolean'
-            ? tool.providerExecuted
-            : undefined,
-      })
-      seen.add(toolCallId)
-    })
-  }
-
-  return normalized
+  if (sources.size) segments.push({ type: 'sources', sources: [...sources.values()] })
+  return segments
 }
 
 interface MessageBubbleProps {
-  message: LegacyMessage
+  message: AppUIMessage
   chatId?: string
   isLoading?: boolean
   isGuest?: boolean
@@ -129,7 +73,7 @@ interface MessageBubbleProps {
   onPlacementSearch?: (company: string) => void
   maximizedItem?: MaximizedItem | null
   onAsk?: (text: string) => void
-  onRevise?: (message: LegacyMessage, text?: string) => void
+  onRevise?: (message: AppUIMessage, text?: string) => void
 }
 
 function ReasoningPanel({ text, isStreaming }: { text: string; isStreaming: boolean }) {
@@ -160,266 +104,41 @@ const PureMessageBubble = ({
   onRevise,
 }: MessageBubbleProps) => {
   const isUser = message.role === 'user'
+  const content = messageText(message)
   const [editing, setEditing] = useState(false)
   const status = message.metadata?.status
   const interrupted = message.metadata?.retryable === true
   const placeholder =
-    interrupted && ['reply interrupted. try again.', 'stopped.'].includes(message.content.trim())
+    interrupted && ['reply interrupted. try again.', 'stopped.'].includes(content.trim())
 
-  const toolInvocations = useMemo(
-    () => normalizeToolInvocations(message),
-    [message, message.parts, message.toolInvocations]
+  const { parts } = message
+  const tools = useMemo(() => messageTools({ parts }), [parts])
+  const shown = useMemo(() => tools.filter(tool => !HIDDEN.includes(tool.toolName)), [tools])
+  const segments = useMemo(() => segmentsOf(parts, shown), [parts, shown])
+  const files = useMemo(
+    () => [...new Map(messageFiles({ parts }).map(file => [file.url, file])).values()],
+    [parts]
   )
-
-  const visibleToolCalls = useMemo(() => {
-    const filtered =
-      toolInvocations?.filter(
-        t =>
-          t.toolName !== 'knowledgeBase' &&
-          t.toolName !== 'saveMemory' &&
-          t.toolName !== 'askToSignIn'
-      ) || []
-
-    return filtered
-  }, [toolInvocations])
-
-  const reasoningParts = useMemo(
-    () =>
-      (message.parts || []).flatMap(part =>
-        part?.type === 'reasoning' && typeof part.text === 'string' ? [part] : []
-      ),
-    [message.parts]
-  )
-
-  const reasoningText = useMemo(() => {
-    if (!reasoningParts.length) return ''
-    return reasoningParts
-      .map(part => part.text.trim())
-      .filter(Boolean)
-      .join('\n\n')
-  }, [reasoningParts])
-
-  const attachments = useMemo(() => {
-    const partFiles: Attachment[] = (message.parts ?? []).flatMap((part): Attachment[] => {
-      if (typeof part !== 'object' || part === null || part.type !== 'file') return []
-      const filePart: Record<string, unknown> = part
-      const nested = isRecord(filePart.file) ? filePart.file : undefined
-      const url = readString(filePart.url) ?? readString(nested?.url)
-      const mediaType = readString(filePart.mediaType) ?? readString(nested?.mediaType)
-      if (!url || !mediaType) return []
-      const attachmentName =
-        readString(filePart.filename) ||
-        readAttachmentName(filePart.providerMetadata) ||
-        readAttachmentName(filePart.providerOptions) ||
-        readString(filePart.name) ||
-        readString(nested?.filename) ||
-        readAttachmentName(nested?.providerMetadata) ||
-        readAttachmentName(nested?.providerOptions) ||
-        readString(nested?.name) ||
-        null
-      return [
-        {
-          url,
-          name: attachmentName,
-          contentType: mediaType,
-        },
-      ]
-    })
-
-    const legacyAttachments: Attachment[] = (message.attachments ?? []).map(att => ({
-      url: att.url,
-      name: att.name ?? undefined,
-      contentType: att.contentType ?? '',
-    }))
-
-    const mapped = [...partFiles, ...legacyAttachments].filter(att => att.url && att.contentType)
-    const seen = new Set<string>()
-    return mapped.filter(att => {
-      if (seen.has(att.url)) return false
-      seen.add(att.url)
-      return true
-    })
-  }, [message.parts, message.attachments])
-
-  const hasContent = useMemo(() => {
-    return message.content && message.content.trim() !== ''
-  }, [message.content])
-
-  const hasVisibleToolCalls = useMemo(() => {
-    return visibleToolCalls.length > 0
-  }, [visibleToolCalls.length])
-
-  const hasKnowledgeBaseInProgress = useMemo(() => {
-    return toolInvocations?.some(t => t.toolName === 'knowledgeBase' && t.state !== 'result')
-  }, [toolInvocations])
-
-  const orderedSegments = useMemo(() => {
-    const segments: Segment[] = []
-
-    if (!Array.isArray(message.parts) || message.parts.length === 0) {
-      if (reasoningText) {
-        segments.push({ type: 'reasoning', reasoningText })
-      }
-      if (hasVisibleToolCalls) {
-        segments.push({ type: 'tools', toolCalls: visibleToolCalls })
-      }
-      if (hasContent) {
-        segments.push({ type: 'text', content: message.content })
-      }
-      return segments
-    }
-
-    let currentTextContent = ''
-    let currentReasoningContent = ''
-    let currentToolCalls: NormalizedToolInvocation[] = []
-    let currentSources: { url: string; title?: string }[] = []
-    const seenToolCallIds = new Set<string>()
-    const seenSourceUrls = new Set<string>()
-
-    const flushText = () => {
-      if (currentTextContent.trim()) {
-        segments.push({ type: 'text', content: currentTextContent })
-        currentTextContent = ''
-      }
-    }
-
-    const flushReasoning = () => {
-      if (currentReasoningContent.trim()) {
-        segments.push({ type: 'reasoning', reasoningText: currentReasoningContent.trim() })
-        currentReasoningContent = ''
-      }
-    }
-
-    const flushTools = () => {
-      if (currentToolCalls.length > 0) {
-        segments.push({ type: 'tools', toolCalls: [...currentToolCalls] })
-        currentToolCalls = []
-      }
-    }
-
-    const flushSources = () => {
-      const fresh = currentSources.filter(s => {
-        if (seenSourceUrls.has(s.url)) return false
-        seenSourceUrls.add(s.url)
-        return true
-      })
-      if (fresh.length > 0) {
-        segments.push({ type: 'sources', sources: fresh })
-      }
-      currentSources = []
-    }
-
-    for (const part of message.parts) {
-      if (!part || typeof part !== 'object') continue
-
-      const partType = part.type
-
-      if (part.type === 'reasoning' && typeof part.text === 'string') {
-        const reasoningPartText = part.text.trim()
-        if (reasoningPartText) {
-          flushText()
-          flushTools()
-          currentReasoningContent += (currentReasoningContent ? '\n\n' : '') + reasoningPartText
-        }
-        continue
-      }
-
-      if (part.type === 'text' && typeof part.text === 'string') {
-        flushReasoning()
-        flushTools()
-        currentTextContent += (currentTextContent ? '\n\n' : '') + part.text
-        continue
-      }
-
-      if (part.type === 'source-url') {
-        const url = part.url
-        if (url) {
-          flushReasoning()
-          flushTools()
-          const title = part.title
-          currentSources.push({ url, title })
-        }
-        continue
-      }
-
-      if (typeof partType === 'string' && isToolUIPart(part)) {
-        const raw: Record<string, unknown> = part
-        const legacyToolName = typeof raw.toolName === 'string' ? raw.toolName : undefined
-        const toolCallId = part.toolCallId || legacyToolName
-
-        const toolName = legacyToolName || deriveToolNameFromType(partType, 'tool')
-        if (
-          toolName === 'knowledgeBase' ||
-          toolName === 'saveMemory' ||
-          toolName === 'musicPlayer' ||
-          toolName === 'askToSignIn'
-        ) {
-          continue
-        }
-
-        if (toolCallId && seenToolCallIds.has(toolCallId)) continue
-        if (toolCallId) seenToolCallIds.add(toolCallId)
-
-        const normalizedTool = visibleToolCalls.find(
-          t =>
-            t.toolCallId === toolCallId ||
-            (t.toolName === toolName && !seenToolCallIds.has(t.toolCallId))
-        )
-
-        if (normalizedTool) {
-          flushReasoning()
-          flushText()
-          currentToolCalls.push(normalizedTool)
-        }
-        continue
-      }
-    }
-
-    flushReasoning()
-    flushTools()
-    flushText()
-    flushSources()
-
-    const segmentToolIds = new Set(
-      segments
-        .filter(s => s.type === 'tools')
-        .flatMap(s => s.toolCalls?.map(t => t.toolCallId) || [])
-    )
-    const remainingTools = visibleToolCalls.filter(t => !segmentToolIds.has(t.toolCallId))
-    if (remainingTools.length > 0) {
-      const firstTextIdx = segments.findIndex(s => s.type === 'text')
-      const insertIdx = firstTextIdx >= 0 ? firstTextIdx : segments.length
-      segments.splice(insertIdx, 0, { type: 'tools', toolCalls: remainingTools })
-    }
-
-    return segments
-  }, [
-    message.parts,
-    message.content,
-    reasoningText,
-    visibleToolCalls,
-    hasContent,
-    hasVisibleToolCalls,
-  ])
-
-  const signInRequest = toolInvocations?.find(t => t.toolName === 'askToSignIn')?.result
-  const guestPersonalQuestion = isRecord(signInRequest)
-    ? readString(signInRequest.question)
-    : undefined
+  const hasContent = content.trim() !== ''
+  const signInRequest = tools.find(t => t.toolName === 'askToSignIn')?.result
+  const guestPersonalQuestion =
+    isRecord(signInRequest) && typeof signInRequest.question === 'string'
+      ? signInRequest.question
+      : undefined
 
   if (!isUser && !hasContent && !guestPersonalQuestion && !interrupted) {
-    const playsMusic = toolInvocations?.some(
+    const playsMusic = tools.some(
       t => t.toolName === 'musicPlayer' && isRecord(t.result) && t.result.action
     )
-    if (!hasVisibleToolCalls && !hasKnowledgeBaseInProgress && !reasoningText && !playsMusic) {
-      return null
-    }
+    const looking = tools.some(t => t.toolName === 'knowledgeBase' && t.state !== 'result')
+    const thought = segments.some(segment => segment.type === 'reasoning')
+    if (!shown.length && !looking && !thought && !playsMusic) return null
   }
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-role={message.role}>
       {!isUser && !message.metadata?.sharedHistory && (
-        <AnswerMusic toolInvocations={toolInvocations} live={!!isLoading} />
+        <AnswerMusic tools={tools} live={!!isLoading} />
       )}
 
       {!isUser &&
@@ -477,8 +196,8 @@ const PureMessageBubble = ({
 
             return null
           }
-          if (orderedSegments.some(s => s.content && hasAnswerTag(s.content))) {
-            const prefix = orderedSegments.map((segment, index) =>
+          if (segments.some(s => s.content && hasAnswerTag(s.content))) {
+            const prefix = segments.map((segment, index) =>
               render(
                 segment.content
                   ? { ...segment, content: segment.content.split(answerStart, 1)[0] }
@@ -490,20 +209,20 @@ const PureMessageBubble = ({
               <Suspense fallback={prefix}>
                 <InteractiveAnswer
                   id={message.id}
-                  segments={orderedSegments}
+                  segments={segments}
                   render={render}
                   ask={message.metadata?.sharedHistory ? undefined : onAsk}
                 />
               </Suspense>
             )
           }
-          return orderedSegments.map(render)
+          return segments.map(render)
         })()}
 
       {isUser &&
         (editing && onRevise ? (
           <QuestionEditor
-            text={message.content}
+            text={content}
             onSend={text => onRevise(message, text)}
             onClose={() => setEditing(false)}
           />
@@ -519,14 +238,14 @@ const PureMessageBubble = ({
               </button>
             )}
             <p className="max-w-[86%] whitespace-pre-wrap rounded-[18px] rounded-br-[6px] bg-secondary px-[.9375rem] py-2.5 text-[.9375rem] leading-normal [overflow-wrap:anywhere]">
-              {message.content}
+              {content}
             </p>
           </div>
         ))}
 
-      {attachments.length > 0 && (
+      {files.length > 0 && (
         <div className="file-row" data-sent role="list" aria-label="files">
-          {attachments.map(({ url, name, contentType }) =>
+          {files.map(({ url, name, contentType }) =>
             webUrl(url) ? (
               <FileTile
                 key={url}
@@ -562,12 +281,12 @@ const PureMessageBubble = ({
           )}
         </div>
       )}
-      {!isUser && !interrupted && !isLoading && chatId && (hasContent || hasVisibleToolCalls) && (
+      {!isUser && !interrupted && !isLoading && chatId && (hasContent || shown.length > 0) && (
         <MessageActions
           messageId={message.id}
           vote={typeof message.metadata?.vote === 'boolean' ? message.metadata.vote : undefined}
           chatId={chatId}
-          content={message.content}
+          content={content}
           onRegenerate={onRevise && (() => onRevise(message))}
           onCreateCanvas={onCreateCanvas}
           isGuest={isGuest}

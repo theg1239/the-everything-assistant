@@ -10,19 +10,12 @@ import {
   useCallback,
   useMemo,
 } from 'react'
-import {
-  cachedUiMessagesToLegacyMessages,
-  legacyMessagesToUiMessages,
-  uiMessageToLegacyMessage,
-  uiMessagesToLegacyMessages,
-  type LegacyMessage,
-} from '@/lib/ai-message-conversion'
-
+import { messageText, messageTools, type AppUIMessage } from '@/lib/chat-message'
 import { isRecord } from '@/lib/json'
 import dynamic from 'next/dynamic'
 import { useStore } from 'zustand'
 import { useChat } from '@ai-sdk/react'
-import { DefaultChatTransport } from 'ai'
+import { DefaultChatTransport, isToolUIPart } from 'ai'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
@@ -43,7 +36,6 @@ import { PdfDockButton } from '@/components/pdf-dock'
 import { MultimodalInput } from '@/components/multimodal-input'
 import { extractTitleFromContent, generateUUID } from '@/lib/utils'
 import { classifyChatError } from '@/lib/chat-errors'
-import type { AppUIMessage } from '@/lib/ai-message-conversion'
 import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
 import { VTOPProvider } from '@/contexts/vtop-context'
 import { useFlags } from '@/contexts/flags-context'
@@ -90,41 +82,26 @@ const customEventDetail = (event: Event): Record<string, unknown> | null => {
 
 type ConversationTurn = { role: 'user' | 'assistant'; content: string }
 
-const toConversationHistory = (messages: LegacyMessage[]): ConversationTurn[] =>
-  messages.flatMap(m =>
-    m.role === 'user' || m.role === 'assistant'
-      ? [{ role: m.role, content: typeof m.content === 'string' ? m.content : '' }]
+const toConversationHistory = (messages: AppUIMessage[]): ConversationTurn[] =>
+  messages.flatMap(message =>
+    message.role === 'user' || message.role === 'assistant'
+      ? [{ role: message.role, content: messageText(message) }]
       : []
   )
 
-const isTranscriptMessage = (msg: LegacyMessage): boolean => {
-  if (msg.role === 'assistant') {
-    const toolInvocations = msg.toolInvocations ?? []
-    if (
-      (!msg.content || msg.content.trim() === '') &&
-      toolInvocations.some(t => t.toolName === 'knowledgeBase')
-    ) {
-      return toolInvocations.some(
-        t =>
-          t.toolName === 'knowledgeBase' &&
-          t.state === 'result' &&
-          isRecord(t.result) &&
-          Boolean(t.result.chunks)
-      )
-    }
-
-    if ((!msg.content || msg.content.trim() === '') && toolInvocations.length > 0) {
-      const hasVisibleToolCalls = toolInvocations.some(
-        t => t.toolName !== 'knowledgeBase' && t.toolName !== 'saveMemory'
-      )
-      return hasVisibleToolCalls
-    }
-  }
-  return true
+const isTranscriptMessage = (message: AppUIMessage): boolean => {
+  if (message.role !== 'assistant' || messageText(message).trim()) return true
+  const tools = messageTools(message)
+  const lookups = tools.filter(tool => tool.toolName === 'knowledgeBase')
+  if (lookups.length)
+    return lookups.some(
+      ({ state, result }) => state === 'result' && isRecord(result) && Boolean(result.chunks)
+    )
+  return !tools.length || tools.some(tool => tool.toolName !== 'saveMemory')
 }
 
 interface ChatInterfaceProps {
-  initialMessages?: LegacyMessage[]
+  initialMessages?: AppUIMessage[]
   hasEarlierMessages?: boolean
   chatId?: string
   shareId?: string
@@ -192,7 +169,7 @@ const buildUserMessageParts = (
 const loadEarlierHistoryPage = async (
   chatId: string,
   beforeId: string
-): Promise<{ messages: LegacyMessage[]; hasMore: boolean } | null> => {
+): Promise<{ messages: AppUIMessage[]; hasMore: boolean } | null> => {
   try {
     const query = new URLSearchParams({ before: beforeId, limit: String(CHAT_HISTORY_PAGE_SIZE) })
     const response = await fetch(`/api/chat/${encodeURIComponent(chatId)}/messages?${query}`, {
@@ -201,7 +178,7 @@ const loadEarlierHistoryPage = async (
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const page = await readJson(response, chatHistoryPageResponseSchema)
     return {
-      messages: uiMessagesToLegacyMessages(legacyMessagesToUiMessages(page.messages)),
+      messages: page.messages,
       hasMore: page.hasMore,
     }
   } catch (error) {
@@ -211,7 +188,7 @@ const loadEarlierHistoryPage = async (
   }
 }
 
-const prependEarlierMessages = (earlier: LegacyMessage[], messages: LegacyMessage[]) => {
+const prependEarlierMessages = (earlier: AppUIMessage[], messages: AppUIMessage[]) => {
   if (earlier.length === 0) return messages
   const present = new Set(messages.map(message => message.id))
   return [...earlier.filter(message => !present.has(message.id)), ...messages]
@@ -311,7 +288,7 @@ function PureChatInterfaceComponent({
   const [persisted, setPersisted] = useState(initialMessages.length > 0 && !shared)
   const guestRef = useRef<ReturnType<typeof useGuestSession> | null>(null)
   const guestTurn = useRef({ prompt: '', start: 0 })
-  const messagesRef = useRef<LegacyMessage[]>([])
+  const messagesRef = useRef<AppUIMessage[]>([])
 
   const [limit, setLimit] = useState<Limit | null>(null)
   const flags = useFlags()
@@ -321,7 +298,11 @@ function PureChatInterfaceComponent({
   useVTOPCredentialBootstrap(!isGuest)
   const shareableChatId = !isGuest && persisted ? resolvedChatId : undefined
   const fallbackTitle = useMemo(
-    () => chatTitle || extractTitleFromContent(initialMessages[0]?.content || 'new chat'),
+    () =>
+      chatTitle ||
+      extractTitleFromContent(
+        (initialMessages[0] && messageText(initialMessages[0])) || 'new chat'
+      ),
     [chatTitle, initialMessages]
   )
   const [currentChatTitle, setCurrentChatTitle] = useState(fallbackTitle)
@@ -407,11 +388,6 @@ function PureChatInterfaceComponent({
   useEffect(() => {
     setIsFirstMessageInNewChat(initialMessages.length === 0)
   }, [initialMessages])
-
-  const initialUiMessages = useMemo(
-    () => legacyMessagesToUiMessages(initialMessages),
-    [initialMessages]
-  )
 
   const draftScope = persisted ? resolvedChatId : shareId ? 'share:' + shareId : 'new'
   const draftKey = `chat-draft:${session?.user?.id}:${draftScope}`
@@ -503,7 +479,7 @@ function PureChatInterfaceComponent({
         queuedStop.current = false
         replyId.current = null
         const question = outgoingMessages.at(-1)
-        pendingQuestion.current = question ? uiMessageToLegacyMessage(question).content : ''
+        pendingQuestion.current = question ? messageText(question) : ''
         return {
           ...rest,
           body: {
@@ -520,77 +496,67 @@ function PureChatInterfaceComponent({
   }, [resolvedChatId, isGuest, requestStop, draftKey, inputStore, own])
 
   const [throttleText, setThrottleText] = useState(false)
-  const {
-    messages: uiMessages = [],
-    sendMessage,
-    stop,
-    regenerate,
-    addToolOutput,
-    setMessages: setUiMessages,
-    status,
-  } = useChat<AppUIMessage>({
-    id: resolvedChatId,
-    messages: initialUiMessages,
-    throttle: throttleText ? 100 : undefined,
-    transport: chatTransport,
-    onFinish: ({ message, messages: completed, isError }) => {
-      if (isGuest || isError || message.role !== 'assistant') return
-      if (!shared && message.metadata?.parentId !== completed.at(-3)?.id) {
-        void fetchPersistedChatMessages(resolvedChatId)
-          .then(page => {
-            if (page.at(-1)?.id !== message.id) return
-            setUiMessages(current =>
-              current.at(-1)?.id === message.id ? legacyMessagesToUiMessages(page) : current
-            )
+  const { messages, sendMessage, stop, regenerate, addToolOutput, setMessages, status } =
+    useChat<AppUIMessage>({
+      id: resolvedChatId,
+      messages: initialMessages,
+      throttle: throttleText ? 100 : undefined,
+      transport: chatTransport,
+      onFinish: ({ message, messages: completed, isError }) => {
+        if (isGuest || isError || message.role !== 'assistant') return
+        if (!shared && message.metadata?.parentId !== completed.at(-3)?.id) {
+          void fetchPersistedChatMessages(resolvedChatId)
+            .then(page => {
+              if (page.at(-1)?.id !== message.id) return
+              setMessages(current => (current.at(-1)?.id === message.id ? page : current))
+            })
+            .catch(() => {})
+        }
+        if (isFirstMessageInNewChat) {
+          setIsFirstMessageInNewChat(false)
+          const title = readString(message.metadata?.chatTitle)
+          if (title) dispatchChatTitle(resolvedChatId, title)
+          else void pollChatTitle(resolvedChatId)
+        }
+        if (message.metadata?.retryable) return
+        const answer = messageText(message)
+        if (answer) {
+          setLastAssistantMessage(answer)
+          setShowFollowUpSuggestions(userPreferences.followUpSuggestions !== false)
+        }
+      },
+      onError: err => {
+        if (isGuest) {
+          guestRef.current?.handleGuestError(err)
+          if (!inputStore.getState().input) setInput(guestTurn.current.prompt)
+          setMessages(prev => {
+            const last = prev.at(-1)
+            if (last?.role === 'user') return prev.slice(0, -1)
+            if (
+              last?.role === 'assistant' &&
+              !last.parts.some(p => p.type === 'text' && p.text.trim())
+            ) {
+              return prev.slice(0, -2)
+            }
+            return prev
           })
-          .catch(() => {})
-      }
-      if (isFirstMessageInNewChat) {
-        setIsFirstMessageInNewChat(false)
-        const title = readString(message.metadata?.chatTitle)
-        if (title) dispatchChatTitle(resolvedChatId, title)
-        else void pollChatTitle(resolvedChatId)
-      }
-      if (message.metadata?.retryable) return
-      const answer = uiMessageToLegacyMessage(message).content
-      if (answer) {
-        setLastAssistantMessage(answer)
-        setShowFollowUpSuggestions(userPreferences.followUpSuggestions !== false)
-      }
-    },
-    onError: err => {
-      if (isGuest) {
-        guestRef.current?.handleGuestError(err)
-        if (!inputStore.getState().input) setInput(guestTurn.current.prompt)
-        setUiMessages(prev => {
-          const last = prev.at(-1)
-          if (last?.role === 'user') return prev.slice(0, -1)
-          if (
-            last?.role === 'assistant' &&
-            !last.parts.some(p => p.type === 'text' && p.text.trim())
-          ) {
-            return prev.slice(0, -2)
-          }
-          return prev
-        })
-        return
-      }
+          return
+        }
 
-      sendingDraft.current = null
-      if (!inputStore.getState().input) setInput(pendingQuestion.current)
-      const problem = classifyChatError(err)
-      if (problem.kind === 'session_expired') setExpired(true)
-      else if (problem.kind === 'rate_limit' || problem.kind === 'paused') setLimit(problem)
-      else {
-        setErrorMessage(navigator.onLine ? 'couldn’t send' : 'you’re offline')
-      }
-    },
-  })
+        sendingDraft.current = null
+        if (!inputStore.getState().input) setInput(pendingQuestion.current)
+        const problem = classifyChatError(err)
+        if (problem.kind === 'session_expired') setExpired(true)
+        else if (problem.kind === 'rate_limit' || problem.kind === 'paused') setLimit(problem)
+        else {
+          setErrorMessage(navigator.onLine ? 'couldn’t send' : 'you’re offline')
+        }
+      },
+    })
 
-  const messages = useMemo(() => cachedUiMessagesToLegacyMessages(uiMessages), [uiMessages])
   const latest = messages.at(-1)
   const hasStreamingText =
-    status === 'streaming' && latest?.role === 'assistant' && !!latest.content.trim()
+    status === 'streaming' && latest?.role === 'assistant' && !!messageText(latest).trim()
   if (throttleText !== hasStreamingText) setThrottleText(hasStreamingText)
 
   const showFullChat = fullChatRequested || (initialMessages.length > 0 && messages.length > 0)
@@ -611,9 +577,9 @@ function PureChatInterfaceComponent({
     isGuest,
     shared,
     resolvedChatId,
-    uiMessages,
+    uiMessages: messages,
     inputStore,
-    setUiMessages,
+    setUiMessages: setMessages,
     setShowFullChat,
     onSendPendingQuestion: setInput,
   })
@@ -638,13 +604,12 @@ function PureChatInterfaceComponent({
       const page = await fetchPersistedChatMessages(resolvedChatId).catch(() => null)
       if (cancelled) return
       if (page) {
-        const saved = legacyMessagesToUiMessages(page)
-        const reply = saved.at(-1)
+        const reply = page.at(-1)
         if (
           reply?.id !== resumeId ||
           !['generating', 'stopping'].includes(String(reply.metadata?.status))
         ) {
-          setUiMessages(saved)
+          setMessages(page)
           return
         }
       }
@@ -655,7 +620,7 @@ function PureChatInterfaceComponent({
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [resumeId, resolvedChatId, setUiMessages])
+  }, [resumeId, resolvedChatId, setMessages])
   const queryClient = useQueryClient()
   const leaving = useRef(() => {})
   useLayoutEffect(() => {
@@ -676,8 +641,8 @@ function PureChatInterfaceComponent({
   useEffect(() => {
     if (!own || !initialMessages.length || adopted.current === initialMessages || isLoading) return
     adopted.current = initialMessages
-    setUiMessages(initialUiMessages)
-  }, [own, initialMessages, initialUiMessages, isLoading, setUiMessages])
+    setMessages(initialMessages)
+  }, [own, initialMessages, isLoading, setMessages])
   const guestLimitReached = isGuest && !isLoading && guest.quota?.remaining === 0
 
   const scrollToBottom = () => {
@@ -702,7 +667,7 @@ function PureChatInterfaceComponent({
   const anchorQuestion =
     revision > 0 ||
     lastQuestion?.id !== initialMessages.findLast(m => m.role === 'user')?.id ||
-    initialUiMessages.at(-1)?.metadata?.status === 'generating'
+    initialMessages.at(-1)?.metadata?.status === 'generating'
   useLayoutEffect(() => {
     const content = contentRef.current
     const view = content?.parentElement
@@ -760,7 +725,7 @@ function PureChatInterfaceComponent({
       if (!isGuest && errorMessage && latest?.role === 'user') {
         setErrorMessage(null)
         clearDraft()
-        if (trimmed === latest.content) await regenerate()
+        if (trimmed === messageText(latest)) await regenerate()
         else await sendMessage({ messageId: latest.id, text: trimmed })
         return
       }
@@ -861,7 +826,7 @@ function PureChatInterfaceComponent({
     if (isGuest) guest.resetGuestConversation()
     else if (window.location.pathname !== '/') return go('/')
     else {
-      setUiMessages([])
+      setMessages([])
       setPersisted(false)
       setResolvedChatId(generateUUID())
     }
@@ -910,7 +875,7 @@ function PureChatInterfaceComponent({
   )
 
   const handleClearQuote = useCallback(() => setQuotedText(null), [])
-  const [earlierMessages, setEarlierMessages] = useState<LegacyMessage[]>([])
+  const [earlierMessages, setEarlierMessages] = useState<AppUIMessage[]>([])
   const [hasMoreEarlier, setHasMoreEarlier] = useState(hasEarlierMessages)
   const [loadingEarlier, setLoadingEarlier] = useState(false)
   const loadEarlierMessages = useCallback(async () => {
@@ -965,14 +930,14 @@ function PureChatInterfaceComponent({
   }
 
   const revise = useCallback(
-    (message: LegacyMessage, text?: string) => {
+    (message: AppUIMessage, text?: string) => {
       setShowFollowUpSuggestions(false)
       setErrorMessage(null)
       setLimit(null)
       setRevision(count => count + 1)
       if (text !== undefined) {
         const parts = [
-          ...(message.parts ?? []).filter(part => part.type === 'file'),
+          ...message.parts.filter(part => part.type === 'file'),
           { type: 'text' as const, text },
         ]
         setLastUserMessage(text)
@@ -1076,31 +1041,30 @@ function PureChatInterfaceComponent({
             value.taskId === output.taskId &&
             ['link', 'working'].includes(String(value.status)) &&
             output.status !== value.status
-          setUiMessages(current =>
-            current.map(message => {
-              const call = message.parts.find(
-                part => 'toolCallId' in part && part.toolCallId === toolCallId
-              )
-              if (!call || !('output' in call) || !replacesPrompt(call.output)) return message
-              return { ...message, parts: message.parts.filter(part => part.type !== 'text') }
-            })
-          )
+          const dropPrompt = (message: AppUIMessage) =>
+            messageTools(message).some(
+              call => call.toolCallId === toolCallId && replacesPrompt(call.result)
+            )
+              ? { ...message, parts: message.parts.filter(part => part.type !== 'text') }
+              : message
+          const isThisCall = (part: AppUIMessage['parts'][number]) =>
+            isToolUIPart(part) && part.toolCallId === toolCallId
+          setMessages(current => current.map(dropPrompt))
           void addToolOutput({ tool, toolCallId, output })
           if (earlierMessages.length)
             setEarlierMessages(current =>
-              current.map(message => {
-                const calls = message.toolInvocations
-                const call = calls?.find(c => c.toolCallId === toolCallId)
-                if (!calls || !call) return message
-                return {
-                  ...message,
-                  content: replacesPrompt(call.result) ? '' : message.content,
-                  toolInvocations: calls.map(c => (c === call ? { ...c, result: output } : c)),
-                }
-              })
+              current.map(message =>
+                message.parts.some(isThisCall)
+                  ? {
+                      ...message,
+                      parts: dropPrompt(message).parts.map(part =>
+                        isThisCall(part) ? ({ ...part, output } as typeof part) : part
+                      ),
+                    }
+                  : message
+              )
             )
-          if (latest?.toolInvocations?.some(c => c.toolCallId === toolCallId))
-            setShowFollowUpSuggestions(false)
+          if (latest?.parts.some(isThisCall)) setShowFollowUpSuggestions(false)
         }}
       >
         <VTOPCredentialsDialog

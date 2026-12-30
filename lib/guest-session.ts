@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { isRecord } from './json'
-import type { AppUIMessage } from './ai-message-conversion'
+import type { AppUIMessage } from './chat-message'
 
 export const GUEST_STORAGE_KEY = 'ea.guest-session'
 const HANDOFF_KEY = 'ea.guest-signin-handoff'

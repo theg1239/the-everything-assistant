@@ -6,7 +6,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Chain, Share, X } from '@/components/icons'
 import { toast } from 'sonner'
 import { shareChat, stopSharing } from '@/app/actions/chats'
-import type { LegacyMessage } from '@/lib/ai-message-conversion'
+import type { AppUIMessage } from '@/lib/chat-message'
 import { chatHistoryPageResponseSchema } from '@/lib/chat-history'
 import { readJson } from '@/lib/http'
 import { SharePreviewCard } from './share-preview-card'
@@ -22,7 +22,7 @@ async function snapshot(chatId: string, signal: AbortSignal) {
   if (!result.ok) throw Error(result.code)
   const url = new URL('/share/' + encodeURIComponent(result.data.shareId), window.location.origin)
     .href
-  const pages: LegacyMessage[][] = []
+  const pages: AppUIMessage[][] = []
   let before = ''
   do {
     const response = await fetch('/api/chat/' + encodeURIComponent(chatId) + '/messages' + before, {

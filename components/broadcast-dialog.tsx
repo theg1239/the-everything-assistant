@@ -13,12 +13,9 @@ export function BroadcastDialog({ isOpen, onClose, payload }: Props) {
   ) : null
 }
 
-const ownPicture = ({ image }: BroadcastSlide) =>
-  image && !image.startsWith('/onboarding-artwork/') ? image : null
-
 function Announcement({ slides, close }: { slides: BroadcastSlide[]; close: () => void }) {
   const [at, setAt] = useState(0)
-  const picture = ownPicture(slides[at]!)
+  const picture = slides[at]!.image
   const last = at === slides.length - 1
   return (
     <Sheet

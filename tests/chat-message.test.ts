@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  cachedUiMessagesToLegacyMessages,
-  legacyMessageToUiMessage,
-  uiMessageToLegacyMessage,
+  fromStored,
+  messageFiles,
+  messageText,
+  messageTools,
+  toStored,
   type AppUIMessage,
-  type LegacyMessage,
-} from '../lib/ai-message-conversion'
+  type StoredMessage,
+} from '../lib/chat-message'
 
-const legacyAssistant: LegacyMessage = {
+const saved: StoredMessage = {
   id: 'msg-1',
   role: 'assistant',
   content: 'here are your papers',
@@ -40,8 +42,8 @@ const legacyAssistant: LegacyMessage = {
   ],
 }
 
-test('legacy <-> UI round-trips text, tool invocations (including errors), attachments and metadata', () => {
-  const ui = legacyMessageToUiMessage(legacyAssistant)
+test('a stored message keeps its text, tool invocations (including errors), files and metadata on the way to the chat and back', () => {
+  const ui = fromStored(saved)
   assert.deepEqual(
     ui.parts.map(part => part.type),
     ['text', 'tool-findPastPapers', 'tool-queryVTOP', 'tool-x', 'file', 'file']
@@ -60,35 +62,65 @@ test('legacy <-> UI round-trips text, tool invocations (including errors), attac
     mediaType: 'application/octet-stream',
   })
 
-  const roundTripped = uiMessageToLegacyMessage(ui)
-  assert.equal(roundTripped.id, legacyAssistant.id)
-  assert.equal(roundTripped.role, legacyAssistant.role)
-  assert.equal(roundTripped.content, legacyAssistant.content)
-  assert.deepEqual(roundTripped.metadata, legacyAssistant.metadata)
+  const roundTripped = toStored(ui)
+  assert.equal(roundTripped.id, saved.id)
+  assert.equal(roundTripped.role, saved.role)
+  assert.equal(roundTripped.content, saved.content)
+  assert.deepEqual(roundTripped.metadata, saved.metadata)
   assert.deepEqual(roundTripped.toolInvocations, [
-    { ...legacyAssistant.toolInvocations?.[0], error: undefined },
-    { ...legacyAssistant.toolInvocations?.[1], result: undefined, error: undefined },
-    { ...legacyAssistant.toolInvocations?.[2], args: undefined, result: undefined },
+    { ...saved.toolInvocations?.[0], error: undefined },
+    { ...saved.toolInvocations?.[1], result: undefined, error: undefined },
+    { ...saved.toolInvocations?.[2], args: undefined, result: undefined },
   ])
   assert.deepEqual(roundTripped.attachments, [
     { url: 'https://x/a.png', name: 'a.png', contentType: 'image/png' },
     { url: 'https://x/blob', name: undefined, contentType: 'application/octet-stream' },
   ])
-
-  const sparse = legacyMessageToUiMessage({
-    id: '',
-    role: 'user',
-    content: '   \n',
-    toolInvocations: [{ toolCallId: '', toolName: 't' }],
-  })
-  assert.ok(sparse.id.length > 0)
-  assert.equal(sparse.parts.length, 1)
-  const [toolPart] = sparse.parts as Array<{ toolCallId: string; state: string }>
-  assert.ok(toolPart && toolPart.toolCallId.length > 0)
-  assert.equal(toolPart?.state, 'output-available')
 })
 
-test('UI -> legacy concatenates text parts and maps static and dynamic tool states', () => {
+test('a stored tool call without an id or a state still gets both, the same each time', () => {
+  const row: StoredMessage = {
+    id: 'm',
+    role: 'assistant',
+    content: '   \n',
+    toolInvocations: [
+      { toolCallId: '', toolName: 'a' },
+      { toolCallId: '', toolName: 'b' },
+    ],
+  }
+  const message = fromStored(row)
+  assert.deepEqual(
+    messageTools(message).map(({ toolCallId, toolName, state }) => [toolCallId, toolName, state]),
+    [
+      ['m-0', 'a', 'result'],
+      ['m-1', 'b', 'result'],
+    ]
+  )
+  assert.equal(messageText(message), '')
+  assert.deepEqual(fromStored(row), message)
+})
+
+test('a reply that never finished is shown as failed once its time is up', () => {
+  const at = (age: number) =>
+    fromStored({
+      id: 'r',
+      role: 'assistant',
+      content: '',
+      createdAt: new Date(Date.now() - age),
+      toolInvocations: [
+        {
+          toolCallId: 'r',
+          toolName: 'chatTurn',
+          result: { status: 'generating', retryable: true },
+        },
+      ],
+    })
+  assert.equal(at(1000).metadata?.status, 'generating')
+  assert.equal(at(24 * 3_600_000).metadata?.status, 'failed')
+  assert.deepEqual(at(1000).parts, [])
+})
+
+test('text parts are joined and every kind of tool part has one state', () => {
   const ui: AppUIMessage = {
     id: 'u1',
     role: 'assistant',
@@ -129,9 +161,8 @@ test('UI -> legacy concatenates text parts and maps static and dynamic tool stat
     ],
   } as AppUIMessage
 
-  const legacy = uiMessageToLegacyMessage(ui)
-  assert.equal(legacy.content, 'hello world')
-  assert.deepEqual(legacy.toolInvocations, [
+  assert.equal(messageText(ui), 'hello world')
+  assert.deepEqual(messageTools(ui), [
     {
       toolCallId: 'k',
       toolName: 'knowledgeBase',
@@ -167,40 +198,21 @@ test('UI -> legacy concatenates text parts and maps static and dynamic tool stat
   ])
 })
 
-test('UI -> legacy reads older persisted file part shapes and drops unusable ones', () => {
-  const legacy = uiMessageToLegacyMessage({
-    id: 'f',
-    role: 'user',
+test('a tool call that appears twice counts once, and a file without a type is left out', () => {
+  const call = { type: 'tool-x', toolCallId: '1', state: 'output-available', input: {}, output: 1 }
+  const message = {
     parts: [
-      {
-        type: 'file',
-        file: {
-          url: 'https://x/n.pdf',
-          mediaType: 'application/pdf',
-          providerMetadata: { attachmentName: 'notes.pdf' },
-        },
-      },
-      { type: 'file', url: 'https://x/i.png', mediaType: 'image/png', name: 'pic.png' },
+      call,
+      { ...call, output: 2 },
+      { type: 'file', url: 'https://x/i.png', mediaType: 'image/png', filename: 'pic.png' },
       { type: 'file', url: 'https://x/nothing' },
     ],
-  } as unknown as AppUIMessage)
-  assert.deepEqual(legacy.attachments, [
-    { url: 'https://x/n.pdf', contentType: 'application/pdf', name: 'notes.pdf' },
+  } as unknown as AppUIMessage
+  assert.deepEqual(
+    messageTools(message).map(tool => tool.result),
+    [1]
+  )
+  assert.deepEqual(messageFiles(message), [
     { url: 'https://x/i.png', contentType: 'image/png', name: 'pic.png' },
   ])
-})
-
-test('cachedUiMessagesToLegacyMessages only re-converts changed messages', () => {
-  const stable: AppUIMessage = { id: 's', role: 'user', parts: [{ type: 'text', text: 'q' }] }
-  const streaming: AppUIMessage = {
-    id: 't',
-    role: 'assistant',
-    parts: [{ type: 'text', text: '1' }],
-  }
-  const [stableA, streamingA] = cachedUiMessagesToLegacyMessages([stable, streaming])
-  const nextStreaming: AppUIMessage = { ...streaming, parts: [{ type: 'text', text: '12' }] }
-  const [stableB, streamingB] = cachedUiMessagesToLegacyMessages([stable, nextStreaming])
-  assert.equal(stableB, stableA)
-  assert.notEqual(streamingB, streamingA)
-  assert.equal(streamingB?.content, '12')
 })

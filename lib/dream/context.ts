@@ -9,16 +9,12 @@ import { memoryService } from '../memory/memory-service'
 import { getMessMenu } from '../scrapers/mess-menu-scraper'
 import { searchPapers } from '../papers/search'
 import { searchKnowledgeBase } from '../knowledge-tools'
-import { fetchAsset, memoizeAsync } from '../static-data'
+import { loadSyllabi } from '../syllabi'
+import { syllabusUrl } from '../output-url'
 import type { Evidence, Reader } from './agent'
 
 export { indiaDay }
 export const atTime = (day: string, time: string) => new Date(day + 'T' + time + ':00+05:30')
-
-const syllabi = memoizeAsync(async () => {
-  const files: unknown = await (await fetchAsset('/syllabi.json')).json()
-  return Array.isArray(files) ? files.filter((f): f is string => typeof f === 'string') : []
-})
 
 export function reader(userId: string, day: string): Reader {
   return async (query, abortSignal) => {
@@ -50,12 +46,14 @@ export function reader(userId: string, day: string): Reader {
       case 'web':
         return searchTool.execute!({ search_queries: [query.name], mode: 'fast' }, tools)
       case 'syllabus': {
-        const file = (await syllabi()).find(f => f.startsWith(query.code + '_'))
+        const file = (await loadSyllabi()).find(({ code }) => code === query.code)?.file
         if (!file) return null
-        const url = 'https://storage.googleapis.com/examcooker/syllabi/' + encodeURIComponent(file)
         const contents = await Promise.resolve(
           extractTool.execute!(
-            { urls: [url], objective: 'course units, concepts and learning objectives' },
+            {
+              urls: [syllabusUrl(file)],
+              objective: 'course units, concepts and learning objectives',
+            },
             tools
           )
         ).catch(() => null)

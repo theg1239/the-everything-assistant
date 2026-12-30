@@ -17,6 +17,9 @@ export const documentOrigins = [
   'https://cdn.everything-assistant.com',
 ]
 
+export const syllabusUrl = (file: string) =>
+  documentOrigins[0] + 'syllabi/' + encodeURIComponent(file)
+
 export function webUrl(value: unknown) {
   if (typeof value !== 'string' || !/^https?:\/\//i.test(value)) return
   try {

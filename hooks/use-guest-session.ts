@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { AppUIMessage } from '@/lib/ai-message-conversion'
+import type { AppUIMessage } from '@/lib/chat-message'
 import type { ChatInputStore } from '@/lib/stores/chat-input-store'
 import { parseChatErrorBody } from '@/lib/chat-errors'
 import { useTurnstile } from '@/hooks/use-turnstile'

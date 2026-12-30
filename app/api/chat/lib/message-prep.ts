@@ -4,7 +4,7 @@ import { modelView } from '@/lib/vtop-tool'
 import { answerText } from '@/lib/answers/parse'
 import type { FilePart, ModelMessage, TextPart } from 'ai'
 
-import type { LegacyAttachment, LegacyMessage } from '@/lib/ai-message-conversion'
+import type { StoredMessage } from '@/lib/chat-message'
 import { isRecord, readString, type UnknownRecord } from './tool-helpers'
 
 type ToolInvocationLike = {
@@ -97,7 +97,7 @@ function buildToolContextFromInvocation(toolCall: ToolInvocationLike): string {
   return ''
 }
 
-export function enhanceMessagesWithToolContext(messages: LegacyMessage[]): LegacyMessage[] {
+export function enhanceMessagesWithToolContext(messages: StoredMessage[]): StoredMessage[] {
   return messages.map(message => {
     if (message.role !== 'assistant' || !message.toolInvocations?.length) return message
     const context = message.toolInvocations.map(buildToolContextFromInvocation).join('')
@@ -113,10 +113,7 @@ const MODEL_MEDIA_TYPES = new Set([
   'image/gif',
 ])
 
-const isModelAttachment = (attachment: LegacyAttachment) =>
-  MODEL_MEDIA_TYPES.has(attachment.contentType ?? '')
-
-export function prepareFinalMessages(history: LegacyMessage[]) {
+export function prepareFinalMessages(history: StoredMessage[]) {
   const messages: ModelMessage[] = []
   for (const m of enhanceMessagesWithToolContext(history)) {
     if (
@@ -134,12 +131,9 @@ export function prepareFinalMessages(history: LegacyMessage[]) {
     const parts: Array<TextPart | FilePart> = []
     if (text.trim()) parts.push({ type: 'text', text })
 
-    for (const att of m.attachments ?? []) {
-      const contentType = att.contentType
-      if (contentType && isModelAttachment(att)) {
-        parts.push({ type: 'file', data: att.url, mediaType: contentType })
-      }
-    }
+    for (const { url, contentType } of m.attachments ?? [])
+      if (MODEL_MEDIA_TYPES.has(contentType))
+        parts.push({ type: 'file', data: url, mediaType: contentType })
 
     if (parts.length) messages.push({ role: 'user', content: parts })
   }

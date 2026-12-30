@@ -64,7 +64,7 @@ const students = (offers: PlacementRecord[]) => new Set(offers.map(o => o.Reg_No
 
 async function readPlacementCsv(fileName: string): Promise<string> {
   try {
-    return await fs.readFile(path.join(process.cwd(), 'public', 'placements', fileName), 'latin1')
+    return await fs.readFile(path.join(process.cwd(), 'public', 'placements', fileName), 'utf8')
   } catch (fsError) {
     const response = await fetchAsset(`/placements/${fileName}`)
     if (!response.ok) {
@@ -72,7 +72,7 @@ async function readPlacementCsv(fileName: string): Promise<string> {
         `Could not read placements/${fileName} from disk (${String(fsError)}) or URL (${response.status})`
       )
     }
-    return Buffer.from(await response.arrayBuffer()).toString('latin1')
+    return response.text()
   }
 }
 

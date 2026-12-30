@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { isQueryVtopInvocation, sanitizeToolInvocations } from '@/lib/sanitize-tools'
 
-import type { AppUIMessage } from '@/lib/ai-message-conversion'
+import type { AppUIMessage } from '@/lib/chat-message'
 import { parseMCPConfigList, type MCPClientConfig } from '@/lib/mcp-config'
 
 const trackSchema = z.object({ id: z.string(), title: z.string(), artist: z.string() })

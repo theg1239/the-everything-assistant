@@ -33,9 +33,7 @@ export default async function UpdatesPage() {
             const firstSlide = broadcast.slides[0]
             if (!firstSlide) return null
 
-            const picture = firstSlide.image?.startsWith('/onboarding-artwork/')
-              ? null
-              : firstSlide.image
+            const picture = firstSlide.image
             const createdDate = new Date(broadcast.createdAt)
 
             return (

@@ -2,12 +2,12 @@
 
 import { Component, useState, type ReactNode } from 'react'
 import { parseAnswer, type Block } from '@/lib/answers/parse'
-import type { NormalizedToolInvocation } from './message-bubble'
+import type { ToolCall } from '@/lib/chat-message'
 
 export type Segment = {
   type: 'reasoning' | 'text' | 'tools' | 'sources'
   content?: string
-  toolCalls?: NormalizedToolInvocation[]
+  toolCalls?: ToolCall[]
   reasoningText?: string
   sources?: { url: string; title?: string }[]
 }
@@ -33,7 +33,7 @@ export default function InteractiveAnswer({ id, segments, render, ask }: Props) 
   const [changes, setChanges] = useState(new Map<string, number>())
   const inputs = new Map<string, number>()
   const tools = segments.flatMap(segment => segment.toolCalls ?? [])
-  const placed = new Map<Block, NormalizedToolInvocation>()
+  const placed = new Map<Block, ToolCall>()
   const claimed = new Set<string>()
 
   function place(block: Block) {

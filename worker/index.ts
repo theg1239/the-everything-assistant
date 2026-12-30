@@ -12,6 +12,7 @@ import { purgeDeleted } from '../lib/db'
 import { startDue } from '../lib/dream/schedule'
 import { CODE } from '../lib/listen/room'
 import { lifetime, RequestLifetime } from './lifetime'
+import { waitForFile } from './new-files'
 
 export { Overnight } from './dream'
 export { AccessState } from './access-state'
@@ -37,7 +38,7 @@ export default {
       }
     })
   },
-  fetch(request: Request, bindings: typeof env, ctx: Context) {
+  async fetch(request: Request, bindings: typeof env, ctx: Context) {
     const url = new URL(request.url)
     if (
       url.hostname === 'everything-assistant.com' ||
@@ -54,6 +55,8 @@ export default {
       if (!ours || !live || !CODE.test(code)) return new Response('not a room', { status: 400 })
       return workerExports.ListeningRoom.getByName(code).fetch(request)
     }
+    const again = await waitForFile(request, url)
+    if (again) return again
     const scope = new RequestLifetime()
     return lifetime.run(scope, async () => {
       let sent: Promise<void> | undefined

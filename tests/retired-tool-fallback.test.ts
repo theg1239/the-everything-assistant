@@ -2,56 +2,28 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  legacyMessagesToUiMessages,
-  uiMessagesToLegacyMessages,
-  type LegacyMessage,
-} from '../lib/ai-message-conversion'
+import { fromStored, messageTools } from '../lib/chat-message'
 import { getArtifactConfig, ToolCallDisplay } from '../components/tool-call-display'
 import { GeneralCard } from '../components/artifacts/general-card'
 import { VTOPProvider } from '../contexts/vtop-context'
 
-test('saved chats with retired tool invocations round-trip between legacy and UI formats', () => {
-  const saved: LegacyMessage[] = [
-    { id: 'u1', role: 'user', content: 'what do students say about hostels?' },
-    {
-      id: 'a1',
-      role: 'assistant',
-      content: 'Students generally prefer newer blocks.',
-      toolInvocations: [
-        {
-          toolCallId: 'legacy-1',
-          toolName: 'searchRedditKnowledge',
-          args: { query: 'best hostels' },
-          result: {
-            success: true,
-            response: 'Q and R blocks are frequently recommended.',
-            sources: [{ title: 'Hostel tier list', url: 'https://example.com/thread/1' }],
-            message: 'Found 1 relevant discussion',
-          },
-          state: 'result',
-        },
-        {
-          toolCallId: 'legacy-2',
-          toolName: 'getRedditOverview',
-          args: {},
-          result: {
-            success: true,
-            summary: 'Tracking community discussions.',
-            trending: ['FFCS tips'],
-          },
-          state: 'result',
-        },
-      ],
-    },
-  ]
-
-  const ui = legacyMessagesToUiMessages(saved)
-  const roundTripped = uiMessagesToLegacyMessages(ui)
-  assert.equal(roundTripped.length, 2)
-  assert.equal(roundTripped[1]?.toolInvocations?.length, 2)
-  assert.equal(roundTripped[1]?.toolInvocations?.[0]?.toolName, 'searchRedditKnowledge')
-  assert.equal(roundTripped[1]?.toolInvocations?.[1]?.toolName, 'getRedditOverview')
+test('a saved chat keeps the calls of tools that no longer exist', () => {
+  const message = fromStored({
+    id: 'a1',
+    role: 'assistant',
+    content: 'Students generally prefer newer blocks.',
+    toolInvocations: ['searchRedditKnowledge', 'getRedditOverview'].map(toolName => ({
+      toolCallId: toolName,
+      toolName,
+      args: {},
+      result: { success: true, response: 'Q and R blocks are recommended.' },
+      state: 'result',
+    })),
+  })
+  assert.deepEqual(
+    messageTools(message).map(tool => tool.toolName),
+    ['searchRedditKnowledge', 'getRedditOverview']
+  )
 })
 
 test('retired tool parts resolve to the generic fallback and render without crashing', () => {

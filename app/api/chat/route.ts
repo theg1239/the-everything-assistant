@@ -7,7 +7,7 @@ import {
   type UIMessageStreamWriter,
 } from 'ai'
 import { languageModel, providerOptions } from '@/lib/ai'
-import { uiMessageToLegacyMessage, type AppUIMessage } from '@/lib/ai-message-conversion'
+import { toStored, type AppUIMessage } from '@/lib/chat-message'
 import { auth } from '@/lib/auth'
 import { TURN_TIMEOUT_MS } from '@/lib/chat-errors'
 import { getChatShareWithMessages, saveTokenUsage, updateChat } from '@/lib/db'
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     const userId = session.user.id
     const payload = parseChatRequestPayload(await req.json().catch(() => null))
     const last = payload?.messages?.at(-1)
-    const question = last?.role === 'user' ? uiMessageToLegacyMessage(last) : undefined
+    const question = last?.role === 'user' ? toStored(last) : undefined
     const { replaceFrom } = payload ?? {}
     if (
       !payload ||

@@ -34,7 +34,7 @@ Set `DREAM_DAILY_LIMIT` to the maximum number of students to start per India day
 
 A send claim is final. A provider timeout can mean the provider already accepted the message. Leave `claimed` and `uncertain` rows alone to avoid mailing a student twice. A crash between claim and send can lose that email.
 
-Run `node_modules/.bin/tsx evals/dream.ts` to simulate five mornings per student. Add `--real` with `OPENAI_API_KEY` set for paid model calls against the same synthetic inputs. Add `--out=/tmp/dream-results` to choose an output directory. The report estimates model cost with the per-million rates recorded in it. The checks count rejected drafts as well as final work. The mock deliberately proposes an unknown fact once per five-day sequence. Its scripted answers do not measure model quality.
+Run `node_modules/.bin/tsx evals/dream.ts` to simulate five mornings per student. Prefix the command with `ONLY=first-link NIGHTS=2` for a shorter run. The report counts page forms and compares the words on each page with the day before, other students, and the same student with or without chat and memory context. Add `--real` with `OPENAI_API_KEY` set for paid model calls against the same synthetic inputs. Add `--out=/tmp/dream-results` to choose an output directory. The report estimates model cost with the per-million rates recorded in it. The checks count rejected drafts as well as final work. The mock deliberately proposes an unknown fact once per five-day sequence. Its scripted answers do not measure model quality.
 
 ## Access state
 

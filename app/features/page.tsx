@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { PublicShell } from '@/components/public-shell'
+import { PublicShell, publicTitle } from '@/components/public-shell'
+import { Tiles } from '@/components/public/tiles'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'features',
@@ -84,44 +86,10 @@ export default function FeaturesPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <h1 className="mb-6 text-[1.75rem] font-semibold leading-[1.2] tracking-[-0.04em] text-foreground">
-        features
+      <h1 className={publicTitle + ' mb-10 max-w-[18ch] lg:mb-14'}>
+        everything about campus, in one place
       </h1>
-
-      <div className="divide-y divide-border border-t border-b border-border">
-        {FEATURES.map(feature => (
-          <Link
-            key={feature.href}
-            href={feature.href}
-            className="flex min-h-[4.25rem] items-center justify-between gap-3 py-3 transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block text-[1rem] font-medium leading-[1.4] text-foreground">
-                {feature.title}
-              </span>
-              <span className="mt-0.5 block text-[0.8125rem] leading-[1.45] text-muted-foreground">
-                {feature.description}
-              </span>
-            </span>
-          </Link>
-        ))}
-      </div>
-
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-        <Link
-          href="/"
-          className="inline-flex min-h-[2.75rem] items-center justify-center rounded-[10px] bg-primary px-5 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90"
-        >
-          open chat
-        </Link>
-
-        <Link
-          href="/updates"
-          className="inline-flex min-h-[2.75rem] items-center text-[0.875rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
-        >
-          updates
-        </Link>
-      </div>
+      <Tiles now={new Date()} />
     </PublicShell>
   )
 }

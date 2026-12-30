@@ -4,7 +4,7 @@ import { Bones } from '@/components/ui/pending'
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft } from '@/components/icons'
+import { publicTitle } from '@/components/public-shell'
 import { PaperCard } from '@/components/paper-row'
 import {
   normalizePaper,
@@ -88,31 +88,30 @@ export function CoursePapersClient({
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href="/features/past-papers"
-          className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-[10px] px-2 -ml-2 text-[0.875rem] text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          past papers
-        </Link>
+      <h1 className={publicTitle + ' max-w-[20ch]'}>{courseName.toLowerCase()}</h1>
+      <div className="mb-9 mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[1.0625rem]">
+        <span className="tabular-nums text-muted-foreground">{courseCode} past papers</span>
         <button
           type="button"
           onClick={handleAskInChat}
-          className="inline-flex min-h-[2.75rem] items-center rounded-[10px] border border-edge px-3.5 text-[0.875rem] font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
+          className="min-h-11 text-primary hover:underline underline-offset-4"
         >
           ask in chat
         </button>
+        <Link
+          href="/features/past-papers"
+          className="inline-flex min-h-11 items-center text-muted-foreground transition-colors duration-150 hover:text-foreground"
+        >
+          other courses
+        </Link>
       </div>
-
-      <h1 className="sr-only">{courseCode ? `${courseCode} ${courseName}` : courseName}</h1>
 
       <div aria-live="polite">
         {loading && (
           <Bones
             of="papers"
             widths={[42, 88, 81, 74, 85]}
-            className="gap-7 rounded-[20px] bg-popover p-6"
+            className="min-h-[46rem] content-start gap-7 rounded-[28px] bg-background p-7 shadow-lift"
           />
         )}
 
@@ -147,7 +146,6 @@ export function CoursePapersClient({
         {!loading && !error && papers.length > 0 && (
           <PaperCard
             pageSize={12}
-            title={courseName.toLowerCase()}
             courseCode={courseCode}
             papers={papers}
             partial={partial}

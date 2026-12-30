@@ -19,9 +19,7 @@ function findCourse(code: string): { code: string; name: string } | null {
   if (COURSE_MAP[upperCode]) {
     return { code: upperCode, name: COURSE_MAP[upperCode] }
   }
-  const found = Object.entries(COURSE_MAP).find(
-    ([k]) => k.toLowerCase() === code.toLowerCase()
-  )
+  const found = Object.entries(COURSE_MAP).find(([k]) => k.toLowerCase() === code.toLowerCase())
   return found ? { code: found[0], name: found[1] } : null
 }
 

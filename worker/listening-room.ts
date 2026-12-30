@@ -37,7 +37,12 @@ export class ListeningRoom extends DurableObject implements RoomClient {
 
   #tell(room: Room, leaving?: RoomSocket) {
     const people = this.#people(leaving)
-    const message = JSON.stringify({ type: 'room', now: Date.now(), room, people } satisfies RoomMessage)
+    const message = JSON.stringify({
+      type: 'room',
+      now: Date.now(),
+      room,
+      people,
+    } satisfies RoomMessage)
     for (const socket of this.ctx.getWebSockets())
       if (socket !== leaving && socket.readyState === WebSocket.OPEN) socket.send(message)
     return people.length
@@ -59,7 +64,9 @@ export class ListeningRoom extends DurableObject implements RoomClient {
 
   async peek() {
     const room = this.#read()
-    return room ? { people: this.#people(), song: room.current } : null
+    if (!room) return null
+    const songs = [...(room.current ? [room.current] : []), ...room.queue].slice(0, 3)
+    return { people: this.#people(), playing: room.playing, songs }
   }
 
   async fetch(request: Request) {
@@ -101,7 +108,9 @@ export class ListeningRoom extends DurableObject implements RoomClient {
     }
     if (message && typeof message === 'object' && 'clock' in message) {
       if (typeof message.clock === 'number')
-        socket.send(JSON.stringify({ type: 'clock', sent: message.clock, now } satisfies RoomMessage))
+        socket.send(
+          JSON.stringify({ type: 'clock', sent: message.clock, now } satisfies RoomMessage)
+        )
       return
     }
     const command = commandSchema.safeParse(message)
@@ -125,7 +134,12 @@ export class ListeningRoom extends DurableObject implements RoomClient {
     const room = this.#read()
     if (!room || this.#tell(room, socket)) return
     const now = Date.now()
-    this.ctx.storage.kv.put('room', { ...room, playing: false, position: positionAt(room, now), at: now })
+    this.ctx.storage.kv.put('room', {
+      ...room,
+      playing: false,
+      position: positionAt(room, now),
+      at: now,
+    })
     await this.ctx.storage.setAlarm(now + HOUR)
   }
 

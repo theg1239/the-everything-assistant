@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { COURSE_MAP } from '@/lib/course-map'
+import { SUBJECTS } from './features/past-papers/subjects'
 
 const BASE_URL = 'https://www.everything-assistant.com'
 
@@ -15,25 +16,6 @@ const featurePages = [
   { url: '/features/past-papers', changeFrequency: 'daily' as const, priority: 0.9 },
 
   { url: '/features/mess-menu', changeFrequency: 'daily' as const, priority: 0.8 },
-]
-
-// Subject slugs for topic-based pages
-const subjectSlugs = [
-  // Core Sciences
-  'mathematics', 'physics', 'chemistry', 'calculus', 'linear-algebra',
-  'probability-statistics', 'discrete-mathematics',
-  // Computer Science Core
-  'computer-science', 'data-structures', 'database-systems', 'operating-systems',
-  'computer-networks', 'computer-architecture', 'theory-of-computation',
-  'compiler-design', 'software-engineering',
-  // AI/ML
-  'machine-learning', 'artificial-intelligence', 'deep-learning', 'data-mining',
-  // Electronics
-  'digital-electronics', 'microprocessors', 'vlsi-design', 'signals-systems', 'embedded-systems',
-  // Web & Security
-  'web-technologies', 'information-security', 'cryptography',
-  // Other
-  'cloud-computing', 'internet-of-things', 'big-data',
 ]
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -82,7 +64,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }))
 
   // Subject-based paper pages (topic slugs)
-  const subjectPaperPages: MetadataRoute.Sitemap = subjectSlugs.map(subject => ({
+  const subjectPaperPages: MetadataRoute.Sitemap = Object.keys(SUBJECTS).map(subject => ({
     url: `${BASE_URL}/features/past-papers/subject/${subject}`,
     lastModified: currentDate,
     changeFrequency: 'weekly' as const,

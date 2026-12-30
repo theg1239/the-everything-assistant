@@ -5,7 +5,12 @@ import * as z from 'zod'
 import { searchPapers } from './papers/search'
 import { EXAM_TYPES } from './scrapers/exam-type'
 import { parsePlacementData, scrapePlacementInfo } from './scrapers/placement-scraper'
-import { getMessMenu, formatMenuItems, getAvailableDateRange } from './scrapers/mess-menu-scraper'
+import {
+  getMessMenu,
+  formatMenuItems,
+  getAvailableDateRange,
+  organizeMenuByMealType,
+} from './scrapers/mess-menu-scraper'
 import {
   MAX_COURSE_SEARCH_LIMIT,
   getCourseByCode,
@@ -163,44 +168,6 @@ const SCHOOL_VALUES: School[] = [
 const toSchool = (value: string): School | null => {
   const normalized = value.toLowerCase()
   return SCHOOL_VALUES.find(school => school === normalized) ?? null
-}
-
-function organizeMenuByMealType(menuItems: Array<{ type: number; menu: string }>) {
-  const mealTypes: { [key: string]: string[] } = {
-    breakfast: [],
-    lunch: [],
-    snacks: [],
-    dinner: [],
-  }
-
-  const typeToMeal: { [key: number]: string } = {
-    1: 'breakfast',
-    2: 'lunch',
-    3: 'snacks',
-    4: 'dinner',
-  }
-
-  menuItems.forEach(item => {
-    const mealType = typeToMeal[item.type]
-    const mealItems = mealType ? mealTypes[mealType] : undefined
-    if (mealItems) {
-      const cleanedItems = item.menu
-        .split(',')
-        .map(menuItem => menuItem.trim())
-        .filter(menuItem => menuItem.length > 0 && !menuItem.match(/^[B,J\s]*$/))
-        .map(menuItem => menuItem.charAt(0).toUpperCase() + menuItem.slice(1).toLowerCase())
-
-      mealItems.push(...cleanedItems)
-    }
-  })
-
-  Object.keys(mealTypes).forEach(key => {
-    if (mealTypes[key]?.length === 0) {
-      delete mealTypes[key]
-    }
-  })
-
-  return mealTypes
 }
 
 /** Case-insensitive substring test; an empty needle matches nothing. */

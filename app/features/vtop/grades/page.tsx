@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { FeaturePageTemplate } from '@/components/feature-page-template'
+import { FeaturePage } from '@/components/public/feature-page'
+import { GpaPlanner } from '@/components/public/gpa-planner'
 
 export const metadata: Metadata = {
   title: 'grades',
@@ -16,19 +17,12 @@ export const metadata: Metadata = {
 
 export default function GradesPage() {
   return (
-    <FeaturePageTemplate
+    <FeaturePage
       title="grades"
-      queries={[
-        'show my grades',
-        'what is my cgpa',
-        'show cat 1 marks',
-        'show fat marks',
-        'grade history',
-      ]}
-      breadcrumb={[
-        { label: 'features', href: '/features' },
-        { label: 'vtop', href: '/features/vtop' },
-      ]}
-    />
+      note="try the grades you expect. add your cgpa to see where it lands."
+      questions={['what is my cgpa', 'show cat 1 marks', 'what do i need for a 9 cgpa']}
+    >
+      <GpaPlanner />
+    </FeaturePage>
   )
 }

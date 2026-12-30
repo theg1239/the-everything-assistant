@@ -18,6 +18,15 @@ export const keyDates = [
   { name: 'theory FAT begins', from: '2027-04-19', to: '2027-04-19' },
 ]
 
+/** Single days off in the same circular. */
+export const daysOff = [
+  { name: 'republic day', from: '2027-01-26', to: '2027-01-26' },
+  { name: 'holi', from: '2027-03-22', to: '2027-03-22' },
+  { name: 'good friday', from: '2027-03-26', to: '2027-03-26' },
+  { name: 'telugu new year', from: '2027-04-08', to: '2027-04-08' },
+  { name: 'tamil new year', from: '2027-04-14', to: '2027-04-14' },
+]
+
 export function semesterStart(day: string) {
   if (day < fallStart || day >= summerBoundary) return null
   return day < winterStart ? fallStart : winterStart

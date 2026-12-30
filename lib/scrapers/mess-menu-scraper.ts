@@ -313,3 +313,60 @@ export async function getAvailableDateRange(
     return null
   }
 }
+
+export function organizeMenuByMealType(menuItems: Array<{ type: number; menu: string }>) {
+  const mealTypes: { [key: string]: string[] } = {
+    breakfast: [],
+    lunch: [],
+    snacks: [],
+    dinner: [],
+  }
+
+  const typeToMeal: { [key: number]: string } = {
+    1: 'breakfast',
+    2: 'lunch',
+    3: 'snacks',
+    4: 'dinner',
+  }
+
+  menuItems.forEach(item => {
+    const mealType = typeToMeal[item.type]
+    const mealItems = mealType ? mealTypes[mealType] : undefined
+    if (mealItems) {
+      const cleanedItems = item.menu
+        .split(',')
+        .map(menuItem => menuItem.trim())
+        .filter(menuItem => menuItem.length > 0 && !menuItem.match(/^[B,J\s]*$/))
+        .map(menuItem => menuItem.charAt(0).toUpperCase() + menuItem.slice(1).toLowerCase())
+
+      mealItems.push(...cleanedItems)
+    }
+  })
+
+  Object.keys(mealTypes).forEach(key => {
+    if (mealTypes[key]?.length === 0) {
+      delete mealTypes[key]
+    }
+  })
+
+  return mealTypes
+}
+
+type Meals = ReturnType<typeof organizeMenuByMealType>
+/** `mens-veg` and so on, then the date, then the meals. */
+export type MessWeeks = Record<string, Record<string, Meals>>
+
+/** The next seven days at every mess. One that can't be reached is left out. */
+export async function messWeeks(from: string): Promise<MessWeeks> {
+  const messes = (['mens', 'ladies'] as const).flatMap(hostel =>
+    (['veg', 'nonveg', 'special'] as const).map(mess => [hostel, mess] as const)
+  )
+  const weeks = await Promise.all(
+    messes.map(async ([hostel, mess]) => {
+      const { data } = await getMessMenu(hostel, mess, from)
+      const days = (data?.weekMenu ?? []).map(day => [day.date, organizeMenuByMealType(day.menu)])
+      return [`${hostel}-${mess}`, Object.fromEntries(days)] as const
+    })
+  )
+  return Object.fromEntries(weeks.filter(([, days]) => Object.keys(days).length))
+}

@@ -182,7 +182,8 @@ export function PaperRow({ title, exam, year, slot, archive, link, onOpen }: Pap
 }
 
 export interface PaperCardProps {
-  title: string
+  /** Left out where the page is already headed by the course. */
+  title?: string
   courseCode?: string
   papers: PaperRowItem[]
   partial?: boolean
@@ -247,6 +248,7 @@ export function PaperCard({
   const maxPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
   const currentPage = Math.min(page, maxPage)
   const start = currentPage * pageSize
+  const count = `${filtered.length} ${filtered.length === 1 ? 'paper' : 'papers'}`
   const pagePapers = filtered.slice(start, start + pageSize)
   // Counted over every paper, so choosing an exam cannot remove the row of buttons.
   const hasPager = papers.length > pageSize
@@ -284,13 +286,11 @@ export function PaperCard({
       <div className="flex flex-wrap items-start justify-between gap-2 px-4 pt-3.5 pb-1.5">
         <div className="min-w-0 flex-1 basis-[min(11rem,100%)]">
           <h2 className="text-[1.3125rem] font-semibold leading-[1.3] tracking-[-0.035em] text-foreground break-words">
-            {title}
+            {title ?? count}
           </h2>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-muted-foreground tabular-nums">
+          <p hidden={!title} className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-muted-foreground tabular-nums">
             {courseCode && <span>{courseCode}</span>}
-            <span>
-              {filtered.length} {filtered.length === 1 ? 'paper' : 'papers'}
-            </span>
+            <span>{count}</span>
           </p>
         </div>
 

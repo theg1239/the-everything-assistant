@@ -1,6 +1,20 @@
 import type { Metadata } from 'next'
 import { PublicShell } from '@/components/public-shell'
+import { COURSE_MAP } from '@/lib/course-map'
 import { PastPapersClient } from './papers-client'
+import { SUBJECTS } from './subjects'
+
+const popular = [
+  'BCSE202L',
+  'BCSE302L',
+  'BCSE303L',
+  'BCSE308L',
+  'BCSE306L',
+  'BCSE209L',
+  'BMAT101L',
+  'BPHY101L',
+].map((code): [string, string] => [code, COURSE_MAP[code]!])
+const subjects = Object.entries(SUBJECTS).map(([slug, { name }]): [string, string] => [slug, name])
 
 export const metadata: Metadata = {
   title: 'past papers',
@@ -32,7 +46,7 @@ export default function PastPapersPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PastPapersClient />
+      <PastPapersClient popular={popular} subjects={subjects} />
     </PublicShell>
   )
 }

@@ -3,7 +3,8 @@
 import { Bones } from '@/components/ui/pending'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { X } from '@/components/icons'
+import { Search, X } from '@/components/icons'
+import { publicTitle } from '@/components/public-shell'
 import { useHydrationSafeField } from '@/lib/hydration-safe'
 import { PaperCard, cleanCourseTitle } from '@/components/paper-row'
 import {
@@ -12,21 +13,6 @@ import {
   type CourseCandidate,
   type NormalizedPaper,
 } from './paper-search-response'
-
-const COMMON_COURSES = [
-  { code: 'BCSE202L', name: 'data structures and algorithms' },
-  { code: 'BCSE302L', name: 'database systems' },
-  { code: 'BCSE303L', name: 'operating systems' },
-  { code: 'BCSE308L', name: 'computer networks' },
-  { code: 'BCSE306L', name: 'artificial intelligence' },
-  { code: 'BCSE209L', name: 'machine learning' },
-  { code: 'BMAT101L', name: 'calculus' },
-  { code: 'BPHY101L', name: 'engineering physics' },
-] as const
-
-const COMMON_COURSE_NAMES = new Map<string, string>(
-  COMMON_COURSES.map(course => [course.code, course.name])
-)
 
 type SearchState =
   | { status: 'idle' }
@@ -53,7 +39,13 @@ function syncUrlParams(updates: Record<string, string | null>) {
   window.history.replaceState(null, '', url.pathname + url.search)
 }
 
-export function PastPapersClient() {
+export function PastPapersClient({
+  popular,
+  subjects,
+}: {
+  popular: [code: string, name: string][]
+  subjects: [slug: string, name: string][]
+}) {
   const {
     id: searchInputId,
     value: searchQuery,
@@ -67,94 +59,101 @@ export function PastPapersClient() {
   const abortRef = useRef<AbortController | null>(null)
   const lastSearchRef = useRef('')
 
-  const runSearch = useCallback(async (rawQuery: string, knownTitle?: string) => {
-    const trimmed = rawQuery.trim()
-    lastSearchRef.current = trimmed
-    abortRef.current?.abort()
+  const runSearch = useCallback(
+    async (rawQuery: string, knownTitle?: string) => {
+      const trimmed = rawQuery.trim()
+      lastSearchRef.current = trimmed
+      abortRef.current?.abort()
 
-    if (!trimmed) {
-      syncUrlParams({ q: null, exam: null, year: null })
-      setState({ status: 'idle' })
-      return
-    }
-
-    syncUrlParams({ q: trimmed })
-    const controller = new AbortController()
-    abortRef.current = controller
-    setState({ status: 'loading', query: trimmed })
-
-    try {
-      const response = await fetch(`/api/public/papers/search?q=${encodeURIComponent(trimmed)}`, {
-        signal: controller.signal,
-      })
-      const data = readPaperSearchResponse(await response.json().catch(() => null))
-
-      if (controller.signal.aborted) return
-
-      if (response.status === 400 && data.error === 'ambiguous_course' && data.candidates?.length) {
-        setState({
-          status: 'ambiguous',
-          query: trimmed,
-          candidates: data.candidates,
-        })
+      if (!trimmed) {
+        syncUrlParams({ q: null, exam: null, year: null })
+        setState({ status: 'idle' })
         return
       }
 
-      if (response.status === 400 && data.error === 'unresolved_course_code') {
-        setState({
-          status: 'empty',
-          query: trimmed,
-          message: `no course matched "${trimmed}".`,
-        })
-        return
-      }
+      syncUrlParams({ q: trimmed })
+      const controller = new AbortController()
+      abortRef.current = controller
+      setState({ status: 'loading', query: trimmed })
 
-      if (!response.ok) {
+      try {
+        const response = await fetch(`/api/public/papers/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        })
+        const data = readPaperSearchResponse(await response.json().catch(() => null))
+
+        if (controller.signal.aborted) return
+
+        if (
+          response.status === 400 &&
+          data.error === 'ambiguous_course' &&
+          data.candidates?.length
+        ) {
+          setState({
+            status: 'ambiguous',
+            query: trimmed,
+            candidates: data.candidates,
+          })
+          return
+        }
+
+        if (response.status === 400 && data.error === 'unresolved_course_code') {
+          setState({
+            status: 'empty',
+            query: trimmed,
+            message: `no course matched "${trimmed}".`,
+          })
+          return
+        }
+
+        if (!response.ok) {
+          setState({
+            status: 'error',
+            query: trimmed,
+            message: data.message?.toLowerCase() || 'could not load papers.',
+          })
+          return
+        }
+
+        const papers = (data.papers ?? [])
+          .map(normalizePaper)
+          .filter((paper): paper is NormalizedPaper => paper !== null)
+
+        if (papers.length === 0) {
+          setState({
+            status: 'empty',
+            query: trimmed,
+            message: `no papers found for ${data.courseCode || trimmed}.`,
+          })
+          return
+        }
+
+        const courseCode = data.courseCode || trimmed.toUpperCase()
+        const derivedTitle =
+          knownTitle ||
+          popular.find(([code]) => code === courseCode)?.[1] ||
+          cleanCourseTitle(papers[0]?.title || courseCode, courseCode)
+
+        setState({
+          status: 'results',
+          query: trimmed,
+          courseCode,
+          courseTitle: derivedTitle.toLowerCase(),
+          papers,
+          partial: Boolean(data.partial),
+        })
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        const offline = typeof navigator !== 'undefined' && !navigator.onLine
         setState({
           status: 'error',
           query: trimmed,
-          message: data.message?.toLowerCase() || 'could not load papers.',
+          message: offline ? 'offline' : 'search failed',
         })
-        return
       }
-
-      const papers = (data.papers ?? [])
-        .map(normalizePaper)
-        .filter((paper): paper is NormalizedPaper => paper !== null)
-
-      if (papers.length === 0) {
-        setState({
-          status: 'empty',
-          query: trimmed,
-          message: `no papers found for ${data.courseCode || trimmed}.`,
-        })
-        return
-      }
-
-      const courseCode = data.courseCode || trimmed.toUpperCase()
-      const derivedTitle =
-        knownTitle ||
-        COMMON_COURSE_NAMES.get(courseCode) ||
-        cleanCourseTitle(papers[0]?.title || courseCode, courseCode)
-
-      setState({
-        status: 'results',
-        query: trimmed,
-        courseCode,
-        courseTitle: derivedTitle.toLowerCase(),
-        papers,
-        partial: Boolean(data.partial),
-      })
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      const offline = typeof navigator !== 'undefined' && !navigator.onLine
-      setState({
-        status: 'error',
-        query: trimmed,
-        message: offline ? 'offline' : 'search failed',
-      })
-    }
-  }, [])
+    },
+    [popular]
+  )
 
   // Live search after typing pauses
   useEffect(() => {
@@ -209,47 +208,35 @@ export function PastPapersClient() {
 
   return (
     <>
-      <h1 className="text-[1.75rem] font-semibold leading-[1.2] tracking-[-0.04em] text-foreground">
-        past papers
-      </h1>
+      <h1 className={publicTitle}>past papers</h1>
 
-      <form onSubmit={handleSubmit} className="mt-7 mb-8 flex flex-wrap items-end gap-3">
-        <label
-          htmlFor={searchInputId}
-          className="grid min-w-[min(180px,100%)] flex-1 gap-1.5 text-[0.875rem] font-medium text-foreground"
-        >
-          course code or name
-          <span className="relative flex items-center">
-            <input
-              id={searchInputId}
-              type="search"
-              inputMode="search"
-              value={searchQuery}
-              onChange={event => setSearchQuery(event.target.value)}
-              placeholder="BCSE302L or database systems"
-              autoComplete="off"
-              className={`min-h-[3rem] w-full rounded-[10px] border-0 bg-well px-3 py-2.5 text-[1rem] font-normal text-foreground placeholder:text-muted-foreground shadow-press [&::-webkit-search-cancel-button]:hidden ${searchQuery ? 'pr-11' : ''}`}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={handleClear}
-                aria-label="clear search"
-                className="absolute right-0 top-0 inline-flex h-full min-w-[2.75rem] items-center justify-center rounded-[10px] text-muted-foreground transition-colors duration-150 hover:text-foreground"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
-          </span>
-        </label>
-
-        <button
-          type="submit"
-          disabled={!searchQuery.trim() || state.status === 'loading'}
-          className="inline-flex min-h-[3rem] shrink-0 items-center justify-center rounded-[10px] bg-primary px-5 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-default disabled:opacity-55"
-        >
-          search
-        </button>
+      <form onSubmit={handleSubmit} role="search" className="relative mb-12 mt-9 max-w-[46rem]">
+        <input
+          id={searchInputId}
+          type="search"
+          aria-label="course code or name"
+          value={searchQuery}
+          onChange={event => setSearchQuery(event.target.value)}
+          placeholder="course code or name"
+          autoComplete="off"
+          className="h-16 w-full rounded-[22px] border-0 bg-background pl-6 pr-16 text-xl font-light text-foreground shadow-lift placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+        />
+        {searchQuery ? (
+          <button
+            type="button"
+            onClick={handleClear}
+            aria-label="clear search"
+            className="absolute right-2.5 top-2.5 grid size-11 place-items-center rounded-2xl text-muted-foreground transition-colors duration-150 hover:text-foreground"
+          >
+            <X size={18} aria-hidden />
+          </button>
+        ) : (
+          <Search
+            size={20}
+            aria-hidden
+            className="pointer-events-none absolute right-6 top-[1.375rem] text-muted-foreground"
+          />
+        )}
       </form>
 
       <div aria-live="polite">
@@ -257,34 +244,26 @@ export function PastPapersClient() {
           <Bones
             of="papers"
             widths={[42, 88, 81, 74, 85]}
-            className="gap-7 rounded-[20px] bg-popover p-6"
+            className="min-h-[32rem] content-start gap-7 rounded-[28px] bg-background p-7 shadow-lift"
           />
         )}
 
         {state.status === 'ambiguous' && (
           <section aria-label="matching courses">
-            <h2 className="mb-1 text-[1.3125rem] font-semibold leading-[1.3] tracking-[-0.035em] text-foreground">
-              choose a course
-            </h2>
-            <div className="divide-y divide-border">
-              {state.candidates.map(candidate => (
-                <button
-                  key={candidate.code}
-                  type="button"
-                  onClick={() => handlePickCandidate(candidate)}
-                  className="flex min-h-[4.25rem] w-full items-center justify-between gap-3 py-2.5 text-left transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[1rem] font-medium leading-[1.4] text-foreground break-words">
-                      {candidate.name.toLowerCase()}
-                    </span>
-                    <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
-                      {candidate.code}
-                    </span>
-                  </span>
-                </button>
+            <h2 className="mb-4 text-xl">which one?</h2>
+            <ul className={courseGrid}>
+              {state.candidates.map(({ code, name }) => (
+                <li key={code}>
+                  <button
+                    type="button"
+                    onClick={() => handlePickCandidate({ code, name })}
+                    className={courseCell}
+                  >
+                    <Course code={code} name={name} />
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         )}
 
@@ -332,32 +311,50 @@ export function PastPapersClient() {
         )}
 
         {state.status === 'idle' && (
-          <section aria-label="courses">
-            <h2 className="mb-1 text-[1.3125rem] font-semibold leading-[1.3] tracking-[-0.035em] text-foreground">
-              courses
-            </h2>
-            <div className="divide-y divide-border">
-              {COMMON_COURSES.map(course => (
-                <Link
-                  key={course.code}
-                  href={`/features/past-papers/course/${course.code.toLowerCase()}`}
-                  prefetch={false}
-                  className="flex min-h-[4.25rem] items-center justify-between gap-3 py-2.5 transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[1rem] font-medium leading-[1.4] text-foreground break-words">
-                      {course.name}
-                    </span>
-                    <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
-                      {course.code}
-                    </span>
-                  </span>
-                </Link>
+          <>
+            <ul aria-label="courses" className={courseGrid}>
+              {popular.map(([code, name]) => (
+                <li key={code}>
+                  <Link
+                    href={`/features/past-papers/course/${code.toLowerCase()}`}
+                    prefetch={false}
+                    className={courseCell}
+                  >
+                    <Course code={code} name={name} />
+                  </Link>
+                </li>
               ))}
-            </div>
-          </section>
+            </ul>
+            <h2 className="mb-2 mt-14 text-xl">by subject</h2>
+            <ul className="-mx-2.5 columns-2 md:columns-3 lg:columns-4">
+              {subjects.map(([slug, name]) => (
+                <li key={slug} className="break-inside-avoid">
+                  <Link
+                    href={`/features/past-papers/subject/${slug}`}
+                    prefetch={false}
+                    className="flex min-h-11 items-center rounded-xl px-2.5 leading-snug text-muted-foreground transition-colors duration-150 hover:text-foreground"
+                  >
+                    {name.toLowerCase()}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
+    </>
+  )
+}
+
+const courseGrid = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4'
+const courseCell =
+  'flex h-full min-h-32 w-full flex-col justify-between gap-5 rounded-[22px] bg-background p-5 text-left shadow-lift transition-colors duration-150 hover:bg-popover'
+
+function Course({ code, name }: { code: string; name: string }) {
+  return (
+    <>
+      <span className="text-pretty text-lg leading-snug">{name.toLowerCase()}</span>
+      <span className="text-sm tabular-nums text-muted-foreground">{code}</span>
     </>
   )
 }

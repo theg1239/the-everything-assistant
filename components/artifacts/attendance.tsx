@@ -1,3 +1,5 @@
+'use client'
+
 import { useState } from 'react'
 import { ChevronDown } from '@/components/icons'
 import type { Course } from './academic'

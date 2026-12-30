@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import { toast } from 'sonner'
-import { Users } from '@/components/icons'
+import { User, Users } from '@/components/icons'
 import { Busy } from '@/components/ui/pending'
 import type { Person } from '@/lib/listen/room'
 import { leave, startListening, tell, useRoom } from '@/lib/listen/use-room'
@@ -18,35 +18,62 @@ import {
 const quiet =
   'min-h-10 rounded-xl px-3 text-sm transition-colors duration-150 max-md:min-h-11 hover:bg-secondary'
 
-/** The photos people signed in with. Whoever has none is only named. */
+const FACES = 6
+const face = 'grid size-full place-items-center rounded-full border-2 border-sidebar bg-secondary'
+
+/** Everyone as their photo. Point at one, or tap it, for the name. */
 export function Faces({ people, big }: { people: Person[]; big?: boolean }) {
   const [broken, lose] = useState<string[]>([])
-  const seen = people.filter(({ id, image }) => image && !broken.includes(id)).slice(0, big ? 8 : 4)
-  if (!seen.length) return null
+  const shown = people.slice(0, people.length > FACES ? FACES - 1 : FACES)
+  const rest = people.slice(shown.length)
   return (
-    <span aria-hidden className={'flex shrink-0 ' + (big ? '-space-x-3' : '-space-x-2')}>
-      {seen.map(({ id, image }) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={id}
-          src={image}
-          alt=""
-          referrerPolicy="no-referrer"
-          className={
-            'rounded-full border-2 border-sidebar object-cover ' + (big ? 'size-14' : 'size-8')
-          }
-          onError={() => lose(ids => [...ids, id])}
-        />
+    <ul aria-label="listening" className={'flex shrink-0 ' + (big ? '-space-x-3' : '-space-x-2')}>
+      {shown.map(({ id, name, image }) => (
+        <Face key={id} name={name} big={big}>
+          {image && !broken.includes(id) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={image}
+              alt=""
+              referrerPolicy="no-referrer"
+              className={face + ' object-cover'}
+              onError={() => lose(ids => [...ids, id])}
+            />
+          ) : (
+            <span className={face}>
+              <User size={big ? 20 : 15} />
+            </span>
+          )}
+        </Face>
       ))}
-    </span>
+      {rest.length > 0 && (
+        <Face name={rest.map(person => person.name).join(', ')} big={big}>
+          <span className={face + ' text-xs tabular-nums'}>+{rest.length}</span>
+        </Face>
+      )}
+    </ul>
   )
 }
 
-/** "Neha Iyer", "Neha Iyer and Dev", "Neha Iyer and 3 others". */
-export function namesOf(people: Person[]) {
-  const [first, second, ...rest] = people.map(person => person.name)
-  if (!second) return first ?? ''
-  return `${first} and ${rest.length ? `${rest.length + 1} others` : second}`
+function Face({ name, big, children }: { name: string; big?: boolean; children: ReactNode }) {
+  return (
+    <li
+      tabIndex={0}
+      aria-label={name}
+      className={
+        'group relative cursor-default rounded-full transition-transform duration-150 hover:z-10 hover:-translate-y-0.5 focus:z-10 motion-reduce:transition-none ' +
+        (big ? 'size-12' : 'size-8')
+      }
+    >
+      {children}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute bottom-[calc(100%+.375rem)] left-0 w-max max-w-[13rem] rounded-lg bg-foreground px-2.5 py-1 text-[.8125rem] leading-snug text-background opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus:opacity-100"
+      >
+        {name}
+      </span>
+    </li>
+  )
 }
 
 async function invite(code: string) {
@@ -104,14 +131,10 @@ export function RoomStrip() {
   const others = people.filter(person => person.id !== session?.user?.id)
   return (
     <div className="flex min-h-11 items-center gap-2">
-      <Faces people={others} />
-      <p
-        role="status"
-        className="min-w-0 flex-1 truncate text-sm"
-        title={others.map(person => person.name).join(', ')}
-      >
-        {status === 'lost' ? 'reconnecting' : others.length ? namesOf(others) : 'only you so far'}
-      </p>
+      <div role="status" className="flex min-w-0 flex-1 items-center gap-3 text-sm">
+        {others.length > 0 && <Faces people={others} />}
+        {status === 'lost' ? 'reconnecting' : !others.length && 'only you so far'}
+      </div>
       <button
         type="button"
         className={quiet + ' font-medium text-primary'}

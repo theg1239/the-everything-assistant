@@ -117,7 +117,8 @@ export function normalizePaper(raw: JsonRecord): NormalizedPaper | null {
   const url = (fields.url || fields.link || fields.downloadUrl || fields.paperUrl || '').trim()
   if (!title || !url) return null
 
-  const metadata = (fields.metadata || fields.snippet || fields.description || '').trim() || undefined
+  const metadata =
+    (fields.metadata || fields.snippet || fields.description || '').trim() || undefined
   const examType = normalizeExamLabel(fields.examType, title, metadata)
   const year = parseYear(fields.year, title, metadata)
   const source = (fields.source || '').trim()

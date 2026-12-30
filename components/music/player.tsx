@@ -282,7 +282,7 @@ export default function Player() {
           </button>
         </header>
         <Screen />
-        <div className="grid shrink-0 gap-2 pb-2 pt-3">
+        <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 pb-2 pt-3">
           <div className="min-h-[2.875rem] px-1">
             <p className="truncate font-medium leading-snug" title={song?.title}>
               {song?.title ?? (together ? 'the queue is empty' : 'nothing playing')}

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { FeaturePageTemplate } from '@/components/feature-page-template'
+import { FeaturePage } from '@/components/public/feature-page'
+import { AttendancePlanner } from '@/components/public/attendance-planner'
 
 export const metadata: Metadata = {
   title: 'attendance',
@@ -16,19 +17,12 @@ export const metadata: Metadata = {
 
 export default function AttendancePage() {
   return (
-    <FeaturePageTemplate
+    <FeaturePage
       title="attendance"
-      queries={[
-        'show my attendance',
-        'how many classes can i miss',
-        'which courses are below 75%',
-        'attendance for BCSE202L',
-        'slot-wise attendance',
-      ]}
-      breadcrumb={[
-        { label: 'features', href: '/features' },
-        { label: 'vtop', href: '/features/vtop' },
-      ]}
-    />
+      note="see how many classes you can miss and stay on 75%. link vtop and it knows your numbers."
+      questions={['how many classes can i miss', 'which courses are below 75%']}
+    >
+      <AttendancePlanner />
+    </FeaturePage>
   )
 }

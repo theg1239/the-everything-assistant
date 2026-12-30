@@ -1,5 +1,10 @@
 import type { Metadata } from 'next'
-import { FeaturePageTemplate } from '@/components/feature-page-template'
+import { FeaturePage } from '@/components/public/feature-page'
+import { Mess } from '@/components/hub/mess'
+import { indiaDay } from '@/lib/campus/time'
+import { messWeeks } from '@/lib/scrapers/mess-menu-scraper'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'mess menu',
@@ -24,24 +29,24 @@ const jsonLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
 }
 
-export default function MessMenuPage() {
+export default async function MessMenuPage() {
+  const now = new Date()
+  const weeks = await messWeeks(indiaDay(now))
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <FeaturePageTemplate
+      <FeaturePage
         title="mess menu"
-        queries={[
-          'what is for lunch today',
-          'what is the dinner menu',
-          'mess menu for tomorrow',
-          'breakfast options',
-          'what is for snacks',
-        ]}
-        breadcrumb={[{ label: 'features', href: '/features' }]}
-      />
+        note="today and the week ahead, for every mess."
+        questions={['what is for lunch today', 'when is there paneer this week']}
+      >
+        <div className="grid gap-6">
+          <Mess ready={{ now: now.getTime(), weeks }} />
+        </div>
+      </FeaturePage>
     </>
   )
 }

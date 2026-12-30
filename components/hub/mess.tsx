@@ -1,9 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { asRecord, readArray, readText } from '@/components/narrow'
 import { Bones } from '@/components/ui/pending'
 import { Steady } from '@/components/ui/steady'
+import { mealAt } from '@/lib/campus/time'
+import type { MessWeeks } from '@/lib/scrapers/mess-menu-scraper'
 import { Choice } from './choice'
 import { useLookup } from './use-lookup'
 
@@ -16,12 +18,7 @@ type Usual = { hostel: keyof typeof hostels; mess: keyof typeof messes }
 const campus = (options: Intl.DateTimeFormatOptions, at: number, locale = 'en-IN') =>
   new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Kolkata', ...options }).format(at)
 const iso = (at: number) => campus({ dateStyle: 'short' }, at, 'en-CA')
-/** The meal being served, or the next one. */
-function mealAt(at: number) {
-  const hour = Number(campus({ hour: 'numeric', hourCycle: 'h23' }, at))
-  return hour < 10 ? 'breakfast' : hour < 15 ? 'lunch' : hour < 18 ? 'snacks' : 'dinner'
-}
-
+const first: Usual = { hostel: 'mens', mess: 'veg' }
 function readUsual(): Usual {
   try {
     const saved = asRecord(JSON.parse(localStorage.getItem('usual-mess') ?? 'null'))
@@ -29,20 +26,21 @@ function readUsual(): Usual {
     if ((hostel === 'mens' || hostel === 'ladies') && typeof mess === 'string' && mess in messes)
       return { hostel, mess: mess as Usual['mess'] }
   } catch {}
-  return { hostel: 'mens', mess: 'veg' }
+  return first
 }
 
-/** Opens on today's food at the mess you looked at last. */
-export function Mess() {
-  const [now] = useState(Date.now)
+/** Opens on today's food at the mess you looked at last. Public pages bring the menus along. */
+export function Mess({ ready }: { ready?: { now: number; weeks: MessWeeks } }) {
+  const [now] = useState(() => ready?.now ?? Date.now())
   const [day, setDay] = useState(now)
-  const [usual, setUsual] = useState(readUsual)
-  const { data, isFetching, error } = useLookup('getMessMenu', {
-    hostelType: usual.hostel,
-    messType: usual.mess,
-    date: iso(day),
-  })
-  const menu = asRecord(asRecord(data?.data)?.todayMenu)
+  const [usual, setUsual] = useState(() => (ready ? first : readUsual()))
+  useEffect(() => setUsual(readUsual()), [])
+  const { data, isFetching, error } = useLookup(
+    'getMessMenu',
+    ready ? undefined : { hostelType: usual.hostel, messType: usual.mess, date: iso(day) }
+  )
+  const week = ready?.weeks[`${usual.hostel}-${usual.mess}`]
+  const menu = ready ? week?.[iso(day)] : asRecord(asRecord(data?.data)?.todayMenu)
   const next = day === now ? mealAt(now) : undefined
   function change(part: Partial<Usual>) {
     const chosen = { ...usual, ...part }
@@ -113,9 +111,11 @@ export function Mess() {
           <Bones of="menu" widths={[88, 74, 92, 60, 82]} className="pt-5" />
         ) : (
           <p role="status" className="py-10 text-center text-muted-foreground">
-            {error || data?.errorKind !== 'menu_unavailable'
-              ? 'could not load the menu'
-              : 'this menu isn’t out yet'}
+            {ready
+              ? !week
+              : error || data?.errorKind !== 'menu_unavailable'
+                ? 'could not load the menu'
+                : 'this menu isn’t out yet'}
           </p>
         )}
       </Steady>

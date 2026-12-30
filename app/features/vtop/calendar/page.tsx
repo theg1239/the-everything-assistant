@@ -1,5 +1,8 @@
 import type { Metadata } from 'next'
-import { FeaturePageTemplate } from '@/components/feature-page-template'
+import { FeaturePage } from '@/components/public/feature-page'
+import { Semester } from '@/components/public/semester'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'academic calendar',
@@ -16,19 +19,12 @@ export const metadata: Metadata = {
 
 export default function CalendarPage() {
   return (
-    <FeaturePageTemplate
+    <FeaturePage
       title="academic calendar"
-      queries={[
-        'when is cat 1',
-        'show fat dates',
-        'upcoming holidays',
-        'when does the semester end',
-        'exam schedule',
-      ]}
-      breadcrumb={[
-        { label: 'features', href: '/features' },
-        { label: 'vtop', href: '/features/vtop' },
-      ]}
-    />
+      note="every exam and day off left this semester."
+      questions={['help me plan for cat 1', 'when does the semester end']}
+    >
+      <Semester now={new Date()} />
+    </FeaturePage>
   )
 }

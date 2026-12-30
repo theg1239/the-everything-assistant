@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
-import { FeaturePageTemplate } from '@/components/feature-page-template'
+import { FeaturePage } from '@/components/public/feature-page'
+import { SlotWeek, type SlotRow } from '@/components/public/slot-week'
+import schema from '@/public/ffcs/schemas/vellore.json'
 
 export const metadata: Metadata = {
   title: 'timetable',
@@ -14,21 +16,20 @@ export const metadata: Metadata = {
   },
 }
 
+const taught = (rows: Partial<SlotRow>[]) =>
+  rows.flatMap(({ start, days }) =>
+    start && days && Object.keys(days).length ? [{ start, days }] : []
+  )
+const slots = { theory: taught(schema.theory), lab: taught(schema.lab) }
+
 export default function TimetablePage() {
   return (
-    <FeaturePageTemplate
+    <FeaturePage
       title="timetable"
-      queries={[
-        'show my timetable',
-        'what classes do i have today',
-        'next class',
-        'classes on monday',
-        'where is my next class',
-      ]}
-      breadcrumb={[
-        { label: 'features', href: '/features' },
-        { label: 'vtop', href: '/features/vtop' },
-      ]}
-    />
+      note="tap your slots to see your week. link vtop and ask where to be."
+      questions={['what classes do i have today', 'where is my next class']}
+    >
+      <SlotWeek slots={slots} />
+    </FeaturePage>
   )
 }

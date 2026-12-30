@@ -41,6 +41,8 @@ export type Room = {
 }
 
 export type Person = { id: string; name: string; image?: string }
+/** What an invite shows. `songs` starts with the one playing. */
+export type Glimpse = { people: Person[]; playing: boolean; songs: Song[] }
 
 const key = z.number().int()
 export const commandSchema = z.discriminatedUnion('do', [
@@ -110,8 +112,7 @@ export function applyCommand(room: Room, command: Command, by: string, now: numb
       const song = { ...command.song, key: known?.key ?? room.nextKey, by }
       const rest = room.queue.filter(item => item !== known)
       const next = { ...room, nextKey: room.nextKey + (known ? 0 : 1) }
-      if (!room.current)
-        return { ...next, current: song, playing: true, position: 0, at: now }
+      if (!room.current) return { ...next, current: song, playing: true, position: 0, at: now }
       const requests = rest.findLastIndex(item => item.by) + 1
       return { ...next, queue: rest.toSpliced(requests, 0, song) }
     }

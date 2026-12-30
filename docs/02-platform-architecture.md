@@ -63,7 +63,7 @@ Cockroach-specific types (e.g., `crdb_internal_region`) are declared for future 
 
 ---
 
-## 4. Models, Rate Limiting & OpenAI
+## 4. Models, Rate Limiting, OpenAI & Anthropic
 
 ### Rate-Limited AI Client (`lib/rate-limited-ai.ts`)
 

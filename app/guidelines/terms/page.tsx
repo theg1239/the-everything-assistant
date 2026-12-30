@@ -12,7 +12,7 @@ export default function TermsOfServicePage() {
     <PublicShell>
       <div className="mb-8">
         <h1 className={publicTitle}>terms of service</h1>
-        <p className="mt-5 text-muted-foreground tabular-nums">Effective June 25, 2025</p>
+        <p className="mt-5 text-muted-foreground tabular-nums">Effective December 30, 2026</p>
       </div>
 
       <div className="mt-14 grid gap-10 text-[1.0625rem] leading-[1.7] text-muted-foreground">
@@ -28,8 +28,8 @@ export default function TermsOfServicePage() {
           <h2 className="text-xl leading-snug text-foreground">2. Service Description</h2>
           <p>
             The Service answers questions and runs campus tools as requested by users, including
-            data retrieval and integration with OpenAI models and external tools such as Parallel
-            web search.
+            data retrieval and integration with OpenAI and Anthropic models and external tools such
+            as Parallel web search.
           </p>
         </section>
 
@@ -50,8 +50,8 @@ export default function TermsOfServicePage() {
         <section className="grid gap-x-12 gap-y-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] [&>*]:max-w-[42rem] [&>*:not(h2)]:lg:col-start-2">
           <h2 className="text-xl leading-snug text-foreground">4. AI and Search Providers</h2>
           <p>
-            The Service uses OpenAI to process AI model requests and may use Parallel for web search
-            and page extraction. Their use of data is governed by their respective Terms of Service
+            The Service uses OpenAI and Anthropic to process AI model requests and may use Parallel
+            for web search and page extraction. Their use of data is governed by their respective Terms of Service
             and Privacy Policies.
           </p>
         </section>

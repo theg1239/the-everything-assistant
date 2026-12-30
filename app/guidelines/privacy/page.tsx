@@ -69,9 +69,11 @@ export default function PrivacyPolicyPage() {
         <section className="grid gap-x-12 gap-y-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] [&>*]:max-w-[42rem] [&>*:not(h2)]:lg:col-start-2">
           <h2 className="text-xl leading-snug text-foreground">5. AI and Search Providers</h2>
           <p>
-            AI model requests are processed through OpenAI. When web search or page extraction is
-            used, relevant queries or URLs may also be sent to Parallel. Their handling of data is
-            governed by their respective Terms of Service and Privacy Policies.
+            AI model requests are processed through OpenAI and Anthropic. Anthropic writes study hub
+            pages and the daily email, from the same chats, memories and VTOP records those already
+            use. When web search or page extraction is used, relevant queries or URLs may also be
+            sent to Parallel. Their handling of data is governed by their respective Terms of
+            Service and Privacy Policies.
           </p>
         </section>
 

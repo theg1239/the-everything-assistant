@@ -13,7 +13,7 @@ export const modelRegistry = {
   /** Guests may search the web once with OpenAI's own tool, so this one stays there. */
   guestChat: { provider: 'openai', modelId: 'gpt-6.1-terra', effort: 'none' },
   thinkHarder: { provider: 'openai', modelId: 'gpt-6.2-sol', effort: 'medium' },
-  hubWriter: { provider: 'openai', modelId: 'gpt-6.2-sol', effort: 'medium' },
+  hubWriter: { provider: 'anthropic', modelId: 'claude-sonnet-5-6', effort: 'medium' },
   chatTitle: small,
   chatAutocomplete: small,
   followUps: small,

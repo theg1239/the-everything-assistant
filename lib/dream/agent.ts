@@ -290,7 +290,8 @@ export async function writeDream(
           instructions: reviewInstructions,
           abortSignal,
           maxRetries: 0,
-          maxOutputTokens: 1800,
+          // Claude's thinking counts towards the limit.
+          maxOutputTokens: 4000,
           providerOptions: providerOptions('hubWriter', 'low'),
           output: Output.object({ schema: review }),
           prompt: JSON.stringify({

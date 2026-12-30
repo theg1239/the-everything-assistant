@@ -237,15 +237,15 @@ export function vtopProxyHeaders(): Record<string, string> {
 }
 
 async function postVtop(
-  path: '/vtop' | '/vtop/continue' | '/sync',
-  body: VtopRunRequest | VtopContinueRequest | (VtopCredentialFields & { commands: readonly string[] }),
-  { headers, timeoutMs = 330_000, signal }: { headers?: Record<string, string>; timeoutMs?: number; signal?: AbortSignal }
+  path: '/vtop' | '/vtop/continue' | '/sync?stream=1',
+  body: VtopRunRequest | VtopContinueRequest | (VtopCredentialFields & { commands: readonly string[]; fresh?: boolean }),
+  { timeoutMs = 330_000, signal }: { timeoutMs?: number; signal?: AbortSignal }
 ) {
   let response: Response
   try {
     response = await fetch(`${vtopProxyBaseUrl()}${path}`, {
       method: 'POST',
-      headers: headers ?? vtopProxyHeaders(),
+      headers: vtopProxyHeaders(),
       redirect: 'manual',
       body: JSON.stringify(body),
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
@@ -258,19 +258,15 @@ async function postVtop(
   if (response.status >= 300 && response.status < 400) {
     throw new VtopProxyUnavailableError('VTOP proxy redirects are not allowed')
   }
-  const payload: unknown = await response
-    .text()
-    .then(text => JSON.parse(text, omitVtopCredentials))
-    .catch(() => null)
-  return { ok: response.ok, status: response.status, payload }
+  return response
 }
 
 export function callVtopSync(
   { username, password }: VtopCredentialFields,
   commands: readonly string[],
-  headers: Record<string, string>
+  { force, signal }: { force?: boolean; signal?: AbortSignal } = {}
 ) {
-  return postVtop('/sync', { username, password, commands }, { headers })
+  return postVtop('/sync?stream=1', { username, password, commands, fresh: force }, { signal })
 }
 
 /**
@@ -283,7 +279,10 @@ export async function callVtopProxy(
   options: { timeoutMs?: number; signal?: AbortSignal } = {}
 ): Promise<VtopProxyResult> {
   const response = await postVtop(path, body, options)
-  const { payload } = response
+  const payload: unknown = await response
+    .text()
+    .then(text => JSON.parse(text, omitVtopCredentials))
+    .catch(() => null)
   const parsed = vtopProxyResultSchema.safeParse(payload)
   if (parsed.success) return parsed.data
   const errorBody = vtopProxyErrorSchema.safeParse(payload)

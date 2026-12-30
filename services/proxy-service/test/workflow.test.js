@@ -395,6 +395,14 @@ describe('sync', () => {
     assert.equal(lines[1].command, 'cgpa')
   })
 
+  it('does not ingest an unreachable exam calendar during sync', async () => {
+    const before = p.proxy.files.stats()
+    const res = await p.post('/sync', { ...creds('21BCE0402'), commands: ['exams'] })
+    assert.equal(res.json.results[0].success, true)
+    assert.deepEqual(res.json.results[0].result.files, [])
+    assert.deepEqual(p.proxy.files.stats(), before)
+  })
+
   it('reports auth failures for the whole batch and validates commands', async () => {
     const res = await p.post('/vtop-sync', { ...creds('21BCE0401', 'wrong'), commands: ['profile'] })
     assert.equal(res.status, 401)

@@ -47,10 +47,21 @@ export function decryptLegacyVTOPCookies(
     const parsedJson: unknown = JSON.parse(decodeCookieValue(credentialsCookie))
     const parsed = legacyCookieSchema.safeParse(parsedJson)
     if (!parsed.success) return null
-    const password = CryptoJS.AES.decrypt(
+    // The legacy format is unauthenticated. CryptoJS unpad alone can accept a
+    // truncated value. Require canonical padding before importing a password.
+    const padded = CryptoJS.AES.decrypt(
       parsed.data.encryptedPassword,
-      decodeCookieValue(masterKeyCookie)
-    ).toString(CryptoJS.enc.Utf8)
+      decodeCookieValue(masterKeyCookie),
+      { padding: CryptoJS.pad.NoPadding }
+    )
+    const value = padded.clone()
+    CryptoJS.pad.Pkcs7.unpad(value)
+    if (value.sigBytes < 1 || value.sigBytes >= padded.sigBytes) return null
+    const canonical = value.clone()
+    canonical.clamp()
+    CryptoJS.pad.Pkcs7.pad(canonical, 4)
+    if (canonical.toString() !== padded.toString()) return null
+    const password = value.toString(CryptoJS.enc.Utf8)
     if (!password) return null
     return { username: parsed.data.username, password, savedAt: parsed.data.timestamp }
   } catch {

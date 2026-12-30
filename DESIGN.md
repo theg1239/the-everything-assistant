@@ -170,6 +170,10 @@ On desktop use recess (#050912 / #e5e3ed) for the floor beneath the sidebar. Wor
 
 Use only solid fills and neutral shadows. One lift per collection. Rows have no individual shadow. Only the interrupted action uses danger. Amber marks attendance risk and incorrect quiz choices. Pair each warning with a number, word or icon.
 
+## Sign-in
+
+The app name, two solid buttons and `CampusTower`, a line drawing of a real campus building modelled on a photo. No card. Every secondary action that starts something is a filled button, never bare text.
+
 ## Typography
 
 Geist with tabular numbers. Set body at 1rem with 1.6 line height, questions at .9375rem with 1.5, actions and traces at .875rem, metadata at .8125rem. Use weight 400 for reading, 500 for actions and 600 for headings. The app name is the exception. Set it at weight 300, centred on sign-in and guest home, like the greeting. Never bold it. Headings use 1.2 to 1.4 line height. Course title 21px, page title 28px, settings title 34px. Use rem equivalents for all type. Document pages alone may use the PDF's typeface. The sample uses Georgia.

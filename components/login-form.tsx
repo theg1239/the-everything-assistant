@@ -57,7 +57,7 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
 
   return (
     <div className="flex w-full flex-col items-center">
-      <h1 className="max-w-[9ch] text-balance text-center text-[2.625rem] font-light leading-[1.15] tracking-[-0.03em] sm:max-w-none sm:text-[3.75rem]">
+      <h1 className="text-balance text-center text-[2.625rem] font-light leading-[1.15] tracking-[-0.03em] sm:text-[3.75rem]">
         the everything assistant
       </h1>
 

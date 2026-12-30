@@ -1,4 +1,7 @@
 import { generateText } from 'ai'
+import { saveTokenUsage } from '@/lib/db'
+import { modelIds } from '@/lib/model-registry'
+import { normalizeTokenUsage } from '@/lib/token-usage'
 import { defaultProviderOptions, languageModel } from '@/lib/ai'
 import { getCurrentVITContext } from '@/lib/data/context-integration'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
@@ -24,14 +27,10 @@ export async function generateFollowUpSuggestions(
     let contextPrompt = ''
     
     if (conversationHistory && conversationHistory.length > 0) {
-      // Take the last 6 messages for context (3 exchanges)
-      const recentHistory = conversationHistory.slice(-6)
       contextPrompt = 'RECENT CONVERSATION:\n'
-      for (const msg of recentHistory) {
+      for (const msg of conversationHistory) {
         const role = msg.role === 'user' ? 'User' : 'Assistant'
-        // Truncate long messages
-        const content = msg.content.length > 500 ? msg.content.slice(0, 500) + '...' : msg.content
-        contextPrompt += `${role}: ${content}\n`
+        contextPrompt += `${role}: ${msg.content}\n`
       }
       contextPrompt += '\n'
     } else if (userMessage) {
@@ -117,6 +116,12 @@ Output exactly 3 questions, one per line, without numbering or bullet points.`
       providerOptions: defaultProviderOptions,
     })
 
+    await saveTokenUsage({
+      userId,
+      model: modelIds.followUps,
+      ...normalizeTokenUsage(result.usage),
+      meta: { type: 'suggestions' },
+    })
     const suggestions = result.text
       .split('\n')
       .filter((line: string) => line.trim().length > 0)

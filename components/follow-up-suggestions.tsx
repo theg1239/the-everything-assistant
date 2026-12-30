@@ -104,11 +104,11 @@ export function FollowUpSuggestions(props: FollowUpSuggestionsProps) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          assistantMessage: lastAssistantMessage,
-          userMessage: lastUserMessage,
-          conversationHistory: conversationHistory?.map((m) => ({
+          assistantMessage: lastAssistantMessage.slice(0, 4000),
+          userMessage: lastUserMessage.slice(0, 4000),
+          conversationHistory: conversationHistory?.slice(-6).map(m => ({
             role: m.role,
-            content: m.content,
+            content: m.content.slice(0, 500),
           })),
         }),
       })

@@ -5,29 +5,31 @@ import * as z from 'zod'
 
 const messageSchema = z.object({
   role: z.enum(['user', 'assistant']),
-  content: z.string(),
+  content: z.string().max(500),
 })
 
 const suggestionRequestSchema = z.object({
-  assistantMessage: z.string().min(1),
-  userMessage: z.string().optional(),
-  conversationHistory: z.array(messageSchema).optional(),
+  assistantMessage: z.string().min(1).max(4000),
+  userMessage: z.string().max(4000).optional(),
+  conversationHistory: z.array(messageSchema).max(6).optional(),
 })
 
 export async function POST(request: NextRequest) {
   try {
-    // The body is read while the session is looked up (local, no round trip of its own).
-    const bodyPromise: Promise<unknown> = request.json().catch(() => null)
     const session = await auth()
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const rawBody = await bodyPromise
+    const length = Number(request.headers.get('content-length'))
+    if (!Number.isSafeInteger(length) || length < 1 || length > 128 * 1024) {
+      return NextResponse.json({ error: 'Invalid suggestion request size' }, { status: 413 })
+    }
+    const rawBody: unknown = await request.json().catch(() => null)
     const parsedBody = suggestionRequestSchema.safeParse(rawBody)
     if (!parsedBody.success) {
       return NextResponse.json(
-        { error: 'assistantMessage is required and must be a string' },
+        { error: 'Invalid suggestion request' },
         { status: 400 }
       )
     }

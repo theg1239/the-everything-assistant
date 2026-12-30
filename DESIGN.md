@@ -241,3 +241,7 @@ When the phone layout has 19rem or less available, stack the theme choices and t
 A page is one idea on one phone screen with space around it. The opening line uses the light weight of the home greeting, never bold. Body text is 17px with 32px between blocks. Live values take the primary color without an underline.
 
 Anything a student can use sits on one raised card with 24px padding. Neighbouring controls and figures share a card, and two figures in a row sit side by side. Account notices stay in the quiet line above the composer, so they never push the page down.
+
+## VTOP requests
+
+A leave or night slip reads as a trip. Set the destination in large light type, the type and reason beneath it, then leave and return on one line with the length between them. Never list the submitted fields as label and value rows. Cards stop at 30rem so the eye doesn't cross the page. Each step has one filled action. Edit sits beside it and cancel is the x in the corner. Up to six short choices are pills, longer lists are menus. Dates read as sat 2 jan and times as 7:00 pm.

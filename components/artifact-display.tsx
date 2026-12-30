@@ -122,7 +122,12 @@ export function ArtifactDisplay(props: ArtifactDisplayProps) {
     !result.data.rows.length &&
     !('tables' in result.data && result.data.tables?.length)
   return (
-    <div className="mt-2 min-w-0 rounded-[20px] bg-popover text-popover-foreground shadow-lift tabular-nums [overflow-wrap:anywhere]">
+    <div
+      className={
+        'mt-2 min-w-0 bg-popover text-popover-foreground shadow-lift tabular-nums [overflow-wrap:anywhere] ' +
+        (result.type === 'workflow' ? 'max-w-[30rem] rounded-[26px]' : 'rounded-[20px]')
+      }
+    >
       <Suspense
         fallback={
           <p role="status" className="p-4 text-sm">

@@ -112,16 +112,6 @@ export const queryVTOPInputSchema = z.object({
     .optional()
     .describe('Fields for leave/nightslip applications.'),
   fresh: z.boolean().optional().describe('Bypass the short-lived cache (user asked to refresh).'),
-  username: z
-    .string()
-    .optional()
-    .describe('Internal. Leave unset: the linked VTOP account is used.'),
-  password: z
-    .string()
-    .optional()
-    .describe('Internal. Never ask for or pass a password; leave unset.'),
-  encryptedPassword: z.string().optional().describe('Internal legacy field. Leave unset.'),
-  sessionKey: z.string().optional().describe('Internal legacy field. Leave unset.'),
 })
 export type QueryVTOPInput = z.infer<typeof queryVTOPInputSchema>
 

@@ -20,7 +20,7 @@ import { parseHubCommandResult } from '@/lib/hub/parsers'
 import type { RawVTOPResult } from '@/lib/hub/parsers/attendance'
 import { defaultProviderOptions, languageModel } from '@/lib/ai'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
-import { vtopProxyBaseUrl, vtopProxyHeaders } from '@/lib/vtop-proxy'
+import { callVtopSync, vtopProxyHeaders } from '@/lib/vtop-proxy'
 import { saveTokenUsage } from '@/lib/db'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { listVTOPSnapshots, upsertVTOPSnapshot } from '@/lib/vtop-snapshots'
@@ -34,7 +34,6 @@ import {
   type HubVTOPRefreshResult,
   type PersonalHubState,
   type PersonalHubSnapshot,
-  type VTOPCredentialPayload,
 } from '@/types/hub'
 
 /** Lenient read of a VTOP tool/proxy payload: wrong-typed fields become undefined. */
@@ -221,31 +220,14 @@ type VTOPCommandOutcome =
 async function executeVTOPCommand(
   userId: string,
   command: HubVTOPCommand,
-  extras: Record<string, unknown> = {},
-  credentials?: VTOPCredentials
+  extras: Record<string, unknown> = {}
 ): Promise<VTOPCommandOutcome> {
   const executeVtop = getToolExecutor(createVITTools(userId), 'queryVTOP')
   if (!executeVtop) {
     throw new Error('VTOP tool is unavailable')
   }
 
-  const creds = credentials ?? (await getUserVTOPCredentials(userId))
-  if (!creds) {
-    return {
-      ok: false,
-      requiresCredentials: true,
-      errorKind: 'missing_credentials',
-      error: 'VTOP credentials are not linked',
-    }
-  }
-
-  const args: Record<string, unknown> = {
-    command,
-    ...extras,
-    username: creds.username,
-    password: creds.password,
-  }
-
+  const args = { ...extras, command }
   const raw = await executeVtop(args, `vtop-${Date.now()}`)
   // A rejected/missing login must reach the UI as a re-link prompt, not a formatted snapshot.
   if (requiresVtopCredentials(raw)) {
@@ -260,15 +242,9 @@ async function executeVTOPCommand(
   return { ok: true, formatted: await formatAndPersistVTOPResult(userId, command, raw) }
 }
 
-/**
- * `_legacyCredentials` (browser-held, deprecated `encryptedPassword` form) is accepted for
- * signature compatibility with existing clients but ignored: the proxy is always called with
- * the user's server-stored credentials (legacy cookies are migrated server-side).
- */
 export async function refreshVTOPSnapshotAction(
   command: HubVTOPCommand,
-  extras: Record<string, unknown> = {},
-  _legacyCredentials?: VTOPCredentialPayload
+  extras: Record<string, unknown> = {}
 ): Promise<HubVTOPRefreshResult> {
   const userId = await requireUser()
   const outcome = await executeVTOPCommand(userId, command, extras)
@@ -288,25 +264,6 @@ export async function refreshVTOPSnapshotAction(
   }
 }
 
-async function runProxySyncBatch(
-  commands: HubVTOPCommand[],
-  creds: VTOPCredentials,
-  headers: Record<string, string>
-) {
-  const response = await fetch(`${vtopProxyBaseUrl()}/sync`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ username: creds.username, password: creds.password, commands }),
-  })
-
-  if (!response.ok) {
-    throw new Error(`proxy sync failed: ${response.status}`)
-  }
-
-  const payload: unknown = await response.json()
-  return parseProxySyncResults(payload)
-}
-
 export async function syncCoreHubSnapshots(requested: HubVTOPCommand[] = [...HUB_CORE_COMMANDS]) {
   const userId = await requireUser()
   // Server actions receive client-controlled input: keep only known, batch-syncable commands.
@@ -318,7 +275,9 @@ export async function syncCoreHubSnapshots(requested: HubVTOPCommand[] = [...HUB
   let updatedCount = 0
 
   try {
-    const entries = await runProxySyncBatch(commands, creds, proxyHeaders)
+    const response = await callVtopSync(creds, commands, proxyHeaders)
+    if (!response.ok) throw new Error(`proxy sync failed: ${response.status}`)
+    const entries = parseProxySyncResults(response.payload)
     console.log('[hub/actions] sync batch returned', entries.length, 'entries')
 
     // Each entry formats (maybe an LLM call) and upserts its own snapshot row: independent.
@@ -346,7 +305,7 @@ export async function syncCoreHubSnapshots(requested: HubVTOPCommand[] = [...HUB
     console.error('[hub/actions] batch sync failed, falling back to sequential refresh:', error)
     await mapWithConcurrency(commands, HUB_SYNC_CONCURRENCY, async command => {
       try {
-        const outcome = await executeVTOPCommand(userId, command, {}, creds)
+        const outcome = await executeVTOPCommand(userId, command)
         if (outcome.ok) updatedCount++
       } catch (fallbackError) {
         console.error('[hub/actions] fallback refresh failed', command, fallbackError)
@@ -395,19 +354,15 @@ export async function syncHubSnapshotsBatch(requested: readonly string[]): Promi
   const creds = await getUserVTOPCredentials(userId)
   if (!creds) return result({ updated: [], failed: [], requiresCredentials: true })
 
-  let response: Response
+  let response
   try {
-    response = await fetch(`${vtopProxyBaseUrl()}/sync`, {
-      method: 'POST',
-      headers: proxyHeaders,
-      body: JSON.stringify({ username: creds.username, password: creds.password, commands }),
-    })
+    response = await callVtopSync(creds, commands, proxyHeaders)
   } catch (error) {
     console.error('[hub/actions] batch sync request failed', error)
     const failed = commands.map(command => ({ command, error: 'VTOP proxy unreachable' }))
     return result({ updated: [], failed, requiresCredentials: false })
   }
-  const payload: unknown = await response.json().catch(() => null)
+  const { payload } = response
   const topLevel = proxyErrorSchema.safeParse(payload)
   const topLevelCredentialError =
     topLevel.success &&

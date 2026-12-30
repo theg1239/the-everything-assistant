@@ -1,5 +1,7 @@
+import { parseChatRequestPayload } from '../app/api/chat/lib/request'
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { queryVTOPInputSchema } from '../lib/vtop-tool'
 import { sanitizeToolInvocations } from '../lib/sanitize-tools'
 
 test('strips VTOP credentials (including legacy fields) without mutating input or other tools', () => {
@@ -35,7 +37,7 @@ test('strips VTOP credentials (including legacy fields) without mutating input o
   assert.ok(vtop.result.rawArgs.length > 0)
 })
 
-test('strips credentials from OpenAI-style function.arguments and tolerates unparseable JSON', () => {
+test('strips credentials from OpenAI-style function.arguments and drops arguments it cannot read', () => {
   const warn = console.warn
   console.warn = () => {}
   try {
@@ -60,7 +62,7 @@ test('strips credentials from OpenAI-style function.arguments and tolerates unpa
     assert.deepEqual(fromObject, {
       function: { name: 'queryVTOP', arguments: { command: 'marks' } },
     })
-    assert.deepEqual(badJson, { function: { name: 'queryVTOP', arguments: '{not json' } })
+    assert.deepEqual(badJson, { function: { name: 'queryVTOP' } })
   } finally {
     console.warn = warn
   }
@@ -87,4 +89,24 @@ test('clones to plain JSON: drops functions, cycles and uncloneable values, conv
     cyclic: { name: 'loop' },
     list: [1, null, 'a'],
   })
+})
+
+test('VTOP tool, direct calls and old message parts keep commands without login fields', () => {
+  const args = {
+    command: 'marks',
+    username: 'other',
+    password: 'secret',
+    encryptedPassword: 'cipher',
+    sessionKey: 'key',
+    application: { password: 'nested' },
+  }
+  const payload = parseChatRequestPayload({
+    directToolCall: { toolName: 'queryVTOP', args },
+    messages: [{ id: 'old', role: 'assistant', parts: [{ type: 'tool-queryVTOP', input: args }] }],
+  })
+  assert.deepEqual(queryVTOPInputSchema.parse(args), { command: 'marks', application: {} })
+  assert.deepEqual(payload?.directToolCall?.args, { command: 'marks', application: {} })
+  assert.deepEqual(payload?.messages?.[0]?.parts, [
+    { type: 'tool-queryVTOP', input: { command: 'marks', application: {} } },
+  ])
 })

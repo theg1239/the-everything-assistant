@@ -123,9 +123,11 @@ Do not use `--fresh` as an automatic update: it drops the entire table, includin
 | `OPENAI_API_KEY` / `OPENAI_API_KEYS`           | All language, vision, embedding, image, and hosted-search model calls.     |
 | `PARALLEL_API_KEY`                             | Required on Workers. Web search and page extraction in chat.                |
 | `RESEND_API_KEY`, `RESEND_FROM`                | Daily briefing emails.                                                     |
-| `VTOP_PROXY_URL`                               | Base URL for the VTOP proxy service (defaults to `http://localhost:3001`). |
+| `VTOP_PROXY_URL`                               | Production requires HTTPS and `VTOP_PROXY_API_KEY`. |
 | `RATE_LIMIT_ADMIN_EMAIL`                       | Grants access to `/mgmt` and mgmt APIs.                                    |
-| `SMTP_EMAIL`, `SMTP_APP_PASSWORD`, `SMTP_USER` | Required for email-based MFA.                                              |
+| `RESEND_API_KEY`, `RESEND_FROM` | Enable email codes with a verified Resend sender. |
+| `MFA_SECRETS_KEY` | Dedicated base64-encoded 32-byte key for authenticator secrets. |
+| `MFA_SECRETS_KEY_PREVIOUS` | Optional previous key while authenticator secrets rotate on successful verification. |
 
 Check `.env.example` for additional optional vars (Chrome path overrides, Resend fallback, OAuth defaults).
 

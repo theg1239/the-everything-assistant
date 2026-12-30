@@ -5,6 +5,7 @@
  * so `callVtopProxy` must only be invoked server-side; components import the schemas and types.
  */
 import * as z from 'zod'
+import { omitVtopCredentials } from './sanitize-tools'
 import capabilityManifest from '@/hub-capabilities.json'
 import type { JsonValue } from '@/types/tools'
 
@@ -180,14 +181,7 @@ export function vtopParamsFor(command: string): readonly string[] {
   return PARAMS_BY_COMMAND.get(command) ?? []
 }
 
-/**
- * Credentials sent to the proxy: plaintext `password` over the authenticated channel, or the
- * DEPRECATED legacy `encryptedPassword` (+ `sessionKey`, or `cipher:::key`) form.
- */
-export type VtopCredentialFields = { username: string } & (
-  | { password: string }
-  | { encryptedPassword: string; sessionKey?: string }
-)
+type VtopCredentialFields = { username: string; password: string }
 
 /** POST /vtop: start a command with exact cli-top flags (option indices, dates, ids). */
 export type VtopRunRequest = VtopCredentialFields & {
@@ -215,17 +209,24 @@ export class VtopProxyUnavailableError extends Error {
   override name = 'VtopProxyUnavailableError'
 }
 
-/** Requests carry VTOP passwords, so only a proxy on this machine may use plain http. */
+/** Only local development may use an HTTP proxy. */
 export function vtopProxyBaseUrl(): string {
   const url = new URL(process.env.VTOP_PROXY_URL || 'http://localhost:3001')
   const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
-  if (url.protocol !== 'https:' && !isLocal) throw new Error('VTOP_PROXY_URL must use https')
+  if (
+    url.protocol !== 'https:' &&
+    !(isLocal && url.protocol === 'http:' && process.env.NODE_ENV !== 'production')
+  ) {
+    throw new Error('VTOP_PROXY_URL must use https')
+  }
   return url.href.replace(/\/+$/, '')
 }
 
 /** Throws in production when the key is missing, instead of sending a request the proxy rejects. */
 export function vtopProxyHeaders(): Record<string, string> {
-  const key = process.env.VTOP_PROXY_API_KEY || process.env.PROXY_API_KEY
+  const key =
+    process.env.VTOP_PROXY_API_KEY?.trim() ||
+    (process.env.NODE_ENV !== 'production' && process.env.PROXY_API_KEY?.trim())
   if (!key && process.env.NODE_ENV === 'production') {
     throw new Error('VTOP_PROXY_API_KEY is not configured: the VTOP proxy requires it')
   }
@@ -235,20 +236,17 @@ export function vtopProxyHeaders(): Record<string, string> {
   }
 }
 
-/**
- * POSTs to the proxy and validates the body. HTTP error statuses still carry a result body
- * (`success: false`, `errorKind`, ...), which is returned rather than thrown.
- */
-export async function callVtopProxy(
-  path: '/vtop' | '/vtop/continue',
-  body: VtopRunRequest | VtopContinueRequest,
-  { timeoutMs = 330_000 }: { timeoutMs?: number } = {}
-): Promise<VtopProxyResult> {
+async function postVtop(
+  path: '/vtop' | '/vtop/continue' | '/sync',
+  body: VtopRunRequest | VtopContinueRequest | (VtopCredentialFields & { commands: readonly string[] }),
+  { headers, timeoutMs = 330_000 }: { headers?: Record<string, string>; timeoutMs?: number }
+) {
   let response: Response
   try {
     response = await fetch(`${vtopProxyBaseUrl()}${path}`, {
       method: 'POST',
-      headers: vtopProxyHeaders(),
+      headers: headers ?? vtopProxyHeaders(),
+      redirect: 'manual',
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     })
@@ -257,7 +255,35 @@ export async function callVtopProxy(
       error instanceof Error ? error.message : 'VTOP proxy request failed'
     )
   }
-  const payload: unknown = await response.json().catch(() => null)
+  if (response.status >= 300 && response.status < 400) {
+    throw new VtopProxyUnavailableError('VTOP proxy redirects are not allowed')
+  }
+  const payload: unknown = await response
+    .text()
+    .then(text => JSON.parse(text, omitVtopCredentials))
+    .catch(() => null)
+  return { ok: response.ok, status: response.status, payload }
+}
+
+export function callVtopSync(
+  { username, password }: VtopCredentialFields,
+  commands: readonly string[],
+  headers: Record<string, string>
+) {
+  return postVtop('/sync', { username, password, commands }, { headers })
+}
+
+/**
+ * POSTs to the proxy and validates the body. HTTP error statuses still carry a result body
+ * (`success: false`, `errorKind`, ...), which is returned rather than thrown.
+ */
+export async function callVtopProxy(
+  path: '/vtop' | '/vtop/continue',
+  body: VtopRunRequest | VtopContinueRequest,
+  options: { timeoutMs?: number } = {}
+): Promise<VtopProxyResult> {
+  const response = await postVtop(path, body, options)
+  const { payload } = response
   const parsed = vtopProxyResultSchema.safeParse(payload)
   if (parsed.success) return parsed.data
   const errorBody = vtopProxyErrorSchema.safeParse(payload)

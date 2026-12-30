@@ -1,5 +1,6 @@
 'use client'
 
+import { arrayBufferToBase64url, base64urlToArrayBuffer } from '@/lib/webauthn-browser'
 import { useState, useEffect, useRef } from 'react'
 import { signOut, useSession } from 'next-auth/react'
 import { Button } from '@/components/ui/button'
@@ -23,6 +24,7 @@ const SUPPORTED_AUTHENTICATOR_TRANSPORTS: AuthenticatorTransport[] = [
   'usb',
   'nfc',
   'ble',
+  'hybrid',
   'internal',
 ]
 
@@ -35,30 +37,6 @@ const normalizeTransports = (
   if (!transports) return undefined
   const filtered = transports.filter(isAuthenticatorTransport)
   return filtered.length ? filtered : undefined
-}
-
-const base64urlToArrayBuffer = (base64url: string): ArrayBuffer => {
-  const padding = '='.repeat((4 - (base64url.length % 4)) % 4)
-  const base64 = (base64url + padding).replace(/-/g, '+').replace(/_/g, '/')
-  const rawData = window.atob(base64)
-  const outputArray = new Uint8Array(rawData.length)
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i)
-  }
-  return outputArray.buffer
-}
-
-const arrayBufferToBase64url = (buffer: ArrayBuffer | ArrayBufferView): string => {
-  const bytes =
-    buffer instanceof ArrayBuffer
-      ? new Uint8Array(buffer)
-      : new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
-  let binary = ''
-  bytes.forEach(byte => {
-    binary += String.fromCharCode(byte)
-  })
-  const base64 = btoa(binary)
-  return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
 }
 
 function webAuthnErrorMessage(error: unknown): string {
@@ -418,9 +396,10 @@ function MfaChallengeCard({
 }
 
 /** Loads the user's MFA method (`GET /api/user/mfa`, which accepts sessions pending MFA). */
-function useMfaStatus(): MfaStatusResponse | null {
+function useMfaStatus() {
   const { data: session } = useSession()
-  const [mfaStatus, setMFAStatus] = useState<MfaStatusResponse | null>(null)
+  const [status, setStatus] = useState<MfaStatusResponse | 'error' | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const userId = session?.user?.id
 
   useEffect(() => {
@@ -428,24 +407,40 @@ function useMfaStatus(): MfaStatusResponse | null {
     let cancelled = false
     loadMfaStatus().then(
       data => {
-        if (!cancelled) setMFAStatus(data)
+        if (!cancelled) setStatus(data)
       },
-      (error: unknown) => {
-        console.error('Failed to fetch MFA status:', error)
-        toast.error('Failed to load MFA information')
+      () => {
+        if (!cancelled) setStatus('error')
       }
     )
     return () => {
       cancelled = true
     }
-  }, [userId])
+  }, [userId, attempt])
 
-  return mfaStatus
+  function retry() {
+    setStatus(null)
+    setAttempt(n => n + 1)
+  }
+
+  return { status, retry }
+}
+
+function StatusError({ retry }: { retry: () => void }) {
+  return (
+    <div className="relative z-10 space-y-3 text-center text-white">
+      <p role="alert">could not load verification</p>
+      <Button onClick={retry}>retry</Button>
+      <Button variant="ghost" onClick={() => void signOut({ callbackUrl: '/login' })}>
+        sign out
+      </Button>
+    </div>
+  )
 }
 
 /** Full-screen challenge shown by `MFAGate` until the session passes MFA. */
 export function MFAChallenge() {
-  const loadedStatus = useMfaStatus()
+  const { status: loadedStatus, retry } = useMfaStatus()
   const { data: session } = useSession()
   const { completeVerification } = useMFA()
   // The session already carries the MFA method, so render the challenge right away (and send
@@ -453,7 +448,7 @@ export function MFAChallenge() {
   // status (backup-code counts) replaces this placeholder when it arrives.
   const sessionMethod = session?.user?.mfaMethod ?? null
   const mfaStatus: MfaStatusResponse | null =
-    loadedStatus ??
+    (loadedStatus === 'error' ? null : loadedStatus) ??
     (sessionMethod
       ? { mfaEnabled: true, mfaMethod: sessionMethod, hasBackupCodes: true, backupCodesCount: 1 }
       : null)
@@ -461,9 +456,13 @@ export function MFAChallenge() {
   if (!mfaStatus) {
     return (
       <LoginFloatingBackground>
-        <div className="text-center text-white">
-          <div className="text-4xl font-light drop-shadow-lg">the everything assistant</div>
-        </div>
+        {loadedStatus === 'error' ? (
+          <StatusError retry={retry} />
+        ) : (
+          <div className="text-center text-4xl font-light text-white drop-shadow-lg">
+            the everything assistant
+          </div>
+        )}
       </LoginFloatingBackground>
     )
   }
@@ -489,6 +488,11 @@ export function MFAChallenge() {
             </CardTitle>
           }
         />
+        {loadedStatus === 'error' && (
+          <Button variant="ghost" className="mt-2 w-full text-white" onClick={retry}>
+            retry loading details
+          </Button>
+        )}
       </motion.div>
     </LoginFloatingBackground>
   )
@@ -505,7 +509,7 @@ export function MfaStepUpDialog({
   onVerified: () => void
   onCancel: () => void
 }) {
-  const mfaStatus = useMfaStatus()
+  const { status: mfaStatus, retry } = useMfaStatus()
 
   return (
     <Dialog open onOpenChange={open => !open && onCancel()}>
@@ -513,7 +517,12 @@ export function MfaStepUpDialog({
         <DialogDescription className="sr-only">
           Confirm it's you with your second factor to continue.
         </DialogDescription>
-        {mfaStatus ? (
+        {mfaStatus === 'error' ? (
+          <>
+            <DialogTitle className="sr-only">verification</DialogTitle>
+            <StatusError retry={retry} />
+          </>
+        ) : mfaStatus ? (
           <MfaChallengeCard
             mfaStatus={mfaStatus}
             onVerified={onVerified}

@@ -5,11 +5,7 @@ import dynamic from 'next/dynamic'
 import { useSession } from 'next-auth/react'
 import { usePathname, useRouter } from 'next/navigation'
 import { readJson } from '@/lib/http'
-import {
-  isMfaStepUpRequired,
-  mfaStatusResponseSchema,
-  type MfaStatusResponse,
-} from '@/types/api/mfa'
+import { mfaStatusResponseSchema, type MfaStatusResponse } from '@/types/api/mfa'
 
 interface MFAContextType {
   /** The signed-in user has MFA enabled. */
@@ -23,14 +19,9 @@ interface MFAContextType {
   completeVerification: () => Promise<void>
   /**
    * Shows the MFA challenge as a dialog for a step-up (sensitive change). Resolves `true` once
-   * verified, `false` if the user cancels. Resolves `true` immediately without MFA.
+   * verified, `false` if the user cancels.
    */
   requestStepUp: () => Promise<boolean>
-  /**
-   * `fetch` that handles `403 { error: 'MFA_STEP_UP_REQUIRED' }`: prompts for MFA and retries
-   * once. If the user cancels, the original 403 response is returned.
-   */
-  fetchWithStepUp: (input: string | URL, init?: RequestInit) => Promise<Response>
 }
 
 async function fetchMfaStatus(): Promise<MfaStatusResponse> {
@@ -109,25 +100,11 @@ export function MFAProvider({ children }: { children: React.ReactNode }) {
   }
 
   const requestStepUp = () => {
-    if (!requiresMFA) return Promise.resolve(true)
     return new Promise<boolean>(resolve => {
       pendingStepUps.current.push(resolve)
       if (!stepUpOpen) preloadMfaStatus()
       setStepUpOpen(true)
     })
-  }
-
-  // Takes a URL (not a `Request`) so the retry can resend the same `init`.
-  const fetchWithStepUp = async (input: string | URL, init?: RequestInit) => {
-    const response = await fetch(input, init)
-    if (response.status !== 403) return response
-    const body: unknown = await response
-      .clone()
-      .json()
-      .catch(() => null)
-    if (!isMfaStepUpRequired(body)) return response
-    if (!(await requestStepUp())) return response
-    return fetch(input, init)
   }
 
   return (
@@ -137,7 +114,6 @@ export function MFAProvider({ children }: { children: React.ReactNode }) {
         isMFAVerified,
         completeVerification,
         requestStepUp,
-        fetchWithStepUp,
       }}
     >
       {children}

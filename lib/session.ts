@@ -1,3 +1,4 @@
+import { getClientIp, detectHostingPlatform } from './guest-quota'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
@@ -14,7 +15,6 @@ import {
   type MfaKv,
   type SessionMfaVerification,
 } from '@/lib/mfa-state'
-import { MFA_STEP_UP_REQUIRED } from '@/types/api/mfa'
 
 /**
  * Next.js glue for server-side MFA state (`lib/mfa-state.ts`): the session-token cookie, the
@@ -108,14 +108,6 @@ export async function hasFreshMfa(input: {
   return isStepUpFresh(verification, Date.now())
 }
 
-/** `403 { error: 'MFA_STEP_UP_REQUIRED' }`: re-verify via the MFA challenge, then retry. */
-export function mfaStepUpRequiredResponse(): NextResponse {
-  return NextResponse.json(
-    { error: MFA_STEP_UP_REQUIRED, message: 'Please verify your identity again to continue.' },
-    { status: 403 }
-  )
-}
-
 export function mfaUnavailableResponse(): NextResponse {
   return NextResponse.json(
     { error: 'Verification is temporarily unavailable. Please try again shortly.' },
@@ -130,16 +122,8 @@ export function tooManyAttemptsResponse(): NextResponse {
   )
 }
 
-/** Best-effort client IP (Cloudflare, then common proxy headers). */
-export function requestIp(request: Request): string {
-  const headers = request.headers
-  const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  return (
-    headers.get('cf-connecting-ip')?.trim() ||
-    headers.get('x-real-ip')?.trim() ||
-    forwarded ||
-    'unknown'
-  )
+export function requestIp(request: Pick<Request, 'headers'>): string {
+  return getClientIp(request.headers, detectHostingPlatform()) ?? 'unknown'
 }
 
 /**

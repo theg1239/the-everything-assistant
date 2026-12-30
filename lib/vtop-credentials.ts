@@ -1,3 +1,5 @@
+import { linkVtop, unlinkVtop } from '@/app/actions/vtop'
+import type { Result } from '@/lib/action'
 import { useEffect, useSyncExternalStore } from 'react'
 import {
   LEGACY_VTOP_COOKIES,
@@ -7,7 +9,7 @@ import {
 
 /**
  * Client side of VTOP credential linking. The password never stays in the browser: it is sent
- * once (HTTPS) to `PUT /api/user/vtop-credentials`, stored AES-256-GCM encrypted on the server,
+ * once (HTTPS) to the link action, stored AES-256-GCM encrypted on the server,
  * and never returned. The browser only knows `{ linked, username }`, cached here for the
  * synchronous checks in the chat / hub UI.
  *
@@ -79,14 +81,12 @@ export function clearLegacyVTOPClientState(): void {
   }
 }
 
-async function request(init?: RequestInit): Promise<VTOPCredentialStatus> {
+async function request(): Promise<VTOPCredentialStatus> {
   let response: Response
   try {
     response = await fetch(ENDPOINT, {
-      ...init,
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
     })
   } catch {
     throw new VTOPCredentialsRequestError('Network error. Check your connection and try again.', 0)
@@ -121,20 +121,30 @@ export function refreshVTOPCredentialStatus(): Promise<VTOPCredentialStatus> {
   return inflight
 }
 
-/** Stores the credentials server-side. Throws {@link VTOPCredentialsRequestError}. */
-export async function linkVTOPCredentials(
-  username: string,
-  password: string
-): Promise<VTOPCredentialStatus> {
-  const result = await request({ method: 'PUT', body: JSON.stringify({ username, password }) })
+function applyChange(result: Result<VTOPCredentialStatus>) {
+  if (!result.ok) {
+    if (result.code === 'limited')
+      throw new VTOPCredentialsRequestError('Too many attempts. Please try again later.', 429)
+    if (result.code === 'unauthorized')
+      throw new VTOPCredentialsRequestError('Sign in to manage your VTOP account.', 401)
+    throw new VTOPCredentialsRequestError(
+      'Unable to update VTOP credentials. Please try again.',
+      503
+    )
+  }
   clearLegacyVTOPClientState()
-  return result
+  setStatus(result.data)
+  return result.data
 }
 
-/** Deletes the server-side credentials and any legacy browser state. */
+export async function linkVTOPCredentials(username: string, password: string) {
+  await inflight?.catch(() => undefined)
+  return applyChange(await linkVtop({ username, password }))
+}
+
 export async function unlinkVTOPCredentials(): Promise<void> {
-  clearLegacyVTOPClientState()
-  await request({ method: 'DELETE' })
+  await inflight?.catch(() => undefined)
+  applyChange(await unlinkVtop())
 }
 
 /** Last known status, or null if not fetched yet. */
@@ -186,17 +196,7 @@ export function hasVTOPCredentials(): boolean {
   return status?.linked === true
 }
 
-/**
- * @deprecated The browser no longer has the password. Omit credentials instead: the server
- * resolves the signed-in user's stored ones. Kept so existing callers (vtop-tool-handler,
- * hub-shell) keep compiling: returns `{ username, encryptedPassword: '' }` when linked; an
- * empty `encryptedPassword` makes every server path fall back to the stored credentials.
- */
-export function getFormattedVTOPCredentials(): {
-  username: string
-  encryptedPassword: string
-} | null {
-  return status?.linked && status.username
-    ? { username: status.username, encryptedPassword: '' }
-    : null
+// The Hub still calls this export. Never put credentials in its action arguments.
+export function getFormattedVTOPCredentials(): null {
+  return null
 }

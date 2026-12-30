@@ -11,8 +11,9 @@
  * relabelled with another username) fails authentication.
  */
 
+import { createSecretKeyring, decryptSecret, encryptSecret, importSecretKey } from './secret-crypto'
+
 const KEY_BYTES = 32
-const IV_BYTES = 12
 const AAD_PREFIX = 'vtop:v1'
 const KEY_ID_DOMAIN = 'vtop-credentials-key-id:v1:'
 const DEV_KEY_DOMAIN = 'the-everything-assistant:vtop-credentials:dev-key:v1:'
@@ -52,27 +53,9 @@ export interface EncryptedVTOPPassword {
 
 const subtle = () => globalThis.crypto.subtle
 const encoder = new TextEncoder()
-const decoder = new TextDecoder('utf-8', { fatal: true })
 
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = ''
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary)
-}
-
-/** Strict standard-alphabet base64 decode; throws on anything else. */
-function base64ToBytes(value: string): Uint8Array<ArrayBuffer> {
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length % 4 !== 0) {
-    throw new TypeError('invalid base64')
-  }
-  const binary = atob(value)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  return bytes
-}
-
-export function vtopCredentialAad(userId: string, username: string): Uint8Array<ArrayBuffer> {
-  return encoder.encode(`${AAD_PREFIX}:${userId}:${username}`)
+function vtopCredentialAad(userId: string, username: string) {
+  return `${AAD_PREFIX}:${userId}:${username}`
 }
 
 async function keyFingerprint(raw: Uint8Array<ArrayBuffer>): Promise<number> {
@@ -93,32 +76,11 @@ export async function importVTOPKey(raw: Uint8Array<ArrayBuffer>): Promise<VTOPK
       throw new VTOPCredentialsConfigError(`VTOP credentials key must be ${KEY_BYTES} bytes`)
     }
     const version = await keyFingerprint(raw)
-    const key = await subtle().importKey('raw', raw, { name: 'AES-GCM' }, false, [
-      'encrypt',
-      'decrypt',
-    ])
+    const key = await importSecretKey(raw)
     return { version, key }
   } finally {
     raw.fill(0)
   }
-}
-
-function decodeEnvKey(value: string, name: string): Uint8Array<ArrayBuffer> {
-  let raw: Uint8Array<ArrayBuffer>
-  try {
-    raw = base64ToBytes(value.trim())
-  } catch {
-    throw new VTOPCredentialsConfigError(
-      `${name} is not valid base64; generate one with \`openssl rand -base64 32\``
-    )
-  }
-  if (raw.length !== KEY_BYTES) {
-    raw.fill(0)
-    throw new VTOPCredentialsConfigError(
-      `${name} must decode to ${KEY_BYTES} bytes (got ${raw.length}); generate one with \`openssl rand -base64 32\``
-    )
-  }
-  return raw
 }
 
 /** Builds a keyring from base64 key strings (as found in the env). */
@@ -126,12 +88,7 @@ export async function createVTOPKeyring(keys: {
   current: string
   previous?: string | undefined
 }): Promise<VTOPKeyring> {
-  const current = await importVTOPKey(decodeEnvKey(keys.current, 'VTOP_CREDENTIALS_KEY'))
-  const previousValue = keys.previous?.trim()
-  const previous = previousValue
-    ? await importVTOPKey(decodeEnvKey(previousValue, 'VTOP_CREDENTIALS_KEY_PREVIOUS'))
-    : null
-  return { current, previous: previous && previous.version !== current.version ? previous : null }
+  return createSecretKeyring(keys, 'VTOP_CREDENTIALS_KEY', importVTOPKey, VTOPCredentialsConfigError)
 }
 
 async function deriveDevKey(seed: string): Promise<VTOPKey> {
@@ -210,22 +167,9 @@ export async function encryptVTOPPassword(
   keyring: VTOPKeyring,
   { userId, username, password }: { userId: string; username: string; password: string }
 ): Promise<EncryptedVTOPPassword> {
-  const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTES))
-  const plaintext = encoder.encode(password)
-  try {
-    const ciphertext = await subtle().encrypt(
-      { name: 'AES-GCM', iv, additionalData: vtopCredentialAad(userId, username) },
-      keyring.current.key,
-      plaintext
-    )
-    return {
-      ciphertext: bytesToBase64(new Uint8Array(ciphertext)),
-      iv: bytesToBase64(iv),
-      keyVersion: keyring.current.version,
-    }
-  } finally {
-    plaintext.fill(0)
-  }
+  const { key, version } = keyring.current
+  const encrypted = await encryptSecret(key, vtopCredentialAad(userId, username), password)
+  return { ...encrypted, keyVersion: version }
 }
 
 /**
@@ -244,34 +188,9 @@ export async function decryptVTOPPassword(
         '(was VTOP_CREDENTIALS_KEY_PREVIOUS removed too early?)'
     )
   }
-  let iv: Uint8Array<ArrayBuffer>
-  let ciphertext: Uint8Array<ArrayBuffer>
   try {
-    iv = base64ToBytes(record.iv)
-    ciphertext = base64ToBytes(record.ciphertext)
-  } catch {
-    throw new VTOPCredentialDecryptError('stored VTOP credential is not valid base64')
-  }
-  if (iv.length !== IV_BYTES) {
-    throw new VTOPCredentialDecryptError('stored VTOP credential has an invalid IV')
-  }
-  let plaintext: Uint8Array<ArrayBuffer>
-  try {
-    plaintext = new Uint8Array(
-      await subtle().decrypt(
-        { name: 'AES-GCM', iv, additionalData: vtopCredentialAad(record.userId, record.username) },
-        key,
-        ciphertext
-      )
-    )
+    return await decryptSecret(key, vtopCredentialAad(record.userId, record.username), record)
   } catch {
     throw new VTOPCredentialDecryptError('stored VTOP credential failed authentication')
-  }
-  try {
-    return decoder.decode(plaintext)
-  } catch {
-    throw new VTOPCredentialDecryptError('stored VTOP credential is not valid UTF-8')
-  } finally {
-    plaintext.fill(0)
   }
 }

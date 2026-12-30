@@ -2,7 +2,7 @@ import { createGuardrails, generateSecret, generateURI, verifySync } from 'otpli
 import { createHash, createHmac, randomBytes, randomInt } from 'crypto'
 import { hexEquals } from './code-hash'
 import qrcode from 'qrcode'
-import nodemailer from 'nodemailer'
+import { getClientIp, detectHostingPlatform } from './guest-quota'
 
 export const TOTP_PERIOD_SECONDS = 30
 
@@ -137,77 +137,16 @@ export function hashEmailCode(code: string, pepper: string): string {
   return hmacHex(pepper, 'email-code', code.trim())
 }
 
-export async function sendEmailCode(
-  email: string,
-  code: string,
-  type: 'setup' | 'login' = 'setup'
-): Promise<boolean> {
-  try {
-    // `SMTP_EMAIL` is what `isSMTPConfigured()` checks; `SMTP_USER` is the legacy name.
-    const smtpUser = process.env.SMTP_EMAIL || process.env.SMTP_USER
-    const transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: smtpUser,
-        pass: process.env.SMTP_APP_PASSWORD,
-      },
-    })
-
-    const subject =
-      type === 'setup'
-        ? 'The Everything Assistant - MFA Setup Verification'
-        : 'The Everything Assistant - Login Verification'
-
-    const html = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #1f2937;">The Everything Assistant</h2>
-        <h3 style="color: #374151;">${type === 'setup' ? 'MFA Setup' : 'Login'} Verification</h3>
-        
-        <p>Your verification code is:</p>
-        
-        <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;">
-          <span style="font-size: 32px; font-weight: bold; letter-spacing: 4px; color: #1f2937;">${code}</span>
-        </div>
-        
-        <p style="color: #6b7280; font-size: 14px;">
-          This code will expire in 10 minutes. If you didn't request this, please ignore this email.
-        </p>
-        
-        <p style="color: #6b7280; font-size: 12px; margin-top: 30px;">
-          This is an automated message. Please do not reply to this email.
-        </p>
-      </div>
-    `
-
-    await transporter.sendMail({
-      from: `"The Everything Assistant" <${smtpUser}>`,
-      to: email,
-      subject,
-      html,
-    })
-
-    return true
-  } catch (error) {
-    console.error('Error sending email:', error)
-    return false
-  }
-}
-
 export async function logSecurityEvent(
   userId: string,
   action: string,
   details: Record<string, unknown> = {},
-  request?: Request
+  request?: Pick<Request, 'headers'>
 ) {
   try {
     const { prisma } = await import('./prisma')
 
-    const ipAddress =
-      request?.headers.get('cf-connecting-ip') ||
-      request?.headers.get('x-forwarded-for') ||
-      request?.headers.get('x-real-ip') ||
-      'unknown'
-
+    const ipAddress = request && getClientIp(request.headers, detectHostingPlatform())
     const userAgent = request?.headers.get('user-agent') || 'unknown'
 
     await prisma.securityLog.create({
@@ -215,7 +154,7 @@ export async function logSecurityEvent(
         userId,
         event: action,
         method: typeof details.method === 'string' ? details.method : null,
-        ipAddress: Array.isArray(ipAddress) ? ipAddress[0] : ipAddress,
+        ipAddress: ipAddress ?? 'unknown',
         userAgent,
       },
     })

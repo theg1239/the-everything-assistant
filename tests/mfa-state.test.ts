@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test, { mock } from 'node:test'
+import test, { mock, type TestContext } from 'node:test'
 import { createMemoryAccessStore } from '../lib/access-state'
 import { generateTOTPSecret } from '../lib/mfa'
 import {
@@ -168,8 +168,8 @@ test('per-user attempt ceiling holds across IPs and survives user+IP resets', as
 })
 
 test('emailed codes are single-use under concurrency, replaced by newer codes, expire, and enforce send limits', async () => {
-  const { kv, now, advance } = fakeStore()
-  assert.equal(await issueEmailLoginCode(kv, { userId: USER, codeHash: 'aa11', now: now() }), 'issued')
+  const { kv, advance } = fakeStore()
+  assert.equal(await issueEmailLoginCode(kv, { userId: USER, codeHash: 'aa11' }, async () => true), 'issued')
   assert.equal(await consumeEmailLoginCode(kv, { userId: USER, codeHash: 'bb22' }), false)
   const raced = await Promise.all(
     Array.from({ length: 5 }, () => consumeEmailLoginCode(kv, { userId: USER, codeHash: 'aa11' }))
@@ -177,19 +177,19 @@ test('emailed codes are single-use under concurrency, replaced by newer codes, e
   assert.equal(raced.filter(Boolean).length, 1)
 
   // Resend cooldown, replacement of old code, and expiry.
-  assert.equal(await issueEmailLoginCode(kv, { userId: USER, codeHash: 'cc33', now: now() }), 'issued')
-  assert.equal(await issueEmailLoginCode(kv, { userId: USER, codeHash: 'dd44', now: now() }), 'cooldown')
+  assert.equal(await issueEmailLoginCode(kv, { userId: USER, codeHash: 'cc33' }, async () => true), 'issued')
+  assert.equal(await issueEmailLoginCode(kv, { userId: USER, codeHash: 'dd44' }, async () => true), 'cooldown')
   advance(EMAIL_CODE_RESEND_COOLDOWN_MS)
-  assert.equal(await issueEmailLoginCode(kv, { userId: USER, codeHash: 'dd44', now: now() }), 'issued')
+  assert.equal(await issueEmailLoginCode(kv, { userId: USER, codeHash: 'dd44' }, async () => true), 'issued')
   assert.equal(await consumeEmailLoginCode(kv, { userId: USER, codeHash: 'cc33' }), false)
   advance(EMAIL_CODE_TTL_SECONDS * 1000)
   assert.equal(await consumeEmailLoginCode(kv, { userId: USER, codeHash: 'dd44' }), false)
 
   // Send limit across cooldowns.
-  const { kv: kv2, now: now2, advance: advance2 } = fakeStore()
+  const { kv: kv2, advance: advance2 } = fakeStore()
   const outcomes = []
   for (let i = 0; i < EMAIL_CODE_SEND_LIMIT.max + 1; i++) {
-    outcomes.push(await issueEmailLoginCode(kv2, { userId: USER, codeHash: `ff0${i}`, now: now2() }))
+    outcomes.push(await issueEmailLoginCode(kv2, { userId: USER, codeHash: `ff0${i}` }, async () => true))
     advance2(EMAIL_CODE_RESEND_COOLDOWN_MS)
   }
   assert.equal(outcomes.filter(o => o === 'issued').length, EMAIL_CODE_SEND_LIMIT.max)
@@ -205,4 +205,89 @@ test('WebAuthn assertion challenges are scoped to session and user and are singl
   assert.equal(await takeWebAuthnChallenge(kv, token, OTHER_USER), null)
   assert.equal(await takeWebAuthnChallenge(kv, token, USER), 'challenge-1')
   assert.equal(await takeWebAuthnChallenge(kv, token, USER), null)
+})
+
+async function emailProvider(t: TestContext) {
+  const env = process.env
+  process.env = { ...env, RESEND_API_KEY: 'test', MFA_BACKUP_CODE_PEPPER: 'test' }
+  t.after(() => {
+    process.env = env
+  })
+  const { resendClient } = await import('../lib/email/resend')
+  const { sendMfaEmail } = await import('../lib/mfa-email')
+  assert.ok(resendClient)
+  return { resendClient, sendMfaEmail }
+}
+
+test('setup and login share the send quota and never send when the store fails', async t => {
+  const { resendClient, sendMfaEmail } = await emailProvider(t)
+  const send = t.mock.method(resendClient.emails, 'send', async () => ({
+    data: { id: 'test' },
+    error: null,
+  }))
+  const { kv, advance } = fakeStore()
+  const user = { id: USER, email: 'student@example.test', name: '<student&>' }
+  for (let i = 0; i < EMAIL_CODE_SEND_LIMIT.max; i++) {
+    assert.equal(typeof (await sendMfaEmail(kv, user, 'setup')), 'object')
+    assert.equal(await sendMfaEmail(kv, user, 'login'), 'cooldown')
+    advance(EMAIL_CODE_RESEND_COOLDOWN_MS)
+  }
+  assert.equal(await sendMfaEmail(kv, user, 'setup'), 'rate_limited')
+  await assert.rejects(
+    sendMfaEmail(
+      {
+        getByName() {
+          throw new Error('offline')
+        },
+      },
+      user,
+      'setup'
+    )
+  )
+  assert.equal(send.mock.callCount(), EMAIL_CODE_SEND_LIMIT.max)
+  assert.match(send.mock.calls[0]?.arguments[0]?.html ?? '', /&lt;student&amp;&gt;/)
+})
+
+test('a failed resend keeps the delivered code, allows retry and counts toward the limit', async t => {
+  const { resendClient, sendMfaEmail } = await emailProvider(t)
+  let fail = false
+  t.mock.method(resendClient.emails, 'send', async () =>
+    fail ? { error: { message: 'offline' } } : { data: { id: 'ok' }, error: null }
+  )
+  const { kv, advance } = fakeStore()
+  const send = () => sendMfaEmail(kv, { id: USER, email: 'a@example.test', name: null }, 'login')
+  const first = await send()
+  assert.ok(typeof first === 'object')
+  advance(EMAIL_CODE_RESEND_COOLDOWN_MS)
+  fail = true
+  for (let i = 1; i < EMAIL_CODE_SEND_LIMIT.max; i++) assert.equal(await send(), 'unavailable')
+  assert.equal(await send(), 'rate_limited')
+  assert.equal(await consumeEmailLoginCode(kv, { userId: USER, codeHash: first.codeHash }), true)
+})
+
+test('a late provider failure cannot undo a newer delivery', async t => {
+  const { resendClient, sendMfaEmail } = await emailProvider(t)
+  const started = Promise.withResolvers<void>()
+  const stalled = Promise.withResolvers<never>()
+  let first = true
+  t.mock.method(resendClient.emails, 'send', async () => {
+    if (!first) return { data: { id: 'ok' }, error: null }
+    first = false
+    started.resolve()
+    return stalled.promise
+  })
+  const { kv, advance } = fakeStore()
+  const send = () => sendMfaEmail(kv, { id: USER, email: 'a@example.test', name: null }, 'login')
+  const delayed = send()
+  await started.promise
+  advance(EMAIL_CODE_RESEND_COOLDOWN_MS)
+  const delivered = await send()
+  assert.ok(typeof delivered === 'object')
+  stalled.reject(new Error('offline'))
+  assert.equal(await delayed, 'unavailable')
+  assert.equal(await send(), 'cooldown')
+  assert.equal(
+    await consumeEmailLoginCode(kv, { userId: USER, codeHash: delivered.codeHash }),
+    true
+  )
 })

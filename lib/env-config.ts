@@ -44,7 +44,3 @@ export function getEnvironmentSummary() {
     },
   }
 }
-
-export function isSMTPConfigured(): boolean {
-  return !!(process.env.SMTP_EMAIL && process.env.SMTP_APP_PASSWORD)
-}

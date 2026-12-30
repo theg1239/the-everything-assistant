@@ -235,3 +235,9 @@ Login uses one 410px surface and 48px actions. Public papers use a 680px column 
 Use 2px violet keyboard focus with 2px offset, inset for clipped rows. Use transform and opacity only. Reveal a layer from its trigger over 175ms with cubic-bezier(.2,.8,.25,1). Shift the reading column and enter the reader together over 180ms. Exit over 145ms. Do not delay input or focus restoration. Skip movement under reduced motion. Back and Escape dismiss a single top layer and restore the opener.
 
 When the phone layout has 19rem or less available, stack the theme choices and the open source records. Give settings detail the entire viewport. This keeps the profile from showing through behind enlarged text.
+
+## Study hub pages
+
+A page is one idea on one phone screen with space around it. The opening line uses the light weight of the home greeting, never bold. Body text is 17px with 32px between blocks. Live values take the primary color without an underline.
+
+Anything a student can use sits on one raised card with 24px padding. Neighbouring controls and figures share a card, and two figures in a row sit side by side. Account notices stay in the quiet line above the composer, so they never push the page down.

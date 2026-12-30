@@ -22,7 +22,7 @@ export function LearnedLine({ notes }: { notes: Learned[] }) {
     }
   }
   return (
-    <footer className="mt-9 flex flex-wrap items-start gap-x-4 border-t pt-3 text-sm text-muted-foreground">
+    <footer className="mt-10 flex flex-wrap items-start gap-x-4 text-sm text-muted-foreground">
       <div className="min-w-0 flex-[1_1_15rem]">
         {notes
           .filter(n => !hidden.includes(n.memoryId))

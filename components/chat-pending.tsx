@@ -1,13 +1,14 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { Share } from '@/components/icons'
 import { MultimodalInput } from '@/components/multimodal-input'
 import { Page, PageBar } from '@/components/space'
 import { Bones } from '@/components/ui/pending'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { useChatStore } from '@/hooks/use-chat-store'
+import { useGo } from '@/hooks/use-go'
 import { createChatInputStore } from '@/lib/stores/chat-input-store'
 
 const nothing = () => {}
@@ -18,13 +19,13 @@ export function ChatPending() {
   const { chats } = useSidebar()
   const [inputStore] = useState(() => createChatInputStore())
   const id = useId()
-  const router = useRouter()
+  const go = useGo()
   const thinkHarder = useChatStore(state => state.thinkHarder)
   return (
     <Page>
       <PageBar
         title={chats.find(chat => chat.path === path)?.title ?? <span className="flex-1" />}
-        onNewChat={() => router.push('/')}
+        onNewChat={() => go('/')}
       >
         <button inert aria-label="share chat">
           <Share size={18} />

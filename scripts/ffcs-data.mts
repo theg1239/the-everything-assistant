@@ -1,11 +1,3 @@
-/**
- * Refreshes public/ffcs from CodeChef VIT's course lists (MIT, github.com/CodeChefVIT/ffcs).
- *
- *   git clone --depth 1 https://github.com/CodeChefVIT/ffcs /tmp/ffcs
- *   pnpm tsx scripts/ffcs-data.mts /tmp/ffcs 'winter 2026-27'
- *
- * Their files are parsed as text. Nothing from the clone runs.
- */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -17,7 +9,8 @@ type Lists = Record<string, Record<string, Record<string, Row[]>>>
 type Node = { type: string; [key: string]: any }
 
 const root = process.argv[2]
-if (!root || !process.argv[3]) throw new Error('pass the cloned folder and the semester')
+if (!root || !process.argv[3])
+  throw new Error('usage: tsx scripts/ffcs-data.mts <course lists folder> <semester>')
 const loaded = new Map<string, Record<string, unknown>>()
 
 function load(path: string): Record<string, unknown> {

@@ -14,6 +14,7 @@ import { getChatShareWithMessages, saveTokenUsage, updateChat } from '@/lib/db'
 import { closeMCPClients, fetchMCPTools } from '@/lib/mcp-server'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { createVITTools } from '@/lib/tools'
+import { readSettings } from '@/lib/settings'
 import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
 import { createBackgroundTasks } from './lib/background'
 import { generateChatTitle } from './lib/chat-title'
@@ -113,8 +114,10 @@ export async function POST(req: Request) {
             if (payload.mcpConfigs?.length) {
               mcp = await fetchMCPTools(payload.mcpConfigs).catch(() => undefined)
             }
+            const { features } = await readSettings()
             const tools = toToolSet(
               createVITTools(userId, {
+                features,
                 sessionUser: { name: session.user.name, email: session.user.email },
                 musicPlayerState: payload.musicPlayerState,
               })
@@ -123,8 +126,8 @@ export async function POST(req: Request) {
               if (!(name in tools) && name !== 'chatTurn') tools[name] = tool
             }
             if (!memory.memoryEnabled) delete tools.saveMemory
-            const role = payload.thinkHarder ? 'thinkHarder' : 'chat'
-            const model = languageModel(role)
+            const role = payload.thinkHarder && features.thinkHarder ? 'thinkHarder' : 'chat'
+            const [model, options] = await Promise.all([languageModel(role), providerOptions(role)])
             const start = () =>
               streamText({
                 model,
@@ -132,7 +135,7 @@ export async function POST(req: Request) {
                 messages,
                 instructions: memory.instructions,
                 abortSignal,
-                providerOptions: providerOptions(role),
+                providerOptions: options,
                 maxRetries: 0,
                 maxOutputTokens:
                   Number.parseInt(process.env.OPENAI_MAX_OUTPUT_TOKENS || '', 10) || 8000,
@@ -153,7 +156,8 @@ export async function POST(req: Request) {
                     })
                   )
                 },
-                onError: () => {},
+                onError: ({ error }) =>
+                  console.error('the model stopped', error instanceof Error ? error.name : ''),
               }).toUIMessageStream<AppUIMessage>({ sendStart: false, onError: () => interrupted })
             const answer = await streamReply(start, writer, abortSignal)
             text = answer.text

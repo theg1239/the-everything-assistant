@@ -25,7 +25,7 @@ const link =
 /** The frame every page outside the chat shares: its pages above, the campus below. */
 export function PublicShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-[100dvh] flex-col overflow-x-clip bg-sidebar text-foreground">
+    <div className="public-page flex min-h-[100dvh] flex-col overflow-x-clip bg-sidebar text-foreground">
       <header className="mx-auto flex w-full max-w-[76rem] items-center gap-1 px-5 py-3 sm:px-8">
         <Link
           href="/features"

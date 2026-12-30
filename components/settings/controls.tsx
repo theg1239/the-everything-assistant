@@ -141,6 +141,11 @@ export function Sheet({
         <Dialog.Content
           ref={approach}
           aria-describedby={undefined}
+          data-sheet=""
+          onInteractOutside={event => {
+            if (event.target instanceof Element && event.target.closest('[data-paper-reader]'))
+              event.preventDefault()
+          }}
           onCloseAutoFocus={e => {
             e.preventDefault()
             if (opener.current instanceof HTMLElement) opener.current.focus()

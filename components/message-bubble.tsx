@@ -1,7 +1,7 @@
 'use client'
 
 import { answerStart, hasAnswerTag } from '@/lib/answers/detect'
-import { webUrl, imageUrl } from '@/lib/output-url'
+import { webUrl } from '@/lib/output-url'
 import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import type { Segment } from './interactive-answer'
@@ -12,7 +12,8 @@ import { MessageActions } from './message-actions'
 import { QuestionEditor } from './question-editor'
 import { lazy, Suspense, memo, useMemo, useState, useId, type ComponentProps } from 'react'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
-import { Book, Paper, Pencil, Retry } from '@/components/icons'
+import { FileTile } from '@/components/file-tile'
+import { Book, Pencil, Retry } from '@/components/icons'
 import { generateId, isToolUIPart } from 'ai'
 import type { Attachment } from '@/types/attachment'
 
@@ -547,57 +548,15 @@ const PureMessageBubble = ({
         ))}
 
       {attachments.length > 0 && (
-        <div className="flex flex-wrap gap-2 mt-2">
-          {attachments.map(att => {
-            if (!webUrl(att.url)) return null
-            const isImage = att.contentType?.startsWith('image/') && imageUrl(att.url)
-            const isPdf = att.contentType === 'application/pdf'
-            const fileName = att.name || att.url.split('/').pop() || 'file'
-            const fileType = isPdf ? 'PDF' : isImage ? 'Image' : 'File'
-
-            if (isImage) {
-              return (
-                <a
-                  key={att.url}
-                  href={att.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="group relative w-32 overflow-hidden rounded-xl border border-border/40 bg-muted/30 hover:border-primary/50 transition-all"
-                >
-                  <div className="h-24 w-full bg-background/40 flex items-center justify-center overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={att.url}
-                      alt={fileName}
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-                </a>
-              )
-            }
-
-            // PDF and other files - horizontal card style
-            return (
-              <a
-                key={att.url}
-                href={att.url}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-border/40 bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all max-w-[17.5rem]"
-              >
-                <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-secondary flex items-center justify-center">
-                  <Paper className="h-4 w-4 text-foreground" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-foreground truncate" title={fileName}>
-                    {fileName}
-                  </div>
-                  <div className="text-xs text-muted-foreground">{fileType}</div>
-                </div>
-              </a>
-            )
-          })}
+        <div className="file-row" data-sent role="list" aria-label="files">
+          {attachments.map(({ url, name, contentType }) =>
+            webUrl(url) ? (
+              <FileTile
+                key={url}
+                file={{ url, name: name || url.split('/').pop() || 'file', contentType }}
+              />
+            ) : null
+          )}
         </div>
       )}
 

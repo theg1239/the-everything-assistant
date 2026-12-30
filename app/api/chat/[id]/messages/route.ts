@@ -33,7 +33,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
 
     return Response.json(
-      { messages: page.messages.map(toClientMessage), hasMore: page.hasMore },
+      {
+        title: chat.title,
+        messages: page.messages.map(toClientMessage),
+        hasMore: page.hasMore,
+      },
       { headers: { 'Cache-Control': 'no-store' } }
     )
   } catch (error) {

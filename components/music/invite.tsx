@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useGo } from '@/hooks/use-go'
 import { CampusTower } from '@/components/campus-tower'
 import { Busy } from '@/components/ui/pending'
 import { useSidebar } from '@/contexts/sidebar-context'
@@ -19,7 +19,7 @@ const button = 'min-h-14 rounded-2xl px-9 text-[1.0625rem] font-medium'
 
 /** The page behind an invite link. Joining needs a press, or the browser keeps the sound off. */
 export function Invite({ code, room }: { code: string; room: Glimpse | null }) {
-  const router = useRouter()
+  const go = useGo()
   const { setIsOpen } = useSidebar()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState(room ? '' : problems.ended)
@@ -34,7 +34,7 @@ export function Invite({ code, room }: { code: string; room: Glimpse | null }) {
     if (result !== 'in') return setProblem(problems[result])
     useMiniPlayerStore.getState().setOpen(true)
     if (matchMedia('(min-width: 761px)').matches) setIsOpen(true)
-    router.push('/')
+    go('/')
   }
 
   if (!room || over)
@@ -47,7 +47,7 @@ export function Invite({ code, room }: { code: string; room: Glimpse | null }) {
           <button
             type="button"
             className={button + ' bg-primary text-primary-foreground'}
-            onClick={() => router.push('/')}
+            onClick={() => go('/')}
           >
             back to chat
           </button>

@@ -137,7 +137,7 @@ in the same vector index.
 
 ## 6. Data Assets & Dumps
 
-- **FFCS JSON**: `public/ffcs/*.json` (one per school and intake, listed in `lists.json`). Each semester, clone `github.com/CodeChefVIT/ffcs` and run `tsx scripts/ffcs-data.mts <clone> '<semester>'`.
+- **FFCS JSON**: `public/ffcs/*.json` (one per school and intake, listed in `lists.json`). The sections come from VTOP. Each semester, run `tsx scripts/ffcs-data.mts <course lists folder> '<semester>'`.
 - **Faculty directory**: `public/faculty.json`.
 - **Syllabi**: `public/syllabi.json`.
 - **Placement CSVs**: `public/placements/*.csv` (standard + WITCH).

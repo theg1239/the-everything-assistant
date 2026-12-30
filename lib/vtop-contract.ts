@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { vtopFileSchema, vtopOptionSchema } from './vtop-proxy'
+import { vtopFileSchema, vtopOptionSchema } from './vtop-schema'
 
 const words = z.string().trim().min(1).max(200)
 const semester = words.optional().describe('semester name, previous, or list. omit for current')

@@ -3,6 +3,7 @@ import type { Prisma } from '@/prisma/generated/client'
 import { idleLimit } from './activity'
 import { isRecord } from '../json'
 import { prisma } from '../prisma'
+import { readSettings } from '../settings'
 import { projectPreferences } from '../preferences'
 import { atTime } from './context'
 import { indiaClock, indiaDay } from '../campus/time'
@@ -12,9 +13,9 @@ export type Batch = { instances: { id: string; params: Night }[] }
 export const instanceId = ({ userId, day }: Night) =>
   day + '-' + createHash('sha256').update(userId).digest('hex')
 
-export function dailyCap() {
-  const cap = Number(process.env.DREAM_DAILY_LIMIT)
-  return Number.isSafeInteger(cap) && cap > 0 ? cap : 0
+async function dailyCap() {
+  const { features, limits } = await readSettings()
+  return features.overnight ? limits.overnight : 0
 }
 
 export async function eligible(db: Prisma.TransactionClient, night: Night, now: Date) {
@@ -42,7 +43,7 @@ export async function eligible(db: Prisma.TransactionClient, night: Night, now: 
 }
 
 export async function reserve(night: Night, now: Date) {
-  const cap = dailyCap()
+  const cap = await dailyCap()
   if (!cap || indiaDay(now) !== night.day) return false
   const id = instanceId(night)
   return prisma.$transaction(
@@ -62,7 +63,7 @@ export async function startDue(
   now: Date,
   workflow: { createBatch: (batch: Batch) => Promise<unknown> }
 ) {
-  const cap = dailyCap()
+  const cap = await dailyCap()
   if (!cap) return
   const end = new Date(+now + 105 * 60000)
   for (const day of new Set([indiaDay(now), indiaDay(end)])) {

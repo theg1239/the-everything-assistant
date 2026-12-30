@@ -1,3 +1,4 @@
+import { FileLink } from '@/components/file-link'
 import type { Records, RecordRow, Table } from './records'
 
 function Row({ row }: { row: RecordRow }) {
@@ -7,14 +8,13 @@ function Row({ row }: { row: RecordRow }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <div className="min-w-0 flex-auto">
           {href ? (
-            <a
+            <FileLink
               className="flex min-h-11 items-center justify-between gap-2 font-medium text-primary"
               href={href}
-              target="_blank"
-              rel="noopener noreferrer"
+              title={title}
             >
               {title}
-            </a>
+            </FileLink>
           ) : (
             <span className="font-medium">{title}</span>
           )}

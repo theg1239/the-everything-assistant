@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useGo } from '@/hooks/use-go'
 
 /**
  * Scira-style global keyboard shortcuts:
@@ -13,7 +13,7 @@ import { useRouter } from 'next/navigation'
  * shortcut and keeps behavior consistent across pages.
  */
 export function NewChatHotkey() {
-  const router = useRouter()
+  const go = useGo()
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -27,19 +27,19 @@ export function NewChatHotkey() {
 
       if (event.shiftKey && (event.key === 'o' || event.key === 'O')) {
         event.preventDefault()
-        router.push('/')
+        go('/')
         return
       }
 
       if (!isTyping && (event.key === 'n' || event.key === 'N') && event.shiftKey) {
         event.preventDefault()
-        router.push('/')
+        go('/')
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [router])
+  }, [go])
 
   return null
 }

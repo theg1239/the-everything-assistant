@@ -30,7 +30,7 @@ export function loadGuestPolicyConfig(env: Record<string, string | undefined> = 
   }
 }
 
-type GuestPolicyConfig = ReturnType<typeof loadGuestPolicyConfig>
+export type GuestPolicyConfig = ReturnType<typeof loadGuestPolicyConfig>
 
 export function normalizeClientIpForQuota(ip: string | null) {
   const value =

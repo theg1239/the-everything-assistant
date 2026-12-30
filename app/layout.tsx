@@ -14,6 +14,8 @@ import MobileViewportFix from '@/components/mobile-viewport-fix'
 import ScrollToTop from '@/components/scroll-to-top'
 import { PdfDockProvider } from '@/contexts/pdf-dock-context'
 import PdfDock from '@/components/pdf-dock'
+import { FlagsProvider } from '@/contexts/flags-context'
+import { flagsFor, readSettings } from '@/lib/settings'
 import { PerformanceMonitor } from '@/components/performance-monitor'
 import { cookies, headers } from 'next/headers'
 import { authAllowingPendingMfa } from '@/lib/auth'
@@ -117,13 +119,15 @@ export default async function RootLayout({
 }>) {
   // Seed the client session even while an MFA challenge is pending (auth() returns null
   // then), so the MFA gate can render the challenge instead of bouncing to /login.
-  const [session, cookieStore, requestHeaders] = await Promise.all([
+  const [session, cookieStore, requestHeaders, settings] = await Promise.all([
     authAllowingPendingMfa(),
     cookies(),
     headers(),
+    readSettings(),
   ])
   const nonce = requestHeaders.get('x-nonce') ?? undefined
   const isFullySignedIn = Boolean(session && (!session.mfa.required || session.mfa.verified))
+  const flags = flagsFor(settings, isFullySignedIn ? session?.user?.email : null)
   const sidebarCookie = cookieStore.get(SIDEBAR_OPEN_COOKIE)?.value
   const initialSidebarOpen = sidebarCookie === undefined ? undefined : sidebarCookie === 'true'
   // An open sidebar arrives filled in. A closed one fetches its list when the browser is idle.
@@ -282,22 +286,24 @@ export default async function RootLayout({
           >
             {/* Clean neutral surface (Scira-inspired); animated backgrounds opt-in via settings. */}
             <div aria-hidden className="fixed inset-0 w-full h-full z-[-10] bg-background" />
-            <NewChatHotkey />
-            <ChatHistoryDialog />
             <MobileViewportFix />
             <ScrollToTop />
             {process.env.NODE_ENV === 'development' && <PerformanceMonitor />}
             <QueryProvider>
-              <SidebarProvider initialOpen={initialSidebarOpen} initialChats={initialChats}>
-                <MFAGate>
-                  <PdfDockProvider>
-                    <SidebarWrapper />
-                    {children}
-                    <PdfDock />
-                    <MusicDock />
-                  </PdfDockProvider>
-                </MFAGate>
-              </SidebarProvider>
+              <NewChatHotkey />
+              <ChatHistoryDialog />
+              <FlagsProvider value={flags}>
+                <SidebarProvider initialOpen={initialSidebarOpen} initialChats={initialChats}>
+                  <MFAGate>
+                    <PdfDockProvider>
+                      <SidebarWrapper />
+                      {children}
+                      <PdfDock />
+                      <MusicDock />
+                    </PdfDockProvider>
+                  </MFAGate>
+                </SidebarProvider>
+              </FlagsProvider>
             </QueryProvider>
             <Toaster position="top-right" toastOptions={{ unstyled: true, className: 'toast' }} />
             {isFullySignedIn && (

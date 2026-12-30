@@ -1,52 +1,55 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { usePathname } from 'next/navigation'
 import * as Dialog from '@radix-ui/react-dialog'
-import { pdfUrlForFrame } from '@/lib/output-url'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { ArrowLeft, OpenOut, Paper, X } from '@/components/icons'
 import { usePdfDock } from '@/contexts/pdf-dock-context'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 
-export default function PdfDock() {
-  const { items, minimizePdf } = usePdfDock()
-  const path = usePathname()
-  const phone = useMediaQuery('(max-width: 999px)')
-  const paper = items.find(item => item.isOpen)
-  const url = pdfUrlForFrame(paper?.url)
-  const opener = useRef<HTMLElement | null>(null)
-  const close = useRef<() => void>(() => {})
-  close.current = () => {
-    for (const item of items) if (item.isOpen) minimizePdf(item.id)
-  }
+const ownStep = { capture: true, once: true }
 
-  const active = !!url && (path === '/' || path.startsWith('/chat/') || path.startsWith('/share/'))
+function swallow(event: Event) {
+  event.stopImmediatePropagation()
+}
+
+export default function PdfDock() {
+  const { current, close } = usePdfDock()
+  const phone = useMediaQuery('(max-width: 999px)')
+  const opener = useRef<HTMLElement | null>(null)
+  const active = !!current
+
   useEffect(() => {
     if (!active || !phone) return
     window.history.pushState({ ...window.history.state, paperOpen: true }, '', location.href)
-    const back = () => close.current()
-    window.addEventListener('popstate', back)
-    return () => {
-      window.removeEventListener('popstate', back)
-      if (window.history.state?.paperOpen) window.history.back()
+    const back = (event: Event) => {
+      swallow(event)
+      close()
     }
-  }, [active, phone])
+    window.addEventListener('popstate', back, ownStep)
+    return () => {
+      window.removeEventListener('popstate', back, true)
+      if (!window.history.state?.paperOpen) return
+      window.addEventListener('popstate', swallow, ownStep)
+      window.history.back()
+    }
+  }, [active, phone, close])
 
-  if (!active || !paper || !url) return null
+  if (!current) return null
+  const name = current.title || 'paper'
   return (
     <Dialog.Root
       open
       modal={phone}
       onOpenChange={open => {
-        if (!open) close.current()
+        if (!open) close()
       }}
     >
       <Dialog.Portal>
         <Dialog.Content
           data-paper-reader=""
           aria-describedby={undefined}
-          className="fixed inset-0 z-[60] flex flex-col gap-3 bg-background p-4 min-[1000px]:inset-[14px_14px_14px_auto] min-[1000px]:w-[calc(min(38vw,600px)-28px)] min-[1000px]:rounded-[24px] min-[1000px]:bg-popover min-[1000px]:p-[1.375rem] min-[1000px]:shadow-float"
+          className="fixed inset-0 z-[68] flex flex-col gap-3 bg-background p-4 min-[1000px]:inset-[14px_14px_14px_auto] min-[1000px]:w-[calc(min(38vw,600px)-28px)] min-[1000px]:rounded-[24px] min-[1000px]:bg-popover min-[1000px]:p-[1.375rem] min-[1000px]:shadow-float"
           onOpenAutoFocus={() => {
             opener.current =
               document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -62,16 +65,16 @@ export default function PdfDock() {
           <div className="flex items-center gap-2">
             <Dialog.Close
               className="chat-icon min-[1000px]:order-last"
-              aria-label={phone ? 'back to chat' : 'close paper'}
+              aria-label={phone ? 'back' : 'close paper'}
             >
               {phone ? <ArrowLeft size={19} /> : <X size={19} />}
             </Dialog.Close>
-            <Dialog.Title className="min-w-0 flex-1 truncate font-semibold" title={paper.title}>
-              {paper.title || 'paper'}
+            <Dialog.Title className="min-w-0 flex-1 truncate font-semibold" title={name}>
+              {name}
             </Dialog.Title>
             <a
               className="chat-icon"
-              href={url}
+              href={current.url}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="open paper in new tab"
@@ -81,9 +84,10 @@ export default function PdfDock() {
           </div>
           <iframe
             className="min-h-0 w-full flex-1 rounded-lg bg-white"
-            key={url}
-            title={paper.title || 'paper'}
-            src={url}
+            key={current.url}
+            title={name}
+            src={current.url}
+            allow="fullscreen"
           />
         </Dialog.Content>
       </Dialog.Portal>
@@ -92,9 +96,9 @@ export default function PdfDock() {
 }
 
 export function PdfDockButton() {
-  const { items, openPdf, removePdf, minimizePdf } = usePdfDock()
+  const { files, open: read, forget } = usePdfDock()
   const [open, setOpen] = useState(false)
-  if (!items.length) return null
+  if (!files.length) return null
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger aria-label="open papers">
@@ -104,23 +108,21 @@ export function PdfDockButton() {
         align="end"
         className="max-h-[70dvh] overflow-y-auto rounded-[20px] p-3 shadow-float"
       >
-        {items.map(item => (
-          <div key={item.id} className="flex items-center border-b last:border-0">
+        {files.map(file => (
+          <div key={file.url} className="flex items-center">
             <button
               className="min-h-11 min-w-0 flex-1 truncate text-left text-sm"
               onClick={() => {
                 setOpen(false)
-                for (const other of items)
-                  if (other.id !== item.id && other.isOpen) minimizePdf(other.id)
-                openPdf(item.id)
+                read(file)
               }}
             >
-              {item.title || item.url}
+              {file.title || 'paper'}
             </button>
             <button
               className="chat-icon"
-              aria-label={`remove ${item.title || 'paper'}`}
-              onClick={() => removePdf(item.id)}
+              aria-label={`remove ${file.title || 'paper'}`}
+              onClick={() => forget(file.url)}
             >
               <X size={16} />
             </button>

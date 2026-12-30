@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { webUrl, pdfUrlForFrame } from '../lib/output-url'
+import { webUrl, documentUrl } from '../lib/output-url'
 
 test('model links must be absolute web URLs and PDF previews require known hosts', () => {
   for (const url of [
@@ -20,12 +20,24 @@ test('model links must be absolute web URLs and PDF previews require known hosts
     'https://storage.googleapis.com/elsewhere/a.pdf',
     'https://storage.googleapis.com/examcooker/a.html',
   ]) {
-    assert.equal(pdfUrlForFrame(url), undefined)
+    assert.equal(documentUrl(url), undefined)
   }
   const syllabus = 'https://storage.googleapis.com/examcooker/syllabi/a.pdf'
-  assert.equal(pdfUrlForFrame(syllabus), syllabus)
+  assert.equal(documentUrl(syllabus), syllabus)
+  for (const url of [
+    'https://storage.googleapis.com/papers-codechefvit-prod/papers/a.pdf',
+    'https://examcooker.acmvit.in/past_papers/BCSE302L/paper/8eb96dba-1499-4d68-87a3-2c08be16421f',
+  ]) {
+    assert.equal(documentUrl(url), url)
+  }
+  assert.equal(documentUrl('https://examcooker.acmvit.in/api/auth/signout'), undefined)
+  process.env.NEXT_PUBLIC_BASE_URL = 'https://app.test'
+  const file = 'https://app.test/api/files/upload?id=' + 'a'.repeat(21)
+  assert.equal(documentUrl(file), file + '&view=1')
+  assert.equal(documentUrl(file + '&view=1'), file + '&view=1')
+  assert.equal(documentUrl('https://app.test/api/files/upload?id=short'), undefined)
   assert.equal(
-    pdfUrlForFrame('https://drive.google.com/file/d/abc/view?usp=sharing'),
+    documentUrl('https://drive.google.com/file/d/abc/view?usp=sharing'),
     'https://drive.google.com/file/d/abc/preview'
   )
 })

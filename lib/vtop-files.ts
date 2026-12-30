@@ -1,6 +1,7 @@
 import { temporaryId, uploadKey, uploadPath } from './upload-access'
 import { storeUpload } from '@/lib/upload-storage'
-import { type VtopFile, vtopProxyBaseUrl } from './vtop-proxy'
+import { type VtopFile } from './vtop-schema'
+import { vtopProxyBaseUrl } from './vtop-proxy'
 
 export async function keepFiles(
   userId: string,

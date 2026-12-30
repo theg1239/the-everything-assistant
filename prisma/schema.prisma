@@ -264,6 +264,15 @@ model WebAuthnCredential {
   @@map("webauthn_credentials")
 }
 
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
 model Broadcast {
   id        String   @id @default(cuid())
   slides    Json

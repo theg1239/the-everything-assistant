@@ -16,7 +16,7 @@ import {
   type SavedCourse,
   type SavedPlan,
 } from '@/lib/planner/link'
-import { courseLists, listedSemester, readOffered, type Offered } from '@/lib/planner/offered'
+import { courseLists, readOffered, type Offered } from '@/lib/planner/offered'
 import {
   anyHours,
   openSlots,
@@ -344,18 +344,6 @@ export function Planner() {
               )
             })}
           </ul>
-          <p className="text-sm text-muted-foreground">
-            {listedSemester} sections, from{' '}
-            <a
-              className="text-primary"
-              href="https://ffcs.codechefvit.com"
-              target="_blank"
-              rel="noreferrer"
-            >
-              ffcs-inator
-            </a>
-            . check VTOP before you register.
-          </p>
         </section>
 
         <section className="plan-week" aria-label="week">

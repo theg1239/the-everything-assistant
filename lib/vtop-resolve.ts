@@ -1,6 +1,6 @@
 import { pickOption } from './decisions'
 import type { Course } from './campus/types'
-import type { VtopOption } from './vtop-proxy'
+import type { VtopOption } from './vtop-schema'
 import type { Intent } from './vtop-contract'
 
 const normal = (s: string) =>

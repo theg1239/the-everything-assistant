@@ -16,6 +16,7 @@ import {
   recordSessionVerification,
 } from '@/lib/mfa-state'
 import { prisma } from '@/lib/prisma'
+import { featureOn } from '@/lib/settings'
 import {
   clearSessionVerificationForToken,
   getMfaKv,
@@ -39,7 +40,7 @@ export async function requestSignInCode(input: {
     .safeParse(input)
   if (!parsed.success) return 'invalid'
   const kv = getMfaKv()
-  if (!kv) return 'unavailable'
+  if (!kv || !(await featureOn('emailSignIn'))) return 'unavailable'
   try {
     const { email, proof } = parsed.data
     const ip = requestIp({ headers: await headers() })

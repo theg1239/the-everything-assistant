@@ -86,7 +86,11 @@ test('the owner sees a saved downvote when reopening a page of answers', async t
     Object.assign(prisma, { message })
   })
   const page = await getMessagesPage('chat', { limit: 2 })
-  const response = Response.json({ ...page, messages: page.messages.map(toClientMessage) })
+  const response = Response.json({
+    ...page,
+    title: 'a chat',
+    messages: page.messages.map(toClientMessage),
+  })
   const chat = chatHistoryPageResponseSchema.parse(await response.json())
   assert.equal(chat.messages[0]?.metadata?.vote, false)
 })

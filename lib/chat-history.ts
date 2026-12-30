@@ -18,6 +18,7 @@ export const toClientMessage = (message: Message) => ({
 
 /** `GET /api/chat/[id]/messages?before=<messageId>&limit=<n>`: oldest first. */
 export const chatHistoryPageResponseSchema = z.object({
+  title: z.string(),
   messages: storedMessagesSchema,
   hasMore: z.boolean(),
 })

@@ -4,6 +4,7 @@ import { fileId, modelReadKey, reserveUpload, uploadKey, uploadPath } from '@/li
 import { storeUpload, readUpload, deleteUpload } from '@/lib/upload-storage'
 import { nanoid } from 'nanoid'
 import { auth } from '@/lib/auth'
+import { readSettings } from '@/lib/settings'
 
 const MAX_FILE_MB = 25
 
@@ -37,6 +38,11 @@ export async function POST(request: Request) {
   const session = await auth()
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  const { features, paused } = await readSettings()
+  if (!features.uploads || paused.includes(session.user.id)) {
+    return NextResponse.json({ error: 'Uploads are off right now' }, { status: 403 })
   }
 
   if (request.body === null) {
@@ -135,10 +141,13 @@ export async function GET(request: Request) {
     await deleteUpload(key)
     return new Response(null, { status: 410 })
   }
+  const contentType = object.httpMetadata?.contentType ?? 'application/octet-stream'
+  const disposition = object.httpMetadata?.contentDisposition ?? 'attachment'
+  const shown = contentType === 'application/pdf' && url.searchParams.get('view') === '1'
   return new Response(object.body, {
     headers: {
-      'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
-      'Content-Disposition': object.httpMetadata?.contentDisposition ?? 'attachment',
+      'Content-Type': contentType,
+      'Content-Disposition': shown ? disposition.replace(/^attachment/, 'inline') : disposition,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     },

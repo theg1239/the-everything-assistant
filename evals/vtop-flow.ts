@@ -10,7 +10,8 @@ import { openai } from '@ai-sdk/openai'
 import { get_encoding } from 'tiktoken'
 import { intent, type Intent } from '../lib/vtop-contract'
 import { modelView, vtopTools } from '../lib/vtop-tool'
-import type { VtopChoice, VtopProxyResult } from '../lib/vtop-proxy'
+import type { VtopProxyResult } from '../lib/vtop-schema'
+import type { VtopChoice } from '../lib/vtop-proxy'
 import { keepFiles } from '../lib/vtop-files'
 
 const fields = {

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from '@/components/icons'
 import { webUrl } from '@/lib/output-url'
 import { cn } from '@/lib/utils'
+import { FileLink } from './file-link'
 import { fileNumbers } from './artifacts/paper-files'
 import { Steady } from '@/components/ui/steady'
 
@@ -97,10 +98,11 @@ function extractExtraDetail(paper: PaperRowItem, slot?: string): string | undefi
   }
   text = text
     .replace(/\b(?:cat[-\s]?[12]|fat|final|quiz|mid[-\s]?term|semester|vit|vellore)\b/gi, ' ')
-    .replace(/[·|,/\u2014\u2013-]+/g, ' ')
+    .replace(/[·|,/[\]\u2014\u2013-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return text || undefined
+  const course = courseName(paper.title)
+  return text && text.toLowerCase() !== course.toLowerCase() ? text : undefined
 }
 
 /** Strips trailing exam/year/slot/code tokens when deriving a single course heading from a paper title. */
@@ -118,6 +120,8 @@ export function cleanCourseTitle(raw: string, courseCode?: string): string {
   return text || raw.trim()
 }
 
+const courseName = (title: string) => cleanCourseTitle(title.replace(/\s*\[\w+\]/g, ''))
+
 export type PaperRowProps = {
   title: string
   exam?: string
@@ -125,14 +129,16 @@ export type PaperRowProps = {
   slot?: string
   archive?: string
   link?: string
-  onOpen?: () => void
 }
 
-export function PaperRow({ title, exam, year, slot, archive, link, onOpen }: PaperRowProps) {
+export function PaperRow({ title, exam, year, slot, archive, link }: PaperRowProps) {
   const href = webUrl(link)
   const className =
     '[container-type:inline-size] flex min-h-11 w-full items-center gap-[min(.75rem,12px)] py-3 text-left hover:text-primary'
   const label = [title, exam, year, slot && 'slot ' + slot, archive].filter(Boolean).join(', ')
+  const name = [exam ? courseName(title) : title, exam, year, slot && 'slot ' + slot]
+    .filter(Boolean)
+    .join(', ')
   const content = (
     <>
       <svg
@@ -161,23 +167,11 @@ export function PaperRow({ title, exam, year, slot, archive, link, onOpen }: Pap
       </span>
     </>
   )
-  if (onOpen)
-    return (
-      <button type="button" aria-label={label} className={className} onClick={onOpen}>
-        {content}
-      </button>
-    )
   if (href)
     return (
-      <a
-        aria-label={label}
-        className={className}
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
+      <FileLink aria-label={label} className={className} href={href} title={name}>
         {content}
-      </a>
+      </FileLink>
     )
   return <div className={className}>{content}</div>
 }

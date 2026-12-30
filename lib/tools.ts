@@ -145,6 +145,7 @@ const loadSyllabusEntries = memoizeAsync(async (): Promise<SyllabusEntry[]> => {
 
 type VITToolsOptions = {
   webEnabled?: boolean
+  features?: { webSearch: boolean; music: boolean }
   channel?: 'web' | 'guest' | 'hub' | string
   sessionUser?: { name?: string | null; email?: string | null; isGuest?: boolean }
   musicPlayerState?: MusicPlayerToolState | null
@@ -289,6 +290,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
   const sessionUser = options.sessionUser
 
   const webTools =
+    options.features?.webSearch !== false &&
     (options.webEnabled ?? Boolean(process.env.PARALLEL_API_KEY?.trim()))
       ? {
           webSearch: limitedLookup(
@@ -496,9 +498,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     getCourseInfo: tool({
       description: descriptions.getCourseInfo.description,
       inputSchema: z.object({
-        school: z
-          .enum(SCHOOL_VALUES)
-          .describe(descriptions.getCourseInfo.school),
+        school: z.enum(SCHOOL_VALUES).describe(descriptions.getCourseInfo.school),
         courseQuery: z.string().trim().min(1).describe(descriptions.getCourseInfo.courseQuery),
         slot: z.string().optional().describe(descriptions.getCourseInfo.slot),
       }),
@@ -587,7 +587,13 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           .optional()
           .describe(descriptions.planTimetable.intake),
         from: z.number().int().min(8).max(19).optional().describe(descriptions.planTimetable.from),
-        until: z.number().int().min(9).max(20).optional().describe(descriptions.planTimetable.until),
+        until: z
+          .number()
+          .int()
+          .min(9)
+          .max(20)
+          .optional()
+          .describe(descriptions.planTimetable.until),
         daysOff: z.array(z.enum(weekdays)).max(4).optional(),
       }),
       execute: request => planFromRequest(request, loadOffered),
@@ -609,10 +615,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           .optional()
           .describe(descriptions.getFacultyInfo.facultyName),
         includeCourses: z.boolean().optional().describe(descriptions.getFacultyInfo.includeCourses),
-        school: z
-          .enum(SCHOOL_VALUES)
-          .optional()
-          .describe(descriptions.getFacultyInfo.school),
+        school: z.enum(SCHOOL_VALUES).optional().describe(descriptions.getFacultyInfo.school),
         courseQuery: z
           .string()
           .trim()
@@ -1041,10 +1044,11 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
   }
 
+  const { musicPlayer, ...others } = tools
   return {
-    ...tools,
+    ...others,
+    ...(options.features?.music !== false && { musicPlayer: limitedLookup(musicPlayer) }),
     knowledgeBase: limitedLookup(tools.knowledgeBase),
-    musicPlayer: limitedLookup(tools.musicPlayer),
     getSyllabus: limitedLookup(tools.getSyllabus),
     getCourseInfo: limitedLookup(tools.getCourseInfo),
     planTimetable: limitedLookup(tools.planTimetable),

@@ -26,19 +26,17 @@ export async function generateFollowUpSuggestions(
   try {
     await enforceUserRateLimit(userId)
     const result = await generateText({
-      model: languageModel('followUps'),
+      model: await languageModel('followUps'),
       ...taskPrompt('followUp', {
-        earlier: conversationHistory
-          ?.slice(-6)
-          .map(({ role, content }) => ({
-            role,
-            content: (role === 'assistant' ? answerText(content) : content).slice(0, 500),
-          })),
+        earlier: conversationHistory?.slice(-6).map(({ role, content }) => ({
+          role,
+          content: (role === 'assistant' ? answerText(content) : content).slice(0, 500),
+        })),
         student: userMessage,
         answer: answerText(assistantMessage),
       }),
       maxOutputTokens: 150,
-      providerOptions: providerOptions('followUps'),
+      providerOptions: await providerOptions('followUps'),
     })
 
     await saveTokenUsage({

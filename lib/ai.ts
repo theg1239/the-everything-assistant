@@ -1,14 +1,10 @@
 import { wrapLanguageModel, type LanguageModelMiddleware } from 'ai'
 import { auth } from './auth'
 import { modelUploadUrl, uploadPath } from './upload-access'
+import { readSettings } from './settings'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
-import {
-  DECISION_MODEL,
-  modelRegistry,
-  type LanguageRole,
-  type ModelConfig,
-} from './model-registry'
+import { DECISION_MODEL, type LanguageRole, type ModelConfig } from './model-registry'
 
 export const openai = createOpenAI()
 const anthropic = createAnthropic()
@@ -35,11 +31,12 @@ const grantUploads: LanguageModelMiddleware = {
   },
 }
 
-export const languageModel = (role: LanguageRole) => {
-  const { provider, modelId } = modelRegistry[role]
+export const modelFrom = ({ provider, modelId }: ModelConfig) => {
   const model = provider === 'anthropic' ? anthropic(modelId) : openai(modelId)
   return wrapLanguageModel({ model, middleware: grantUploads })
 }
+export const languageModel = async (role: LanguageRole) =>
+  modelFrom((await readSettings()).models[role])
 export const decisionModel = () => openai.decisionModel(DECISION_MODEL)
 
 type Options = {
@@ -51,8 +48,19 @@ type Options = {
   }
 }
 
-export function providerOptions(role: LanguageRole, effort = modelRegistry[role].effort): Options {
-  if (modelRegistry[role].provider === 'anthropic')
+export async function providerOptions(
+  role: LanguageRole,
+  wanted?: ModelConfig['effort']
+): Promise<Options> {
+  return optionsFor((await readSettings()).models[role], role, wanted)
+}
+
+export function optionsFor(
+  config: ModelConfig,
+  role: LanguageRole,
+  effort: ModelConfig['effort'] = config.effort
+): Options {
+  if (config.provider === 'anthropic')
     return {
       anthropic: {
         effort: effort === 'none' ? 'low' : effort,

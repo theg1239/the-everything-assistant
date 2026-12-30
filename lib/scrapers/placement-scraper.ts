@@ -215,8 +215,8 @@ export async function parsePlacementData(
   try {
     await enforceUserRateLimit(userId)
     const result = await generateText({
-      model: languageModel('placementFormatter'),
-      providerOptions: providerOptions('placementFormatter'),
+      model: await languageModel('placementFormatter'),
+      providerOptions: await providerOptions('placementFormatter'),
       output: Output.object({ schema: placementParseSchema }),
       ...taskPrompt('placement', { ...rawData, user: userContext }),
       abortSignal,

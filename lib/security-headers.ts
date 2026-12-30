@@ -10,6 +10,8 @@ export const sketchPolicy = [
   'sandbox allow-scripts',
 ].join('; ')
 
+export const filePolicy = "frame-ancestors 'self'; base-uri 'none'"
+
 const turnstile = 'https://challenges.cloudflare.com'
 const youtube = 'https://www.youtube.com'
 const analytics = new Set([

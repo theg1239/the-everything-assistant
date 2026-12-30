@@ -1,4 +1,5 @@
-import { callVtopProxy, type VtopOption, type VtopProxyResult } from '@/lib/vtop-proxy'
+import { type VtopOption, type VtopProxyResult } from '@/lib/vtop-schema'
+import { callVtopProxy } from '@/lib/vtop-proxy'
 import { classifyVtopFailure } from '@/lib/vtop-errors'
 import { pauseLogin, type Login } from './login'
 import type { Course } from './types'

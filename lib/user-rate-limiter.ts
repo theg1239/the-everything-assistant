@@ -1,15 +1,8 @@
-import { requestResource } from './request-resource'
 import { getAccessStore } from '@/lib/access-store'
+import { readSettings } from '@/lib/settings'
 import type { UserRateLimitConfig } from './access-state'
 
 export type { UserRateLimitConfig } from './access-state'
-
-export const DEFAULT_USER_RATE_LIMITS: UserRateLimitConfig = {
-  requestsPerMinute: 10,
-  requestsPerHour: 100,
-  requestsPerDay: 1000,
-  enabled: true,
-}
 
 type RateDecision = {
   allowed: boolean
@@ -57,24 +50,19 @@ export class UserRateLimiter {
   getConfig(): UserRateLimitConfig {
     return { ...this.config }
   }
-
-  updateConfig(newConfig: Partial<UserRateLimitConfig>): void {
-    this.config = { ...this.config, ...newConfig }
-  }
 }
 
-export function loadUserRateLimitConfig(): UserRateLimitConfig {
+async function rateLimitConfig(): Promise<UserRateLimitConfig> {
+  const { perMinute, perHour, perDay } = (await readSettings()).limits
   return {
-    requestsPerMinute: parseInt(process.env.USER_RATE_LIMIT_REQUESTS_PER_MINUTE || '10'),
-    requestsPerHour: parseInt(process.env.USER_RATE_LIMIT_REQUESTS_PER_HOUR || '100'),
-    requestsPerDay: parseInt(process.env.USER_RATE_LIMIT_REQUESTS_PER_DAY || '1000'),
+    requestsPerMinute: perMinute,
+    requestsPerHour: perHour,
+    requestsPerDay: perDay,
     enabled: process.env.USER_RATE_LIMITING_ENABLED !== 'false',
   }
 }
 
-export const getUserRateLimiter = requestResource(
-  () => new UserRateLimiter(loadUserRateLimitConfig())
-)
+export const userRateLimiter = async () => new UserRateLimiter(await rateLimitConfig())
 
 export class UserRateLimitError extends Error {
   /**
@@ -91,8 +79,10 @@ export class UserRateLimitError extends Error {
 
 /** Throws `UserRateLimitError` when `userId` is over quota. No-op when disabled or anonymous. */
 export async function enforceUserRateLimit(userId: string | null | undefined): Promise<void> {
-  if (!userId || !loadUserRateLimitConfig().enabled) return
-  assertUserRateLimit(await getUserRateLimiter().checkRateLimit(userId))
+  if (!userId) return
+  if ((await readSettings()).paused.includes(userId)) throw new UserRateLimitError('paused')
+  const limiter = await userRateLimiter()
+  if (limiter.getConfig().enabled) assertUserRateLimit(await limiter.checkRateLimit(userId))
 }
 
 export function assertUserRateLimit(result: RateDecision) {

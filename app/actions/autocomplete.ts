@@ -44,10 +44,10 @@ export async function getAutocompleteSuggestion(
     await enforceUserRateLimit(userId)
     signal.throwIfAborted()
     const result = await generateText({
-      model: languageModel('chatAutocomplete'),
+      model: await languageModel('chatAutocomplete'),
       abortSignal: signal,
       maxRetries: 0,
-      providerOptions: providerOptions('chatAutocomplete'),
+      providerOptions: await providerOptions('chatAutocomplete'),
       ...taskPrompt('autocomplete', { recentContext, prefix: clipped }),
       maxOutputTokens: 20,
     })

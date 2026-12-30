@@ -7,6 +7,7 @@ import { parseAnswer, type Block } from '@/lib/answers/parse'
 import { parsePage, type Facts } from '@/lib/pages/page'
 import type { PageMarks } from '@/lib/campus/types'
 import { webUrl } from '@/lib/output-url'
+import { FileLink } from '../file-link'
 import { PartBoundary } from '../interactive-answer'
 import './document.css'
 
@@ -78,9 +79,9 @@ const components: Components = {
   a: ({ children, href }) => {
     const url = webUrl(href)
     return url ? (
-      <a href={url} target="_blank" rel="noopener noreferrer">
+      <FileLink href={url} title={typeof children === 'string' ? children : undefined}>
         {children}
-      </a>
+      </FileLink>
     ) : (
       <>{children}</>
     )

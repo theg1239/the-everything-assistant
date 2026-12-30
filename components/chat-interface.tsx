@@ -24,6 +24,7 @@ import { useStore } from 'zustand'
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport } from 'ai'
 import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
 import { ChevronDown, Download, Share } from '@/components/icons'
@@ -32,7 +33,11 @@ import { Button } from '@/components/ui/button'
 import { HomeSuggestions } from '@/components/home-suggestions'
 import { Greeting } from '@/components/greeting'
 import { Page, PageBar } from '@/components/space'
-import { forgetSavedPages } from '@/lib/saved-pages'
+import { chatQuery } from '@/lib/chat-query'
+import { keepQuestions } from '@/lib/home-questions'
+import { chatPath, keepChat } from '@/lib/stores/space-view'
+import { useGo } from '@/hooks/use-go'
+import { useUploads } from '@/hooks/use-uploads'
 import { glide } from '@/lib/motion'
 import { PdfDockButton } from '@/components/pdf-dock'
 import { MultimodalInput } from '@/components/multimodal-input'
@@ -62,7 +67,6 @@ import {
 } from '@/lib/stores/chat-input-store'
 import { readPreHydrationValue } from '@/lib/hydration-safe'
 import { CHAT_HISTORY_PAGE_SIZE, chatHistoryPageResponseSchema } from '@/lib/chat-history'
-import { mapWithConcurrency } from '@/components/concurrency'
 
 // Rarely-opened, client-only overlays: loaded on first open instead of with the chat route.
 const loadShare = () => import('@/components/share-modal').then(mod => mod.ShareModal)
@@ -133,6 +137,7 @@ interface ChatInterfaceProps {
   chatTitle?: string
   /** What the home screen offers this student. Null when nothing is known about them. */
   homeQuestions?: Promise<string[] | null>
+  own?: boolean
 }
 
 /** Scrolls a container to its end instantly (no smooth scrolling). */
@@ -284,63 +289,6 @@ const fetchPersistedChatMessages = async (chatId: string) => {
   return chatData.messages
 }
 
-type UploadingAttachment = { id: string; name: string; contentType: string }
-
-/** Files uploaded at once: overlaps the round trips without saturating a mobile uplink. */
-const UPLOAD_CONCURRENCY = 3
-
-/** Uploads one file; resolves to null (after a toast) when it's over 25MB or the upload fails. */
-const uploadAttachmentFile = async (file: File): Promise<Attachment | null> => {
-  const sizeMb = file.size / (1024 * 1024)
-  if (sizeMb > 25) {
-    toast.error(`${file.name} is too large (max 25MB)`, { position: 'top-center' })
-    return null
-  }
-  try {
-    const formData = new FormData()
-    formData.append('file', file)
-    const res = await fetch('/api/files/upload', { method: 'POST', body: formData })
-    if (!res.ok) {
-      const errJson: unknown = await res.json().catch(() => ({ error: undefined }))
-      const errText = isRecord(errJson) ? readString(errJson.error) : undefined
-      toast.error(errText || `Failed to upload ${file.name}`)
-      return null
-    }
-    const dataJson: unknown = await res.json()
-    const data = isRecord(dataJson) ? dataJson : {}
-    return {
-      url: readString(data.url) ?? '',
-      name: readString(data.name) || file.name,
-      contentType: readString(data.contentType) ?? '',
-    }
-  } catch (err) {
-    console.error('attachment upload failed', err)
-    // One toast however many files hit the same (likely network) failure.
-    toast.error('upload failed, please try again', { id: 'attachment-upload-failed' })
-    return null
-  }
-}
-
-/**
- * Uploads files {@link UPLOAD_CONCURRENCY} at a time; `onFileSettled` fires as each file finishes
- * or is skipped. Resolves to the uploaded attachments in selection order (failed files left out).
- */
-const uploadAttachmentFiles = async (
-  uploads: Array<{ file: File; placeholder: UploadingAttachment }>,
-  onFileSettled: (uploadId: string) => void
-): Promise<Attachment[]> => {
-  const results = await mapWithConcurrency(
-    uploads,
-    UPLOAD_CONCURRENCY,
-    async ({ file, placeholder }) => {
-      const attachment = await uploadAttachmentFile(file)
-      onFileSettled(placeholder.id)
-      return attachment
-    }
-  )
-  return results.filter((attachment): attachment is Attachment => attachment !== null)
-}
-
 function PureChatInterfaceComponent({
   initialMessages = [],
   hasEarlierMessages = false,
@@ -348,6 +296,7 @@ function PureChatInterfaceComponent({
   shareId,
   chatTitle,
   homeQuestions,
+  own = false,
 }: ChatInterfaceProps) {
   // Composer text lives in a per-instance store (subscribed by MultimodalInput) so typing doesn't
   // re-render this whole tree; read it imperatively via `inputStore.getState().input`.
@@ -380,13 +329,11 @@ function PureChatInterfaceComponent({
   const [canInstall, setCanInstall] = useState(false)
   const [isInstalled, setIsInstalled] = useState(false)
   const [promptHistory, setPromptHistory] = useState<string[]>([])
-  const [attachments, setAttachments] = useState<Attachment[]>([])
-  const [uploadingAttachments, setUploadingAttachments] = useState<
-    Array<{ id: string; name: string; contentType: string }>
-  >([])
+  const { files, add: addFiles, remove: removeFile, clear: clearFiles } = useUploads()
   const [quotedText, setQuotedText] = useState<string | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
+  const go = useGo()
   const [resolvedChatId, setResolvedChatId] = useState(() => chatId ?? generateUUID())
   const shared = !!shareId
   const [persisted, setPersisted] = useState(initialMessages.length > 0 && !shared)
@@ -514,11 +461,8 @@ function PureChatInterfaceComponent({
   }, [draftKey, inputStore, isGuest, shared])
 
   useEffect(() => {
-    // Back can restore the home tree that owned the stream at the newly saved URL.
-    if (persisted || chatTitle || !window.location.pathname.startsWith('/chat/')) return
-    const frame = requestAnimationFrame(() => router.refresh())
-    return () => cancelAnimationFrame(frame)
-  }, [persisted, chatTitle, router])
+    if (homeQuestions && !own) keepQuestions(homeQuestions)
+  }, [homeQuestions, own])
 
   const requestStop = useCallback(
     async (messageId: string) => {
@@ -549,20 +493,25 @@ function PureChatInterfaceComponent({
                 !init?.signal?.aborted &&
                 (window.location.pathname === '/' || window.location.pathname.startsWith('/share/'))
               ) {
-                const path = '/chat/' + encodeURIComponent(resolvedChatId)
                 if (!sendingDraft.current && inputStore.getState().input) {
                   try {
                     sessionStorage.removeItem(draftKey)
                   } catch {}
                 }
                 setPersisted(true)
-                window.history.pushState(null, '', path)
+                keepChat(resolvedChatId, own)
                 const title = extractTitleFromContent(pendingQuestion.current)
                 setCurrentChatTitle(title)
                 const now = new Date().toISOString()
                 window.dispatchEvent(
                   new CustomEvent('newChatCreated', {
-                    detail: { id: resolvedChatId, title, path, createdAt: now, updatedAt: now },
+                    detail: {
+                      id: resolvedChatId,
+                      title,
+                      path: chatPath(resolvedChatId),
+                      createdAt: now,
+                      updatedAt: now,
+                    },
                   })
                 )
               }
@@ -595,7 +544,7 @@ function PureChatInterfaceComponent({
         }
       },
     })
-  }, [resolvedChatId, isGuest, requestStop, draftKey, inputStore])
+  }, [resolvedChatId, isGuest, requestStop, draftKey, inputStore, own])
 
   const [throttleText, setThrottleText] = useState(false)
   const {
@@ -739,14 +688,28 @@ function PureChatInterfaceComponent({
       window.clearTimeout(timer)
     }
   }, [resumeId, resolvedChatId, setUiMessages])
-  // From the moment a question is sent until its answer is saved, the copy of this chat is old.
-  const answered = useRef(false)
+  const queryClient = useQueryClient()
+  const leaving = useRef(() => {})
+  useLayoutEffect(() => {
+    leaving.current = () => {
+      if (!persisted) return
+      const { queryKey } = chatQuery(resolvedChatId)
+      if (isLoading || shared || errorMessage) queryClient.removeQueries({ queryKey })
+      else
+        queryClient.setQueryData(queryKey, {
+          title: currentChatTitle,
+          messages,
+          hasMore: hasEarlierMessages,
+        })
+    }
+  })
+  useEffect(() => () => leaving.current(), [])
+  const adopted = useRef(initialMessages)
   useEffect(() => {
-    if (isLoading) answered.current = true
-    if (!answered.current) return
-    forgetSavedPages()
-    return forgetSavedPages
-  }, [isLoading])
+    if (!own || !initialMessages.length || adopted.current === initialMessages || isLoading) return
+    adopted.current = initialMessages
+    setUiMessages(initialUiMessages)
+  }, [own, initialMessages, initialUiMessages, isLoading, setUiMessages])
   const guestLimitReached = isGuest && !isLoading && guest.quota?.remaining === 0
 
   const scrollToBottom = () => {
@@ -811,49 +774,6 @@ function PureChatInterfaceComponent({
     return () => document.removeEventListener('keydown', handleGlobalKeyDown)
   }, [])
 
-  const handleAttachmentsSelected = useCallback(
-    async (files: FileList | File[]) => {
-      if (isGuest) {
-        toast.error('File uploads are available after signing in.')
-        return
-      }
-      const incoming = Array.from(files)
-      if (!incoming.length) return
-
-      // Create uploading placeholders for each file
-      const uploads = incoming.map((file, i) => ({
-        file,
-        placeholder: {
-          id: `uploading-${Date.now()}-${i}`,
-          name: file.name,
-          contentType: file.type || 'application/octet-stream',
-        },
-      }))
-      setUploadingAttachments(uploads.map(upload => upload.placeholder))
-
-      // Each file leaves the uploading state as soon as it finishes (or is skipped).
-      const uploaded = await uploadAttachmentFiles(uploads, uploadId =>
-        setUploadingAttachments(prev => prev.filter(u => u.id !== uploadId))
-      )
-      if (uploaded.length) {
-        setAttachments(prev => [...prev, ...uploaded])
-      }
-      setUploadingAttachments([])
-    },
-    [isGuest]
-  )
-
-  const handleRemoveAttachment = useCallback((url: string) => {
-    setAttachments(prev => prev.filter(att => att.url !== url))
-    const file = new URL(url, location.origin)
-    if (file.origin !== location.origin || file.pathname !== '/api/files/upload') return
-    void fetch(file, { method: 'DELETE' })
-      .then(response => {
-        if (!response.ok) toast.error('Could not delete the upload')
-      })
-      .catch(() => toast.error('Could not delete the upload'))
-  }, [])
-
   // The first question carries the composer from the middle of the page to the foot of the chat.
   const composerFrom = useRef<DOMRect | null>(null)
   useLayoutEffect(() => {
@@ -877,10 +797,7 @@ function PureChatInterfaceComponent({
         else await sendMessage({ messageId: latest.id, text: trimmed })
         return
       }
-      if (!suggestion && uploadingAttachments.length > 0) {
-        toast.info('files are still uploading')
-        return
-      }
+      if (!suggestion && files.some(file => !file.url)) return
       if (isGuest) {
         if (guestLimitReached || isLoading) return
         if (
@@ -919,9 +836,14 @@ function PureChatInterfaceComponent({
         if (suggestion !== undefined) {
           await sendMessage({ text: trimmed })
         } else {
-          const parts = buildUserMessageParts(trimmed, attachments, quotedText)
-          setAttachments([])
-          setUploadingAttachments([])
+          const parts = buildUserMessageParts(
+            trimmed,
+            files.flatMap(({ url, name, contentType }) =>
+              url ? [{ url, name, contentType }] : []
+            ),
+            quotedText
+          )
+          clearFiles()
           setQuotedText(null)
           await sendMessage({ role: 'user', parts })
         }
@@ -957,9 +879,8 @@ function PureChatInterfaceComponent({
       isLoading,
       expired,
       errorMessage,
-      attachments,
-      setAttachments,
-      uploadingAttachments,
+      files,
+      clearFiles,
     ]
   )
 
@@ -969,9 +890,9 @@ function PureChatInterfaceComponent({
   }
 
   const newChat = () => {
-    if (shared) return router.push('/')
+    if (shared) return go('/')
     if (isGuest) guest.resetGuestConversation()
-    else if (window.location.pathname !== '/') return router.push('/')
+    else if (window.location.pathname !== '/') return go('/')
     else {
       setUiMessages([])
       setPersisted(false)
@@ -979,7 +900,7 @@ function PureChatInterfaceComponent({
     }
     resetChatStore()
     setInput('')
-    setAttachments([])
+    clearFiles()
     setQuotedText(null)
     setErrorMessage(null)
     setShowFollowUpSuggestions(false)
@@ -998,9 +919,9 @@ function PureChatInterfaceComponent({
 
   const createCanvasFromMessage = useCallback(
     (_content: string) => {
-      router.push('/hub')
+      go('/hub')
     },
-    [router]
+    [go]
   )
 
   const handleLoginClick = useCallback(() => {
@@ -1159,10 +1080,9 @@ function PureChatInterfaceComponent({
         placeholder="ask anything..."
         stop={isGuest ? stop : stopReply}
         getRecentMessages={getRecentMessages}
-        attachments={attachments}
-        onSelectFiles={isGuest ? undefined : handleAttachmentsSelected}
-        onRemoveAttachment={handleRemoveAttachment}
-        uploadingAttachments={uploadingAttachments}
+        files={files}
+        onSelectFiles={isGuest ? undefined : addFiles}
+        onRemoveFile={removeFile}
         showAttachments={!isGuest}
         allowAttachments={!isGuest}
         thinkHarder={thinkHarder}
@@ -1202,7 +1122,6 @@ function PureChatInterfaceComponent({
             })
           )
           void addToolOutput({ tool, toolCallId, output })
-          forgetSavedPages()
           if (earlierMessages.length)
             setEarlierMessages(current =>
               current.map(message => {
@@ -1359,6 +1278,7 @@ export const ChatInterface = memo(
     shareId,
     chatTitle,
     homeQuestions,
+    own,
   }: ChatInterfaceProps) => {
     return (
       <RateLimitProvider>
@@ -1369,11 +1289,13 @@ export const ChatInterface = memo(
           shareId={shareId}
           chatTitle={chatTitle}
           homeQuestions={homeQuestions}
+          own={own}
         />
       </RateLimitProvider>
     )
   },
   (prevProps, nextProps) => {
+    if (nextProps.own && prevProps.initialMessages !== nextProps.initialMessages) return false
     return (
       prevProps.chatId === nextProps.chatId &&
       prevProps.shareId === nextProps.shareId &&

@@ -1,7 +1,7 @@
 import { asRecord, asText } from '@/lib/hub/guards'
 import { toJsonValue } from '@/lib/json'
 import { prisma } from '@/lib/prisma'
-import type { VtopProxyResult } from '@/lib/vtop-proxy'
+import type { VtopProxyResult } from '@/lib/vtop-schema'
 import type { CampusPart } from './types'
 import { whenFree } from './login'
 import { syncCampus } from './sync'

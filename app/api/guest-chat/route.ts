@@ -18,7 +18,8 @@ import { toToolSet } from '@/app/api/chat/lib/tool-helpers'
 import { uiMessagesToLegacyMessages } from '@/lib/ai-message-conversion'
 import { chatInstructions } from '@/lib/prompts'
 import { createBackgroundTasks } from '@/app/api/chat/lib/background'
-import { modelRegistry } from '@/lib/model-registry'
+import { readSettings } from '@/lib/settings'
+import type { Settings } from '@/lib/settings/schema'
 import { createVITTools } from '@/lib/tools'
 import { saveTokenUsage } from '@/lib/db'
 import { normalizeTokenUsage } from '@/lib/token-usage'
@@ -83,13 +84,26 @@ function quotaHeaders(
   }
 }
 
+function guestPolicy({ limits }: Settings) {
+  return {
+    ...loadGuestPolicyConfig(),
+    perGuestLimit: limits.guestEach,
+    perIpLimit: limits.guestNetwork,
+    globalDailyLimit: limits.guestTotal,
+    perGuestWebSearchLimit: limits.guestSearches,
+    globalWebSearchDailyLimit: limits.guestSearchTotal,
+  }
+}
+
 export async function GET() {
   const secret = process.env.NEXTAUTH_SECRET
   const store = guestPolicyStore(getAccessStore())
   if (!secret || !store) return Response.json({ error: 'UNAVAILABLE' }, { status: 503 })
   const jar = await cookies()
   const id = verifyGuestCookie(jar.get(GUEST_COOKIE)?.value, secret)
-  const status = await readGuestQuotaStatus(store, id, loadGuestPolicyConfig())
+  const settings = await readSettings()
+  if (!settings.features.guests) return Response.json({ error: 'UNAVAILABLE' }, { status: 503 })
+  const status = await readGuestQuotaStatus(store, id, guestPolicy(settings))
   const verified =
     !process.env.TURNSTILE_SECRET_KEY?.trim() ||
     Boolean(id && verifyGuestProof(jar.get(PROOF_COOKIE)?.value, id, secret))
@@ -100,8 +114,10 @@ export async function POST(req: Request) {
   const secret = process.env.NEXTAUTH_SECRET
   const store = guestPolicyStore(getAccessStore())
   if (!secret || !store) return Response.json({ error: 'UNAVAILABLE' }, { status: 503 })
+  const settings = await readSettings()
+  if (!settings.features.guests) return Response.json({ error: 'UNAVAILABLE' }, { status: 503 })
   const background = createBackgroundTasks()
-  const config = loadGuestPolicyConfig()
+  const config = guestPolicy(settings)
   let refundMessage: (() => Promise<void>) | undefined
   let refundSearch: (() => Promise<void>) | undefined
   const releaseUnused = () => Promise.all([refundMessage?.(), refundSearch?.()])
@@ -167,13 +183,16 @@ export async function POST(req: Request) {
       )
     }
     refundMessage = quota.refund
-    const search = await reserveGuestSearch(store, guestId, config)
+    const search =
+      settings.features.webSearch && config.perGuestWebSearchLimit
+        ? await reserveGuestSearch(store, guestId, config)
+        : { allowed: false as const }
     if (search.allowed) refundSearch = search.refund
 
     const usageContext = {
       userId: guestUserId,
       chatId: guestChatId,
-      model: modelRegistry.guestChat.modelId,
+      model: settings.models.guestChat.modelId,
     }
 
     const allTools = toToolSet(
@@ -193,8 +212,9 @@ export async function POST(req: Request) {
     if (search.allowed) tools.web_search = openai.tools.webSearch({ searchContextSize: 'low' })
 
     let finalStepUsageSaved: Promise<boolean> = Promise.resolve(false)
+    const options = await providerOptions('guestChat')
     const result = streamText({
-      model: languageModel('guestChat'),
+      model: await languageModel('guestChat'),
       instructions: chatInstructions({ guest: true, web: search.allowed }, new Date()),
       messages,
       tools,
@@ -203,7 +223,7 @@ export async function POST(req: Request) {
       stopWhen: isStepCount(5),
       providerOptions: {
         openai: {
-          ...providerOptions('guestChat').openai,
+          ...options.openai,
           maxToolCalls: 1,
         },
       },

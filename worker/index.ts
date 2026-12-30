@@ -1,7 +1,13 @@
 import handler from 'vinext/server/app-router-entry'
 import type { env } from 'cloudflare:workers'
 import { exports as workerExports } from 'cloudflare:workers'
-import { securityHeaders, contentSecurityPolicy, sketchPolicy } from '../lib/security-headers'
+import {
+  securityHeaders,
+  contentSecurityPolicy,
+  filePolicy,
+  sketchPolicy,
+} from '../lib/security-headers'
+import { uploadPath } from '../lib/upload-access'
 import { purgeDeleted } from '../lib/db'
 import { startDue } from '../lib/dream/schedule'
 import { CODE } from '../lib/listen/room'
@@ -73,8 +79,13 @@ export default {
         const sketch =
           url.pathname === '/hub/sketch' &&
           response.headers.get('Content-Security-Policy') === sketchPolicy
-        headers.set('Content-Security-Policy', sketch ? sketchPolicy : policy)
-        if (sketch) headers.set('X-Frame-Options', 'SAMEORIGIN')
+        const file =
+          url.pathname === uploadPath &&
+          url.searchParams.get('view') === '1' &&
+          response.headers.get('Content-Type') === 'application/pdf'
+        const framed = sketch ? sketchPolicy : file ? filePolicy : null
+        headers.set('Content-Security-Policy', framed ?? policy)
+        if (framed) headers.set('X-Frame-Options', 'SAMEORIGIN')
         headers.set('Cache-Control', 'private, no-store, max-age=0')
         headers.set('CDN-Cache-Control', 'no-store')
         headers.set('Cloudflare-CDN-Cache-Control', 'no-store')

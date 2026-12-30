@@ -70,7 +70,9 @@ Approve by zero-based index only new, non-duplicate study preferences and goals 
 const oneToolAtATime = ({
   openai,
   anthropic,
-}: ReturnType<typeof providerOptions>): Parameters<typeof generateText>[0]['providerOptions'] =>
+}: Awaited<ReturnType<typeof providerOptions>>): Parameters<
+  typeof generateText
+>[0]['providerOptions'] =>
   anthropic
     ? { anthropic: { ...anthropic, disableParallelToolUse: true } }
     : { openai: { ...openai, parallelToolCalls: false } }
@@ -86,7 +88,7 @@ export async function writeDream(
   } = {}
 ) {
   const { request, trace } = options
-  const model = options.model ?? languageModel('hubWriter')
+  const model = options.model ?? (await languageModel('hubWriter'))
   const deadline = AbortSignal.timeout(request ? 90000 : 240000)
   const abortSignal = options.signal ? AbortSignal.any([deadline, options.signal]) : deadline
   const facts = new Map(evidence.facts.map(f => [f.name, f]))
@@ -292,7 +294,7 @@ export async function writeDream(
           maxRetries: 0,
           // Claude's thinking counts towards the limit.
           maxOutputTokens: 4000,
-          providerOptions: providerOptions('hubWriter', 'low'),
+          providerOptions: await providerOptions('hubWriter', 'low'),
           output: Output.object({ schema: review }),
           prompt: JSON.stringify({
             evidence: input,
@@ -359,7 +361,9 @@ export async function writeDream(
     abortSignal,
     maxRetries: 0,
     maxOutputTokens: 6500,
-    providerOptions: oneToolAtATime(providerOptions('hubWriter', request ? 'low' : undefined)),
+    providerOptions: oneToolAtATime(
+      await providerOptions('hubWriter', request ? 'low' : undefined)
+    ),
     stopWhen: () =>
       !!finished ||
       usage.steps >= (request ? 12 : 14) ||

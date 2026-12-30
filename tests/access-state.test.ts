@@ -7,13 +7,16 @@ import {
   storeWebAuthnChallenge,
   takeWebAuthnChallenge,
 } from '../lib/mfa-state'
-import { DEFAULT_USER_RATE_LIMITS, UserRateLimiter } from '../lib/user-rate-limiter'
+import { UserRateLimiter } from '../lib/user-rate-limiter'
 
 const race = <T>(fn: () => Promise<T>) => Promise.all(Array.from({ length: 32 }, fn))
 
 test('parallel chats admit exactly the minute capacity and charge other buckets on denial', async () => {
   const store = createMemoryAccessStore(() => 1000)
-  const limiter = new UserRateLimiter(DEFAULT_USER_RATE_LIMITS, store)
+  const limiter = new UserRateLimiter(
+    { enabled: true, requestsPerMinute: 10, requestsPerHour: 100, requestsPerDay: 1000 },
+    store
+  )
   const chats = await race(() => limiter.checkRateLimit('a'))
   assert.equal(chats.filter(chat => chat.allowed).length, 10)
   assert.deepEqual(chats.at(-1)?.limits, {

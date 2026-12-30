@@ -1,26 +1,29 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useCallback, useRef } from 'react'
-import { canSavePages } from '@/lib/saved-pages'
+import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import type { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types'
+import { chatQuery } from '@/lib/chat-query'
+import { canSavePages } from '@/lib/saved-pages'
 
-/** Fetches a chat, messages included, once the pointer rests on its row or the row gets focus. */
 export function useChatPrefetch() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const prefetch = useCallback(
     (path: string) => {
-      // The type is a const enum, which this build cannot read. Its value is this word.
-      if (canSavePages()) router.prefetch(path, { kind: 'full' as PrefetchKind.FULL })
+      const id = path.match(/^\/chat\/([^/]+)$/)?.[1]
+      if (id) void queryClient.prefetchQuery(chatQuery(decodeURIComponent(id)))
+      else if (path !== '/' && canSavePages())
+        router.prefetch(path, { kind: 'full' as PrefetchKind.FULL })
     },
-    [router]
+    [router, queryClient]
   )
-  // Sweeping across the list fetches nothing.
   const rest = useCallback(
     (path: string) => {
       clearTimeout(timer.current)
-      timer.current = setTimeout(() => prefetch(path), 90)
+      timer.current = setTimeout(() => prefetch(path), 60)
     },
     [prefetch]
   )

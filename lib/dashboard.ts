@@ -1,4 +1,4 @@
-import { getUserRateLimiter } from '@/lib/user-rate-limiter'
+import { userRateLimiter } from '@/lib/user-rate-limiter'
 import { validateEnvironmentConfig, getEnvironmentSummary } from '@/lib/env-config'
 import type { RateLimitStatusResponse } from '@/types/api/rate-limit'
 import { getRecentTokenUsage, getTokenUsageSummary } from './db'
@@ -9,8 +9,8 @@ import {
   getUsageHistory,
 } from './stats'
 
-function getRateLimitStatus(): RateLimitStatusResponse {
-  const userConfig = getUserRateLimiter().getConfig()
+async function getRateLimitStatus(): Promise<RateLimitStatusResponse> {
+  const userConfig = (await userRateLimiter()).getConfig()
   const summary = getEnvironmentSummary()
   // getEnvironmentSummary() widens its labels to `string`; re-derive the literal unions here.
   const openaiApiKey = summary.openaiApiKey === 'Set' ? 'Set' : 'Not set'
@@ -56,6 +56,6 @@ export async function readDashboard({ history, details }: { history: boolean; de
     summary,
     history: series,
     details: charts,
-    status: getRateLimitStatus(),
+    status: await getRateLimitStatus(),
   }
 }

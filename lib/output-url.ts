@@ -9,6 +9,7 @@ export const imageOrigins = [
 
 export const documentOrigins = [
   'https://storage.googleapis.com/examcooker/',
+  'https://storage.googleapis.com/papers-codechefvit-prod/',
   'https://drive.google.com',
   'https://examcooker.acmvit.in',
   'https://www.papers.codechefvit.com',
@@ -31,12 +32,7 @@ export function imageUrl(value: unknown) {
   if (!href) return
   const url = new URL(href)
   if (imageOrigins.includes(url.origin)) return href
-  if (
-    url.pathname === '/api/files/upload' &&
-    url.origin ===
-      (typeof window === 'undefined' ? process.env.NEXT_PUBLIC_BASE_URL : window.location.origin)
-  )
-    return href
+  if (url.pathname === '/api/files/upload' && url.origin === ownOrigin()) return href
   return undefined
 }
 
@@ -52,33 +48,33 @@ export function sourceName(href: string) {
   return /[a-z]{3}/i.test(name) && name.length <= 60 ? `${name.toLowerCase()}, ${site}` : site
 }
 
-export function pdfUrlForFrame(value: unknown) {
+const ownOrigin = () =>
+  typeof window === 'undefined' ? process.env.NEXT_PUBLIC_BASE_URL : window.location.origin
+
+export function documentUrl(value: unknown) {
   const href = webUrl(value)
   if (!href) return
   const url = new URL(href)
+  const { origin, pathname, searchParams } = url
+  if (origin === ownOrigin() && pathname === '/api/files/upload') {
+    const id = searchParams.get('id') ?? ''
+    return /^t?[\w-]{21}$/.test(id) ? `${origin}${pathname}?id=${id}&view=1` : undefined
+  }
   if (
-    typeof window !== 'undefined' &&
-    url.origin === window.location.origin &&
-    url.pathname === '/api/files/upload' &&
-    /^\?id=t?[\w-]{21}$/.test(url.search)
-  )
-    return href
-  if (
-    !documentOrigins.some(
-      source => source === url.origin || (source.endsWith('/') && href.startsWith(source))
-    )
+    !documentOrigins.some(prefix => href === prefix || href.startsWith(prefix.replace(/\/?$/, '/')))
   )
     return
-  if (url.hostname === 'drive.google.com') {
-    const file = /^\/file\/d\/([\w-]+)\/(?:view|preview)$/.exec(url.pathname)
-    if (!file) return
-    return `https://drive.google.com/file/d/${file[1]}/preview`
+  if (origin === 'https://drive.google.com') {
+    const file = pathname.match(/^\/file\/d\/([\w-]+)/)
+    return file ? `https://drive.google.com/file/d/${file[1]}/preview` : undefined
   }
-  if (!url.pathname.toLowerCase().endsWith('.pdf')) return
-  return href
+  if (
+    origin === 'https://examcooker.acmvit.in' &&
+    /^\/past_papers\/\w+\/paper\/[\w-]+$/.test(pathname)
+  )
+    return href
+  return pathname.toLowerCase().endsWith('.pdf') ? href : undefined
 }
 
-export function openWebUrl(value: unknown) {
-  const href = webUrl(value)
-  if (href) window.open(href, '_blank', 'noopener,noreferrer')
-}
+export const opensInTab = () =>
+  !navigator.pdfViewerEnabled || window.matchMedia('(hover: none)').matches

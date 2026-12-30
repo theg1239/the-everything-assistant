@@ -17,8 +17,8 @@ export async function generateChatTitle(
     }
 
     const result = await generateText({
-      model: languageModel('chatTitle'),
-      providerOptions: providerOptions('chatTitle'),
+      model: await languageModel('chatTitle'),
+      providerOptions: await providerOptions('chatTitle'),
       abortSignal: signal
         ? AbortSignal.any([signal, AbortSignal.timeout(TITLE_TIMEOUT_MS)])
         : AbortSignal.timeout(TITLE_TIMEOUT_MS),

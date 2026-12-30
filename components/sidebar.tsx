@@ -1,22 +1,13 @@
 'use client'
 
-import {
-  memo,
-  startTransition,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useOptimistic,
-  useRef,
-  useState,
-} from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTheme } from 'next-themes'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { updateHistory } from './sidebar-actions'
 import dynamic from 'next/dynamic'
-import { useRouter, usePathname } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { CHATS_PAGE_SIZE } from '@/contexts/sidebar-cookie'
 import { Bones } from './ui/pending'
@@ -36,6 +27,7 @@ import {
   X,
 } from '@/components/icons'
 import { MusicRow } from '@/components/music/music-row'
+import { useFlags } from '@/contexts/flags-context'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { finishDelete, removeFromHistory, restoreChat } from '@/app/actions/chats'
 import { toast } from 'sonner'
@@ -47,6 +39,8 @@ import {
   type ChatSummary as Chat,
 } from '@/types/api/chats'
 import { useChatPrefetch } from '@/hooks/use-chat-prefetch'
+import { useGo } from '@/hooks/use-go'
+import { useSpaceView } from '@/lib/stores/space-view'
 import { revealTheme } from '@/lib/motion'
 
 interface SidebarProps {
@@ -214,13 +208,15 @@ const ChatRow = memo(function ChatRow({
 
 export function Sidebar({ isOpen }: SidebarProps) {
   const { chats, setChats, chatsLoaded, setChatsLoaded, setIsOpen } = useSidebar()
-  const router = useRouter()
   const pathname = usePathname()
   const { data: session } = useSession()
   const { resolvedTheme, setTheme } = useTheme()
   const [drag] = useState(() => drawerDrag(() => setIsOpen(false)))
   // The row lights up on the click, before its page arrives.
-  const [current, aim] = useOptimistic(pathname)
+  const next = useSpaceView(view => view.next)
+  const current = next ?? pathname
+  const flags = useFlags()
+  const open = useGo()
   const { prefetch, rest, leave } = useChatPrefetch()
   const phone = useMediaQuery('(max-width: 760px)')
   const [loading, setLoading] = useState(!chatsLoaded)
@@ -422,10 +418,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
   }
   const go = (path: string) => {
     closeDrawer()
-    startTransition(() => {
-      aim(path)
-      router.push(path)
-    })
+    open(path)
   }
 
   // One highlight slides between the rows.
@@ -486,7 +479,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
       } catch {}
       setPending(chat)
     } else toast('chat archived')
-    if (window.location.pathname === chat.path) router.push('/')
+    if (window.location.pathname === chat.path) open('/')
   }
 
   const undo = async (chat: Chat) => {
@@ -540,19 +533,25 @@ export function Sidebar({ isOpen }: SidebarProps) {
       <button
         className="history-action"
         aria-current={current === '/hub' ? 'page' : undefined}
+        onPointerEnter={() => rest('/hub')}
+        onPointerLeave={leave}
         onClick={() => go('/hub')}
       >
         <Grid size={18} />
         study hub
       </button>
-      <button
-        className="history-action"
-        aria-current={current === '/planner' ? 'page' : undefined}
-        onClick={() => go('/planner')}
-      >
-        <Calendar size={18} />
-        course planner
-      </button>
+      {flags.planner && (
+        <button
+          className="history-action"
+          aria-current={current === '/planner' ? 'page' : undefined}
+          onPointerEnter={() => rest('/planner')}
+          onPointerLeave={leave}
+          onClick={() => go('/planner')}
+        >
+          <Calendar size={18} />
+          course planner
+        </button>
+      )}
       <div
         ref={list}
         className="history-list"

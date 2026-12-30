@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { webUrl } from '@/lib/output-url'
-import { formatBytes, vtopFileSchema, vtopBundleSchema, vtopLinkSchema } from '@/lib/vtop-proxy'
+import { formatBytes, vtopFileSchema, vtopBundleSchema, vtopLinkSchema } from '@/lib/vtop-schema'
 import { Download } from '@/components/icons'
+import { FileLink } from '@/components/file-link'
 
 const schema = z.object({
   files: z.array(vtopFileSchema.nullable().catch(null)),
@@ -23,15 +24,14 @@ export default function Downloads({ data }: { data: unknown }) {
             </small>
           </span>
           {file.contentType === 'application/pdf' && (
-            <a
+            <FileLink
               className="inline-flex min-h-11 min-w-11 items-center text-primary"
-              href={file.url + (file.url.includes('?') ? '&' : '?') + 'inline=1'}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={file.url}
+              title={file.name}
               aria-label={'open ' + file.name}
             >
               open
-            </a>
+            </FileLink>
           )}
           <a
             className="grid size-11 place-items-center text-primary"
@@ -55,15 +55,14 @@ export default function Downloads({ data }: { data: unknown }) {
         </a>
       )}
       {sources.map((link, i) => (
-        <a
+        <FileLink
           key={i}
           className="flex min-h-11 items-center text-primary"
           href={link.url}
-          target="_blank"
-          rel="noopener noreferrer"
+          title={link.label}
         >
           {link.label}
-        </a>
+        </FileLink>
       ))}
       <p className="py-2 text-[.8125rem] text-muted-foreground">
         {valid.length

@@ -6,6 +6,7 @@ import { getAccessStore } from '@/lib/access-store'
 import { auth } from '@/lib/auth'
 import { CODE, newCode, ROOM_SIZE, songsSchema, type Person, type Song } from '@/lib/listen/room'
 import { getRoom } from '@/lib/listen/rooms'
+import { featureOn } from '@/lib/settings'
 import { plainName } from '@/lib/utils'
 
 const spec = {
@@ -27,6 +28,7 @@ async function listener(id: string): Promise<Person> {
 
 /** Opens a room and lets its first person in. */
 export async function startRoom(songs: Song[]): Promise<Result<{ code: string; ticket: string }>> {
+  if (!(await featureOn('rooms'))) return { ok: false, code: 'unavailable' }
   return runAction({ ...spec, schema: songsSchema }, songs, async ({ id }, queue) => {
     for (let tries = 0; tries < 3; tries++) {
       const code = newCode()

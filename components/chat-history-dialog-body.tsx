@@ -4,11 +4,11 @@ import { Bones } from '@/components/ui/pending'
 import * as React from 'react'
 import { Command as CommandPrimitive } from 'cmdk'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { useRouter } from 'next/navigation'
 import { Compose, Search } from '@/components/icons'
 
 import { isRecord } from '@/lib/json'
 import { useChatPrefetch } from '@/hooks/use-chat-prefetch'
+import { useGo } from '@/hooks/use-go'
 
 interface ChatSummary {
   id: string
@@ -33,7 +33,7 @@ interface ChatHistoryDialogBodyProps {
 
 /** Jumps to a chat by name. `ChatHistoryDialog` loads it on the first Cmd/Ctrl+K. */
 export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHistoryDialogBodyProps) {
-  const router = useRouter()
+  const goTo = useGo()
   const [chats, setChats] = React.useState<ChatSummary[]>([])
   const [loading, setLoading] = React.useState(false)
   const [query, setQuery] = React.useState('')
@@ -64,7 +64,7 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
 
   function go(path: string) {
     setOpen(false)
-    router.push(path)
+    goTo(path)
   }
 
   const row =

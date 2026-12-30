@@ -1,8 +1,7 @@
 import { emailBinding } from '@/lib/runtime'
 import type { AccessStore } from '@/lib/access-state'
+import { readSettings } from '@/lib/settings'
 import { sender } from './sender.mjs'
-
-const SIGN_INS_PER_DAY = 500
 
 export type EmailBinding = {
   send(message: {
@@ -24,18 +23,19 @@ export async function sendEmail(
   binding = emailBinding()
 ) {
   if (!binding) return 'unavailable'
+  const { features, limits } = await readSettings()
   // Anyone can ask for a sign-in code, so those have their own ceiling and can't use up the rest.
   if (kind === 'sign-in') {
+    if (!limits.signInEmails) return 'limited'
     const today = new Date().toISOString().slice(0, 10)
     const count = await store
       .getByName(`email-budget:sign-in:${today}`)
-      .consumeWindow({ max: SIGN_INS_PER_DAY, windowSeconds: 86400 })
+      .consumeWindow({ max: limits.signInEmails, windowSeconds: 86400 })
     if (!count) return 'limited'
   }
-  const daily = Number(process.env.EMAIL_DAILY_LIMIT)
-  const configured = Number.isSafeInteger(daily) && daily > 0
-  if ((!configured || daily < 2) && kind === 'briefing') return 'unavailable'
-  if (configured && kind !== 'sign-in') {
+  const daily = limits.letters
+  if (kind === 'briefing' && (daily < 2 || !features.letters)) return 'unavailable'
+  if (daily && kind !== 'sign-in') {
     const today = new Date().toISOString().slice(0, 10)
     const count = await store.getByName(`email-budget:${today}`).consumeWindow({
       max: kind === 'briefing' ? Math.floor(daily * 0.75) : daily,

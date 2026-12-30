@@ -1,4 +1,5 @@
-import { vtopProxyBaseUrl, type VtopFile } from '@/lib/vtop-proxy'
+import { type VtopFile } from '@/lib/vtop-schema'
+import { vtopProxyBaseUrl } from '@/lib/vtop-proxy'
 
 const maxBytes = 3 * 1024 * 1024
 const maxChars = 16_000

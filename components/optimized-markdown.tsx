@@ -1,5 +1,6 @@
 'use client'
 
+import { FileLink } from './file-link'
 import { imageUrl, webUrl } from '@/lib/output-url'
 import 'katex/dist/katex.min.css'
 import { memo, Suspense, use, useEffect, useSyncExternalStore } from 'react'
@@ -60,6 +61,14 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
         key === 'href' ? webUrl(url) : key === 'src' ? imageUrl(url) : undefined
       }
       components={{
+        a: ({ children, href }) =>
+          href ? (
+            <FileLink href={href} title={typeof children === 'string' ? children : undefined}>
+              {children}
+            </FileLink>
+          ) : (
+            <>{children}</>
+          ),
         table: ({ children }) => (
           <div
             role="region"

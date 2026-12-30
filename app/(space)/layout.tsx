@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Space } from '@/components/space'
+import { Space } from '@/components/space-shell'
 
 export default function SpaceLayout({ children }: { children: ReactNode }) {
   return <Space>{children}</Space>

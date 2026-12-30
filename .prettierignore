@@ -20,3 +20,4 @@ ai-chatbot/
 .vinext/
 .dev.vars*
 prisma/generated-worker/
+styles/globals.css

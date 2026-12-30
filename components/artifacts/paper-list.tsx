@@ -1,42 +1,17 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from '@/components/icons'
-import { usePdfDock } from '@/contexts/pdf-dock-context'
-import { pdfUrlForFrame } from '@/lib/output-url'
 import { Steady } from '@/components/ui/steady'
-import { PaperReader } from './paper-reader'
 import { PaperRow } from '../paper-row'
 import type { Papers } from './papers'
 import { join, type RecordRow } from './records'
 
-function DocumentRow(props: React.ComponentProps<typeof PaperRow>) {
-  const { addPdf, openByUrl } = usePdfDock()
-  const url = pdfUrlForFrame(props.link)
-  const title = join(props.title, props.exam, props.year, props.slot, props.archive)
-  return (
-    <PaperRow
-      {...props}
-      onOpen={
-        url
-          ? () => {
-              addPdf({ id: url, url, title })
-              openByUrl?.(url)
-            }
-          : undefined
-      }
-    />
-  )
-}
-
 export function Syllabi({ items }: { items: RecordRow[] }) {
   return (
-    <>
-      <PaperReader />
-      <div className="divide-y divide-border px-[min(1rem,16px)]">
-        {items.map((item, i) => (
-          <DocumentRow key={i} title={item.title} archive={item.detail} link={item.href} />
-        ))}
-      </div>
-    </>
+    <div className="divide-y divide-border px-[min(1rem,16px)]">
+      {items.map((item, i) => (
+        <PaperRow key={i} title={item.title} archive={item.detail} link={item.href} />
+      ))}
+    </div>
   )
 }
 
@@ -51,7 +26,6 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
   const count = matches.length
   return (
     <div className="rounded-[20px] bg-card">
-      <PaperReader />
       <div className="flex flex-wrap items-center justify-between gap-x-3 px-[min(1rem,16px)] pt-4 pb-2">
         <div className="min-w-0">
           <h3 className="text-[1.3125rem] leading-tight font-semibold tracking-tight">{title}</h3>
@@ -101,7 +75,7 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
       <Steady className="rounded-t-[20px] bg-popover px-[min(1rem,16px)]">
         <div className="divide-y divide-border">
           {matches.slice(start, start + 3).map((p, i) => (
-            <DocumentRow key={start + i} {...p} archive={join(!code ? p.code : '', p.archive)} />
+            <PaperRow key={start + i} {...p} archive={join(!code ? p.code : '', p.archive)} />
           ))}
           {!count && (
             <p role="status" className="py-4 text-sm">

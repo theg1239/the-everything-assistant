@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useGo } from '@/hooks/use-go'
 import { useQueryClient } from '@tanstack/react-query'
 import { savePreferences } from '@/app/actions/preferences'
 import dynamic from 'next/dynamic'
@@ -45,7 +45,7 @@ const topicsWish =
 type Layer =
   'wish' | 'pages' | 'lookups' | 'sync' | 'link' | 'rename' | { fact: string } | { tool: Tool }
 export function StudyHub({ initial }: { initial: Initial }) {
-  const router = useRouter()
+  const go = useGo()
   const { state, facts, now, busy, reading, error, sync, reload, ready } = useCampus(initial)
   const book = usePages(initial.state.pages)
   const { page, writing } = book
@@ -112,7 +112,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
   function ask(text: string) {
     try {
       sessionStorage.setItem('prefilled-query', text)
-      router.push('/')
+      go('/')
     } catch {
       setWish(text)
       close()

@@ -670,7 +670,9 @@
   .chat-form textarea {min-height: 3rem}
 }
 @media (min-width: 1000px) {
-  body:has(dialog[data-paper-reader][open], section[data-paper-reader], iframe[title="PDF Preview"]) .chat-floor {padding-right: min(38vw, 37.5rem)}
+  body:has([data-paper-reader]) :is(.chat-floor, .public-page) {padding-right: min(38vw, 37.5rem)}
+  body:has([data-paper-reader]) .public-page > header nav {display: none}
+  body:has([data-paper-reader]) [data-sheet] {right: min(38vw, 37.5rem)}
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.chat-floor,.space-composer,.chat-history,.space-sheet) * {
@@ -804,14 +806,76 @@
 .busy[data-on] > svg {opacity: 1; scale: 1; animation: spin .8s linear infinite}
 .bones-code {gap: 1.125rem}
 .bones-code .bone:nth-child(n + 3) {height: 3rem; border-radius: .625rem}
-.uploading {position: absolute; inset: 0; display: grid; align-items: end; padding: 6px; background: rgb(0 0 0 / .45)}
-.uploading span {
-  height: 3px;
-  border-radius: 3px;
-  background: linear-gradient(#fff, #fff) 0 / 40% 100% no-repeat rgb(255 255 255 / .3);
-  animation: upload 1.1s ease-in-out infinite;
+.file-row {display: flex; flex-wrap: wrap; gap: .5rem; padding: .5rem .5rem .25rem}
+@media (max-width: 48rem) {
+  .file-row:not([data-sent]) {flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity}
+  .file-row:not([data-sent]) .file-tile {flex: none; scroll-snap-align: start; scroll-margin-left: .75rem}
 }
-@keyframes upload {from {background-position: -70% 0} to {background-position: 170% 0}}
+.home-composer .file-row {padding: .75rem .75rem 0}
+.file-row[data-sent] {justify-content: flex-end; align-items: flex-end; padding: 0}
+.file-tile {
+  position: relative;
+  height: 5.5rem;
+  overflow: hidden;
+  border-radius: .875rem;
+  background: hsl(var(--well));
+  box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .1);
+  animation: appear 180ms ease-out;
+}
+.file-tile[data-image] {width: 5.5rem}
+.file-tile:not([data-image]) {width: min(13.5rem, 100%)}
+.file-row[data-sent] .file-tile[data-image] {width: 11rem; height: 11rem; border-radius: 1.125rem}
+.file-row[data-sent] .file-tile[data-image]:only-child {width: min(18rem, 100%); height: 13.5rem}
+.file-tile img {width: 100%; height: 100%; object-fit: cover; transition: opacity 200ms, scale 200ms}
+.file-tile[data-image]::after {content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .12); pointer-events: none}
+.file-tile a {display: block; height: 100%; border-radius: inherit}
+.file-tile a:focus-visible {outline: 2px solid hsl(var(--primary)); outline-offset: -2px}
+.file-paper {display: flex; height: 100%; flex-direction: column; justify-content: space-between; padding: .75rem .875rem; font-size: .875rem; line-height: 1.3}
+.file-paper strong {display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-weight: 400}
+.file-tile:has(.file-remove) .file-paper strong {padding-right: 1.5rem}
+.file-paper span {display: flex; align-items: center; gap: .375rem; color: hsl(var(--muted-foreground)); font-size: .8125rem; font-variant-numeric: tabular-nums}
+.file-remove {
+  position: absolute;
+  top: .375rem;
+  right: .375rem;
+  z-index: 1;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: hsl(var(--background) / .82);
+  color: hsl(var(--foreground));
+  transition: background-color 150ms, scale 150ms;
+}
+.file-remove::after {content: ''; position: absolute; inset: -.625rem}
+.file-remove:active {scale: .92}
+.file-tile[data-image][data-busy] img {opacity: .45}
+.file-ring {position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none}
+.file-ring svg {rotate: -90deg}
+.file-ring circle {fill: none; stroke-width: 2.5; stroke: hsl(var(--foreground) / .22)}
+.file-ring circle + circle {stroke: hsl(var(--primary)); stroke-linecap: round; transition: stroke-dashoffset 200ms ease-out}
+.file-tile:not([data-image]) .file-ring {inset: auto .75rem .625rem auto}
+.file-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: hsl(var(--popover));
+  color: hsl(var(--primary));
+  outline: 2px dashed hsl(var(--primary) / .6);
+  outline-offset: -6px;
+  pointer-events: none;
+}
+.composer-quote {display: flex; align-items: flex-start; gap: .5rem; padding: .5rem .25rem 0 .75rem; color: hsl(var(--muted-foreground)); font-size: .9375rem}
+.home-composer .composer-quote {padding: .75rem .5rem 0 1rem}
+.composer-quote > div {display: -webkit-box; flex: 1; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-block: .5rem; padding-left: .75rem; box-shadow: inset 2px 0 hsl(var(--primary) / .55)}
+@media (hover: hover) and (pointer: fine) {
+  .file-remove:hover {background: hsl(var(--background))}
+  .file-tile a:hover img {scale: 1.03}
+}
 @keyframes spin {to {rotate: 360deg}}
 @keyframes breathe {to {opacity: .45}}
 @keyframes appear {from {opacity: 0}}

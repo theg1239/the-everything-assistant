@@ -13,19 +13,15 @@ import { getToolExecutor, HUB_DIRECT_TOOLS, ToolInputError } from '@/app/api/cha
 import { parseHubCommandResult } from '@/lib/hub/parsers'
 import { languageModel, providerOptions } from '@/lib/ai'
 import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
-import { VTOP_COMMANDS } from '@/lib/vtop-proxy'
+import { VTOP_COMMANDS } from '@/lib/vtop-schema'
 import { saveTokenUsage } from '@/lib/db'
 import { taskPrompt } from '@/lib/prompts'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { upsertVTOPSnapshot } from '@/lib/vtop-snapshots'
 import { isRecord, toJsonValue } from '@/lib/json'
 import { requiresVtopCredentials } from '@/lib/vtop-errors'
-import { modelRegistry } from '@/lib/model-registry'
-import {
-  type HubVTOPCommand,
-  type HubVTOPRefreshResult,
-  type PersonalHubState,
-} from '@/types/hub'
+import { readSettings } from '@/lib/settings'
+import { type HubVTOPCommand, type HubVTOPRefreshResult, type PersonalHubState } from '@/types/hub'
 
 async function limitHub(userId: string) {
   try {
@@ -58,8 +54,8 @@ async function formatAndPersistVTOPResult(
   if (!object) {
     await enforceUserRateLimit(userId)
     const response = await generateText({
-      model: languageModel('hubVtop'),
-      providerOptions: providerOptions('hubVtop'),
+      model: await languageModel('hubVtop'),
+      providerOptions: await providerOptions('hubVtop'),
       output: Output.object({ schema: vtopResultSchema }),
       ...taskPrompt('hub', { command, raw }),
     })
@@ -80,7 +76,7 @@ async function formatAndPersistVTOPResult(
       ? saveTokenUsage({
           userId,
           chatId: null,
-          model: modelRegistry.hubVtop.modelId,
+          model: (await readSettings()).models.hubVtop.modelId,
           stepIndex: null,
           inputTokens: usageTotals.inputTokens,
           outputTokens: usageTotals.outputTokens,

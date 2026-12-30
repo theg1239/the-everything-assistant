@@ -4,25 +4,7 @@ import type { ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import { Compose, Panel as PanelIcon, Search } from '@/components/icons'
 import { MusicMark } from '@/components/music/music-row'
-import { Tutorial } from '@/components/tutorial'
 import { useSidebar } from '@/contexts/sidebar-context'
-import { cn } from '@/lib/utils'
-
-/** The dark floor and the raised panel. It stays put while the pages inside it change. */
-export function Space({ children }: { children: ReactNode }) {
-  const { data: session } = useSession()
-  const { isOpen } = useSidebar()
-  const framed = !!session?.user
-  return (
-    <main
-      id="main-content"
-      className={cn('chat-floor', framed && 'framed', framed && isOpen && 'history-open')}
-    >
-      <div className="chat-panel">{children}</div>
-      {framed && <Tutorial />}
-    </main>
-  )
-}
 
 /** One page inside the panel. Only what is under its bar moves in, see `.chat-bar + *`. */
 export function Page({ children, ...props }: { children: ReactNode; 'data-study'?: boolean }) {

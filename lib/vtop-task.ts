@@ -10,13 +10,8 @@ import { attendanceAdvice } from './campus/brief'
 import { campusPart, normalizePart, timetableSections } from './campus/normalize'
 import { dayMs } from './campus/time'
 import { intent, taskCard, type Intent, type TaskCard, type StudentAction } from './vtop-contract'
-import {
-  callTaskProxy,
-  vtopOptionSchema,
-  type VtopRunRequest,
-  type VtopCommand,
-  type VtopProxyResult,
-} from './vtop-proxy'
+import { vtopOptionSchema, type VtopCommand, type VtopProxyResult } from './vtop-schema'
+import { callTaskProxy, type VtopRunRequest } from './vtop-proxy'
 import { AUTH_REJECTED_ERROR_KINDS } from './vtop-errors'
 import { cell, identity, resolveOptions, rankOptions } from './vtop-resolve'
 import { formError, formFields, receipt } from './vtop-forms'

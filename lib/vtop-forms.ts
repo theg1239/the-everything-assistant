@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { TaskCard, requestInput } from './vtop-contract'
-import type { VtopOption, VtopProxyResult } from './vtop-proxy'
+import type { VtopOption, VtopProxyResult } from './vtop-schema'
 import { indiaDay } from './campus/time'
 
 type Request = z.infer<typeof requestInput>

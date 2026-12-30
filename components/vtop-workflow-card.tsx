@@ -2,14 +2,13 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Download, Paper, Search, X } from '@/components/icons'
-import { usePdfDock } from '@/contexts/pdf-dock-context'
 import { useVtopOutput } from '@/contexts/vtop-context'
 import { taskCard, type StudentAction, type TaskCard } from '@/lib/vtop-contract'
-import { formatBytes, type VtopOption, vtopStepSchema } from '@/lib/vtop-proxy'
-import { pdfUrlForFrame, webUrl } from '@/lib/output-url'
+import { formatBytes, type VtopOption, vtopStepSchema } from '@/lib/vtop-schema'
+import { webUrl } from '@/lib/output-url'
 import { asRecord, readString } from './narrow'
 import { Steady } from './ui/steady'
-import { PaperReader } from './artifacts/paper-reader'
+import { OpenFile } from './file-link'
 import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
 import { focusRing, plain, primary, RequestForm, RequestPass, secondary } from './vtop-request'
 
@@ -170,7 +169,6 @@ function Trail({ card, send }: { card: TaskCard; send: Send }) {
 }
 
 function Documents({ card, send }: { card: TaskCard; send: Send }) {
-  const { addPdf, openByUrl } = usePdfDock()
   const [now, setNow] = useState(0)
   useEffect(() => setNow(Date.now()), [])
   if (card.files?.some(f => f.expiresAt && Date.parse(f.expiresAt) <= now))
@@ -181,34 +179,27 @@ function Documents({ card, send }: { card: TaskCard; send: Send }) {
     )
   return (
     <>
-      <PaperReader />
       {card.files?.map(file => {
         const href = webUrl(file.url)
         if (!href) return null
-        const pdf = file.contentType === 'application/pdf' ? pdfUrlForFrame(href) : undefined
         return (
           <div
             className="flex items-center gap-3 border-t border-foreground/[.07] py-2 pl-4 pr-2"
             key={file.id}
           >
             <Paper size={30} strokeWidth={1.1} className="shrink-0" />
-            <button
-              type="button"
+            <OpenFile
+              file={{ ...file, url: href }}
               className={
-                'min-h-12 min-w-0 flex-1 rounded-lg text-left text-[.9375rem] ' + focusRing
+                'grid min-h-12 min-w-0 flex-1 content-center rounded-lg text-left text-[.9375rem] ' +
+                focusRing
               }
-              onClick={() => {
-                if (pdf) {
-                  addPdf({ id: pdf, url: pdf, title: file.name })
-                  openByUrl?.(pdf)
-                } else window.open(href, '_blank', 'noopener,noreferrer')
-              }}
             >
               {file.name}
               <small className="block text-[.8125rem] text-muted-foreground">
                 {formatBytes(file.size)}
               </small>
-            </button>
+            </OpenFile>
             <a
               href={href}
               download={file.name}

@@ -1,5 +1,18 @@
 import { documentOrigins, imageOrigins } from './output-url'
 
+export const sketchPolicy = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "script-src-attr 'none'",
+  "style-src 'unsafe-inline'",
+  // Only a disposable, in-memory worker executes sketch code.
+  'worker-src blob:',
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+  'sandbox allow-scripts',
+].join('; ')
+
 const turnstile = 'https://challenges.cloudflare.com'
 const youtube = 'https://www.youtube.com'
 const analytics = new Set([
@@ -28,7 +41,7 @@ export function contentSecurityPolicy(nonce?: string) {
     "font-src 'self' data:",
     `connect-src 'self' ${turnstile} ${youtube} ${posthog} https://gravitas.vit.ac.in`,
     "media-src 'self' blob:",
-    `frame-src ${turnstile} ${youtube} https://www.youtube-nocookie.com ${documentOrigins.join(' ')}`,
+    `frame-src 'self' ${turnstile} ${youtube} https://www.youtube-nocookie.com ${documentOrigins.join(' ')}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",

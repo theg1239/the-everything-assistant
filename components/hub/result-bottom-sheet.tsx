@@ -12,7 +12,7 @@ export function ResultBottomSheet({
 }: {
   result: PersonalHubSnapshot
   onClose: () => void
-  onShare: () => void
+  onShare: (text: string) => void
 }) {
   const [tab, setTab] = useState(
     result.formatted_content ? 'insights' : result.summary ? 'details' : 'raw'
@@ -22,12 +22,7 @@ export function ResultBottomSheet({
       result.summary ||
       result.formatted_content?.replace(/<[^>]+>/g, ' ').trim() ||
       JSON.stringify(result)
-    window.dispatchEvent(
-      new CustomEvent('hubShareToChat', {
-        detail: { text: ((result.title ? result.title + ' · ' : '') + summary).slice(0, 2000) },
-      })
-    )
-    onShare()
+    onShare(((result.title ? result.title + ' · ' : '') + summary).slice(0, 2000))
   }
   return (
     <Sheet title={result.title || result.command} close={onClose}>

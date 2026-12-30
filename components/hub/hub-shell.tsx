@@ -1,406 +1,486 @@
 'use client'
 
-import * as Dialog from '@radix-ui/react-dialog'
-import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ArrowLeft, Menu, X } from 'lucide-react'
-import { toast } from 'sonner'
-import { sendBriefing } from '@/app/actions/briefing'
-import { usePreferences } from '@/hooks/use-preferences'
-import { useSidebar } from '@/contexts/sidebar-context'
-import { HUB_BRIEFING_ACTION_EVENT } from '@/lib/hub/constants'
-import { buildDailyBriefingContext, formatPreferenceTimeLabel } from '@/lib/hub/daily-briefing'
-import { useVTOPCredentialStatus } from '@/lib/vtop-credentials'
-import {
-  HUB_COMMANDS,
-  type HubVTOPCommand,
-  type PersonalHubSnapshot,
-  type PersonalHubState,
-} from '@/types/hub'
-import { asRecord } from '@/components/narrow'
-import { Entry, iconButton, useLayerHistory } from '../settings/controls'
-import { HubStateContext } from './hub-store'
-import { HubToolProvider, type HubToolExecutor } from './hub-tools-context'
-import { Dashboard, panels, type Page } from './dashboard'
-import { minutes, timeLabel, today } from './schedule'
-import type { HubProps } from './hub'
-import { ResultBottomSheet } from './result-bottom-sheet'
-import VTOPPanel from './panels/vtop-panel'
-import PastPapersPanel from './panels/past-papers-panel'
-import MessMenuPanel from './panels/mess-menu-panel'
-import PlacementPanel from './panels/placement-panel'
-import FacultyPanel from './panels/faculty-panel'
-import SyllabiPanel from './panels/syllabi-panel'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
+import { ArrowUp, ChevronDown, Ellipsis, Plus, Search, Undo2, X } from 'lucide-react'
+import { CAMPUS_PARTS } from '@/lib/campus/types'
+import { setHubWish } from '@/app/actions/hub-pages'
+import { noteVisit } from '@/app/hub/actions'
+import { Entry, field, iconButton, primary, Sheet } from '../settings/controls'
+import { VTOPCredentialsDialog } from '../vtop-credentials-dialog'
+import { LearnedLine } from './learned'
+import { age, factSource, useCampus, type Initial } from './use-campus'
+import { usePages } from './use-pages'
 
-const tools = {
-  papers: PastPapersPanel,
-  mess: MessMenuPanel,
-  placements: PlacementPanel,
-  faculty: FacultyPanel,
-  syllabi: SyllabiPanel,
-}
-const titles = { ...panels, briefing: 'daily briefing', schedule: 'today’s schedule' }
+const StudyDocument = dynamic(() => import('./document').then(mod => mod.StudyDocument))
+const Lookups = dynamic(() => import('./lookups'))
+const width = 'mx-auto w-full max-w-[758px] px-4 md:px-6'
+const quiet = 'min-h-11 text-[.8125rem] text-muted-foreground hover:text-foreground'
+const heading =
+  'text-[clamp(2rem,1.6rem+2.65vw,3.375rem)] font-semibold leading-[1.09] tracking-[-.047em] text-balance'
+const firstWish = 'write my first study page using my courses and what is available so far.'
+const topicsWish =
+  'add a short practice example about the latest lecture topics. keep the rest of this page and its controls.'
 
-export default function HubShell({ actions, onClose, onLink }: HubProps) {
-  const initial = useContext(HubStateContext)
-  const [state, setState] = useState<PersonalHubState>()
-  const [page, setPage] = useState<Page | null>(null)
-  const [viewer, setViewer] = useState<PersonalHubSnapshot | null>(null)
-  const [now, setNow] = useState(() => new Date())
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [sending, setSending] = useState(false)
-  const [offline, setOffline] = useState(!navigator.onLine)
-  const { setIsOpen } = useSidebar()
-  const { data: preferences } = usePreferences()
-  const daily = preferences?.dailyBriefing
-  const status = useVTOPCredentialStatus()
-  const opener = useRef(document.activeElement)
-  const lastButton = useRef<string | undefined>(undefined)
-  const backButton = useRef<HTMLButtonElement>(null)
-  const scroller = useRef<HTMLDivElement>(null)
-  const position = useRef(0)
-  const linked = state?.isLinked && status?.linked !== false
-  const Panel = page && page in tools ? tools[page as keyof typeof tools] : null
-
-  useEffect(() => {
-    let active = true
-    initial?.then(
-      value => {
-        if (active) setState(value)
-      },
-      () => {
-        if (active) setError('could not load the hub')
-      }
+type Layer = 'wish' | 'pages' | 'lookups' | 'sync' | 'link' | 'rename' | { fact: string }
+export function StudyHub({ initial }: { initial: Initial }) {
+  const router = useRouter()
+  const { state, facts, now, busy, error, sync, reload, ready } = useCampus(initial)
+  const book = usePages(initial.state.pages)
+  const { page, writing } = book
+  const [layer, setLayer] = useState<Layer>()
+  const [wish, setWish] = useState('')
+  const [create, setCreate] = useState(false)
+  const [preference, setPreference] = useState(initial.wish)
+  const [wishError, setWishError] = useState(false)
+  const [title, setTitle] = useState('')
+  const [enriched, setEnriched] = useState(false)
+  const [linkedHere, setLinkedHere] = useState(false)
+  const opened = useRef(false)
+  const started = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
+  const scroll = useRef<HTMLDivElement>(null)
+  const paused = state.sync.state === 'paused'
+  const unlinked = !state.linked && !paused
+  const ages = Object.values(state.sync.parts)
+  const oldest = ages.flatMap(p => (p.syncedAt ? [p.syncedAt] : [])).sort()[0]
+  const status =
+    error ||
+    (busy || state.sync.state === 'syncing'
+      ? 'syncing'
+      : ages.some(p => p.error)
+        ? 'some data is out of date'
+        : oldest
+          ? 'synced ' + age(oldest, now)
+          : 'not synced')
+  const start = useEffectEvent(() => {
+    if (!opened.current) {
+      opened.current = true
+      void noteVisit().catch(() => {})
+    }
+    if (
+      started.current ||
+      page ||
+      writing ||
+      wish ||
+      !state.linked ||
+      paused ||
+      !ready ||
+      !(initial.overnight || linkedHere)
     )
-    return () => {
-      active = false
-    }
-  }, [initial])
-  useEffect(() => {
-    const tick = () => {
-      setNow(new Date())
-      setOffline(!navigator.onLine)
-    }
-    const timer = setInterval(tick, 30000)
-    window.addEventListener('online', tick)
-    window.addEventListener('offline', tick)
-    document.addEventListener('visibilitychange', tick)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('online', tick)
-      window.removeEventListener('offline', tick)
-      document.removeEventListener('visibilitychange', tick)
-    }
-  }, [])
-  function link() {
-    onClose()
-    onLink()
-  }
-  function open(next: Page) {
-    if (!page) {
-      lastButton.current = next
-      position.current = scroller.current?.scrollTop ?? 0
-    }
-    setPage(next)
-  }
-  function back() {
-    if (viewer) setViewer(null)
-    else if (page) setPage(null)
-    else onClose()
-  }
-  useLayerHistory(1 + Number(!!page), back)
-  useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = page ? 0 : position.current
-    if (page) backButton.current?.focus()
-    else if (lastButton.current)
-      scroller.current
-        ?.querySelector<HTMLButtonElement>('[data-hub="' + lastButton.current + '"]')
-        ?.focus({ preventScroll: true })
-  }, [page])
-  useEffect(() => {
-    if (page !== 'briefing') return
-    const end = minutes(daily?.dismissTime ?? '07:30')
-    const current = new Date()
-    const delay =
-      end === null
-        ? 0
-        : (end - current.getHours() * 60 - current.getMinutes()) * 60000 -
-          current.getSeconds() * 1000
-    if (delay <= 0) return
-    const timer = setTimeout(() => setPage(null), delay)
-    return () => clearTimeout(timer)
-  }, [page, daily?.dismissTime])
-
-  async function refresh(cacheOnly = false) {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    try {
-      if (cacheOnly) {
-        const result = await actions.refreshState()
-        if (!result.ok) throw new Error()
-        setState(result.data)
-      } else {
-        const result = await actions.syncBatch()
-        if (!result.ok) throw new Error()
-        if (result.data.requiresCredentials) return link()
-        setState(result.data.state)
-        if (result.data.failed.length)
-          setError('could not update ' + result.data.failed.map(f => f.command).join(', '))
-      }
-    } catch {
-      setError(cacheOnly ? 'could not load the hub' : 'sync failed')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function run(command: HubVTOPCommand) {
-    if (!linked) return link()
-    setBusy(true)
-    setError('')
-    try {
-      const result = await actions.refreshVTOP(command)
-      if (!result.ok) {
-        if (result.requiresCredentials) return link()
-        setError(result.error)
-        return
-      }
-      const snapshot = result.snapshot
-      setState(
-        old =>
-          old && {
-            ...old,
-            lastSyncedAt: snapshot.fetchedAt,
-            snapshots: [snapshot, ...old.snapshots.filter(item => item.command !== command)],
-          }
-      )
-      setViewer(snapshot)
-    } catch {
-      setError('could not update ' + command)
-    } finally {
-      setBusy(false)
-    }
-  }
-  function view(command: HubVTOPCommand) {
-    const snapshot = state?.snapshots.find(item => item.command === command)
-    if (snapshot && linked) setViewer(snapshot)
-    else void run(command)
-  }
-  const external = useEffectEvent((e: Event) => {
-    const value = e instanceof CustomEvent ? asRecord(e.detail)?.command : null
-    const command = HUB_COMMANDS.find(c => c === value)
-    if (command) void run(command)
+      return
+    started.current = true
+    void book.write(firstWish, true)
   })
   useEffect(() => {
-    const handle = (event: Event) => external(event)
-    window.addEventListener(HUB_BRIEFING_ACTION_EVENT, handle)
-    return () => window.removeEventListener(HUB_BRIEFING_ACTION_EVENT, handle)
-  }, [])
-  const execute: HubToolExecutor = async (name, args) => {
-    const result = await actions.runTool(name, args)
-    if (result.ok) return result.data
-    if (result.code === 'invalid')
-      throw new Error(name === 'getMessMenu' ? 'choose a valid date' : 'check your search fields')
-    throw new Error(result.code === 'limited' ? 'try again later' : 'could not load results')
-  }
-  async function email() {
-    setSending(true)
+    start()
+  }, [ready, linkedHere, state.linked])
+  useEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 0
+  }, [page?.key, book.draft !== undefined])
+  const close = () => setLayer(undefined)
+  function ask(text: string) {
     try {
-      const result = await sendBriefing({})
-      if (result.ok) toast.success('briefing sent')
-      else
-        toast.error(result.code === 'limited' ? 'try again in an hour' : 'could not send briefing')
+      sessionStorage.setItem('prefilled-query', text)
+      router.push('/')
     } catch {
-      toast.error('could not send briefing')
-    } finally {
-      setSending(false)
+      setWish(text)
+      close()
+      input.current?.focus()
     }
   }
-  const briefing =
-    page === 'briefing' && linked ? buildDailyBriefingContext(state.snapshots, now) : null
-  const schedule = page === 'schedule' && linked ? today(state.snapshots, now) : null
-  const loadFailed = !state?.isLinked && status?.linked
-  return (
-    <Dialog.Root
-      open
-      onOpenChange={next => {
-        if (!next) onClose()
-      }}
+  function newPage() {
+    setCreate(!create)
+    input.current?.focus()
+  }
+  async function submit() {
+    const request = wish.trim()
+    if (!request || writing) return
+    const courses = unlinked && !page
+    const ok = await book.write(
+      courses
+        ? 'my courses are ' +
+            request +
+            '. make a study page using the syllabus, past papers where available and subject knowledge.'
+        : request,
+      create || !page
+    )
+    if (ok) {
+      setWish(current => (current.trim() === request ? '' : current))
+      setCreate(false)
+    }
+  }
+  async function saveWish() {
+    const result = await setHubWish(preference).catch(() => null)
+    setWishError(!result?.ok)
+    if (result?.ok) close()
+  }
+  const source = typeof layer === 'object' ? factSource(layer.fact) : undefined
+  const live = typeof layer === 'object' ? facts.get(layer.fact) : undefined
+  const linkButton = (
+    <button
+      className={paused ? primary : 'min-h-11 shrink-0 text-sm font-medium text-primary'}
+      onClick={() => setLayer('link')}
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[61] bg-background" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          onEscapeKeyDown={e => {
-            e.preventDefault()
-            back()
-          }}
-          onCloseAutoFocus={e => {
-            e.preventDefault()
-            if (opener.current instanceof HTMLElement) opener.current.focus()
-          }}
-          className="fixed inset-0 z-[61] flex h-dvh flex-col [&~[data-radix-popper-content-wrapper]]:!z-[65] bg-background text-foreground tabular-nums [overflow-wrap:anywhere]"
-          onKeyDown={e => {
-            if (
-              e.altKey ||
-              e.ctrlKey ||
-              e.metaKey ||
-              (e.target instanceof Element &&
-                e.target.closest('input,textarea,select,[role=combobox],[contenteditable=true]'))
-            )
-              return
-            if (e.key === '1') setPage(null)
-            const item = (Object.keys(panels) as (keyof typeof panels)[])[Number(e.key) - 2]
-            if (item) open(item)
-          }}
+      {paused ? 'relink VTOP' : 'link VTOP'}
+    </button>
+  )
+  const composer = (
+    <div
+      className={
+        book.body ? width + ' shrink-0 pb-[max(12px,env(safe-area-inset-bottom))]' : 'my-6'
+      }
+    >
+      {(book.error || book.unsaved) && (
+        <p role="alert" className="text-sm text-warning">
+          {book.unsaved ? (
+            <button className="min-h-11" onClick={() => book.flush()}>
+              marks not saved · retry
+            </button>
+          ) : (
+            book.error
+          )}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+        {state.linked && !paused && (
+          <button className={quiet + ' flex items-center gap-1'} onClick={() => setLayer('sync')}>
+            {status}
+            <ChevronDown size={13} />
+          </button>
+        )}
+        {writing ? (
+          <span className={quiet + ' flex items-center'} role="status">
+            writing…
+          </span>
+        ) : (
+          book.undo && (
+            <button
+              className="ml-auto flex min-h-11 items-center gap-2 text-primary"
+              onClick={() => book.revert()}
+            >
+              <Undo2 size={15} />
+              undo{' '}
+              {book.undo.type === 'remove'
+                ? 'removal'
+                : book.undo.type === 'rename'
+                  ? 'rename'
+                  : 'edit'}
+            </button>
+          )
+        )}
+      </div>
+      <form
+        className="flex items-center gap-1 rounded-[30px] bg-white p-2 shadow-lift focus-within:ring-2 focus-within:ring-primary dark:bg-card"
+        onSubmit={e => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        {page && (
+          <button
+            type="button"
+            className={
+              iconButton + ' rounded-full aria-pressed:bg-secondary aria-pressed:text-primary'
+            }
+            aria-pressed={create}
+            aria-label="new page"
+            disabled={writing}
+            onClick={newPage}
+          >
+            {create ? <X size={18} /> : <Plus size={19} />}
+          </button>
+        )}
+        <input
+          ref={input}
+          aria-label={
+            !page && unlinked ? 'courses' : create || !page ? 'new page' : 'change this page'
+          }
+          value={wish}
+          maxLength={1000}
+          onChange={e => setWish(e.target.value)}
+          className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground focus-visible:!outline-none"
+          placeholder={
+            !page && unlinked
+              ? 'your course names or codes'
+              : create || !page
+                ? 'ask for a new page'
+                : 'change this page'
+          }
+        />
+        <button
+          type="submit"
+          aria-label={create || !page ? 'write page' : 'update page'}
+          disabled={!wish.trim() || writing}
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
         >
-          <div className="flex min-h-[60px] shrink-0 items-center gap-[8px] px-[10px] md:px-6">
-            {page ? (
-              <button ref={backButton} aria-label="back" onClick={back} className={iconButton}>
-                <ArrowLeft size={18} />
-              </button>
-            ) : (
+          <ArrowUp size={20} />
+        </button>
+      </form>
+    </div>
+  )
+  return (
+    <main
+      id="main-content"
+      data-study
+      className="fixed inset-0 z-[61] flex h-dvh flex-col bg-background text-foreground tabular-nums [overflow-wrap:anywhere]"
+      style={{ height: 'var(--app-height,100dvh)' }}
+    >
+      <header className={width + ' flex min-h-[60px] shrink-0 items-center gap-1'}>
+        <button
+          aria-haspopup="dialog"
+          aria-label={'pages, ' + (page?.key === 'today' ? 'today' : (page?.title ?? 'study hub'))}
+          className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl pr-2 text-sm font-medium"
+          onClick={() => setLayer('pages')}
+        >
+          <span className="truncate">
+            {page?.key === 'today' ? 'today' : (page?.title ?? 'study hub')}
+          </span>
+          <ChevronDown size={15} className="shrink-0 text-muted-foreground" />
+        </button>
+        {page && page.key !== 'today' && (
+          <button
+            className={iconButton}
+            aria-label="page options"
+            onClick={() => {
+              setTitle(page.title)
+              setLayer('rename')
+            }}
+          >
+            <Ellipsis size={18} />
+          </button>
+        )}
+        <div className="ml-auto flex">
+          <button className={iconButton} aria-label="lookups" onClick={() => setLayer('lookups')}>
+            <Search size={18} />
+          </button>
+          <button
+            className={iconButton + ' -mr-2'}
+            aria-label="close hub"
+            onClick={() => router.push('/')}
+          >
+            <X size={19} />
+          </button>
+        </div>
+      </header>
+      <div
+        ref={scroll}
+        data-allow-touch-scroll
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      >
+        <div className={width + ' pb-10 pt-6 md:pt-14'}>
+          {paused && (
+            <div className="mb-5 flex flex-wrap items-center gap-x-4 text-sm">
+              <p>sync is paused to protect your account. VTOP rejected your login.</p>
+              {linkButton}
+            </div>
+          )}
+          {book.body ? (
+            <div inert={writing}>
+              <StudyDocument
+                key={page?.key ?? 'first'}
+                body={book.body}
+                marks={book.marks}
+                change={book.change}
+                facts={facts}
+                ask={ask}
+                inspect={fact => setLayer({ fact })}
+                streaming={!!book.draft}
+              />
+            </div>
+          ) : (
+            <div className="space-y-4 pt-[8dvh]">
+              <h1 className={heading}>
+                {writing
+                  ? 'writing your first page…'
+                  : unlinked
+                    ? 'what are you studying?'
+                    : 'what would you like to study?'}
+              </h1>
+              {!writing && (
+                <p className="max-w-[32em] leading-relaxed">
+                  {unlinked
+                    ? 'enter your courses for practice based on the syllabus and available past papers.'
+                    : 'ask for a page about a topic, a course or an exam.'}
+                </p>
+              )}
+            </div>
+          )}
+          {!book.body && composer}
+          {unlinked && (
+            <div className="mt-6 flex items-baseline gap-x-3 text-sm text-muted-foreground">
+              {linkButton}
+              <p className="max-w-[30em]">
+                to include your timetable, marks, deadlines and lecture topics.
+              </p>
+            </div>
+          )}
+          {page &&
+            !writing &&
+            !enriched &&
+            state.lectures.some(
+              l =>
+                !initial.state.lectures.some(
+                  prior =>
+                    l.topic === prior.topic && l.course === prior.course && l.day === prior.day
+                )
+            ) && (
               <button
-                aria-label="open sidebar"
-                className={iconButton + ' bg-secondary md:bg-transparent'}
-                onClick={() => {
-                  onClose()
-                  setIsOpen(true)
+                className={quiet + ' mt-4 text-primary'}
+                onClick={async () => {
+                  if (await book.write(topicsWish, false)) setEnriched(true)
                 }}
               >
-                <Menu size={18} />
+                add practice from new lectures
               </button>
             )}
-            <Dialog.Title className="mx-auto rounded-full bg-secondary px-[14px] py-2 text-center text-sm font-semibold md:ml-0 md:bg-transparent md:px-0">
-              {page ? titles[page] : 'campus hub'}
-            </Dialog.Title>
-            <Dialog.Close
-              className={iconButton + ' bg-secondary md:bg-transparent'}
-              aria-label="close hub"
-            >
-              <X size={18} />
-            </Dialog.Close>
+          {page?.writtenBy === 'dream' && <LearnedLine notes={state.learned} />}
+        </div>
+      </div>
+      {book.body && composer}
+      {layer === 'pages' && (
+        <Sheet title="study hub" close={close}>
+          <div className="divide-y divide-border">
+            {book.pages.map(p => (
+              <Entry
+                key={p.key}
+                disabled={writing}
+                onClick={() => {
+                  book.select(p.key)
+                  setCreate(false)
+                  close()
+                }}
+              >
+                <span className={page?.key === p.key ? 'text-primary' : ''}>
+                  {p.key === 'today' ? 'today' : p.title}
+                </span>
+              </Entry>
+            ))}
           </div>
-          <div
-            ref={scroller}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-            data-allow-touch-scroll
-          >
-            <main className="mx-auto w-full max-w-[868px] px-[20px] pb-[max(40px,env(safe-area-inset-bottom))] pt-4 md:px-6 md:pt-8">
-              {(error || offline || loadFailed) && (
-                <div role="alert" className="mb-4 text-warning">
-                  {offline ? 'offline' : error || 'could not load the hub'}{' '}
-                  {!offline && (
-                    <button
-                      disabled={busy}
-                      className="min-h-[44px] text-primary"
-                      onClick={() => refresh(!state || !!loadFailed)}
-                    >
-                      retry
-                    </button>
-                  )}
-                </div>
-              )}
-              {!state ? (
-                !error && <p role="status">loading campus hub…</p>
-              ) : page ? (
-                <div className="rounded-3xl bg-card p-[10px] sm:p-[16px] shadow-lift [&>div.bg-transparent>div]:px-0 [&_button]:h-auto [&_button]:min-h-[44px] [&_button]:whitespace-normal [&_input]:text-base [&_input[type=date]]:px-[6px]">
-                  {Panel && (
-                    <HubToolProvider value={execute}>
-                      <Panel />
-                    </HubToolProvider>
-                  )}
-                  {page === 'vtop' && (
-                    <VTOPPanel
-                      linked={!!linked}
-                      onLink={link}
-                      busy={busy}
-                      run={run}
-                      snapshots={linked ? state.snapshots : []}
-                      show={setViewer}
-                    />
-                  )}
-                  {schedule && (
-                    <>
-                      <div className="divide-y divide-border">
-                        {schedule.lessons.map((lesson, i) => (
-                          <div key={i} className="flex flex-wrap items-center gap-3 py-4">
-                            <span className="text-sm text-muted-foreground">
-                              {timeLabel(lesson.start)}
-                              {lesson.end !== null && ' to ' + timeLabel(lesson.end)}
-                            </span>
-                            <span className="flex-[1_1_9em]">{lesson.subject}</span>
-                            <strong>{lesson.room}</strong>
-                          </div>
-                        ))}
-                      </div>
-                      <Entry onClick={() => view('timetable')}>full timetable</Entry>
-                    </>
-                  )}
-                  {briefing && (
-                    <>
-                      {briefing.messages.map(m => (
-                        <div key={m.id} className="mb-4">
-                          <p className={m.tone === 'alert' ? 'text-warning' : ''}>{m.primary}</p>
-                          <small className="text-muted-foreground">{m.supporting}</small>
-                        </div>
-                      ))}
-                      {briefing.examPrompt && (
-                        <div className="flex flex-wrap gap-3">
-                          <button onClick={() => open('syllabi')}>syllabus</button>
-                          <button onClick={() => open('papers')}>past papers</button>
-                          <button onClick={() => open('vtop')}>course materials</button>
-                        </div>
-                      )}
-                      {briefing.actions.map(a => (
-                        <Entry key={a.id} disabled={busy} onClick={() => run(a.command)}>
-                          {a.label}
-                        </Entry>
-                      ))}
-                      <button className="text-primary" onClick={back}>
-                        close briefing
-                      </button>
-                    </>
-                  )}
-                </div>
-              ) : (
-                <>
-                  {!loadFailed && (
-                    <Dashboard
-                      state={linked ? state : { isLinked: false, snapshots: [] }}
-                      now={now}
-                      open={open}
-                      view={view}
-                      refresh={() => refresh()}
-                      busy={busy || offline}
-                      link={link}
-                    />
-                  )}
-                  {linked && (
-                    <div className="mt-5 flex flex-wrap gap-x-6 text-sm font-medium text-primary [&_button]:min-h-[44px]">
-                      <button data-hub="briefing" onClick={() => open('briefing')}>
-                        daily briefing
-                      </button>
-                      {daily?.emailEnabled && (
-                        <button disabled={sending} onClick={email}>
-                          {sending
-                            ? 'sending…'
-                            : 'email summary · ' +
-                              formatPreferenceTimeLabel(daily.emailTime ?? '07:30')}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </main>
-          </div>
-          {viewer && linked && (
-            <ResultBottomSheet result={viewer} onClose={() => setViewer(null)} onShare={onClose} />
+          {initial.overnight && (
+            <Entry onClick={() => setLayer('wish')}>what to include overnight</Entry>
           )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          <button
+            className={primary}
+            disabled={writing}
+            onClick={() => {
+              setCreate(true)
+              close()
+              requestAnimationFrame(() => input.current?.focus())
+            }}
+          >
+            new page
+          </button>
+        </Sheet>
+      )}
+      {layer === 'wish' && (
+        <Sheet title="overnight" close={close}>
+          <form
+            className="grid gap-4"
+            onSubmit={e => {
+              e.preventDefault()
+              void saveWish()
+            }}
+          >
+            <label className="grid gap-2">
+              what should tomorrow’s page include?
+              <textarea
+                className={field}
+                rows={3}
+                value={preference}
+                onChange={e => setPreference(e.target.value)}
+                maxLength={1200}
+              />
+            </label>
+            {wishError && <p role="alert">could not save. try again.</p>}
+            <button className={primary}>save</button>
+          </form>
+        </Sheet>
+      )}
+      {layer === 'rename' && page && (
+        <Sheet title="page options" close={close}>
+          <form
+            className="grid gap-3"
+            onSubmit={e => {
+              e.preventDefault()
+              close()
+              void book.rename(title.trim())
+            }}
+          >
+            <label className="grid gap-2">
+              page name
+              <input
+                autoFocus
+                className={field}
+                maxLength={120}
+                value={title}
+                onChange={e => setTitle(e.target.value)}
+              />
+            </label>
+            <div className="flex justify-between">
+              <button
+                type="button"
+                className="min-h-11 text-destructive"
+                disabled={writing}
+                onClick={() => {
+                  close()
+                  void book.remove()
+                }}
+              >
+                remove page
+              </button>
+              <button disabled={!title.trim() || writing} className={primary}>
+                rename
+              </button>
+            </div>
+          </form>
+        </Sheet>
+      )}
+      {layer === 'sync' && (
+        <Sheet title="sync" close={close}>
+          <dl className="divide-y divide-border text-sm">
+            {CAMPUS_PARTS.map(part => {
+              const p = state.sync.parts[part]
+              return (
+                <div key={part} className="flex flex-wrap justify-between gap-2 py-3">
+                  <dt>{part === 'da' ? 'assignments' : part.replace('-', ' ')}</dt>
+                  <dd className={p.error ? 'text-warning' : 'text-muted-foreground'}>
+                    {p.error ? 'could not update · ' : ''}
+                    {age(p.syncedAt, now)}
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+          <button className={primary} disabled={paused || busy} onClick={() => sync(true)}>
+            {busy ? 'syncing…' : 'refresh'}
+          </button>
+        </Sheet>
+      )}
+      {typeof layer === 'object' && (
+        <Sheet title={live?.about || 'live value'} close={close}>
+          <p>{live?.value ?? 'unavailable'}</p>
+          <p className="text-sm text-muted-foreground">
+            {source
+              ? source + ' · ' + age(state.sync.parts[source].syncedAt, now)
+              : 'last update unknown'}
+          </p>
+        </Sheet>
+      )}
+      {layer === 'lookups' && (
+        <Sheet title="lookups" close={close}>
+          <Lookups linked={state.linked && !paused} link={() => setLayer('link')} ask={ask} />
+        </Sheet>
+      )}
+      <VTOPCredentialsDialog
+        isOpen={layer === 'link'}
+        onClose={close}
+        onSubmit={() => {
+          setLinkedHere(true)
+          void reload()
+        }}
+      />
+    </main>
   )
 }

@@ -363,11 +363,11 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
         className="history-action"
         onClick={() => {
           closeDrawer()
-          window.dispatchEvent(new Event('openChatHub'))
+          router.push('/hub')
         }}
       >
         <LayoutGrid size={17} />
-        campus hub
+        study hub
       </button>
       <div
         className="min-h-11 flex-1 overflow-y-auto overscroll-contain"
@@ -558,6 +558,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
       </div>
     </nav>
   )
+  if (pathname === '/hub') return null
   return (
     <>
       {phone ? (

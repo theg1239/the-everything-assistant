@@ -1,0 +1,111 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import type { Block } from '@/lib/answers/parse'
+import type { Facts } from '@/lib/pages/page'
+
+const failed = new Set<string>()
+
+function theme() {
+  const style = getComputedStyle(document.documentElement)
+  const color = (name: string) => 'hsl(' + style.getPropertyValue('--' + name) + ')'
+  return {
+    scheme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+    size: style.fontSize,
+    fg: color('foreground'),
+    dim: color('muted-foreground'),
+    line: color('border'),
+    card: color('card'),
+    accent: color('primary'),
+    bad: color('destructive'),
+    good: color('primary'),
+  }
+}
+
+export default function Sketch({
+  block,
+  facts,
+}: {
+  block: Extract<Block, { kind: 'sketch' }>
+  facts: Facts
+}) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [height, resize] = useState(block.height)
+  const [enabled, enable] = useState(false)
+  const [broken, fail] = useState(false)
+  const [loaded, load] = useState(false)
+  useEffect(() => {
+    let active = true
+    let timer: number
+    let key = ''
+    function stop() {
+      if (!active) return
+      failed.add(key)
+      try {
+        sessionStorage.setItem(key, '1')
+      } catch {}
+      fail(true)
+    }
+    function receive(event: MessageEvent) {
+      if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== 'null')
+        return
+      if (event.data === 'failed') stop()
+      if (event.data === 'ready') clearTimeout(timer)
+      if (typeof event.data === 'number' && Number.isFinite(event.data))
+        resize(Math.min(1600, Math.max(44, event.data)))
+    }
+    window.addEventListener('message', receive)
+    crypto.subtle
+      .digest('SHA-256', new TextEncoder().encode(block.html))
+      .then(hash => {
+        if (!active) return
+        key = 'failed-sketch:' + Array.from(new Uint8Array(hash)).join('.')
+        try {
+          if (sessionStorage.getItem(key)) failed.add(key)
+        } catch {}
+        if (failed.has(key)) return fail(true)
+        timer = window.setTimeout(stop, 8000)
+        enable(true)
+      })
+      .catch(stop)
+    return () => {
+      active = false
+      clearTimeout(timer)
+      window.removeEventListener('message', receive)
+    }
+  }, [block.html])
+  useEffect(() => {
+    if (!loaded || broken) return
+    function send() {
+      frame.current?.contentWindow?.postMessage(
+        {
+          html: block.html,
+          theme: theme(),
+          facts: Object.fromEntries(Array.from(facts, ([name, fact]) => [name, fact.value])),
+        },
+        '*'
+      )
+    }
+    send()
+    const observer = new MutationObserver(send)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+    })
+    return () => observer.disconnect()
+  }, [loaded, broken, block.html, facts])
+  if (broken || !enabled)
+    return <p style={broken ? undefined : { minHeight: height }}>{block.alt}</p>
+  return (
+    <iframe
+      ref={frame}
+      title={block.alt}
+      sandbox="allow-scripts"
+      referrerPolicy="no-referrer"
+      src="/hub/sketch"
+      className="w-full border-0"
+      height={height}
+      onLoad={() => load(true)}
+    />
+  )
+}

@@ -19,7 +19,7 @@ type Props = {
   ask?: (text: string) => void
 }
 
-class PartBoundary extends Component<{ children: ReactNode; fallback: string }> {
+export class PartBoundary extends Component<{ children: ReactNode; fallback: string }> {
   override state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }

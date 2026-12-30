@@ -3,13 +3,6 @@ import { auth } from '@/lib/auth'
 import { getChat, getMessagesPage } from '@/lib/db'
 import { CHAT_HISTORY_PAGE_SIZE, toClientMessage } from '@/lib/chat-history'
 import { ChatInterface } from '@/components/chat-interface'
-import {
-  loadPersonalHubState,
-  syncHubSnapshotsBatch,
-  refreshVTOPSnapshotAction,
-  runHubToolAction,
-} from '@/app/actions/hub'
-
 interface ChatPageProps {
   params: Promise<{
     id: string
@@ -44,12 +37,6 @@ export default async function ChatPage({ params }: ChatPageProps) {
             chatId={id}
             key={id}
             chatTitle={chat.title}
-            hubActions={{
-              refreshState: loadPersonalHubState,
-              syncBatch: syncHubSnapshotsBatch,
-              refreshVTOP: refreshVTOPSnapshotAction,
-              runTool: runHubToolAction,
-            }}
           />
         </div>
       </div>

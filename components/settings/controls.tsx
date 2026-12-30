@@ -36,10 +36,18 @@ export function useLayerHistory(depth: number, back: () => void, nested = false)
     }
   }, [nested])
   useEffect(() => {
-    if (depth < level.current) history.go(depth - level.current)
-    for (let i = level.current + 1; i <= depth; i++)
-      history.pushState({ ...history.state, spaceDepth: base.current + i }, '')
-    level.current = depth
+    // Strict Mode rehearses mount and cleanup before the first real history entry.
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      if (depth < level.current) history.go(depth - level.current)
+      for (let i = level.current + 1; i <= depth; i++)
+        history.pushState({ ...history.state, spaceDepth: base.current + i }, '')
+      level.current = depth
+    })
+    return () => {
+      active = false
+    }
   }, [depth])
 }
 

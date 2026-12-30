@@ -771,17 +771,3 @@ export function DynamicLoadingIndicator({
     </AnimatePresence>
   )
 }
-
-export function getCurrentActiveTool(messages: IndicatorMessage[]): string | null {
-  const activeTools = getActiveToolCalls(messages)
-  if (activeTools.length === 0) return null
-
-  // Sort by priority and return the highest priority tool
-  const sorted = [...activeTools].sort((a, b) => {
-    const aPriority = TOOL_PRIORITIES[a.toolName] || 1
-    const bPriority = TOOL_PRIORITIES[b.toolName] || 1
-    return bPriority - aPriority
-  })
-
-  return sorted[0]?.toolName || null
-}

@@ -19,16 +19,6 @@ export function getAllContextData(): ContextData[] {
   return [currentStatus, academicCalendar, examSchedule, workingSaturdays, latestEvents, holidays]
 }
 
-export function getContextDataBySection(section: string): ContextData | null {
-  const found = getAllContextData().find(data => data.section === section) || null
-  if (!found) {
-    console.warn('[getContextDataBySection] Section not found:', section)
-  } else {
-    console.log('[getContextDataBySection] Found section:', section)
-  }
-  return found
-}
-
 export function getHighPriorityContextData(): ContextData[] {
   const highPriority = getAllContextData().filter(data => data.priority === 'high')
   console.log(
@@ -55,38 +45,6 @@ export function getFormattedContextForAI(includeAll: boolean = false): string {
     })
     .join('\n\n')
   return `# Current VIT Context Data\n\n${sections}\n\nNote: This data is automatically updated and should be referenced for the most current information about VIT Vellore.`
-}
-
-export function getRecentlyUpdatedData(withinDays: number = 7): ContextData[] {
-  const cutoffDate = new Date()
-  cutoffDate.setDate(cutoffDate.getDate() - withinDays)
-
-  const recent = getAllContextData().filter(data => {
-    const updateDate = new Date(data.lastUpdated)
-    return updateDate >= cutoffDate
-  })
-  console.log(
-    '[getRecentlyUpdatedData] Recently updated sections:',
-    recent.map(d => d.section)
-  )
-  return recent
-}
-
-export function checkForOutdatedData(maxDaysOld: number = 30): {
-  hasOutdatedData: boolean
-  outdatedSections: string[]
-} {
-  const cutoffDate = new Date()
-  cutoffDate.setDate(cutoffDate.getDate() - maxDaysOld)
-
-  const outdatedSections = getHighPriorityContextData()
-    .filter(data => new Date(data.lastUpdated) < cutoffDate)
-    .map(data => data.section)
-
-  return {
-    hasOutdatedData: outdatedSections.length > 0,
-    outdatedSections,
-  }
 }
 
 // Individual exports for direct access

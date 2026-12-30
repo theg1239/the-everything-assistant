@@ -33,10 +33,3 @@ export function extractTitleFromContent(content: string): string {
 export function generateUUID(): string {
   return crypto.randomUUID()
 }
-
-export function getTrailingMessageId(
-  messages: ReadonlyArray<{ id?: string | null }>
-): string | null {
-  const lastMessage = messages[messages.length - 1]
-  return lastMessage?.id || null
-}

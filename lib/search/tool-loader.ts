@@ -27,29 +27,3 @@ export function loadConfiguredTools<Tools extends Record<string, unknown>>(
   }
   return result
 }
-
-export interface ActiveToolsOptions {
-  group: GroupConfig
-  /** Optional user-selected subset. When provided, narrows the group further. */
-  activeToolNames?: string[]
-}
-
-/**
- * Compute the final `activeTools` list passed to `streamText`. Intersection of
- * group allowlist and user-selected subset. Empty group = every registered
- * tool; empty `activeToolNames` = the group's full allowlist.
- */
-export function resolveActiveTools<Tools extends Record<string, unknown>>(
-  registry: Tools,
-  { group, activeToolNames }: ActiveToolsOptions
-): (keyof Tools)[] {
-  const registryNames = Object.keys(registry).filter(name => isRegistryKey(registry, name))
-  const groupAllowlist: readonly string[] = group.tools.length === 0 ? registryNames : group.tools
-
-  const allowedSet = new Set(groupAllowlist)
-  const pool = registryNames.filter(name => allowedSet.has(name))
-  if (!activeToolNames?.length) return pool
-
-  const userSet = new Set(activeToolNames)
-  return pool.filter(name => userSet.has(name))
-}

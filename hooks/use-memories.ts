@@ -1,10 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
-import type { MemoryImportance } from '@/lib/memory/memory-service'
 import { readJson } from '@/lib/http'
 import {
   memoriesResponseSchema,
-  memoryResponseSchema,
   memorySettingsResponseSchema,
   type MemoryResponse,
   type MemorySettingsResponse,
@@ -59,95 +57,6 @@ export function useMemories({
   })
 }
 
-interface CreateMemoryData {
-  content: string
-  importance?: MemoryImportance
-  tags?: string[]
-}
-
-export function useCreateMemory() {
-  const queryClient = useQueryClient()
-  const { data: session } = useSession()
-
-  return useMutation<MemoryWithId, Error, CreateMemoryData>({
-    mutationFn: async data => {
-      const response = await fetch('/api/memories', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to create memory')
-      }
-
-      return readJson(response, memoryResponseSchema)
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: memoryKeys.lists() })
-    },
-  })
-}
-
-interface UpdateMemoryData {
-  id: string
-  content?: string
-  importance?: MemoryImportance
-  tags?: string[]
-}
-
-export function useUpdateMemory() {
-  const queryClient = useQueryClient()
-  const { data: session } = useSession()
-
-  return useMutation<MemoryWithId, Error, UpdateMemoryData>({
-    mutationFn: async data => {
-      const { id, ...updateData } = data
-      const response = await fetch(`/api/memories/${id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(updateData),
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to update memory')
-      }
-
-      return readJson(response, memoryResponseSchema)
-    },
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: memoryKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: memoryKeys.detail(id) })
-    },
-  })
-}
-
-export function useDeleteMemory() {
-  const queryClient = useQueryClient()
-  const { data: session } = useSession()
-
-  return useMutation<void, Error, string>({
-    mutationFn: async id => {
-      const response = await fetch(`/api/memories/${id}`, {
-        method: 'DELETE',
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to delete memory')
-      }
-    },
-    onSuccess: (_, id) => {
-      queryClient.setQueriesData<MemoryWithId[]>({ queryKey: memoryKeys.lists() }, oldData =>
-        oldData?.filter(memory => memory.id !== id)
-      )
-    },
-  })
-}
-
 export type MemorySettings = MemorySettingsResponse
 
 const MEMORY_SETTINGS_STALE_TIME = 1000 * 60 * 10 // 10 minutes
@@ -172,38 +81,5 @@ export function useMemorySettings() {
     refetchOnWindowFocus: false,
     retry: 1,
     placeholderData: previousData => previousData,
-  })
-}
-
-interface UpdateMemorySettingsData {
-  isEnabled?: boolean
-  autoSave?: boolean
-  autoSaveFilter?: 'low' | 'medium' | 'high'
-  maxOutputTokens?: number
-}
-
-export function useUpdateMemorySettings() {
-  const queryClient = useQueryClient()
-  const { data: session } = useSession()
-
-  return useMutation<MemorySettings, Error, UpdateMemorySettingsData>({
-    mutationFn: async settings => {
-      const response = await fetch('/api/memories/settings', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(settings),
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to update memory settings')
-      }
-
-      return readJson(response, memorySettingsResponseSchema)
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: memoryKeys.settings() })
-    },
   })
 }

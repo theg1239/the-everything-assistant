@@ -146,7 +146,7 @@ export async function getUserVTOPCredentialStatus(userId: string): Promise<VTOPC
  * Decrypted credentials of the signed-in user (migrating legacy cookies first if needed), or
  * null. Never throws: failures are logged without secrets. Server-side use only.
  */
-export async function getCurrentUserVTOPCredentials(): Promise<VTOPCredentials | null> {
+async function getCurrentUserVTOPCredentials(): Promise<VTOPCredentials | null> {
   try {
     const userId = await currentUserId()
     return userId ? await getUserVTOPCredentials(userId) : null
@@ -157,7 +157,7 @@ export async function getCurrentUserVTOPCredentials(): Promise<VTOPCredentials |
 }
 
 /** Link status of the signed-in user (migrating legacy cookies first if needed). Never throws. */
-export async function getCurrentUserVTOPCredentialStatus(): Promise<VTOPCredentialStatus> {
+async function getCurrentUserVTOPCredentialStatus(): Promise<VTOPCredentialStatus> {
   try {
     const userId = await currentUserId()
     return userId ? await getUserVTOPCredentialStatus(userId) : { linked: false }
@@ -190,12 +190,6 @@ export async function getFormattedVTOPCredentials(): Promise<{
       : credentials.password,
   }
 }
-
-/**
- * @deprecated Use {@link getCurrentUserVTOPCredentials}, or `getVTOPCredentialsForUser(userId)`
- * from `@/lib/vtop-credential-store`.
- */
-export const getDecryptedVTOPCredentials = getCurrentUserVTOPCredentials
 
 /**
  * @deprecated Use {@link getCurrentUserVTOPCredentialStatus}, or `hasVTOPCredentials(userId)`

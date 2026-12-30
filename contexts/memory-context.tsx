@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, ReactNode, useEffect, useState } from 'react'
+import { createContext, useCallback, ReactNode, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
 import { useMemories } from '@/hooks/use-memories'
@@ -199,16 +199,4 @@ export function MemoryProvider({ children }: { children: ReactNode }) {
   }
 
   return <MemoryContext.Provider value={contextValue}>{children}</MemoryContext.Provider>
-}
-
-export function useMemory(): MemoryContextType {
-  const context = useContext(MemoryContext)
-  if (context === undefined) {
-    throw new Error('useMemory must be used within a MemoryProvider')
-  }
-  const { activate } = context
-  useEffect(() => {
-    activate()
-  }, [activate])
-  return context
 }

@@ -1,6 +1,6 @@
 import type { experimental_MCPClient as MCPClient } from '@ai-sdk/mcp'
 import type { ToolSet } from 'ai'
-import { parseMCPConfigList, type MCPClientConfig, type MCPTransportType } from './mcp-config'
+import type { MCPClientConfig, MCPTransportType } from './mcp-config'
 import {
   MAX_MCP_SERVERS_PER_REQUEST,
   checkMCPServerUrl,
@@ -209,14 +209,4 @@ export async function closeMCPClients(clients: readonly MCPClient[]): Promise<vo
       }
     })
   )
-}
-
-export function parseMCPConfigsFromJSON(json: string | null | undefined): MCPClientConfig[] {
-  if (!json) return []
-  
-  try {
-    return parseMCPConfigList(JSON.parse(json))
-  } catch {
-    return []
-  }
 }

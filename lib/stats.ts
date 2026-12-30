@@ -69,7 +69,7 @@ function getRange(days: number) {
  * (case-sensitive, hence quoted) names.
  */
 
-export async function getHourlyHeatmap(days = 14): Promise<HourlyHeat[]> {
+async function getHourlyHeatmap(days = 14): Promise<HourlyHeat[]> {
   const { from, to } = getRange(days)
 
   const rawRows: unknown = await prisma.$queryRaw`
@@ -88,7 +88,7 @@ export async function getHourlyHeatmap(days = 14): Promise<HourlyHeat[]> {
   })
 }
 
-export async function getDailyPeakHours(days = 30): Promise<DailyPeaks> {
+async function getDailyPeakHours(days = 30): Promise<DailyPeaks> {
   const heat = await getHourlyHeatmap(days)
 
   const byDay: Record<string, { hour: number; totalTokens: number }[]> = {}
@@ -128,7 +128,7 @@ export async function getDailyPeakHours(days = 30): Promise<DailyPeaks> {
   return { perDay, aggregatedPeakHour }
 }
 
-export async function getTopModels(limit = 10): Promise<ModelTotals[]> {
+async function getTopModels(limit = 10): Promise<ModelTotals[]> {
   const rows = await prisma.tokenUsage.groupBy({
     by: ['model'],
     _sum: { totalTokens: true },
@@ -143,7 +143,7 @@ export async function getTopModels(limit = 10): Promise<ModelTotals[]> {
   }))
 }
 
-export async function getTokensPerUser(limit = 50): Promise<UserTotals[]> {
+async function getTokensPerUser(limit = 50): Promise<UserTotals[]> {
   const rows = await prisma.tokenUsage.groupBy({
     by: ['userId'],
     where: { userId: { not: null } },
@@ -159,7 +159,7 @@ export async function getTokensPerUser(limit = 50): Promise<UserTotals[]> {
   }))
 }
 
-export async function getMovingAverages(windowDays = 7): Promise<MovingAvg[]> {
+async function getMovingAverages(windowDays = 7): Promise<MovingAvg[]> {
   const to = new Date()
   const from = new Date()
   from.setDate(to.getDate() - 90)

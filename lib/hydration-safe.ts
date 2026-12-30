@@ -35,22 +35,6 @@ export function readPreHydrationChecked(id: string): boolean | undefined {
   return el instanceof HTMLInputElement ? el.checked : undefined
 }
 
-/** `useState` for a text/textarea/select value that survives typing before hydration. */
-export function useHydrationSafeValue(
-  id: string,
-  fallback = ''
-): [string, Dispatch<SetStateAction<string>>] {
-  return useState(() => readPreHydrationValue(id) ?? fallback)
-}
-
-/** `useState` for a checkbox/radio that survives toggling before hydration. */
-export function useHydrationSafeChecked(
-  id: string,
-  fallback = false
-): [boolean, Dispatch<SetStateAction<boolean>>] {
-  return useState(() => readPreHydrationChecked(id) ?? fallback)
-}
-
 /**
  * Like `useHydrationSafeValue`, but generates the element id with `useId()`
  * (identical on server and client), so it's safe for components rendered more

@@ -46,7 +46,7 @@ export function getMCPConfigs(): MCPClientConfig[] {
   }
 }
 
-export function saveMCPConfigs(configs: MCPClientConfig[]): void {
+function saveMCPConfigs(configs: MCPClientConfig[]): void {
   if (typeof window === 'undefined') return
   
   try {

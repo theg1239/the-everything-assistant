@@ -5,7 +5,7 @@ import { apiMessageSchema, type ApiMessage } from '@/types/api/common'
  * Thrown by {@link readJson} when a response body doesn't match the expected schema.
  * The message is safe to show to users; the zod issues are kept on `cause`.
  */
-export class UnexpectedResponseError extends Error {
+class UnexpectedResponseError extends Error {
   readonly url: string
 
   constructor(url: string, issues: z.ZodError) {

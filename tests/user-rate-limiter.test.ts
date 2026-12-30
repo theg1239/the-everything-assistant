@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { afterEach, beforeEach } from 'node:test'
+import { classifyChatError } from '../lib/chat-errors'
 import { enforceUserRateLimit } from '../lib/user-rate-limiter'
 
 let savedEnabled: string | undefined
@@ -21,4 +22,19 @@ test('enforceUserRateLimit fails closed without AccessState for real users, no-o
   }
   process.env.USER_RATE_LIMITING_ENABLED = 'false'
   await assert.doesNotReject(enforceUserRateLimit('user-1'))
+})
+
+test('a personal limit supplies the retry time without displaying the error code', () => {
+  const resetTime = Date.now() + 60_000
+  const error = new Error(
+    JSON.stringify({
+      error: 'RATE_LIMIT_EXCEEDED',
+      type: 'user_rate_limit',
+      resetTime,
+    })
+  )
+  const info = classifyChatError(error)
+  assert.ok(info.kind === 'rate_limit' && info.scope === 'user')
+  assert.equal(info.resetTime, resetTime)
+  assert.equal(info.message, undefined)
 })

@@ -19,6 +19,7 @@ const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
 
 export function useGuestSession({
   isGuest,
+  shared,
   resolvedChatId,
   uiMessages,
   inputStore,
@@ -27,6 +28,7 @@ export function useGuestSession({
   onSendPendingQuestion,
 }: {
   isGuest: boolean
+  shared: boolean
   resolvedChatId: string
   uiMessages: AppUIMessage[]
   inputStore: ChatInputStore
@@ -61,7 +63,7 @@ export function useGuestSession({
   useEffect(() => {
     if (!isGuest || restored.current) return
     restored.current = true
-    const stored = readStoredGuestSession(localStorage)
+    const stored = shared ? null : readStoredGuestSession(localStorage)
     if (stored) {
       if (stored.chatId) chatId.current = stored.chatId
       if (stored.messages.length) {
@@ -72,7 +74,7 @@ export function useGuestSession({
       setQuota(stored.quota)
     }
     void refreshQuota()
-  }, [isGuest, inputStore, setShowFullChat, setUiMessages, refreshQuota])
+  }, [isGuest, shared, inputStore, setShowFullChat, setUiMessages, refreshQuota])
 
   useEffect(() => {
     if (!isGuest || !quota?.resetAt) return
@@ -87,6 +89,7 @@ export function useGuestSession({
   }, [isGuest, quota, refreshQuota])
 
   const persist = useCallback(() => {
+    if (shared) return
     writeStoredGuestSession(localStorage, {
       chatId: chatId.current,
       messages: uiMessages,
@@ -94,10 +97,10 @@ export function useGuestSession({
       quota,
       pendingQuestion: pending.current,
     })
-  }, [uiMessages, inputStore, quota])
+  }, [shared, uiMessages, inputStore, quota])
 
   useEffect(() => {
-    if (!isGuest) return
+    if (!isGuest || shared) return
     let timer: number
     const schedule = () => {
       window.clearTimeout(timer)
@@ -112,7 +115,7 @@ export function useGuestSession({
       window.removeEventListener('pagehide', flush)
       unsubscribe()
     }
-  }, [isGuest, inputStore, persist])
+  }, [isGuest, shared, inputStore, persist])
 
   const applyHandoff = useCallback(
     ({ draft, pendingQuestion }: { draft: string; pendingQuestion: string | null }) => {
@@ -140,11 +143,11 @@ export function useGuestSession({
   }, [router, applyHandoff])
 
   useEffect(() => {
-    if (isGuest) return
+    if (isGuest || shared) return
     const handoff = consumePostSignInHandoff(sessionStorage, resolvedChatId)
     if (handoff) applyHandoff(handoff)
     else void retryImport()
-  }, [isGuest, resolvedChatId, applyHandoff, retryImport])
+  }, [isGuest, shared, resolvedChatId, applyHandoff, retryImport])
 
   const onToken = useCallback((value: string | null) => {
     token.current = value

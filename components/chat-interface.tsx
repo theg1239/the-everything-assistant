@@ -1,6 +1,15 @@
 'use client'
 
-import { useState, useRef, useEffect, useLayoutEffect, memo, useCallback, useMemo } from 'react'
+import {
+  useId,
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  memo,
+  useCallback,
+  useMemo,
+} from 'react'
 import {
   cachedUiMessagesToLegacyMessages,
   legacyMessagesToUiMessages,
@@ -47,7 +56,11 @@ import { useChatStore } from '@/hooks/use-chat-store'
 import { musicPlayerState } from '@/lib/listen/now-playing'
 import type { Attachment } from '@/types/attachment'
 import { getEnabledMCPConfigs } from '@/lib/mcp-config'
-import { CHAT_COMPOSER_INPUT_ID, createChatInputStore } from '@/lib/stores/chat-input-store'
+import {
+  CHAT_COMPOSER_INPUT_ID,
+  createChatInputStore,
+  syncChatDraft,
+} from '@/lib/stores/chat-input-store'
 import { readPreHydrationValue } from '@/lib/hydration-safe'
 import { CHAT_HISTORY_PAGE_SIZE, chatHistoryPageResponseSchema } from '@/lib/chat-history'
 import { mapWithConcurrency } from '@/components/concurrency'
@@ -117,6 +130,7 @@ interface ChatInterfaceProps {
   /** Whether older persisted messages exist beyond `initialMessages`. */
   hasEarlierMessages?: boolean
   chatId?: string
+  shareId?: string
   chatTitle?: string
 }
 
@@ -130,7 +144,7 @@ const extractLinkAttachments = (text: string): Attachment[] => {
   const urlRegex = /https?:[^\s)]+/gi
   const matches = text.match(urlRegex) || []
   return matches.flatMap((rawUrl): Attachment[] => {
-    const url = rawUrl.replace(/[\]\)]$/, '') // trim trailing bracket/paren
+    const url = rawUrl.replace(/[\])]$/, '') // trim trailing bracket/paren
     const lower = url.toLowerCase()
     const isPdf = lower.endsWith('.pdf')
     const isPng = lower.endsWith('.png')
@@ -330,14 +344,16 @@ function PureChatInterfaceComponent({
   initialMessages = [],
   hasEarlierMessages = false,
   chatId,
+  shareId,
   chatTitle,
 }: ChatInterfaceProps) {
   // Composer text lives in a per-instance store (subscribed by MultimodalInput) so typing doesn't
   // re-render this whole tree; read it imperatively via `inputStore.getState().input`.
+  const inputId = CHAT_COMPOSER_INPUT_ID + useId()
   const [inputStore] = useState(() => {
     // Keep the server snapshot empty for hydration, then publish any early typing to subscribers.
     const store = createChatInputStore()
-    const draft = readPreHydrationValue(CHAT_COMPOSER_INPUT_ID)
+    const draft = readPreHydrationValue(inputId)
     if (draft) store.getState().setInput(draft)
     return store
   })
@@ -370,7 +386,7 @@ function PureChatInterfaceComponent({
   const contentRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const [resolvedChatId, setResolvedChatId] = useState(() => chatId ?? generateUUID())
-  const shared = initialMessages[0]?.metadata?.sharedHistory === true
+  const shared = !!shareId
   const [persisted, setPersisted] = useState(initialMessages.length > 0 && !shared)
   const guestRef = useRef<ReturnType<typeof useGuestSession> | null>(null)
   const guestTurn = useRef({ prompt: '', start: 0 })
@@ -426,7 +442,7 @@ function PureChatInterfaceComponent({
         textarea?.focus()
       }, 100)
     }
-  }, [])
+  }, [setInput])
 
   useEffect(() => {
     if (shareOpen && (!shareableChatId || isGuest)) {
@@ -475,17 +491,32 @@ function PureChatInterfaceComponent({
     [initialMessages]
   )
 
-  const draftKey = `chat-draft:${session?.user?.id}:${initialMessages.length ? resolvedChatId : 'new'}`
+  const draftScope = persisted ? resolvedChatId : shareId ? 'share:' + shareId : 'new'
+  const draftKey = `chat-draft:${session?.user?.id}:${draftScope}`
+  const sendingDraft = useRef<string | null>(null)
   const pendingQuestion = useRef('')
   const queuedStop = useRef(false)
   const replyId = useRef<string | null>(null)
   useEffect(() => {
-    if (isGuest) return
+    if (isGuest && !shared) return
     try {
-      const draft = sessionStorage.getItem(draftKey)
-      if (draft && !inputStore.getState().input) setInput(draft)
-    } catch {}
-  }, [draftKey, inputStore, isGuest, setInput])
+      return syncChatDraft(
+        inputStore,
+        draftKey,
+        () => sendingDraft.current === draftKey,
+        sessionStorage
+      )
+    } catch {
+      return
+    }
+  }, [draftKey, inputStore, isGuest, shared])
+
+  useEffect(() => {
+    // Back can restore the home tree that owned the stream at the newly saved URL.
+    if (persisted || chatTitle || !window.location.pathname.startsWith('/chat/')) return
+    const frame = requestAnimationFrame(() => router.refresh())
+    return () => cancelAnimationFrame(frame)
+  }, [persisted, chatTitle, router])
 
   const requestStop = useCallback(
     async (messageId: string) => {
@@ -517,6 +548,11 @@ function PureChatInterfaceComponent({
                 (window.location.pathname === '/' || window.location.pathname.startsWith('/share/'))
               ) {
                 const path = '/chat/' + encodeURIComponent(resolvedChatId)
+                if (!sendingDraft.current && inputStore.getState().input) {
+                  try {
+                    sessionStorage.removeItem(draftKey)
+                  } catch {}
+                }
                 setPersisted(true)
                 window.history.pushState(null, '', path)
                 const title = extractTitleFromContent(pendingQuestion.current)
@@ -528,9 +564,13 @@ function PureChatInterfaceComponent({
                   })
                 )
               }
-              try {
-                sessionStorage.removeItem(draftKey)
-              } catch {}
+              const sent = sendingDraft.current
+              sendingDraft.current = null
+              if (sent) {
+                try {
+                  sessionStorage.removeItem(sent)
+                } catch {}
+              }
             }
             return response
           },
@@ -553,7 +593,7 @@ function PureChatInterfaceComponent({
         }
       },
     })
-  }, [resolvedChatId, isGuest, requestStop, draftKey])
+  }, [resolvedChatId, isGuest, requestStop, draftKey, inputStore])
 
   const [throttleText, setThrottleText] = useState(false)
   const {
@@ -569,8 +609,18 @@ function PureChatInterfaceComponent({
     messages: initialUiMessages,
     throttle: throttleText ? 100 : undefined,
     transport: chatTransport,
-    onFinish: ({ message, isError }) => {
+    onFinish: ({ message, messages: completed, isError }) => {
       if (isGuest || isError || message.role !== 'assistant') return
+      if (!shared && message.metadata?.parentId !== completed.at(-3)?.id) {
+        void fetchPersistedChatMessages(resolvedChatId)
+          .then(page => {
+            if (page.at(-1)?.id !== message.id) return
+            setUiMessages(current =>
+              current.at(-1)?.id === message.id ? legacyMessagesToUiMessages(page) : current
+            )
+          })
+          .catch(() => {})
+      }
       if (isFirstMessageInNewChat) {
         setIsFirstMessageInNewChat(false)
         const title = readString(message.metadata?.chatTitle)
@@ -602,13 +652,8 @@ function PureChatInterfaceComponent({
         return
       }
 
-      const draft = pendingQuestion.current
-      if (draft) {
-        try {
-          sessionStorage.setItem(draftKey, draft)
-        } catch {}
-        if (!inputStore.getState().input) setInput(draft)
-      }
+      sendingDraft.current = null
+      if (!inputStore.getState().input) setInput(pendingQuestion.current)
       if (classifyChatError(err).kind === 'session_expired') {
         setExpired(true)
       } else if (!checkForRateLimitError(err)) {
@@ -645,6 +690,7 @@ function PureChatInterfaceComponent({
 
   const guest = useGuestSession({
     isGuest,
+    shared,
     resolvedChatId,
     uiMessages,
     inputStore,
@@ -652,7 +698,9 @@ function PureChatInterfaceComponent({
     setShowFullChat,
     onSendPendingQuestion: setInput,
   })
-  guestRef.current = guest
+  useLayoutEffect(() => {
+    guestRef.current = guest
+  }, [guest])
   const streaming = status === 'submitted' || status === 'streaming'
   const resumeId =
     !isGuest &&
@@ -720,7 +768,7 @@ function PureChatInterfaceComponent({
     if (!content || !view) return
     const turn = content.querySelector('[data-latest]')
     if (turn && anchorQuestion)
-      view.scrollTop += turn.getBoundingClientRect().top - view.getBoundingClientRect().top - 16
+      view.scrollBy(0, turn.getBoundingClientRect().top - view.getBoundingClientRect().top - 16)
     else jumpToBottom(view)
   }, [showFullChat, lastQuestion?.id, revision, anchorQuestion])
 
@@ -762,11 +810,8 @@ function PureChatInterfaceComponent({
       const incoming = Array.from(files)
       if (!incoming.length) return
 
-      const remaining = Math.max(0, 6 - attachments.length)
-      const limited = incoming.slice(0, remaining)
-
       // Create uploading placeholders for each file
-      const uploads = limited.map((file, i) => ({
+      const uploads = incoming.map((file, i) => ({
         file,
         placeholder: {
           id: `uploading-${Date.now()}-${i}`,
@@ -785,7 +830,7 @@ function PureChatInterfaceComponent({
       }
       setUploadingAttachments([])
     },
-    [attachments.length, isGuest]
+    [isGuest]
   )
 
   const handleRemoveAttachment = useCallback((url: string) => {
@@ -810,9 +855,14 @@ function PureChatInterfaceComponent({
     async (suggestion?: string) => {
       const trimmed = suggestion ?? inputStore.getState().input.trim()
       if (isLoading || expired || (!trimmed && !quotedText)) return
+      const clearDraft = () => {
+        if (suggestion !== undefined) return
+        if (!isGuest) sendingDraft.current = draftKey
+        setInput('')
+      }
       if (!isGuest && errorMessage && latest?.role === 'user') {
         setErrorMessage(null)
-        setInput('')
+        clearDraft()
         if (trimmed === latest.content) await regenerate()
         else await sendMessage({ messageId: latest.id, text: trimmed })
         return
@@ -830,7 +880,7 @@ function PureChatInterfaceComponent({
           messages.length > guestTurn.current.start
         ) {
           guest.clearGuestError()
-          setInput('')
+          clearDraft()
           await regenerate()
           return
         }
@@ -855,8 +905,8 @@ function PureChatInterfaceComponent({
       clearRateLimitError()
 
       try {
-        setInput('')
-        if (suggestion) {
+        clearDraft()
+        if (suggestion !== undefined) {
           await sendMessage({ text: trimmed })
         } else {
           const parts = buildUserMessageParts(trimmed, attachments, quotedText)
@@ -866,10 +916,11 @@ function PureChatInterfaceComponent({
           await sendMessage({ role: 'user', parts })
         }
       } catch (err) {
+        sendingDraft.current = null
+        if (!inputStore.getState().input) setInput(trimmed)
         console.error('Error submitting message:', err)
         if (isGuest) {
           guest.handleGuestError(err)
-          setInput(trimmed)
         } else {
           setErrorMessage('Failed to send message. Please try again.')
         }
@@ -877,6 +928,7 @@ function PureChatInterfaceComponent({
     },
     [
       inputStore,
+      draftKey,
       setInput,
       quotedText,
       setShowFullChat,
@@ -907,6 +959,7 @@ function PureChatInterfaceComponent({
   }
 
   const newChat = () => {
+    if (shared) return router.push('/')
     if (isGuest) guest.resetGuestConversation()
     else if (window.location.pathname !== '/') return router.push('/')
     else {
@@ -996,7 +1049,10 @@ function PureChatInterfaceComponent({
   }, [])
 
   const signInButton = isGuest && !guestLimitReached && (
-    <Button onClick={() => guest.signIn()} className="ml-auto min-h-10 rounded-xl px-4 !bg-primary !text-primary-foreground">
+    <Button
+      onClick={() => guest.signIn()}
+      className="ml-auto min-h-10 rounded-xl px-4 !bg-primary !text-primary-foreground"
+    >
       sign in
     </Button>
   )
@@ -1071,7 +1127,9 @@ function PureChatInterfaceComponent({
             type="button"
             className="min-h-11 underline"
             onClick={() =>
-              void submitQuestion(inputStore.getState().input.trim() || guestTurn.current.prompt)
+              void submitQuestion(
+                inputStore.getState().input.trim() ? undefined : guestTurn.current.prompt
+              )
             }
           >
             try again
@@ -1083,10 +1141,10 @@ function PureChatInterfaceComponent({
       )}
       <MultimodalInput
         inChat={showFullChat}
+        inputId={inputId}
         inputStore={inputStore}
         handleSubmit={handleFormSubmit}
         isLoading={isLoading}
-        lastPrompt={lastUserMessage}
         promptHistory={promptHistory}
         placeholder="ask anything..."
         stop={isGuest ? stop : stopReply}
@@ -1284,13 +1342,20 @@ function PureChatInterfaceComponent({
 }
 
 export const ChatInterface = memo(
-  ({ initialMessages = [], hasEarlierMessages, chatId, chatTitle }: ChatInterfaceProps) => {
+  ({
+    initialMessages = [],
+    hasEarlierMessages,
+    chatId,
+    shareId,
+    chatTitle,
+  }: ChatInterfaceProps) => {
     return (
       <RateLimitProvider>
         <PureChatInterfaceComponent
           initialMessages={initialMessages}
           hasEarlierMessages={hasEarlierMessages}
           chatId={chatId}
+          shareId={shareId}
           chatTitle={chatTitle}
         />
       </RateLimitProvider>
@@ -1299,6 +1364,7 @@ export const ChatInterface = memo(
   (prevProps, nextProps) => {
     return (
       prevProps.chatId === nextProps.chatId &&
+      prevProps.shareId === nextProps.shareId &&
       prevProps.hasEarlierMessages === nextProps.hasEarlierMessages &&
       prevProps.chatTitle === nextProps.chatTitle &&
       prevProps.initialMessages?.length === nextProps.initialMessages?.length &&

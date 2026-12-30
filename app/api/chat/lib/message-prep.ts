@@ -124,7 +124,11 @@ const isModelAttachment = (attachment: LegacyAttachment) =>
 export function prepareFinalMessages(history: LegacyMessage[]) {
   const messages: ModelMessage[] = []
   for (const m of enhanceMessagesWithToolContext(history)) {
-    if (m.role === 'assistant' && m.metadata?.retryable) continue
+    if (
+      m.role === 'assistant' &&
+      (m.metadata?.retryable || m.toolInvocations?.some(tool => tool.toolName === 'chatTurn'))
+    )
+      continue
     const text = m.content
     if (m.role === 'assistant') {
       const content = answerText(text)

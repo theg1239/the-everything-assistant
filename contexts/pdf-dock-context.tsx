@@ -1,5 +1,6 @@
 'use client'
 
+import { pdfUrlForFrame } from '@/lib/output-url'
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import { isRecord } from '@/lib/json'
 
@@ -13,7 +14,7 @@ export type PdfItem = {
 const isPdfItem = (value: unknown): value is PdfItem =>
   isRecord(value) &&
   typeof value.id === 'string' &&
-  typeof value.url === 'string' &&
+  Boolean(pdfUrlForFrame(value.url)) &&
   (value.title === undefined || typeof value.title === 'string') &&
   (value.isOpen === undefined || typeof value.isOpen === 'boolean')
 
@@ -68,6 +69,7 @@ export const PdfDockProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [items, restored])
 
   const addPdf = (item: Omit<PdfItem, 'isOpen'>) => {
+    if (!pdfUrlForFrame(item.url)) return
     setItems(prev => {
       const existsById = prev.find(p => p.id === item.id)
       const existsByUrl = prev.find(p => p.url === item.url)

@@ -76,7 +76,7 @@ test('sanitizeHtml drops dangerous element bodies and enforces safe URL protocol
   )
   assert.equal(
     sanitizeHtml('<a href="mailto:help@vit.ac.in">mail</a>'),
-    '<a target="_blank" rel="noopener noreferrer" href="mailto:help@vit.ac.in">mail</a>'
+    '<a target="_blank" rel="noopener noreferrer">mail</a>'
   )
   assert.equal(
     sanitizeHtml('<a href="/relative">r</a>'),
@@ -104,8 +104,8 @@ test('sanitizeHtml preserves safe VTOP markup, https images, and plain angle bra
     '<ul><li><strong>Faculty:</strong> <em>Dr. A</em></li></ul><ol start="2"><li>next</li></ol></div>'
   assert.equal(sanitizeHtml(html), html)
   assert.equal(
-    sanitizeHtml('<img src="https://cdn.example.com/a.png" alt="chart" width="120">'),
-    '<img src="https://cdn.example.com/a.png" alt="chart" width="120">'
+    sanitizeHtml('<img src="https://cdn.everything-assistant.com/a.png" alt="chart" width="120">'),
+    '<img src="https://cdn.everything-assistant.com/a.png" alt="chart" width="120">'
   )
   assert.equal(
     sanitizeHtml('<p>attendance < 75% means debarred</p>'),
@@ -113,4 +113,10 @@ test('sanitizeHtml preserves safe VTOP markup, https images, and plain angle bra
   )
   assert.equal(sanitizeHtml(null), '')
   assert.equal(sanitizeHtml(undefined), '')
+})
+
+test('formatter images require an exact trusted origin', () => {
+  assert.equal(sanitizeHtml('<img src="https://vit.ac.in.example.com/pixel">'), '<img>')
+  assert.equal(sanitizeHtml('<img src="https://vit.ac.in@other.example/pixel">'), '<img>')
+  assert.equal(sanitizeHtml('<img src="https://vit.ac.in/picture">'), '<img src="https://vit.ac.in/picture">')
 })

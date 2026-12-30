@@ -1,3 +1,4 @@
+import { webUrl, imageUrl } from './output-url'
 import { FilterXSS, escapeAttrValue, type IWhiteList } from 'xss'
 
 /**
@@ -11,7 +12,7 @@ import { FilterXSS, escapeAttrValue, type IWhiteList } from 'xss'
  *   `script`/`style`/`template`/... are dropped together with their contents;
  * - every attribute not in the list is dropped (so all `on*` handlers, `style`,
  *   `srcset`, `formaction`, `xlink:href`, ...);
- * - `href` accepts only http(s) and mailto, `src` only http(s);
+ * - `href` accepts only http(s), `src` only trusted image origins;
  * - `class` keeps only `hub-*` / `vtop-*` tokens (our own formatter classes), so
  *   injected utility classes cannot restyle the page (e.g. a full-screen overlay);
  * - links always get `target="_blank" rel="noopener noreferrer"`.
@@ -100,9 +101,6 @@ const DROP_WITH_CONTENT = [
   'head',
 ]
 
-const LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
-const IMAGE_PROTOCOLS = new Set(['http:', 'https:'])
-
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
   lt: '<',
@@ -135,26 +133,6 @@ function decodeEntities(value: string): string {
   })
 }
 
-/**
- * Returns the normalised absolute URL when it uses an allowed protocol, else null.
- * Relative, protocol-relative and scheme-less URLs are rejected: the content is
- * rendered on our origin and has no legitimate reason to link inside it.
- */
-function safeUrl(raw: string, protocols: ReadonlySet<string> = LINK_PROTOCOLS): string | null {
-  // Browsers ignore ASCII whitespace/control chars inside schemes ("java\tscript:").
-  // eslint-disable-next-line no-control-regex
-  const cleaned = decodeEntities(raw).replace(/[\u0000- \u007f-\u009f]+/g, '')
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(cleaned)) return null
-  let url: URL
-  try {
-    url = new URL(cleaned)
-  } catch {
-    return null
-  }
-  if (!protocols.has(url.protocol)) return null
-  return url.href
-}
-
 const CLASS_TOKEN = /^(?:hub|vtop)-[a-z0-9-]{1,48}$/i
 
 function filterClassList(value: string): string {
@@ -170,8 +148,8 @@ const TH_SCOPES = new Set(['row', 'col', 'rowgroup', 'colgroup'])
 
 /** Validated attribute value, or null to drop the attribute. */
 function attrValue(tag: string, name: string, value: string): string | null {
-  if (name === 'href') return safeUrl(value, LINK_PROTOCOLS)
-  if (name === 'src') return safeUrl(value, IMAGE_PROTOCOLS)
+  if (name === 'href') return webUrl(decodeEntities(value)) ?? null
+  if (name === 'src') return imageUrl(decodeEntities(value)) ?? null
   if (name === 'class') return filterClassList(value) || null
   if (INTEGER_ATTRS.has(name)) return /^\d{1,4}$/.test(value.trim()) ? value.trim() : null
   if (tag === 'ol' && name === 'type') return OL_TYPES.has(value.trim()) ? value.trim() : null

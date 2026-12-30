@@ -1,3 +1,4 @@
+import { imageUrl } from '@/lib/output-url'
 import { memo } from 'react'
 import { XIcon, FileIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -28,7 +29,7 @@ const PureAttachmentPreview = ({ attachment, isUploading, onRemove, className }:
         <div className="absolute inset-0 flex items-center justify-center bg-background/30">
           {isImage ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={attachment.url} alt={label} className="h-full w-full object-cover" loading="lazy" />
+            <img src={imageUrl(attachment.url)} alt={label} className="h-full w-full object-cover" loading="lazy" />
           ) : (
             <FileIcon className="h-5 w-5 text-muted-foreground" />
           )}

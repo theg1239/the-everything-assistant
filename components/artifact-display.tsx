@@ -1,5 +1,6 @@
 'use client'
 
+import { webUrl, imageUrl, pdfUrlForFrame, openWebUrl } from '@/lib/output-url'
 import React, { useState, memo, useRef, useEffect, useSyncExternalStore } from 'react'
 import ReactDOM from 'react-dom'
 import * as z from 'zod'
@@ -1192,7 +1193,7 @@ const PaperCard = ({
 
     if (fromExamCooker) {
       if (urlToView && typeof window !== 'undefined') {
-        window.open(urlToView, '_blank', 'noopener,noreferrer')
+        openWebUrl(urlToView)
       }
       return
     }
@@ -1369,14 +1370,14 @@ const isLongText = (value: unknown) => typeof value === 'string' && value.length
 const FacultyCard = ({ faculty: rawFaculty }: { faculty: unknown }) => {
   const faculty = asRecord(rawFaculty)
   const name = asText(faculty.name)
-  const image = asString(faculty.image)
+  const image = imageUrl(faculty.image)
   const designation = asText(faculty.designation)
   const school = asText(faculty.school)
   const department = asText(faculty.department)
   const specialization = asText(faculty.specialization)
   const email = asText(faculty.email)
   const phone = asText(faculty.phone)
-  const profileUrl = asString(faculty.profileUrl)
+  const profileUrl = webUrl(faculty.profileUrl)
   const courses = faculty.courses
   const isMobile = useMediaQuery('(max-width: 640px)')
   const [expanded, setExpanded] = useState(false)
@@ -1584,7 +1585,7 @@ const CompanyCard = ({ company: rawCompany }: { company: unknown }) => {
   const sector = asText(company.sector)
   const description = asText(company.description)
   const location = asText(company.location)
-  const website = asString(company.website)
+  const website = webUrl(company.website)
   const isMobile = useMediaQuery('(max-width: 640px)')
   const [expanded, setExpanded] = useState(false)
 
@@ -1639,7 +1640,7 @@ const CompanyCard = ({ company: rawCompany }: { company: unknown }) => {
             variant="outline"
             size="sm"
             className="h-7 px-3 text-xs"
-            onClick={() => window.open(website, '_blank')}
+            onClick={() => openWebUrl(website)}
           >
             <Globe className="h-3 w-3 mr-1" />
             Visit Website
@@ -1924,7 +1925,7 @@ const CampusInfoCard = ({ info: rawInfo }: { info: unknown }) => {
   const usage = asText(info.usage)
   const location = asText(info.location)
   const note = asText(info.note)
-  const mapsUrl = asString(info.mapsUrl)
+  const mapsUrl = webUrl(info.mapsUrl)
   return (
     <div className="w-full">
       <Card className="overflow-hidden border-border/50 hover:border-blue-500/30 transition-colors w-full">
@@ -2298,7 +2299,7 @@ const PureArtifactDisplay = ({
         const found = items.find(p => p.id === id)
         if (found && found.url) {
           setPdfTitle(found.title || 'PDF Document')
-          setPdfUrl(found.url)
+          setPdfUrl(pdfUrlForFrame(found.url) ?? null)
           setIsPdfLoading(false)
         }
       } catch (e) {}
@@ -2306,7 +2307,7 @@ const PureArtifactDisplay = ({
 
     const onOpenByUrl = (ev: Event) => {
       try {
-        const url = asString(eventDetail(ev).url)
+        const url = pdfUrlForFrame(eventDetail(ev).url)
         if (!url) return
         const found = items.find(p => p.url === url)
         setPdfTitle((found && found.title) || 'PDF Document')
@@ -2325,9 +2326,11 @@ const PureArtifactDisplay = ({
   }, [items])
 
   const handleViewPdf = (url: string, title?: string) => {
+    const embedUrl = pdfUrlForFrame(url)
+    if (!embedUrl) return openWebUrl(url)
     setIsPdfLoading(true)
     setPdfTitle(title || 'PDF Preview')
-    const embedUrl = url.replace('/view?usp=sharing', '/preview').replace('/view', '/preview')
+
 
     try {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -2802,7 +2805,7 @@ const PureArtifactDisplay = ({
                         variant="outline"
                         size="sm"
                         className="h-8 text-xs"
-                        onClick={() => window.open(pdfUrl, '_blank')}
+                        onClick={() => openWebUrl(pdfUrl)}
                       >
                         <ExternalLink className="h-3 w-3 mr-1" />
                         Open External
@@ -2881,7 +2884,7 @@ const PureArtifactDisplay = ({
                     variant="outline"
                     size="sm"
                     className="h-7 text-xs px-2"
-                    onClick={() => window.open(pdfUrl, '_blank')}
+                    onClick={() => openWebUrl(pdfUrl)}
                   >
                     <ExternalLink className="h-3 w-3" />
                   </Button>
@@ -2920,7 +2923,7 @@ interface GeneratedImage {
 }
 
 const isGeneratedImage = (value: unknown): value is GeneratedImage =>
-  isRecord(value) && typeof value.base64 === 'string' && typeof value.mimeType === 'string'
+  isRecord(value) && typeof value.base64 === 'string' && typeof value.mimeType === 'string' && /^image\/(png|jpeg|webp|gif)$/.test(value.mimeType)
 
 function GeneratedImageCard({ data }: { data: unknown }) {
   const [isFullscreen, setIsFullscreen] = useState(false)

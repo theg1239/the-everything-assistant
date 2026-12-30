@@ -1,5 +1,6 @@
 'use client'
 
+import { pdfUrlForFrame } from '@/lib/output-url'
 import React, { useState, useRef, useEffect } from 'react'
 import ReactDOM from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -252,7 +253,7 @@ const PreviewPortal: React.FC<{
   onMouseEnter?: () => void
   onMouseLeave?: () => void
 }> = ({ show, title, url, onClose, onMouseEnter, onMouseLeave }) => {
-  if (!show || !url) return null
+  if (!show || !url || !pdfUrlForFrame(url)) return null
 
   const content = (
     <div

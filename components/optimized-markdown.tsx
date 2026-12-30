@@ -1,5 +1,6 @@
 'use client'
 
+import { imageUrl, webUrl } from '@/lib/output-url'
 import 'katex/dist/katex.min.css'
 import { memo, Suspense, use, useEffect, useSyncExternalStore } from 'react'
 import { Streamdown } from 'streamdown'
@@ -53,6 +54,7 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
       isAnimating={isAnimating}
       mode={isAnimating ? 'streaming' : 'static'}
       plugins={plugins}
+      urlTransform={(url, key) => key === 'href' ? webUrl(url) : key === 'src' ? imageUrl(url) : undefined}
       controls={{
         table: true,
         code: true,

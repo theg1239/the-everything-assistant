@@ -1,5 +1,6 @@
 'use client'
 
+import { pdfUrlForFrame, openWebUrl } from '@/lib/output-url'
 import React, { useEffect, useState, useRef } from 'react'
 import { X, Maximize2, Minimize2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -24,12 +25,11 @@ export default function PdfViewer(_: PdfViewerProps) {
     const openHandler = (e: Event) => {
       const detail: unknown = e instanceof CustomEvent ? e.detail : undefined
       const d = isRecord(detail) ? detail : {}
-      const theUrl = d.url
+      const theUrl = pdfUrlForFrame(d.url)
+      if (!theUrl) return openWebUrl(d.url)
       const theTitle = typeof d.title === 'string' ? d.title : undefined
       if (theUrl) {
-        setEmbedUrl(
-          String(theUrl).replace('/view?usp=sharing', '/preview').replace('/view', '/preview')
-        )
+        setEmbedUrl(theUrl)
         setTitle(theTitle)
         setIsLoading(true)
         setOpen(true)

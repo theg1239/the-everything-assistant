@@ -1,10 +1,11 @@
 'use client'
 
+import { webUrl } from '@/lib/output-url'
 import React from 'react'
 import { Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { asArray, asRecord, asString, asText, type TextValue } from './artifact-data'
+import { asArray, asRecord, asText, type TextValue } from './artifact-data'
 
 export function GeneralCard({ data }: { data: unknown }) {
   const record = asRecord(data)
@@ -100,7 +101,7 @@ export function GeneralCard({ data }: { data: unknown }) {
               {sources.map(asRecord).map((source, idx) => (
                 <a
                   key={idx}
-                  href={asString(source.url) || asString(source.link) || '#'}
+                  href={webUrl(source.url) || webUrl(source.link)}
                   target="_blank"
                   rel="noreferrer"
                   className="block p-2 rounded border border-border/40 hover:border-primary/40 hover:bg-primary/5 transition-colors text-xs break-words"

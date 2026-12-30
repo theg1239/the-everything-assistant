@@ -72,8 +72,8 @@ export function useBubbleLayout(isMobile: boolean): BubbleLayout {
   const dragY = useMotionValue(0)
   const [desktopCorner, setDesktopCorner] = useState<CornerPosition>('bottom-right')
   const [mobilePosition, setMobilePosition] = useState<{ x: number; y: number } | null>(null)
-  const [mobileAlignEnd, setMobileAlignEnd] = useState(false)
-  const [mobilePreferDown, setMobilePreferDown] = useState(true)
+  const [mobileAlignEnd, setMobileAlignEnd] = useState(true)
+  const [mobilePreferDown, setMobilePreferDown] = useState(false)
 
   const desktopPositionStyle = useMemo(() => {
     const verticalSpacing = 20
@@ -93,8 +93,8 @@ export function useBubbleLayout(isMobile: boolean): BubbleLayout {
         left: mobilePosition.x,
       }
     }
-    // Move below the toolbar when larger text leaves too little room between actions.
-    return { top: 'clamp(8px, 22rem - 100vw, 4rem)', left: 'clamp(8px, 100vw - 22rem + 140px, 68px)' }
+    // Above the composer, clear of the title and the sidebar button.
+    return { top: 'calc(100dvh - 12rem)', left: 'calc(100vw - 3.5rem)' }
   }, [mobilePosition])
 
   const handleDragEnd = useCallback(
@@ -200,7 +200,7 @@ export function BubbleContainer({ layout, isMobile, children }: BubbleContainerP
       <motion.div
         ref={containerRef}
         className={cn(
-          'fixed z-[60] flex flex-col gap-2 motion-safe:transition-[top,left,right,bottom] duration-200 ease-out',
+          'fixed z-30 flex flex-col gap-2 motion-safe:transition-[top,left,right,bottom] duration-200 ease-out',
           mobileAlignmentClass
         )}
         style={{ ...mobileContainerStyle, x: dragX, y: dragY }}
@@ -226,7 +226,7 @@ export function BubbleContainer({ layout, isMobile, children }: BubbleContainerP
     <motion.div
       ref={containerRef}
       className={cn(
-        'fixed z-[60] flex flex-col gap-3 motion-safe:transition-[top,left,right,bottom] duration-200 ease-out',
+        'fixed z-30 flex flex-col gap-3 motion-safe:transition-[top,left,right,bottom] duration-200 ease-out',
         desktopAlignmentClass
       )}
       style={{ ...desktopPositionStyle, x: dragX, y: dragY }}

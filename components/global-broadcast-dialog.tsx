@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { BroadcastDialog } from '@/components/broadcast-dialog'
-import { useOnboarding } from '@/hooks/use-onboarding'
+import { hasSeenTutorial } from '@/components/tutorial'
 import type { LatestBroadcastResponse } from '@/types/api/broadcast'
 
 interface GlobalBroadcastDialogProps {
@@ -16,10 +16,9 @@ function getBroadcastId(broadcast: LatestBroadcastResponse | null) {
 
 export function GlobalBroadcastDialog({ latestBroadcast }: GlobalBroadcastDialogProps) {
   const [open, setOpen] = useState(false)
-  const { showOnboarding } = useOnboarding()
 
   useEffect(() => {
-    if (!latestBroadcast || showOnboarding) {
+    if (!latestBroadcast || !hasSeenTutorial()) {
       setOpen(false)
       return
     }
@@ -31,7 +30,7 @@ export function GlobalBroadcastDialog({ latestBroadcast }: GlobalBroadcastDialog
     } else {
       setOpen(false)
     }
-  }, [latestBroadcast, showOnboarding])
+  }, [latestBroadcast])
 
   const handleClose = () => {
     const id = getBroadcastId(latestBroadcast)
@@ -41,7 +40,7 @@ export function GlobalBroadcastDialog({ latestBroadcast }: GlobalBroadcastDialog
     setOpen(false)
   }
 
-  if (!latestBroadcast || showOnboarding) return null
+  if (!latestBroadcast) return null
 
   return <BroadcastDialog isOpen={open} onClose={handleClose} payload={latestBroadcast} />
 }

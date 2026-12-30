@@ -92,7 +92,9 @@ export function MCPServers() {
           </details>
         </section>
       ))}
-      <Entry onClick={() => edit('new')}>add MCP server</Entry>
+      <button className={primary} onClick={() => edit('new')}>
+        add MCP server
+      </button>
       {editing && (
         <Sheet title={server ? 'edit server' : 'add MCP server'} close={() => setEditing(null)}>
           <form className="space-y-4 [&_label]:grid [&_label]:gap-1.5" onSubmit={submit}>

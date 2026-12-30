@@ -7,10 +7,10 @@ import { savePreferences } from '@/app/actions/preferences'
 import dynamic from 'next/dynamic'
 import {
   ArrowUp,
+  Campus,
   ChevronDown,
   Ellipsis,
   Plus,
-  Search,
   Undo,
   WindowIcon,
   X,
@@ -317,7 +317,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
           </button>
         )}
         <button aria-label="lookups" onClick={() => setLayer('lookups')}>
-          <Search size={18} />
+          <Campus size={18} />
         </button>
       </PageBar>
       {book.body ? (

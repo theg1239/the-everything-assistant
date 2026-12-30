@@ -58,11 +58,6 @@ function Tour({ close }: { close: () => void }) {
   const go = (to: number) => {
     if (to >= 0 && to < steps.length && to !== at) move({ at: to, way: Math.sign(to - at) })
   }
-  const finish = () => {
-    localStorage.setItem('onboarding-completed', 'true')
-    window.dispatchEvent(new CustomEvent('onboardingCompleted'))
-    close()
-  }
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'ArrowRight') go(at + 1)
     if (event.key === 'ArrowLeft') go(at - 1)
@@ -76,8 +71,8 @@ function Tour({ close }: { close: () => void }) {
         event.preventDefault()
         ;(event.currentTarget as HTMLElement).focus()
       }}
-      onEscapeKeyDown={finish}
-      onPointerDownOutside={finish}
+      onEscapeKeyDown={close}
+      onPointerDownOutside={close}
       onTouchStart={event => {
         touch.current = event.touches[0]?.clientX ?? 0
       }}
@@ -92,7 +87,7 @@ function Tour({ close }: { close: () => void }) {
           <button
             type="button"
             aria-label="close tutorial"
-            onClick={finish}
+            onClick={close}
             className="absolute right-3 top-[max(12px,env(safe-area-inset-top))] grid size-11 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:text-foreground"
           >
             <X size={18} />
@@ -124,7 +119,7 @@ function Tour({ close }: { close: () => void }) {
             </div>
             <button
               type="button"
-              onClick={() => (last ? finish() : go(at + 1))}
+              onClick={() => (last ? close() : go(at + 1))}
               className="min-h-[3.25rem] w-full rounded-2xl bg-primary px-5 font-medium sm:min-h-11 sm:w-auto sm:rounded-xl sm:text-sm text-primary-foreground"
             >
               {last ? 'get started' : 'next'}

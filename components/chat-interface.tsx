@@ -34,7 +34,6 @@ import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
 import { VTOPProvider } from '@/contexts/vtop-context'
 import { RateLimitProvider, useRateLimit } from '@/contexts/rate-limit-context'
 import { RateLimitErrorDisplay } from '@/components/rate-limit-error-display'
-import { useOnboarding } from '@/hooks/use-onboarding'
 import { toast } from 'sonner'
 import { readJson } from '@/lib/http'
 import { usePreferences } from '@/hooks/use-preferences'
@@ -57,10 +56,6 @@ import { mapWithConcurrency } from '@/components/concurrency'
 const loadShare = () => import('@/components/share-modal').then(mod => mod.ShareModal)
 const CampusTower = dynamic(() => import('./campus-tower').then(mod => mod.CampusTower))
 const ShareModal = dynamic(loadShare)
-const OnboardingDialog = dynamic(
-  () => import('@/components/onboarding-dialog').then(mod => mod.OnboardingDialog),
-  { ssr: false }
-)
 
 /** `beforeinstallprompt` event (not in lib.dom). */
 interface BeforeInstallPromptEvent extends Event {
@@ -387,7 +382,6 @@ function PureChatInterfaceComponent({
   const isGuest = !session?.user
   useVTOPCredentialBootstrap(!isGuest)
   const shareableChatId = !isGuest && persisted ? resolvedChatId : undefined
-  const { showOnboarding, closeOnboarding } = useOnboarding()
   const fallbackTitle = useMemo(
     () => chatTitle || extractTitleFromContent(initialMessages[0]?.content || 'new chat'),
     [chatTitle, initialMessages]
@@ -993,10 +987,6 @@ function PureChatInterfaceComponent({
   )
   const conversationHistory = useMemo(() => toConversationHistory(messages), [messages])
 
-  // Lazy overlays mount on first use and stay mounted so their close animations still play.
-  const [onboardingMounted, setOnboardingMounted] = useState(false)
-  if (showOnboarding && !onboardingMounted) setOnboardingMounted(true)
-
   const handleQuote = useCallback((text: string) => {
     setQuotedText(text)
     const textarea = document.querySelector<HTMLTextAreaElement>(
@@ -1137,9 +1127,6 @@ function PureChatInterfaceComponent({
           onClose={() => setLinkOpen(false)}
           onSubmit={() => setLinkOpen(false)}
         />
-        {!isGuest && onboardingMounted && (
-          <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />
-        )}
         <Page>
           {!showFullChat ? (
             <>
@@ -1174,7 +1161,8 @@ function PureChatInterfaceComponent({
             <>
               <PageBar
                 title={isGuest ? 'guest chat' : currentChatTitle}
-                onNewChat={isGuest && isLoading ? undefined : newChat}
+                onNewChat={guestLimitReached ? undefined : newChat}
+                busy={isGuest && isLoading}
               >
                 {!isGuest && <PdfDockButton />}
                 {canInstall && !isInstalled && (

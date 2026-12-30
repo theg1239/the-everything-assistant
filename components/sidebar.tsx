@@ -621,7 +621,13 @@ export function Sidebar({ isOpen }: SidebarProps) {
         </div>
       )}
       <MusicRow onOpen={closeDrawer} />
-      <button className="history-action" onClick={() => openSettings()}>
+      <button
+        className="history-action"
+        onClick={() => {
+          closeDrawer()
+          openSettings()
+        }}
+      >
         <Sliders size={18} />
         settings
       </button>
@@ -662,9 +668,6 @@ export function Sidebar({ isOpen }: SidebarProps) {
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
           initialSection={settingsInitialSection}
-          onTriggerOnboarding={() => {
-            window.dispatchEvent(new CustomEvent('triggerOnboarding'))
-          }}
         />
       )}
     </>

@@ -92,7 +92,7 @@ function legacyBackupCodeHash(code: string): string {
   return createHash('sha256').update(code).digest('hex')
 }
 
-export function hashBackupCode(code: string, pepper: string): string {
+function hashBackupCode(code: string, pepper: string): string {
   return PEPPERED_BACKUP_CODE_PREFIX + hmacHex(pepper, 'backup-code', normalizeBackupCode(code))
 }
 
@@ -125,10 +125,6 @@ export function findBackupCode(
     }
   }
   return null
-}
-
-export function isLegacyBackupCodeHash(hash: string): boolean {
-  return !hash.startsWith(PEPPERED_BACKUP_CODE_PREFIX)
 }
 
 /** A uniformly random 6-digit code from the CSPRNG. */

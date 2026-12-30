@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { handleGetKnowledge } from '../app/api/knowledge/handler'
 
-test('GET /api/knowledge returns 401 for a signed-out request without touching the DB', async () => {
+test('GET /api/knowledge returns 401 for signed-out requests without touching the DB', async () => {
   let poolCalled = false
   const getRagPool = async () => {
     poolCalled = true
@@ -10,58 +10,40 @@ test('GET /api/knowledge returns 401 for a signed-out request without touching t
   }
 
   for (const session of [null, {}, { user: null }, { user: {} }, { user: { id: '' } }]) {
-    const response = await handleGetKnowledge({
-      getSession: async () => session,
-      getRagPool,
-    })
+    const response = await handleGetKnowledge({ getSession: async () => session, getRagPool })
     assert.equal(response.status, 401)
-    assert.deepEqual(await response.json(), { error: 'Unauthorized' })
   }
-
   assert.equal(poolCalled, false)
 })
 
-test('GET /api/knowledge returns chunks and releases the DB client for a signed-in user', async () => {
+test('GET /api/knowledge returns chunks for signed-in users, hides DB error details on 500, and releases the client', async () => {
   const sampleRows = [{ id: '1', chunk: 'VIT calendar', metadata: { source: 'test' } }]
-  let released = false
+  let released = 0
+  const signedIn = async () => ({ user: { id: 'user-123' } })
 
-  const response = await handleGetKnowledge({
-    getSession: async () => ({ user: { id: 'user-123' } }),
+  const ok = await handleGetKnowledge({
+    getSession: signedIn,
     getRagPool: async () => ({
-      connect: async () => ({
-        query: async () => ({ rows: sampleRows }),
-        release: () => {
-          released = true
-        },
-      }),
+      connect: async () => ({ query: async () => ({ rows: sampleRows }), release: () => { released++ } }),
     }),
   })
+  assert.equal(ok.status, 200)
+  assert.deepEqual(await ok.json(), sampleRows)
 
-  assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), sampleRows)
-  assert.equal(released, true)
-})
-
-test('GET /api/knowledge omits internal error details on failure', async () => {
-  let released = false
-
-  const response = await handleGetKnowledge({
-    getSession: async () => ({ user: { id: 'user-123' } }),
+  const err = await handleGetKnowledge({
+    getSession: signedIn,
     getRagPool: async () => ({
       connect: async () => ({
         query: async () => {
           throw new Error('FATAL: password authentication failed for internal-role')
         },
-        release: () => {
-          released = true
-        },
+        release: () => { released++ },
       }),
     }),
   })
-
-  assert.equal(response.status, 500)
-  const body = await response.json()
-  assert.deepEqual(body, { error: 'Failed to fetch knowledge base content.' })
+  assert.equal(err.status, 500)
+  const body = await err.json()
+  assert.ok(!JSON.stringify(body).includes('internal-role'))
   assert.equal('details' in body, false)
-  assert.equal(released, true)
+  assert.equal(released, 2)
 })

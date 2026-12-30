@@ -2,11 +2,6 @@ import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import styles from './campus-tower.module.css'
 
-/**
- * Front elevation of the campus's stepped tower, drawn from a photo.
- * One unit is about a quarter of a photo pixel; x runs from the centre line, y down from the sky.
- * Eye level is the ground, so faces that come forward rise and faces that turn away fall.
- */
 type Point = readonly [x: number, y: number]
 
 const GROUND = 900
@@ -21,7 +16,6 @@ const lastColumn = (row: number) => 6 + Math.min(row, 5)
 const edge = (row: number) => columnCentre(lastColumn(row)) - 50
 const rise = (y: number, amount: number) => y - (GROUND - y) * amount
 
-/** Bays run from their first row to the ground; the inner one also has a cap above the roof. */
 const BAYS = [
   { column: -2, row: 0, cap: 105 },
   { column: 2, row: 1 },
@@ -114,7 +108,6 @@ function bay({ column, row, cap }: (typeof BAYS)[number]) {
 const floors = Array.from({ length: ROWS }, (_, row) => floor(row))
 const bays = BAYS.map(bay)
 
-/** Lit rooms, as [side, column, row, which window of the pair]. */
 const LIT: [side: 1 | -1, column: number, row: number, pane: 0 | 1][] = [
   [1, 1, 0, 0],
   [1, 1, 0, 1],
@@ -139,7 +132,6 @@ const LIT: [side: 1 | -1, column: number, row: number, pane: 0 | 1][] = [
   [-1, 8, 6, 1],
   [-1, 6, 1, 1],
 ]
-/** Each lit room is its own drawing, so the lights can go on and off through the night. */
 const Lit = ({ side }: { side: 1 | -1 }) =>
   LIT.map(([at, column, row, pane], i) =>
     at === side ? (
@@ -175,7 +167,6 @@ function Wing() {
   )
 }
 
-/** The tower alone, for drawings that bring their own sky and ground. */
 export function Tower() {
   return (
     <>

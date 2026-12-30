@@ -12,7 +12,6 @@ const isProduction = () => process.env.NODE_ENV === 'production'
 
 class WABotServer {
   constructor() {
-    // Resolved first so a missing secret aborts before WhatsApp/Chromium start.
     this.apiAuth = resolveApiAuthConfig(process.env, {
       secretVar: 'WA_BOT_API_SECRET',
       insecureVar: 'WA_BOT_INSECURE_DEV',
@@ -44,15 +43,13 @@ class WABotServer {
     )
 
     const limiter = rateLimit({
-      windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes
-      limit: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100, // limit each IP to 100 requests per windowMs
+      windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
+      limit: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
       message: {
         error: 'Too many requests from this IP, please try again later.',
       },
     })
     this.app.use('/api/', limiter)
-    // Every /api/* route (send, conversations, restart, test, webhook) needs the shared secret;
-    // checked before body parsing so unauthenticated bodies are never read.
     this.app.use('/api', createApiAuthMiddleware(this.apiAuth))
 
     this.app.use(express.json({ limit: '10mb' }))
@@ -66,7 +63,6 @@ class WABotServer {
 
   setupRoutes() {
     this.app.get('/health', (req, res) => {
-      // Public liveness probe: no client info, phone numbers, memory or version details.
       res.json({
         status: 'ok',
         timestamp: new Date().toISOString(),
@@ -192,7 +188,6 @@ class WABotServer {
     })
   }
 
-  /** Operational endpoints that are disabled in production (still behind the API secret). */
   setupDevRoutes() {
     this.app.post('/api/whatsapp/restart', async (req, res) => {
       try {

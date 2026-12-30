@@ -3,15 +3,6 @@
 const fs = require('fs')
 const { z } = require('zod')
 
-/**
- * Command catalog built from hub-capabilities.json.
- *
- * Every flag a client may send is allow-listed per command (`params` in the manifest) and
- * validated against PARAMS below, which mirrors the flags cli-top's proxy mode reads
- * (cmd/proxy_command.go executeFeatureCommand + internal/proxyutil canonicalFlagName).
- * Nothing else ever reaches the cli-top argv.
- */
-
 class ValidationError extends Error {
   constructor(message, field, extra = {}) {
     super(message)
@@ -65,7 +56,6 @@ const PARAMS = {
   commands: { cli: 'commands', type: 'commands', description: 'Comma-separated commands for sync.' },
 }
 
-/** Machine formats per param type (shown to clients and in step.format). */
 const FORMATS = {
   index: 'positive integer',
   selection: 'positive integer',
@@ -78,10 +68,8 @@ const FORMATS = {
   commands: 'comma-separated command names',
 }
 
-/** Sentinel for `semester`: an out-of-range index makes cli-top answer with the full semester table. */
 const LIST_SEMESTERS = 9999
 
-/** Accepted spellings -> canonical param name (camelCase, kebab-case and cli-top aliases). */
 const ALIASES = (() => {
   const map = new Map()
   for (const [name, spec] of Object.entries(PARAMS)) {
@@ -116,7 +104,6 @@ const ALIASES = (() => {
   return map
 })()
 
-/** Accepted for backwards compatibility but never forwarded. */
 const IGNORED_FLAGS = new Set(['fuzzyindex', 'interactivestep', 'debug', 'd'])
 
 const stepSchema = z.object({
@@ -162,7 +149,6 @@ function loadManifest(manifestPath) {
   return entries
 }
 
-// ------------------------------------------------------------------ value validation
 function asText(value, field, max = 200) {
   if (typeof value === 'number' && Number.isFinite(value)) value = String(value)
   if (typeof value !== 'string') throw new ValidationError(`${field} must be a string`, field)
@@ -170,7 +156,6 @@ function asText(value, field, max = 200) {
   if (!trimmed) throw new ValidationError(`${field} must not be empty`, field)
   if (trimmed.length > max) throw new ValidationError(`${field} must be at most ${max} characters`, field)
   if (CONTROL_CHARS.test(trimmed)) throw new ValidationError(`${field} contains control characters`, field)
-  // cli-top's ParseFlags treats any argument starting with "-" as the next flag.
   if (trimmed.startsWith('-')) throw new ValidationError(`${field} must not start with "-"`, field)
   return trimmed
 }
@@ -192,8 +177,6 @@ function normalizeValue(name, value) {
       if (name === 'semester' && value === 'list') return LIST_SEMESTERS
       return asIndex(value, name)
     case 'selection': {
-      // Integer option index. Commands whose cli-top step does its own search (steps[].select
-      // "fuzzy") also accept a string, forwarded verbatim to cli-top; see Catalog#normalizeParams.
       if (typeof value === 'number') return asIndex(value, name)
       const text = asText(value, name, 120)
       return /^\d+$/.test(text) ? asIndex(text, name) : text
@@ -235,7 +218,6 @@ function normalizeValue(name, value) {
     case 'text':
       return asText(value, name, spec.max || 200)
     case 'commands':
-      // validated against the catalog in normalizeParams
       if (Array.isArray(value)) value = value.join(',')
       return asText(value, name, 400)
     default:
@@ -264,7 +246,6 @@ class Catalog {
     return typeof command === 'string' ? this.entries.get(command.trim().toLowerCase()) : undefined
   }
 
-  /** Commands that may run inside a cli-top `sync` batch (deduplicated by cliCommand). */
   syncable() {
     return this.list().filter(entry => entry.sync)
   }
@@ -282,10 +263,6 @@ class Catalog {
     return PARAMS[name]
   }
 
-  /**
-   * Validate client flags for a command. Returns canonical param names -> validated values.
-   * Only exact machine values are accepted; nothing here interprets natural language.
-   */
   normalizeParams(entry, rawFlags = {}) {
     if (rawFlags === null || rawFlags === undefined) rawFlags = {}
     if (typeof rawFlags !== 'object' || Array.isArray(rawFlags)) throw new ValidationError('flags must be an object', 'flags')
@@ -316,8 +293,6 @@ class Catalog {
       }
       flags.commands = [...new Set(list.map(item => this.get(item).cliCommand))].join(',')
     }
-    // A string is only meaningful where cli-top itself searches (select: "fuzzy"); it is passed
-    // through verbatim. Everywhere else a selection flag must be an option index.
     for (const [name, value] of Object.entries(flags)) {
       if (PARAMS[name].type !== 'selection' || typeof value !== 'string') continue
       const step = entry.steps.find(candidate => candidate.param === name)
@@ -328,7 +303,6 @@ class Catalog {
     return flags
   }
 
-  /** Canonical flags -> cli-top argv (after `proxy <user> <pass> <command>`). */
   toCliArgs(flags) {
     const args = []
     for (const [name, value] of Object.entries(flags)) {

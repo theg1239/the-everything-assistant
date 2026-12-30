@@ -15,7 +15,6 @@ export const iconButton =
 export const primary =
   'rounded-xl bg-primary text-primary-foreground min-h-[2.75rem] px-4 text-sm font-medium disabled:opacity-60'
 
-// Match browser Back to the visible layers without changing the app route.
 export function useLayerHistory(depth: number, back: () => void, nested = false) {
   const base = useRef(nested ? (history.state?.spaceDepth ?? 0) : 0)
   const level = useRef(0)
@@ -38,7 +37,6 @@ export function useLayerHistory(depth: number, back: () => void, nested = false)
     }
   }, [nested])
   useEffect(() => {
-    // Strict Mode rehearses mount and cleanup before the first real history entry.
     let active = true
     queueMicrotask(() => {
       if (!active) return
@@ -124,7 +122,6 @@ export function Sheet({
 }: {
   title: string
   cover?: ReactNode
-  /** A drawing that stands on the line under the title. */
   art?: ReactNode
   children: ReactNode
   close: () => void

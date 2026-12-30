@@ -45,7 +45,6 @@ function keyProblem(error: unknown): string {
   return 'couldn’t check your key. try again.'
 }
 
-/** Asks the server to email a login/step-up code (it enforces a resend cooldown). */
 async function requestEmailCode(): Promise<void> {
   try {
     const response = await fetch('/api/user/mfa/email-code', { method: 'POST' })
@@ -65,9 +64,7 @@ async function requestEmailCode(): Promise<void> {
 
 interface MfaChallengeFormProps {
   mfaStatus: MfaStatusResponse
-  /** Called once the server has recorded the verification for this session. */
   onVerified: () => void | Promise<void>
-  /** Escape hatch under the form: "cancel" for step-up, "sign out" for the login challenge. */
   secondaryAction: { label: string; onClick: () => void }
 }
 
@@ -75,10 +72,6 @@ const primary = doorButton + ' w-full bg-primary text-primary-foreground hover:b
 const quiet =
   'inline-flex min-h-[2.75rem] items-center justify-center rounded-[10px] px-3 text-[0.9375rem] text-muted-foreground transition-colors duration-150 hover:text-foreground disabled:opacity-55'
 
-/**
- * The challenge itself (security key, authenticator/email code, or backup code). Every
- * verification endpoint records the result server-side; the caller only refreshes UI state.
- */
 function MfaChallengeForm({ mfaStatus, onVerified, secondaryAction }: MfaChallengeFormProps) {
   const [code, setCode] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -94,7 +87,6 @@ function MfaChallengeForm({ mfaStatus, onVerified, secondaryAction }: MfaChallen
     setIsSendingEmail(false)
   }
 
-  // Email users get a code as soon as the challenge opens.
   useEffect(() => {
     if (!isEmailMethod || emailRequested.current) return
     emailRequested.current = true
@@ -261,7 +253,6 @@ function MfaChallengeForm({ mfaStatus, onVerified, secondaryAction }: MfaChallen
           </button>
         </form>
       )}
-      {/* The line is always there, so a problem appears without moving the links. */}
       <p role="alert" className="min-h-[1.45em] text-center text-[0.875rem] leading-[1.45]">
         {problem}
       </p>
@@ -292,7 +283,6 @@ function MfaChallengeForm({ mfaStatus, onVerified, secondaryAction }: MfaChallen
   )
 }
 
-/** Loads the user's MFA method (`GET /api/user/mfa`, which accepts sessions pending MFA). */
 function useMfaStatus() {
   const { data: session } = useSession()
   const [status, setStatus] = useState<MfaStatusResponse | 'error' | null>(null)
@@ -336,14 +326,10 @@ function StatusError({ retry }: { retry: () => void }) {
   )
 }
 
-/** Full-screen challenge shown by `MFAGate` until the session passes MFA. */
 export function MFAChallenge() {
   const { status: loadedStatus, retry } = useMfaStatus()
   const { data: session } = useSession()
   const { completeVerification } = useMFA()
-  // The session already carries the MFA method, so render the challenge right away (and send
-  // email users their code immediately) instead of waiting on GET /api/user/mfa. The loaded
-  // status (backup-code counts) replaces this placeholder when it arrives.
   const sessionMethod = session?.user?.mfaMethod ?? null
   const mfaStatus: MfaStatusResponse | null =
     (loadedStatus === 'error' ? null : loadedStatus) ??
@@ -369,10 +355,6 @@ export function MFAChallenge() {
   )
 }
 
-/**
- * Step-up challenge as a dialog (stacks above other Radix dialogs such as settings), opened by
- * `useMFA().requestStepUp()` before sensitive changes.
- */
 export function MfaStepUpDialog({
   onVerified,
   onCancel,

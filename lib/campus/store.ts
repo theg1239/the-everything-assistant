@@ -56,10 +56,8 @@ type Stored = {
   learned: CampusState['learned'] | null
 }
 
-/** Only transfer the latest body per page and the last dream's relevant memories. */
 export async function readCampus(userId: string): Promise<CampusState> {
   const now = Date.now()
-  // Prisma stores UTC timestamps without a zone, so the JSON dates below need a UTC suffix.
   const [user] = await prisma.$queryRaw<Stored[]>`
     WITH pages AS (
       SELECT DISTINCT ON (key) id,key,title,body,"writtenBy",marks,"createdAt"
@@ -107,7 +105,6 @@ export async function readCampus(userId: string): Promise<CampusState> {
         : user.claimedAt && +user.claimedAt > now - claimMs
           ? 'syncing'
           : 'idle',
-      // Linking again sets the epoch, which means not visited since.
       visitedAt: user.visitedAt && +user.visitedAt ? user.visitedAt.toISOString() : null,
       parts,
     },

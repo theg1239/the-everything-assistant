@@ -25,7 +25,6 @@ if (host && /^https:\/\//i.test(host)) analytics.add(new URL(host).origin)
 const posthog = [...analytics].join(' ')
 
 export function contentSecurityPolicy(nonce?: string) {
-  // Next development uses inline scripts and HMR. The Worker supplies a new nonce per request.
   const bootstrap = nonce
     ? `'nonce-${nonce}'`
     : process.env.NODE_ENV === 'development'

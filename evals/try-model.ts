@@ -1,7 +1,6 @@
 import type { LanguageModelUsage } from 'ai'
 import { modelRegistry, type LanguageRole, type ModelConfig } from '../lib/model-registry'
 
-/** Dollars per million tokens. */
 const prices: Record<string, { input: number; cached: number; written: number; output: number }> = {
   'gpt-6.1-terra': { input: 1, cached: 0.05, written: 1, output: 5 },
   'gpt-6.2-sol': { input: 2, cached: 0.2, written: 2, output: 10 },
@@ -9,7 +8,6 @@ const prices: Record<string, { input: number; cached: number; written: number; o
   'claude-opus-5-6': { input: 4, cached: 0.2, written: 5, output: 20 },
 }
 
-/** Lets an eval run a role on another model, for example `openai:gpt-6.2-sol:medium`. */
 export function tryModel(role: LanguageRole, spec: string | undefined) {
   if (spec) {
     const [provider, modelId, effort] = spec.split(':')

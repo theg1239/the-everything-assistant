@@ -18,7 +18,6 @@ const isLink = (text: string) => !!videoId(text) && /[./]/.test(text)
 const matches = (track: Track, text: string) =>
   `${track.title} ${track.artist ?? ''}`.toLowerCase().includes(text.trim().toLowerCase())
 
-/** One field: words look through your songs, a link brings in a new one. */
 function Field({
   text,
   onText,
@@ -248,7 +247,6 @@ export function Songs() {
   )
 }
 
-/** What the room plays next. Typing looks through your own songs to add from. */
 export function Queue() {
   const room = useRoom(state => state.room)
   const offline = useRoom(state => state.status !== 'in')

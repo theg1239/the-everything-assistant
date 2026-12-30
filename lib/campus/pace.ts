@@ -1,10 +1,5 @@
 import type { CampusPart } from './types'
 
-/**
- * How often the app may open VTOP for one student. It should look like a person who checks now and
- * then: nothing is read again while it is still likely to be right, opening the app never starts a
- * second visit within a few hours, and pressing refresh twice reads once.
- */
 const hour = 60 * 60_000
 const day = 24 * hour
 
@@ -23,9 +18,7 @@ const keepFor: Record<CampusPart, number> = {
   profile: 30 * day,
 }
 
-/** Between visits the app makes by itself. */
 export const visitGap = 3 * hour
-/** Between visits the student asks for. */
 export const askGap = 10 * 60_000
 
 export const askWait = (visited: string | null, now: number) =>

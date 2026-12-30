@@ -5,7 +5,6 @@ import { useState } from 'react'
 const NEEDED = 0.75
 const classes = (n: number) => `${n} more ${n === 1 ? 'class' : 'classes'}`
 
-/** How many more classes can be missed, or have to be attended, to stay on 75%. */
 export function plan(attended: number, missed: number) {
   const held = attended + missed
   const rate = held ? attended / held : 1

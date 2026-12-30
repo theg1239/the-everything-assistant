@@ -2,7 +2,6 @@ import { bindings, defineConfig, defineWorker, exports, triggers } from 'cf/conf
 
 import { sender } from './lib/email/sender.mjs'
 
-// cf validates every declared secret on deploy. Select integrations by name without embedding values.
 const optionalSecrets = [
   'EXAMCOOKER_API_KEY',
   'FEEDBACK_USER_HASH_SECRET',
@@ -62,7 +61,6 @@ function hyperdrive(
   key: 'HYPERDRIVE_ID' | 'VECTOR_HYPERDRIVE_ID' | 'PAPERS_HYPERDRIVE_ID',
   mode?: string
 ) {
-  // Local bindings use the CLI's direct-connection overrides. Never release placeholder IDs.
   if (!mode || mode === 'preview' || mode === 'development') {
     return bindings.hyperdrive({ id: '00000000000000000000000000000000' })
   }
@@ -73,7 +71,6 @@ function hyperdrive(
   return bindings.hyperdrive({ id })
 }
 
-// NEXT_PUBLIC_BASE_URL, NEXT_PUBLIC_POSTHOG_HOST and NEXT_PUBLIC_POSTHOG_KEY are build inputs.
 export default defineConfig(({ mode }) => ({
   worker: defineWorker({
     name: 'the-everything-assistant',
@@ -96,7 +93,6 @@ export default defineConfig(({ mode }) => ({
       ASSETS: bindings.assets(),
       EMAIL: bindings.sendEmail({ allowedSenderAddresses: [sender.email] }),
       UPLOADS: bindings.r2({ name: 'the-everything-assistant-private-uploads' }),
-      // Reserve a separate bucket for a future shared cache. Uploads always stay in UPLOADS.
       ...(enabled.has('NEXT_INC_CACHE_R2_BUCKET')
         ? { NEXT_INC_CACHE_R2_BUCKET: bindings.r2({ name: 'the-everything-assistant-next-cache' }) }
         : {}),

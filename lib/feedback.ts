@@ -13,11 +13,6 @@ function getRepoConfig() {
 
 const encoder = new TextEncoder()
 
-/**
- * Opaque, stable reference for the submitter. Issues may be public, so no name or
- * email is written; a keyed hash (not a plain one: student emails are guessable)
- * lets maintainers correlate submissions by recomputing it for a known user.
- */
 async function submitterReference(identity: string): Promise<string> {
   const secret = process.env.FEEDBACK_USER_HASH_SECRET || process.env.NEXTAUTH_SECRET
   if (!secret) return 'a signed-in user'

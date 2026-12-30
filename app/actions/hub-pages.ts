@@ -36,7 +36,6 @@ const spec = (writing = false) => ({
 const saved = { ok: true, data: null } as const
 const missing = { ok: false, code: 'not_found' } as const
 
-// Pass null for a new page. Each draft replaces the previous one.
 export async function rewritePage(
   key: string | null,
   wish: string
@@ -84,7 +83,6 @@ export async function savePageMarks(pageId: string, changes: MarkChanges): Promi
         const current = savedMarks.parse(row.marks)
         const next = marksSchema.safeParse(applyMarks(current, input.changes))
         if (!next.success) return { ok: false, code: 'invalid' }
-        // If another tab saved first, apply just this edit to its newer marks.
         const result = await prisma.hubPage.updateMany({
           where: { ...where, marks: { equals: row.marks ?? {} } },
           data: { marks: next.data },

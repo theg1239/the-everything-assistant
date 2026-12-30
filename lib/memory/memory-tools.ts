@@ -38,7 +38,6 @@ export function createMemoryTool(userId: string) {
             }
           }
 
-          // Identical content is already stored: nothing to add.
           const existing = await memoryService.findMemoryWithContent(userId, memoryContent)
           if (existing) {
             return {

@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import * as z from 'zod'
 import type { Song } from './room'
 
-/** `at` is missing when the words came without times. */
 export type Line = { at?: number; words: string }
 
 export function parseLyrics(text: string): Line[] {
@@ -15,7 +14,6 @@ export function parseLyrics(text: string): Line[] {
   return timed.length ? timed : lines.flatMap(line => (line.trim() ? [{ words: line.trim() }] : []))
 }
 
-/** Video titles carry more than the song's name, which finds no lyrics. */
 export function searchTerms({ title, artist = '' }: Song) {
   const clean = title.replace(/\s*[([][^)\]]*[)\]]/g, '').trim() || title
   const [singer, name] = clean.split(/\s+[-–]\s+/, 2)

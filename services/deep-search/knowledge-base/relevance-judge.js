@@ -1,28 +1,13 @@
 const { experimental_decide: decide, Experimental_DecisionRefusalError } = require('ai')
 const logger = require('../utils/logger')
 
-/**
- * Relevance judging for deep search.
- *
- * One OpenAI Decisions call per search iteration asks one boolean question per candidate:
- * "does this result help answer the student's question?". The relevance score of a candidate IS
- * the returned P(true). Nothing in this path counts or weighs query words: when the Decisions call
- * fails, callers fall back to retrieval order (pgvector / full-text RRF), not to keyword overlap.
- */
-
 const DEFAULT_DECISION_MODEL_ID = 'gpt-6-luna'
 
-/**
- * Chosen from the labeled fixture (test/fixtures/relevance-labeled.json, run with
- * scripts/benchmark-relevance.js). See AGENTIC_RAG.md "Relevance threshold" for the distributions.
- */
 const DEFAULT_RELEVANCE_THRESHOLD = 0.5
 
-/** Selection rule: keep p >= threshold, at most MAX_SELECTED, and if none pass keep the top MIN_SELECTED by p. */
 const MAX_SELECTED_RESULTS = 12
 const MIN_SELECTED_RESULTS = 3
 
-/** The Decisions API accepts at most 400 questions per request. */
 const MAX_QUESTIONS_PER_REQUEST = 400
 
 const TITLE_MAX_CHARS = 160
@@ -35,10 +20,6 @@ function collapseWhitespace(value, maxChars) {
     .slice(0, maxChars)
 }
 
-/**
- * The display title for a candidate. Comments and chunks have no title of their own (retrieval
- * fills `title` with the body), so they get a structural label instead of repeating the excerpt.
- */
 function candidateTitle(candidate) {
   const subreddit = candidate?.subreddit ? `r/${candidate.subreddit}` : 'Reddit'
   if (candidate?.type === 'post') {
@@ -52,17 +33,14 @@ function candidateExcerpt(candidate) {
   return collapseWhitespace(candidate?.content, EXCERPT_MAX_CHARS) || '[no text content]'
 }
 
-/** Shared evidence for every question in the request. */
 function buildRelevanceState(query) {
   return `A VIT Vellore student asked: ${JSON.stringify(String(query || '').trim())}`
 }
 
-/** The question id for the candidate at `index`; every question names its own result. */
 function questionIdFor(index) {
   return `r${index}`
 }
 
-/** One boolean question per candidate, keyed r0..rN; each question carries its own result. */
 function buildRelevanceQuestions(candidates) {
   const questions = {}
   candidates.forEach((candidate, index) => {
@@ -101,14 +79,6 @@ async function decideOnce({ model, state, questions, timeoutMs, maxRetries }) {
   return result.answers
 }
 
-/**
- * Judges every candidate against the student's question with one Decisions call.
- *
- * Resolves to `{ ok: true, probabilities, latencyMs, refusedIndexes }` where `probabilities[i]` is
- * P(candidate i helps answer the question) and refused candidates get `null`; or to
- * `{ ok: false, reason, latencyMs }` when the call failed (callers then fall back to retrieval order).
- * Never throws.
- */
 async function judgeRelevance({ model, query, candidates, timeoutMs = 3000, maxRetries = 1 }) {
   const startedAt = Date.now()
   const list = Array.isArray(candidates) ? candidates.slice(0, MAX_QUESTIONS_PER_REQUEST) : []
@@ -125,8 +95,6 @@ async function judgeRelevance({ model, query, candidates, timeoutMs = 3000, maxR
     } catch (error) {
       if (!Experimental_DecisionRefusalError.isInstance(error)) throw error
 
-      // The SDK rejects the whole call when any question is refused. Treat refused results as not
-      // relevant and ask again about the rest (once).
       const refusedIds = new Set(error.questionIds || [])
       logger.warn(
         `Decisions refused ${refusedIds.size}/${list.length} relevance questions (${[...refusedIds].join(', ')}); retrying without them`
@@ -163,12 +131,6 @@ async function judgeRelevance({ model, query, candidates, timeoutMs = 3000, maxR
   }
 }
 
-/**
- * Selection rule over judged candidates (each with a numeric `relevanceScore` = P(relevant); null
- * scores are treated as 0): keep those with p >= threshold sorted by p, at most `maxResults`; when
- * none pass, keep the top `minResults` by p so the answer step still sees the best evidence.
- * Ties keep the incoming (retrieval) order.
- */
 function selectRelevantResults(
   scoredResults,
   {
@@ -186,7 +148,6 @@ function selectRelevantResults(
   return chosen.map(item => item.result)
 }
 
-/** Count of judged candidates at or above the threshold. */
 function countAboveThreshold(scoredResults, threshold = DEFAULT_RELEVANCE_THRESHOLD) {
   return (Array.isArray(scoredResults) ? scoredResults : []).filter(
     result => (Number(result?.relevanceScore) || 0) >= threshold

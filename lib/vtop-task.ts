@@ -264,7 +264,6 @@ async function draft(state: State, run: Run, event?: StudentAction): Promise<Vie
     let result = await discover(values)
     if (!result.success) return failure(result.errorKind)
     fields = formFields(input, result, values)
-    // A sole department, building or event can reveal another menu without a tap.
     for (let n = 0; command === 'nightslip' && n < 4; n++) {
       const controls = fields.filter(f =>
         ['costCentreId', 'roomTypeId', 'buildingId', 'eventId', 'fromTime'].includes(f.name)
@@ -319,7 +318,6 @@ async function checkRequest(state: State, run: Run, submit: boolean): Promise<Vi
         return { status: 'refused', message: 'facility details changed. nothing was sent.', fields }
       flags.confirm = true
     } else {
-      // Re-check the exact portal options in case the session was replaced during review.
       const latest = await draft(state, run)
       if (
         !latest.fields ||
@@ -347,9 +345,7 @@ async function checkRequest(state: State, run: Run, submit: boolean): Promise<Vi
         result.errorKind === 'invalid_input' ||
         result.status === 'needs_input'
       if (AUTH_REJECTED_ERROR_KINDS.has(result.errorKind ?? '')) return { ...unknown, fields }
-    } catch {
-      /* VTOP may have accepted the write before the connection closed. */
-    }
+    } catch {}
   }
   const after = await status()
   const proof = receipt(command, fields, after)
@@ -434,7 +430,6 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
       view.status === 'completed' &&
       view.data
     ) {
-      // Only a portal read starts the clock. Reusing a result must not extend its lifetime.
       const picked = state.chosen.semester?.[0]?.label
       state.gradeTerms = picked ? [picked.toLowerCase()] : ['current']
       if (picked && input.semester === 'previous' && event?.action !== 'select')

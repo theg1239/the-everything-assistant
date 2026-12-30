@@ -16,10 +16,6 @@ export interface User {
   updated_at: Date
 }
 
-/**
- * Tool invocations persisted in `messages.tool_invocations` (legacy AI SDK shape).
- * Entries without a tool name are dropped; unknown keys are kept.
- */
 const storedToolInvocationSchema = z.looseObject({
   toolCallId: z.string().catch(''),
   toolName: z.string(),
@@ -37,7 +33,6 @@ const attachmentSchema = z.object({
   contentType: z.string(),
 })
 
-/** Sanitizes DB tool-invocation JSON (strips VTOP credentials) and keeps well-formed entries. */
 function readToolInvocations(value: Prisma.JsonValue): StoredToolInvocation[] | undefined {
   if (!Array.isArray(value)) return undefined
   return sanitizeToolInvocations(value).flatMap(item => {
@@ -54,7 +49,6 @@ function readAttachments(value: Prisma.JsonValue): Attachment[] | undefined {
   })
 }
 
-/** Sanitized, JSON-only copy of tool invocations for a DB write. */
 function toToolInvocationsJson(toolInvocations: unknown): Prisma.InputJsonValue | undefined {
   if (!toolInvocations) return undefined
   try {
@@ -70,7 +64,6 @@ function toToolInvocationsJson(toolInvocations: unknown): Prisma.InputJsonValue 
 const isMessageRole = (role: string): role is Message['role'] =>
   role === 'user' || role === 'assistant' || role === 'system'
 
-/** DB roles are free-form strings; anything unexpected is treated as an assistant message. */
 const toMessageRole = (role: string): Message['role'] => (isMessageRole(role) ? role : 'assistant')
 
 export interface Chat {
@@ -186,7 +179,6 @@ export async function createChatShare(chatId: string, userId: string) {
       },
     })
     if (!chat) return null
-    // A link shows the chat as it was when shared, so new messages need a new link.
     const [latest] = chat.shares
     const [lastMessage] = chat.messages
     if (latest && (!lastMessage || lastMessage.created_at <= latest.createdAt)) return latest
@@ -204,7 +196,6 @@ export async function stopSharing(chatId: string, userId: string) {
   })
 }
 
-// An archived chat keeps its route. A deleted chat has no route while Undo holds the row.
 export async function removeFromHistory(id: string, userId: string) {
   return prisma.$transaction(async tx => {
     const result = await tx.chat.updateMany({
@@ -224,7 +215,6 @@ export async function finishDelete(id: string, userId: string) {
   await prisma.chat.deleteMany({ where: { id, userId, archived: true, path: '' } })
 }
 
-/** Closing the tab during Undo leaves the row behind, so an hour later it goes too. */
 export async function purgeDeleted(now: Date) {
   await prisma.chat.deleteMany({
     where: { archived: true, path: '', updated_at: { lt: new Date(now.getTime() - 3_600_000) } },
@@ -235,8 +225,6 @@ export async function getChatShareWithMessages(
   shareId: string
 ): Promise<{ share: ChatShare; chat: Chat; messages: Message[] } | null> {
   try {
-    // One query: the messages come with the chat (`relationJoins`), instead of a second
-    // round trip after the share lookup. Same order as `getMessages`.
     const row = await prisma.chatShare.findFirst({
       where: { id: shareId, revoked: false, chat: { path: { not: '' } } },
       include: {
@@ -403,7 +391,6 @@ export async function saveTokenUsage(params: {
   totalTokens: number
   meta?: Prisma.InputJsonValue
 }): Promise<void> {
-  // Insert-only (several per chat turn): don't read the row back.
   await prisma.tokenUsage.create({
     select: { id: true },
     data: {
@@ -464,7 +451,6 @@ const messageSelect = {
   created_at: true,
 } as const
 
-/** DB row -> `Message` (raw tool-invocation JSON is sanitized and not carried along). */
 export const toMessage = ({
   tool_invocations,
   attachments,
@@ -478,18 +464,10 @@ export const toMessage = ({
 })
 
 export type MessagesPage = {
-  /** Oldest first. */
   messages: Message[]
-  /** Whether the chat has messages older than `messages[0]`. */
   hasMore: boolean
 }
 
-/**
- * The newest `limit` messages of a chat — or, with `before` (a message id of this chat), the
- * newest `limit` messages older than that one — returned oldest first. Ordered by
- * `(created_at, id)` so pages never overlap or skip rows that share a timestamp; reads use the
- * `(chatId, created_at)` index. An unknown `before` id yields an empty page.
- */
 export async function getMessagesPage(
   chatId: string,
   { limit, before }: { limit: number; before?: string }
@@ -509,7 +487,6 @@ export async function getMessagesPage(
         ],
       }
     }
-    // One extra row tells whether anything older remains.
     const rows = await prisma.message.findMany({
       where: { chatId, ...olderThan },
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
@@ -540,7 +517,6 @@ export async function saveMessage(
   attachments?: Attachment[]
 ): Promise<Pick<Message, 'id' | 'created_at'>> {
   const safeToolInvocations = toToolInvocationsJson(toolInvocations)
-  // Callers already hold the content/tool invocations; don't ship them back from the DB.
   return prisma.message.create({
     data: {
       id: messageId,
@@ -554,7 +530,6 @@ export async function saveMessage(
   })
 }
 
-// Stable positions deduplicate concurrent imports. Explicit timestamps preserve the turn order.
 export async function saveMessagesInOrder(
   chatId: string,
   messages: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>,
@@ -574,7 +549,6 @@ export async function saveMessagesInOrder(
   })
 }
 
-/** Replaces a saved message's tool invocations (used to attach post-processed tool output). */
 export async function updateMessageToolInvocations(
   messageId: string,
   toolInvocations: unknown
@@ -586,7 +560,6 @@ export async function updateMessageToolInvocations(
   })
 }
 
-/** The newest message of a chat (any role), or null. Single indexed row read. */
 export async function getLatestMessage(chatId: string): Promise<Message | null> {
   const message = await prisma.message.findFirst({
     where: { chatId },
@@ -596,11 +569,6 @@ export async function getLatestMessage(chatId: string): Promise<Message | null> 
   return message ? toMessage(message) : null
 }
 
-/**
- * Records a vote on an existing message of a chat the user owns. Never creates
- * messages; returns false (nothing written) when the message is not in that chat
- * or the chat is not the user's.
- */
 export async function saveVote(params: {
   userId: string
   chatId: string

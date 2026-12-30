@@ -1,40 +1,6 @@
 #!/usr/bin/env node
 'use strict'
 
-/**
- * Fake cli-top v2.12.1 for tests and benchmarks.
- *
- * Reproduces the machine-facing `cli-top proxy <username> <password> <command> [flags]`
- * protocol as implemented in cli-top c3d14de (cmd/proxy_command.go, internal/proxyutil,
- * helpers/table-renderer.go and the features/*.go selection paths):
- *
- *  - startup: GET $CLI_TOP_LATEST_JSON_URL (kill switch); killSwitch 2 prints a plain-text
- *    "decommissioned" line and exits 0 without an envelope
- *  - config: viper reads ./cli-top-config.env; without a UUID the real binary registers a new one
- *  - login failures print human text to stdout BEFORE the JSON envelope
- *  - one JSON envelope line: { success, command, version, requested_at, completed_at,
- *    duration_ms, reg_no, flags, output, structured_data: { tables, selection_requests, messages },
- *    error: { kind, message } }
- *  - selection steps emit `selection_requests` (subject/query/message/table) and stop
- *  - downloads are written under $HOME/Downloads/CLI-TOP Downloads/... (no paths in the envelope
- *    except what features print, e.g. "File saved to: <path>")
- *
- * Behaviour switches (by credentials / env):
- *  password "wrong"   -> auth_failed with "Invalid LoginId/Password" preamble
- *  password "locked"  -> auth_failed with "Maximum Fail Attempts" preamble
- *  password "captcha" -> auth_failed with captcha preamble
- *  password "down"    -> auth_failed, no preamble (VTOP unreachable)
- *  password "homefail"-> auth_failed "invalid VTOP credentials" (home page failed after login)
- *  password "crash"   -> panic on stderr, exit 2, no envelope
- *  password "garbage" -> non-JSON stdout, exit 0
- *  password "slow"    -> sleeps FAKE_SLOW_MS (default 5000) before answering
- *  password "pending" -> leave/nightslip apply fails with "already pending"
- *  password "flaky-*" -> first call per password fails with a network execution_error
- *  FAKE_LOGIN_MS        simulated login latency (default 0)
- *  FAKE_LATEST_JSON_MS  simulated latency of the official latest.json fetch when no override URL
- *  FAKE_CLI_LOG         append one JSON line per invocation (argv, env keys, cwd)
- */
-
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
@@ -43,7 +9,6 @@ const VERSION = '2.12.1'
 const started = Date.now()
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-// ---------------------------------------------------------------- proxyutil.ParseFlags port
 function canonicalFlagName(flag) {
   const n = flag.trim().toLowerCase()
   const map = {
@@ -99,7 +64,6 @@ const intFlag = (flags, key) => {
 const boolFlag = (flags, key) => ['1', 'true', 'yes', 'y', 'on'].includes(String(flags?.[key] || '').trim().toLowerCase())
 const strFlag = (flags, key) => (flags && flags[key]) || ''
 
-// ---------------------------------------------------------------- capture helpers (proxy mode)
 class Capture {
   constructor() {
     this.lines = []
@@ -145,7 +109,6 @@ function fuzzyMatch(query, target) {
   return false
 }
 
-/** helpers.TableSelector: numeric-only; out of range -> print table + emit selection request. */
 function tableSelector(cap, subject, nested, query) {
   if (/^\d+$/.test(query)) {
     const choice = parseInt(query, 10)
@@ -156,7 +119,6 @@ function tableSelector(cap, subject, nested, query) {
   return 0
 }
 
-/** helpers.TableSelectorFuzzy (proxy-mode branches). */
 function tableSelectorFuzzy(cap, subject, nested, query) {
   if (/^\d+$/.test(query)) {
     const choice = parseInt(query, 10)
@@ -195,7 +157,6 @@ function tableSelectorFuzzy(cap, subject, nested, query) {
 
 class ExecError extends Error {}
 
-// ---------------------------------------------------------------- fake VTOP data
 const SEMESTERS = [
   ['VL20242505', 'Winter Semester 2024-25'],
   ['VL20252601', 'Fall Semester 2025-26'],
@@ -604,7 +565,6 @@ function runOne(command, flags, password) {
   }
 }
 
-// ---------------------------------------------------------------- main
 async function main(argv = process.argv.slice(2), loggedIn = false) {
   const env = process.env
   if (!loggedIn && env.FAKE_CLI_LOG) {
@@ -619,7 +579,6 @@ async function main(argv = process.argv.slice(2), loggedIn = false) {
     )
   }
 
-  // Execute(): kill switch check (blocking HTTP GET, 5s timeout) before anything else.
   let killSwitch = 0
   if (env.CLI_TOP_LATEST_JSON_URL) {
     try {

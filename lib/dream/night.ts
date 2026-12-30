@@ -118,7 +118,6 @@ async function deliver(night: Night, services: Services) {
   if (errors.length) return false
   const [subject, ...body] = text.split('\n')
   const mail = renderMail({ subject: subject!, body: body.join('\n') }, id)
-  // The binding has no idempotency key. Never replay an ambiguous provider response.
   const recipient = await prisma.$transaction(async tx => {
     const user = await eligible(tx, night, services.now())
     if (!user?.email) return null

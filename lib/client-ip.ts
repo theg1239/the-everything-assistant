@@ -14,9 +14,6 @@ const cleanIp = (value: string | null | undefined): string | null => {
   return ip && IP_PATTERN.test(ip) ? ip.toLowerCase() : null
 }
 
-/**
- * Cloudflare overwrites CF-Connecting-IP. On Node trust the nearest proxy hop.
- */
 export function getClientIp(headers: Headers, platform: HostingPlatform): string | null {
   switch (platform) {
     case 'cloudflare':

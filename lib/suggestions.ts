@@ -1,7 +1,6 @@
 import { indiaDay, mealAt } from '@/lib/campus/time'
 import { keyDates } from '@/lib/data/academic-calendar'
 
-/** Whether classes are off today, and the next exams by the name students use. */
 export function calendarNow(today: string) {
   const current = keyDates.filter(date => date.to >= today)
   return {
@@ -12,7 +11,6 @@ export function calendarNow(today: string) {
   }
 }
 
-/** Questions that suit anyone, today. */
 export function openQuestions(now: Date) {
   const { resting, exam } = calendarNow(indiaDay(now))
   return [
@@ -23,7 +21,6 @@ export function openQuestions(now: Date) {
   ]
 }
 
-/** The model's lines, without anything a student would not send. */
 export function followUpLines(text: string) {
   const lines = text
     .split('\n')

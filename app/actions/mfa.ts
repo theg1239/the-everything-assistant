@@ -97,7 +97,6 @@ function runMfa<S extends z.ZodType, T>(
         value
       )
     } catch {
-      // Database errors can contain the attempted write, including the session token.
       return { ok: false, code: 'unavailable' }
     }
   })
@@ -285,7 +284,6 @@ async function commitFactor(
       factor: factor.method,
       sessionExpires: current?.expires.toISOString(),
     }).catch(() => {
-      // Enrollment committed. Return the recovery codes even if the next request needs a challenge.
       console.error('[mfa] could not record the new verification')
     })
   }

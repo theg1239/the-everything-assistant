@@ -1,0 +1,34 @@
+# 0009 Chats, sharing and old messages
+
+## Decided
+
+**Reading** (`lib/db.ts`, `lib/chat-history.ts`)
+
+- The chat page and the model both use the latest 100 messages. Older pages are for reading and never reach the model.
+- Pages are ordered by time and id, so messages from the same moment are neither skipped nor repeated. One extra row says whether more exist.
+- Ownership and messages are read together, and nothing is shown until ownership is confirmed.
+- A shared chat comes with its messages in one query.
+- Writes that nobody reads back do not ask for the row.
+
+**Sharing**
+
+- A link shows the chat as it was when shared. New messages need a new link.
+- Anyone with the link can read it. It stays out of search, and the page does not contain the original chat's id.
+
+**Removing**
+
+- An archived chat keeps its address. A deleted one has none while undo holds it. If the tab closes during undo, the row goes an hour later.
+
+**Voting**
+
+- A vote changes only an existing message in the person's own chat.
+
+**Guests**
+
+- Older versions saved public chats into the guest's own. Those are recognised and left out.
+- Only the latest 12 messages go to the model. The remaining count comes from the server, because a place is used even when the reply then fails.
+- Two tabs may import the same chat while signing in. The second finds it already there.
+
+**Titles**
+
+- A first message under ten characters is the title. No model is asked.

@@ -99,11 +99,9 @@ describe('MCP tools (inline credentials, shared-secret protected)', () => {
   })
 
   it('validates flags through MCP too', async () => {
-    // typed schema: rejected by the MCP input validation before the proxy runs anything
     const typed = (await call('marks', { username: '21BCE0001', password: 'pw', flags: { semester: '-1' } })).result
     assert.equal(typed.isError, true)
     assert.match(typed.content[0].text, /semester/)
-    // unknown flags reach the proxy's allow-list and come back as structured invalid_input
     const { result } = await call('marks', { username: '21BCE0001', password: 'pw', flags: { semesterQuery: 'previous' } })
     assert.equal(result.isError, true)
     assert.equal(result.structuredContent.errorKind, 'invalid_input')

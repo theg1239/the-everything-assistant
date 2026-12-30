@@ -13,10 +13,6 @@ type ConversationMessage = {
   content: string
 }
 
-/**
- * `userId` is the already-authenticated caller (used for rate limiting). Passed in rather than
- * re-read via `auth()`, which isn't memoised in route handlers (one more session lookup).
- */
 export async function generateFollowUpSuggestions(
   userId: string,
   assistantMessage: string,

@@ -17,7 +17,6 @@ const playlistSchema = z.object({ id: z.string(), name: z.string(), trackIds: z.
 export type Playlist = z.infer<typeof playlistSchema>
 export type Loop = 'none' | 'all' | 'current'
 
-/** What a visit leaves behind. Everything else starts fresh. */
 const savedSchema = z
   .object({
     enabled: z.boolean(),
@@ -34,12 +33,9 @@ const savedSchema = z
 
 export interface MiniPlayerState extends Required<z.infer<typeof savedSchema>> {
   isPlaying: boolean
-  /** The player exists from the first time it is wanted, so nobody else downloads it. */
   active: boolean
   open: boolean
-  /** Bumped on each explicit play/track change, so replaying the same song restarts from 0:00. */
   playCount: number
-  /** Songs played before this one, newest last. */
   played: string[]
   setEnabled: (enabled: boolean) => void
   setOpen: (open: boolean) => void
@@ -50,11 +46,8 @@ export interface MiniPlayerState extends Required<z.infer<typeof savedSchema>> {
   initializeLibrary: () => Promise<void>
   nextTrack: () => void
   previousTrack: () => void
-  /** The song ran out. Moves on, or stops at the end of a list that does not repeat. */
   finishTrack: () => void
-  /** Plays any song, and keeps it in the list. */
   playSong: (song: Song) => void
-  /** Plays a song after this one, or right away when there is no music yet. */
   queueSong: (song: Song) => void
   removeTrack: (id: string) => void
   playTrack: (id: string) => void
@@ -81,7 +74,6 @@ async function starterTracks(): Promise<Track[]> {
   }
 }
 
-/** The songs being played from: the chosen playlist, or everything. */
 export function songList({
   tracks,
   playlists,
@@ -98,7 +90,6 @@ function step(state: MiniPlayerState, by: 1 | -1) {
   const songs = songList(state)
   const at = songs.findIndex(track => track.id === state.currentId)
   if (state.isShuffled && by > 0) {
-    // Songs heard lately wait until the rest have had a turn.
     const recent = new Set([
       ...state.played.slice(1 - Math.ceil(songs.length / 2)),
       state.currentId,
@@ -110,7 +101,6 @@ function step(state: MiniPlayerState, by: 1 | -1) {
   return songs[(at + by + songs.length) % songs.length]
 }
 
-/** The list with a song in it, and the name the list knows it by. */
 function withSong(state: MiniPlayerState, song: Song) {
   const known = state.tracks.find(track => toSong(track)?.id === song.id)
   return {
@@ -276,7 +266,6 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
       version: 1,
       partialize: savedPlayerState,
       onRehydrateStorage: () => restorePlayerState,
-      /** Version 0 kept the current song by its place in the list, and two switches for repeat. */
       migrate: saved => {
         const parsed = savedSchema.safeParse(saved)
         if (!parsed.success) return {}
@@ -295,7 +284,6 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
   )
 )
 
-/** Seconds into the song. Apart from the player's state, so a tick redraws only what shows time. */
 export const usePlayhead = create<{ time: number; length: number }>()(() => ({
   time: 0,
   length: 0,

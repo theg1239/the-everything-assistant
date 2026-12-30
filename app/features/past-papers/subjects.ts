@@ -1,4 +1,3 @@
-/** Topic pages for past papers. `code` is the course whose papers they show. */
 export const SUBJECTS: Record<string, { name: string; fullName: string; code: string }> = {
   mathematics: { name: 'Mathematics', fullName: 'Engineering Mathematics', code: 'BMAT101L' },
   physics: { name: 'Physics', fullName: 'Engineering Physics', code: 'BPHY101L' },

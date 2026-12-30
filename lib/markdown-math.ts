@@ -1,6 +1,5 @@
 import { fromMarkdown } from 'mdast-util-from-markdown'
 
-/** Markdown consumes the backslashes in TeX delimiters before the math plugin sees them. */
 export function normalizeMath(source: string) {
   if (!/\\[[(]/.test(source)) return source
 
@@ -14,7 +13,6 @@ export function normalizeMath(source: string) {
           const line = text.slice(text.lastIndexOf('\n', offset) + 1, offset)
           const end = text.slice(offset + match.length).split('\n', 1)[0]
           if (!line.trim() && !end?.trim()) {
-            // The entire display must stay indented inside a numbered step.
             return ['$$', ...math.split('\n'), '$$'].join('\n' + line)
           }
         }

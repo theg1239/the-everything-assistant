@@ -48,7 +48,6 @@ class VtopOAuthProvider {
     this.codeTtlMs = (options.codeTtlSeconds || 300) * 1000
     this.consentTtlMs = (options.consentTtlSeconds || 300) * 1000
     this.strictResource = options.strictResource !== false
-    // No fallback: a guessable consent secret lets anyone forge consent tokens.
     this.consentSecret = options.consentSecret || process.env.MCP_OAUTH_CONSENT_SECRET
     if (!this.consentSecret || this.consentSecret.length < MIN_CONSENT_SECRET_LENGTH) {
       throw new Error(
@@ -134,7 +133,6 @@ class VtopOAuthProvider {
     const derivedName =
       client.client_name || client.application_name || client.software_id || client.client_id
     const scopeList = (params.scopes || []).length ? params.scopes.join(', ') : 'mcp:tools'
-    // The template escapes every value; pass raw strings.
     return renderConsentTemplate({
       consentToken: consentId,
       appName: derivedName,
@@ -314,7 +312,6 @@ class VtopOAuthProvider {
       throw new InvalidGrantError('Refresh token expired')
     }
 
-    // Rotation: a refresh token is single-use; replaying it after this point fails.
     this.refreshTokens.delete(refreshToken)
 
     if (resource) {

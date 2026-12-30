@@ -10,11 +10,6 @@ const MAX_FILE_MB = 25
 
 type UploadType = { contentType: string; inline: boolean }
 
-/**
- * Content type from the file's magic bytes; the client-claimed type is not
- * trusted. Only raster images are served inline; PDFs are served as attachments.
- * Everything else (SVG, HTML, ...) is rejected.
- */
 function detectUploadType(bytes: Uint8Array): UploadType | null {
   const startsWith = (signature: number[], offset = 0) =>
     signature.every((byte, i) => bytes[offset + i] === byte)
@@ -49,7 +44,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Request body is empty' }, { status: 400 })
   }
 
-  // formData() buffers the whole body, so an oversized one must be refused before it is read.
   const contentLength = Number(request.headers.get('content-length'))
   if (
     !Number.isSafeInteger(contentLength) ||

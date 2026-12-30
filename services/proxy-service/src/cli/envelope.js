@@ -2,12 +2,6 @@
 
 const { z } = require('zod')
 
-/**
- * cli-top proxy-mode envelope (cmd/proxy_command.go `proxyResponse`, helpers.TableSnapshot,
- * helpers.ProxySelectionRequest, sync `syncResultEntry`). Unknown keys are tolerated so newer
- * cli-top builds that add fields keep working.
- */
-
 const tableSchema = z
   .object({
     headers: z.array(z.string()).default([]),
@@ -62,11 +56,6 @@ const envelopeSchema = z
   })
   .loose()
 
-/**
- * cli-top prints exactly one JSON line, but login failures print human-readable text to stdout
- * *before* it (login.Login runs before output capture). Returns { envelope, preamble } or
- * { envelope: null, preamble, problem } when no valid envelope exists.
- */
 function parseEnvelope(stdout) {
   const text = String(stdout || '')
   const lines = text.split(/\r?\n/)

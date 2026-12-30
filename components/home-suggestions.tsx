@@ -9,7 +9,6 @@ function Ready({ questions, onPick }: Props) {
   return <Suggestions items={(questions && use(questions)) ?? open} onPick={onPick} />
 }
 
-/** The composer does not wait for these. Their space is held, so nothing moves when they arrive. */
 export function HomeSuggestions(props: Props) {
   return (
     <div className="home-suggestions">

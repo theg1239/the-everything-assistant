@@ -1,10 +1,3 @@
-/**
- * VIT course catalog: course code -> official course title.
- *
- * Plain data plus two deterministic lookups. Nothing here expands nicknames or acronyms: the
- * model does that and passes the official words.
- */
-
 export type CourseCatalogEntry = { code: string; name: string }
 
 export const COURSE_MAP: { [key: string]: string } = {
@@ -374,7 +367,6 @@ export const COURSE_MAP: { [key: string]: string } = {
   CFOC587M: 'Economics of Banking and Finance Markets',
   CFOC599M: 'Leadership and Team Effectiveness',
 
-  // Additional courses synchronized (Nov 2025)
   BABIT101: 'Biochemistry',
   BACHE101: 'Chemical Engineering Thermodynamics',
   BACHY104: 'Engineering Chemistry',
@@ -485,7 +477,6 @@ export const COURSE_MAP: { [key: string]: string } = {
   UGER101L: 'German',
   UHUM101L: 'Personal Finance',
 
-  // Newer codes, from the live past-paper list (December 2026).
   BAARB101: 'ARABIC LEVEL I',
   BABIT100: 'Biology',
   BABIT102: 'Microbiology',
@@ -705,15 +696,12 @@ export const COURSE_MAP: { [key: string]: string } = {
   UMAT101L: 'Discrete Mathematics',
 }
 
-/** Canonical form of a course code (codes are stored upper-case, without spaces). */
 export const normalizeCourseCode = (code: string): string => code.replace(/\s+/g, '').toUpperCase()
 
-/** Machine-format check for a VIT course code such as BCSE302L or CSI2002 (not a catalog lookup). */
 export const COURSE_CODE_PATTERN = /^[A-Z]{3,5}\d{3,4}[A-Z]?$/
 export const isCourseCodeFormat = (code: string): boolean =>
   COURSE_CODE_PATTERN.test(normalizeCourseCode(code))
 
-/** Exact catalog lookup by course code (case/whitespace-insensitive). Null when unknown. */
 export function getCourseByCode(code: string): CourseCatalogEntry | null {
   const normalized = normalizeCourseCode(code)
   const name = COURSE_MAP[normalized]
@@ -725,7 +713,6 @@ export const MAX_COURSE_SEARCH_LIMIT = 25
 
 const words = (text: string): string[] => text.toLowerCase().match(/[a-z0-9+#]+/g) ?? []
 
-/** Whether a word starts the way this one was typed, forgiving a slip or two in longer words. */
 function nearly(typed: string, word: string) {
   const slips = typed.length >= 9 ? 2 : typed.length >= 5 ? 1 : 0
   if (!slips || /\d/.test(typed)) return word.startsWith(typed)
@@ -739,11 +726,6 @@ function nearly(typed: string, word: string) {
   return Math.min(...row) <= slips
 }
 
-/**
- * Courses whose code contains the query, or whose title contains every word of it in any order.
- * Closest titles come first and labs come last, unless the query asks for a lab.
- * Misspelled words count only when nothing matches as typed.
- */
 export function searchCourseCatalog(
   query: string,
   limit: number = DEFAULT_COURSE_SEARCH_LIMIT
@@ -751,7 +733,6 @@ export function searchCourseCatalog(
   const wanted = words(query)
   if (!wanted.length) return { total: 0, results: [] }
   const code = normalizeCourseCode(query)
-  // A code typed beside a title, as in "operating systems BCSE303L", settles it.
   const typedCodes = wanted.map(normalizeCourseCode).filter(isCourseCodeFormat)
   const find = (same: (typed: string, word: string) => boolean) =>
     Object.entries(COURSE_MAP).flatMap(([entryCode, name]) => {

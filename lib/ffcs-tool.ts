@@ -10,7 +10,6 @@ export interface Course {
   VENUE: string
   SLOT: string
   FACULTY: string
-  /** Which students the section is for, such as `2025 or later`. */
   INTAKE: string
 }
 
@@ -40,13 +39,8 @@ async function loadList(id: string): Promise<unknown> {
   return response.json()
 }
 
-/** One list as courses to register for, theory with its lab. */
 export const loadOffered = memoizeAsyncByKey(async (id: string) => readOffered(await loadList(id)))
 
-/**
- * Fetched, validated and flattened once per school per instance. The returned arrays
- * are shared across requests — callers only filter/map them, never mutate.
- */
 const loadCourseData = memoizeAsyncByKey(async (school: School): Promise<FFCSToolData> => {
   const lists = await Promise.all(
     courseLists
@@ -74,7 +68,6 @@ const loadCourseData = memoizeAsyncByKey(async (school: School): Promise<FFCSToo
           })
       }
 
-  // First occurrence of each (CODE, TITLE), in order — O(n) instead of findIndex's O(n²).
   const seen = new Set<string>()
   const uniqueCourses = allCourses.filter(course => {
     const key = `${course.CODE}\u0000${course.TITLE}`

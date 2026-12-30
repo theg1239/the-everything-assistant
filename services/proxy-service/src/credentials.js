@@ -14,15 +14,6 @@ function decryptLegacy(cipher, key) {
   }
 }
 
-/**
- * Resolves the VTOP password from a request body.
- *
- *  - Preferred: `{ username, password }` in plaintext over the authenticated HTTPS channel.
- *  - DEPRECATED (one release): `{ encryptedPassword, sessionKey }` or `encryptedPassword` in the
- *    `cipher:::key` form (CryptoJS AES passphrase mode), still sent by MCP OAuth tokens and older
- *    WhatsApp / hub callers. The "key" travels with the cipher, so this was never encryption in
- *    transit -- only TLS + the shared secret protect it.
- */
 function resolvePassword({ password, encryptedPassword, sessionKey }, { logger } = {}) {
   if (typeof password === 'string' && password) return password
   if (typeof encryptedPassword === 'string' && encryptedPassword) {

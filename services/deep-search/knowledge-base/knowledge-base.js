@@ -37,9 +37,6 @@ function resolveEmbeddingConfig() {
 
 class KnowledgeBase {
   constructor() {
-    // The Reddit knowledge base lives in its own database. No DATABASE_URL fallback:
-    // that's the main app's database, and the CREATE TABLE IF NOT EXISTS bootstrap
-    // below would silently recreate these tables there.
     const knowledgeDbUrl = process.env.REDDIT_DATABASE
     if (!knowledgeDbUrl) {
       throw new Error('REDDIT_DATABASE must be configured')
@@ -79,7 +76,7 @@ class KnowledgeBase {
     try {
       await this.createTables()
       await this.migrateVectorDimensions()
-      await this.migrateVideoColumn() // Add video column migration
+      await this.migrateVideoColumn()
       await this.migrateChunkSourceIdType()
       await this.createIndexes()
       await this.createTextSearchIndexes()
@@ -448,8 +445,6 @@ class KnowledgeBase {
 
   async storePost(postData) {
     const textContent = `${postData.title} ${postData.content} ${postData.extracted_text}`.trim()
-    // Embed the post and its chunks in one batch, before taking a connection: no transaction
-    // (or pooled client) is held open across the provider round trips.
     const chunks = this.knowledgeChunksFor(textContent)
     const [embedding, ...chunkEmbeddings] = await this.generateEmbeddings([textContent, ...chunks])
 
@@ -512,7 +507,7 @@ class KnowledgeBase {
         postData.is_video,
         postData.post_type,
         JSON.stringify(postData.images),
-        JSON.stringify(postData.video || null), // Store video data as JSON
+        JSON.stringify(postData.video || null),
         postData.extracted_text,
         postData.tags,
         embedding ? `[${embedding.join(',')}]` : null,
@@ -553,7 +548,6 @@ class KnowledgeBase {
       throw error
     }
 
-    // As in storePost: embed the comment and its chunks in one batch before taking a connection.
     const chunks =
       commentData.content.length > 200 ? this.knowledgeChunksFor(commentData.content) : []
     const [embedding, ...chunkEmbeddings] = await this.generateEmbeddings([
@@ -638,13 +632,11 @@ class KnowledgeBase {
     }
   }
 
-  /** The chunks stored alongside `text` in knowledge_chunks ([] when it's too short to chunk). */
   knowledgeChunksFor(text) {
     if (!text || text.length < 100) return []
     return this.splitTextIntoChunks(text)
   }
 
-  /** Inserts `chunks` (with their precomputed embeddings; null ones are skipped) on `client`. */
   async insertKnowledgeChunks(client, chunks, embeddings, sourceType, sourceId, subreddit) {
     const insertChunkSQL = `
       INSERT INTO knowledge_chunks (
@@ -681,7 +673,6 @@ class KnowledgeBase {
     return chunks
   }
 
-  /** The embedding if it's usable for storage/search, otherwise null (with a log line). */
   checkEmbedding(embedding) {
     if (!Array.isArray(embedding) || embedding.length !== this.embeddingDim) {
       logger.error(
@@ -714,12 +705,6 @@ class KnowledgeBase {
     }
   }
 
-  /**
-   * Embeds several texts with one provider request (embedMany splits it if the model caps the batch
-   * size) instead of one request per text. Resolves to one embedding per text, null for blank or
-   * unusable ones. If the batch request fails, each text is embedded on its own so one bad input
-   * doesn't lose the others.
-   */
   async generateEmbeddings(texts) {
     const results = texts.map(() => null)
     const pending = []
@@ -755,18 +740,12 @@ class KnowledgeBase {
     }
   }
 
-  /**
-   * Candidate retrieval: pgvector similarity on the query embedding plus Postgres full-text search,
-   * fused by reciprocal rank fusion. Nothing here reads the query's words: deciding whether a result
-   * answers the question is the Decisions model's job (see relevance-judge.js).
-   */
   async search(query, limit = 10) {
     const startTime = Date.now()
 
     try {
       const results = await this.hybridSearch(query, limit)
       const responseTime = Date.now() - startTime
-      // Analytics only (logSearchQuery never throws): don't hold the results on the insert.
       void this.logSearchQuery(query, results.length, responseTime)
       return results.slice(0, limit)
     } catch (error) {
@@ -775,7 +754,6 @@ class KnowledgeBase {
     }
   }
 
-  /** Nearest neighbours of the query embedding across posts, comments and chunks. */
   async vectorSearch(query, limit = 10) {
     const candidateLimit = Math.max(limit, 80)
     const queryEmbedding = await this.generateEmbedding(String(query || '').trim())
@@ -798,12 +776,6 @@ class KnowledgeBase {
     }))
   }
 
-  /**
-   * Postgres full-text search. The query is parsed only by Postgres' own text-search parser
-   * (`websearch_to_tsquery` / `plainto_tsquery`, english config: tokenising, stemming and stop words
-   * are the database's). `any_q` is the same parse with its lexemes OR-ed instead of AND-ed, so
-   * documents matching some of the question's words are still candidates; `ts_rank_cd` orders them.
-   */
   async textSearch(query, limit = 10) {
     const queryText = String(query || '').trim()
     if (!queryText) return []
@@ -1049,7 +1021,6 @@ class KnowledgeBase {
     return String(error)
   }
 
-  /** Vector + full-text candidates, fused by RRF, de-duplicated, then type-balanced. */
   async hybridSearch(query, limit = 10) {
     const candidateLimit = Math.max(limit * 5, 50)
 
@@ -1084,11 +1055,6 @@ class KnowledgeBase {
     return this.diversifyByType(uniqueResults, targetLimit)
   }
 
-  /**
-   * Reciprocal rank fusion (k = 60, equal weights) over ranked result lists. Each result keeps the
-   * best cosine `similarity` it got from the vector list (0 when only full-text found it) and the
-   * best `textRank`. Ordered by fused score, then similarity.
-   */
   fuseResultsByRrf(strategyBuckets, candidateLimit) {
     const merged = new Map()
     const rrfK = 60
@@ -1135,11 +1101,6 @@ class KnowledgeBase {
       .slice(0, candidateLimit)
   }
 
-  /**
-   * Structural de-duplication, preserving order: one entry per (type, reddit_id); chunks dropped
-   * when the post/comment they were cut from is itself a candidate (same `source_key`); and
-   * byte-identical title+content (crossposts) kept once.
-   */
   removeDuplicates(results) {
     const list = Array.isArray(results) ? results : []
     const parentSourceKeys = new Set(

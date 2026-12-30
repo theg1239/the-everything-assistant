@@ -1,4 +1,3 @@
-/** Labels a random sample of past replies: what was asked, and did the reply help. */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createOpenAI } from '@ai-sdk/openai'
 import { generateText, Output } from 'ai'

@@ -4,10 +4,6 @@ const cors = require('cors')
 const AgenticRAGService = require('./knowledge-base/agentic-rag-service')
 const KnowledgeBase = require('./knowledge-base/knowledge-base')
 
-// --- Access control -------------------------------------------------------------------------
-// Every /api/* route requires `Authorization: Bearer <DEEP_SEARCH_API_SECRET>`; /health stays
-// public. Without the secret the service refuses to start, unless DEEP_SEARCH_INSECURE_DEV=1 is set
-// outside production.
 const apiSecret = (process.env.DEEP_SEARCH_API_SECRET || '').trim()
 const insecureDev =
   process.env.DEEP_SEARCH_INSECURE_DEV === '1' && process.env.NODE_ENV !== 'production'
@@ -26,7 +22,6 @@ if (!apiSecret) {
 
 const sha256 = value => crypto.createHash('sha256').update(value, 'utf8').digest()
 
-/** Constant-time comparison; hashing first gives equal-length buffers whatever the input lengths. */
 const secretsMatch = (expected, provided) =>
   Boolean(expected && provided) && crypto.timingSafeEqual(sha256(expected), sha256(provided))
 
@@ -38,8 +33,6 @@ const requireApiSecret = (req, res, next) => {
   return res.status(401).json({ success: false, error: 'Unauthorized' })
 }
 
-// Browser access only from explicitly configured origins (comma-separated); none by default, since
-// the main app calls this service server-side.
 const allowedOrigins = (process.env.DEEP_SEARCH_ALLOWED_ORIGINS || '')
   .split(',')
   .map(origin => origin.trim())
@@ -142,7 +135,6 @@ app.post('/api/ask', async (req, res) => {
 
     console.log(`RAG request: "${query}"`)
 
-    // `useAgentic` is still accepted but ignored: the legacy keyword RAG service was removed.
     const response = await ragService.generateResponse(query, conversationHistory)
 
     res.json({
@@ -169,7 +161,6 @@ app.post('/api/ask', async (req, res) => {
 
 app.get('/api/stats', async (req, res) => {
   try {
-    // Independent reads: run them together, and count the four post figures in one table scan.
     const [postCountsResult, commentCountResult, subredditStats] = await Promise.all([
       knowledgeBase.pool.query(`
         SELECT

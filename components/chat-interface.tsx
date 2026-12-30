@@ -68,12 +68,10 @@ import {
 import { readPreHydrationValue } from '@/lib/hydration-safe'
 import { CHAT_HISTORY_PAGE_SIZE, chatHistoryPageResponseSchema } from '@/lib/chat-history'
 
-// Rarely-opened, client-only overlays: loaded on first open instead of with the chat route.
 const loadShare = () => import('@/components/share-modal').then(mod => mod.ShareModal)
 const CampusTower = dynamic(() => import('./campus-tower').then(mod => mod.CampusTower))
 const ShareModal = dynamic(loadShare)
 
-/** `beforeinstallprompt` event (not in lib.dom). */
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
@@ -85,7 +83,6 @@ const readString = (value: unknown): string | undefined =>
 const isBeforeInstallPromptEvent = (event: Event): event is BeforeInstallPromptEvent =>
   'prompt' in event && typeof event.prompt === 'function'
 
-/** `detail` of a CustomEvent as an untyped record, or null for other events. */
 const customEventDetail = (event: Event): Record<string, unknown> | null => {
   const detail: unknown = event instanceof CustomEvent ? event.detail : undefined
   return isRecord(detail) ? detail : null
@@ -100,7 +97,6 @@ const toConversationHistory = (messages: LegacyMessage[]): ConversationTurn[] =>
       : []
   )
 
-/** Whether a message is shown in the transcript (assistant messages with only hidden tools are not). */
 const isTranscriptMessage = (msg: LegacyMessage): boolean => {
   if (msg.role === 'assistant') {
     const toolInvocations = msg.toolInvocations ?? []
@@ -128,29 +124,24 @@ const isTranscriptMessage = (msg: LegacyMessage): boolean => {
 }
 
 interface ChatInterfaceProps {
-  /** The newest persisted messages (a page of {@link CHAT_HISTORY_PAGE_SIZE}), oldest first. */
   initialMessages?: LegacyMessage[]
-  /** Whether older persisted messages exist beyond `initialMessages`. */
   hasEarlierMessages?: boolean
   chatId?: string
   shareId?: string
   chatTitle?: string
-  /** What the home screen offers this student. Null when nothing is known about them. */
   homeQuestions?: Promise<string[] | null>
   own?: boolean
 }
 
-/** Scrolls a container to its end instantly (no smooth scrolling). */
 const jumpToBottom = (container: HTMLElement) => {
   container.scrollTop = container.scrollHeight
 }
 
-/** PDF/image links in the prompt text, attached alongside uploaded files. */
 const extractLinkAttachments = (text: string): Attachment[] => {
   const urlRegex = /https?:[^\s)]+/gi
   const matches = text.match(urlRegex) || []
   return matches.flatMap((rawUrl): Attachment[] => {
-    const url = rawUrl.replace(/[\])]$/, '') // trim trailing bracket/paren
+    const url = rawUrl.replace(/[\])]$/, '')
     const lower = url.toLowerCase()
     const isPdf = lower.endsWith('.pdf')
     const isPng = lower.endsWith('.png')
@@ -173,7 +164,6 @@ const extractLinkAttachments = (text: string): Attachment[] => {
   })
 }
 
-/** Parts of an outgoing user message: file parts for attachments and links, then the (quoted) text. */
 const buildUserMessageParts = (
   text: string,
   attachments: Attachment[],
@@ -199,10 +189,6 @@ const buildUserMessageParts = (
   return parts
 }
 
-/**
- * Fetches the page of persisted history before `beforeId` (oldest first), shaped like the
- * transcript's own messages. Failures are logged and toasted; resolves to null then.
- */
 const loadEarlierHistoryPage = async (
   chatId: string,
   beforeId: string
@@ -215,7 +201,6 @@ const loadEarlierHistoryPage = async (
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const page = await readJson(response, chatHistoryPageResponseSchema)
     return {
-      // Same legacy -> UI -> legacy round trip the initial messages take through `useChat`.
       messages: uiMessagesToLegacyMessages(legacyMessagesToUiMessages(page.messages)),
       hasMore: page.hasMore,
     }
@@ -226,14 +211,12 @@ const loadEarlierHistoryPage = async (
   }
 }
 
-/** `earlier` + `messages`, skipping earlier entries `messages` already has (e.g. after a full reload). */
 const prependEarlierMessages = (earlier: LegacyMessage[], messages: LegacyMessage[]) => {
   if (earlier.length === 0) return messages
   const present = new Set(messages.map(message => message.id))
   return [...earlier.filter(message => !present.has(message.id)), ...messages]
 }
 
-/** Shows the PWA install prompt; resolves to whether the user accepted (false on any error). */
 const runInstallPrompt = async (event: BeforeInstallPromptEvent): Promise<boolean> => {
   try {
     await event.prompt()
@@ -248,7 +231,6 @@ const dispatchChatTitle = (chatId: string, title: string) => {
   window.dispatchEvent(new CustomEvent('chatTitleUpdated', { detail: { chatId, title } }))
 }
 
-/** Reads the chat's current title from the lightweight title endpoint; null on any failure. */
 const fetchChatTitle = async (chatId: string): Promise<string | null> => {
   try {
     const res = await fetch(`/api/chats/${chatId}/title`, { cache: 'no-store' })
@@ -260,14 +242,8 @@ const fetchChatTitle = async (chatId: string): Promise<string | null> => {
   }
 }
 
-/** Delays before each re-poll while the generated title is still "New Chat". */
 const CHAT_TITLE_POLL_DELAYS_MS = [1500, 2000, 2000]
 
-/**
- * Broadcasts the chat's current title, then re-polls (per {@link CHAT_TITLE_POLL_DELAYS_MS}) until
- * the generated title replaces "New Chat". Polls the title endpoint rather than `/api/chats/:id`,
- * which would load every message just to read the title, and stops as soon as a real title lands.
- */
 const pollChatTitle = async (chatId: string, attempt = 0): Promise<void> => {
   const title = await fetchChatTitle(chatId)
   const isGenerated = Boolean(title) && title !== 'New Chat'
@@ -277,7 +253,6 @@ const pollChatTitle = async (chatId: string, attempt = 0): Promise<void> => {
   if (delay !== undefined) setTimeout(() => void pollChatTitle(chatId, attempt + 1), delay)
 }
 
-/** Reloads a chat's persisted messages. Rejects on HTTP or schema errors. */
 const fetchPersistedChatMessages = async (chatId: string) => {
   const response = await fetch(`/api/chat/${encodeURIComponent(chatId)}/messages`, {
     cache: 'no-store',
@@ -298,11 +273,8 @@ function PureChatInterfaceComponent({
   homeQuestions,
   own = false,
 }: ChatInterfaceProps) {
-  // Composer text lives in a per-instance store (subscribed by MultimodalInput) so typing doesn't
-  // re-render this whole tree; read it imperatively via `inputStore.getState().input`.
   const inputId = CHAT_COMPOSER_INPUT_ID + useId()
   const [inputStore] = useState(() => {
-    // Keep the server snapshot empty for hydration, then publish any early typing to subscribers.
     const store = createChatInputStore()
     const draft = readPreHydrationValue(inputId)
     if (draft) store.getState().setInput(draft)
@@ -339,7 +311,6 @@ function PureChatInterfaceComponent({
   const [persisted, setPersisted] = useState(initialMessages.length > 0 && !shared)
   const guestRef = useRef<ReturnType<typeof useGuestSession> | null>(null)
   const guestTurn = useRef({ prompt: '', start: 0 })
-  // Latest committed transcript, for callbacks (useChat's onFinish, composer autocomplete).
   const messagesRef = useRef<LegacyMessage[]>([])
 
   const [limit, setLimit] = useState<Limit | null>(null)
@@ -616,11 +587,7 @@ function PureChatInterfaceComponent({
     },
   })
 
-  // Per-message cached conversion: unchanged UI messages keep their legacy object, so only the
-  // streaming message gets a new object each throttled tick and memoized bubbles skip the rest.
   const messages = useMemo(() => cachedUiMessagesToLegacyMessages(uiMessages), [uiMessages])
-  // A text-start or reasoning update can consume the SDK's leading notification.
-  // Start throttling only once this turn has actually rendered readable text.
   const latest = messages.at(-1)
   const hasStreamingText =
     status === 'streaming' && latest?.role === 'assistant' && !!latest.content.trim()
@@ -628,8 +595,6 @@ function PureChatInterfaceComponent({
 
   const showFullChat = fullChatRequested || (initialMessages.length > 0 && messages.length > 0)
 
-  // The composer only needs recent messages when an autocomplete request fires; read them lazily
-  // through a stable getter so streaming ticks don't re-render the input.
   useEffect(() => {
     messagesRef.current = messages
   }, [messages])
@@ -777,7 +742,6 @@ function PureChatInterfaceComponent({
     return () => document.removeEventListener('keydown', handleGlobalKeyDown)
   }, [])
 
-  // The first question carries the composer from the middle of the page to the foot of the chat.
   const composerFrom = useRef<DOMRect | null>(null)
   useLayoutEffect(() => {
     glide(document.querySelector('.chat-form .space-composer'), composerFrom.current, 380)
@@ -946,8 +910,6 @@ function PureChatInterfaceComponent({
   )
 
   const handleClearQuote = useCallback(() => setQuotedText(null), [])
-  // Older history paged in by "show earlier messages". Display-only: it's kept out of `useChat`
-  // state, so what the model sees doesn't depend on how far the user has scrolled back.
   const [earlierMessages, setEarlierMessages] = useState<LegacyMessage[]>([])
   const [hasMoreEarlier, setHasMoreEarlier] = useState(hasEarlierMessages)
   const [loadingEarlier, setLoadingEarlier] = useState(false)
@@ -966,7 +928,6 @@ function PureChatInterfaceComponent({
     setLoadingEarlier(false)
   }, [earlierMessages, messages, resolvedChatId])
 
-  // Messages rendered in the transcript: hide assistant messages that only carry hidden tools.
   const transcriptMessages = useMemo(
     () => prependEarlierMessages(earlierMessages, messages).filter(isTranscriptMessage),
     [earlierMessages, messages]

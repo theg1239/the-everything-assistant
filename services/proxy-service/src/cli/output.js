@@ -1,11 +1,5 @@
 'use strict'
 
-/**
- * cli-top mutes table printing in proxy mode (helpers.PrintTable returns after capturing a
- * snapshot when CLI_TOP_PROXY_MODE=1), so `output` only carries the non-table lines. Existing
- * consumers (hub text parsers, the chat card) read tables from `data`/`output` text, so we render
- * the captured tables back into cli-top's own box format.
- */
 function renderTable(table) {
   const headers = table.headers || []
   const rows = table.rows || []
@@ -22,7 +16,6 @@ function renderTable(table) {
 
 const PROGRESS_NOISE = /^(Downloading materials\.\.\.|Retrying failed downloads\.\.\.)|\|[█ ]+\|/
 
-/** Splits cli-top messages into user-facing lines and extracted links. */
 function digestMessages(messages, scrub) {
   const lines = []
   const links = []
@@ -61,7 +54,6 @@ function composeText(lines, tables) {
 
 const LABEL_HEADER = /^(topic|title|faculty|name|semester|subjects?|facility name|category name|course \(code - title\)|course name|class group|course title|event)$/i
 
-/** Turns a selection table into options. Option ids are cli-top's 1-based row indices. */
 function buildOptions(table) {
   const headers = (table.headers || []).map(h => String(h))
   return (table.rows || []).map((row, i) => {
@@ -94,7 +86,6 @@ function buildOptions(table) {
   })
 }
 
-/** Public projection of an option (drops the internal search text). */
 const publicOption = option => ({
   id: option.id,
   index: option.index,

@@ -85,7 +85,6 @@ test(
     })
     const parts = ['marks', 'attendance'] as const
     const ask = () => syncCampus(userId, { parts, force: true })
-    // Moves every record and the last visit into the past, as if time had gone by.
     const wait = async (minutes: number) => {
       await prisma.$executeRaw`UPDATE vtop_snapshots SET "fetchedAt"="fetchedAt" - ${minutes + ' minutes'}::interval WHERE "userId"=${userId}`
       await prisma.$executeRaw`UPDATE campus_syncs SET "updatedAt"="updatedAt" - ${minutes + ' minutes'}::interval WHERE "userId"=${userId}`
@@ -303,7 +302,6 @@ test(
           structured_data: data,
         })
       if (command === 'syllabus') {
-        // Old proxy auto-selected and downloaded the sole option already.
         assert.equal(listing, true)
         completed('outline.pdf')
       } else if (!flags.course) {

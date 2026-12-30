@@ -65,9 +65,6 @@ async function rateLimitConfig(): Promise<UserRateLimitConfig> {
 export const userRateLimiter = async () => new UserRateLimiter(await rateLimitConfig())
 
 export class UserRateLimitError extends Error {
-  /**
-   * @param resetTime Epoch ms when the exhausted window refills (sent to clients as `resetTime`).
-   */
   constructor(
     reason: string | undefined,
     readonly resetTime?: number
@@ -84,7 +81,6 @@ export class UserPausedError extends UserRateLimitError {
   }
 }
 
-/** Throws `UserRateLimitError` when `userId` is over quota. No-op when disabled or anonymous. */
 export async function enforceUserRateLimit(userId: string | null | undefined): Promise<void> {
   if (!userId) return
   if ((await readSettings()).paused.includes(userId)) throw new UserPausedError()
@@ -94,7 +90,6 @@ export async function enforceUserRateLimit(userId: string | null | undefined): P
 
 export function assertUserRateLimit(result: RateDecision) {
   if (!result.allowed) {
-    // Only the exhausted window reports a non-zero reset time.
     const resetTime = Math.max(
       result.limits.minute.resetTime,
       result.limits.hour.resetTime,

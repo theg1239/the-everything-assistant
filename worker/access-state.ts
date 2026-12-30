@@ -16,7 +16,6 @@ export class AccessState extends DurableObject implements AccessClient {
       if (!row) return storage.deleteAll()
       const first = !storage.kv.get('subject')
       storage.kv.put('subject', row)
-      // A busy subject extends its lifetime on each write. Move the alarm only when it fires.
       if (first) await storage.setAlarm(row.expiresAt)
     },
   })

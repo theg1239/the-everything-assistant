@@ -1,7 +1,3 @@
-/**
- * Runs real, scrubbed student questions through the app's prompt and tools with live
- * campus lookups. Databases are opened read-only and every tool that writes is faked.
- */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { isStepCount, streamText, tool, type ModelMessage, type ToolSet } from 'ai'
 import { createVITTools } from '../../lib/tools'
@@ -10,7 +6,6 @@ import { chatInstructions } from '../../lib/prompts'
 import { costUSD, tryModel } from '../try-model'
 
 const dir = new URL('../private/', import.meta.url)
-/** run.mts <cases.json> <output.json> [provider:model:effort] [dollars] [how many cases] */
 const [, , casesFile = 'cases.json', outFile = 'runs.json', spec, budget = '2.5', take = '1000'] = process.argv
 console.log(tryModel('chat', spec))
 if (!/default_transaction_read_only/.test(process.env.DATABASE_URL ?? '')) throw Error('Refusing to run without a read-only database URL')

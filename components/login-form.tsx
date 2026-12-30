@@ -38,9 +38,7 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
 
   useEffect(() => {
     warmGoogleSignIn()
-    // Phones often reload this page while someone is away reading the email.
     if (savedRequest()) setWithEmail(true)
-    // Coming back from Google restores this page exactly as it was left.
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) setSigningIn(false)
     }

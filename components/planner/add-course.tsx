@@ -3,7 +3,6 @@ import { Plus, Search } from '@/components/icons'
 import type { Offered } from '@/lib/planner/offered'
 import { isSlot, slotNames } from '@/lib/planner/slots'
 
-/** Finds a course in the list, or takes one the list does not have. */
 export function AddCourse({
   offered,
   browse,
@@ -12,7 +11,6 @@ export function AddCourse({
   onAddOwn,
 }: {
   offered: Offered[] | undefined
-  /** Shows the whole list in place, for someone who has not picked anything yet. */
   browse: boolean
   taken: Set<string>
   onAdd: (code: string) => void

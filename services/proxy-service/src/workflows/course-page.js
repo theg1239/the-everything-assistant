@@ -1,17 +1,5 @@
 'use strict'
 
-/**
- * Legacy course-page MCP tools, kept for existing clients. All of the actual work is the
- * generic workflow engine (src/service.js); this module only translates request/response shapes:
- *
- *  - request flags are the exact course-page flags (option indices); `materialSelection` is an
- *    alias for `materials`; `step` is advisory (the engine knows what's pending)
- *  - `sessionData` is the opaque continuation token; `selection` must be option id(s) exactly as
- *    for /vtop/continue (legacy "0" = all materials)
- *  - responses keep { step, options[{number, description, text}], nextStep, sessionData,
- *    interactiveState, completed, downloadInfo{servedFiles[...]} } and add the new fields
- */
-
 const STEP_NAMES = { semester: 'semester', course: 'course', faculty: 'faculty', materials: 'materials', confirm: 'confirm' }
 const NEXT_STEP = { semester: 'course', course: 'faculty', faculty: 'materials', materials: 'download' }
 
@@ -51,7 +39,6 @@ function toLegacy(result) {
   }
 }
 
-/** Legacy request flags -> exact engine flags. */
 function legacyFlags(raw = {}) {
   const flags = {}
   for (const [key, value] of Object.entries(raw || {})) {
@@ -62,15 +49,12 @@ function legacyFlags(raw = {}) {
   return flags
 }
 
-/** The course-page-interactive MCP tool. */
 async function startLegacyWorkflow(service, { username, password, flags }) {
   const result = await service.execute({ command: 'course-page', username, password, flags: legacyFlags(flags) })
   return toLegacy(result)
 }
 
-/** The course-page-interactive-continue MCP tool. */
 async function continueLegacyWorkflow(service, { username, password, sessionData, selection }) {
-  // cli-top's --materials grammar used "0" for everything; "0" is never an option id.
   const choice = selection === '0' || selection === 0 ? 'all' : selection
   const result = await service.continueWorkflow({ continuation: sessionData, choice, username, password })
   return toLegacy(result)

@@ -26,7 +26,6 @@ const broken = (request: Request, status: number) =>
     status
   )
 
-/** Mail scanners open every link, so opening one only asks. */
 export function GET(request: Request) {
   const link = readLink(new URL(request.url))
   if (!link) return broken(request, 400)

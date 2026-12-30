@@ -18,7 +18,6 @@ type SyncOptions = {
 const countSql =
   "SELECT count(*)::int AS count FROM vit_rag_chunks WHERE metadata->>'source' = 'vercel-rag-sync' AND metadata->>'corpusHash' = $1"
 
-/** Prepare embeddings outside the write transaction; retry only definite serialization aborts. */
 export async function syncGeneratedCorpus(options: SyncOptions): Promise<'current' | 'synced'> {
   const { client, hash, count, commit, model, prepareRows, assertCurrentHead } = options
   const existing = await client.query(countSql, [hash])
@@ -38,7 +37,6 @@ export async function syncGeneratedCorpus(options: SyncOptions): Promise<'curren
       await client.query(
         "DELETE FROM vit_rag_chunks WHERE metadata->>'source' IN ('seed-rag-ts', 'vercel-rag-sync')"
       )
-      // Keep each statement small to avoid parameter limits and long per-row round trips.
       const batchSize = 25
       for (let start = 0; start < rows.length; start += batchSize) {
         const batch = rows.slice(start, start + batchSize)

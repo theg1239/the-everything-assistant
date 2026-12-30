@@ -145,7 +145,6 @@ function Choices({ card, send }: Body) {
   )
 }
 
-/** What has been picked so far. Each step can be reopened. */
 function Trail({ card, send }: { card: TaskCard; send: Send }) {
   return (
     <div className="flex flex-wrap gap-1.5 px-4 pb-4">
@@ -252,9 +251,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
           publish(next)
         } else if (pending && !abort.signal.aborted && ++checks < 40)
           timer = setTimeout(refresh, 3000)
-      } catch {
-        /* Saved cards remain readable offline. */
-      }
+      } catch {}
     }
     let timer = setTimeout(refresh, pending ? 2000 : 0)
     return () => {
@@ -300,7 +297,6 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       }
     } catch {
       if (abort.signal.aborted) {
-        // Working on a step moves the saved task one revision on.
         void fetch(path, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -329,10 +325,8 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
     }
   }
   const active = ['form', 'select', 'review', 'link', 'error'].includes(card.status)
-  // These states show the whole request, so their message moves below it.
   const request =
     !!card.fields && ['review', 'submitted', 'unknown', 'checking', 'refused'].includes(card.status)
-  // The saved row repeats the request. Only its state is new to the student.
   const state =
     card.status === 'submitted' &&
     card.data?.split(' · ').find(cell => /^(pending|approved|registered)/i.test(cell))

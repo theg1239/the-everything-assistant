@@ -90,7 +90,6 @@ test('store encrypts at rest with a fresh IV, never exposes password in status, 
   assert.deepEqual(await store.get('u1'), { username: '21BCE0001', password: PASSWORD })
   assert.ok(!JSON.stringify([...rows.values()]).includes(PASSWORD))
 
-  // Re-saving uses a fresh IV; password whitespace is preserved; invalid inputs are rejected.
   await store.save('u1', { username: '21BCE0001', password: ' pw ' })
   assert.notEqual(rows.get('u1')?.iv, firstIv)
   assert.deepEqual(await store.get('u1'), { username: '21BCE0001', password: ' pw ' })
@@ -157,11 +156,9 @@ test('key rotation re-encrypts old rows without overwriting a concurrently saved
 
   const { repository, rows } = memoryRepository()
   await storeWith(oldRing, repository).save('u1', { username: '21BCE0001', password: PASSWORD })
-  // Without previous key, row is unreadable but preserved.
   assert.equal(await storeWith(newOnlyRing, repository).get('u1'), null)
   assert.ok(rows.has('u1'))
 
-  // With previous key, reading decrypts and lazily re-encrypts to the current key.
   assert.deepEqual(await storeWith(rotatedRing, repository).get('u1'), {
     username: '21BCE0001',
     password: PASSWORD,
@@ -172,7 +169,6 @@ test('key rotation re-encrypts old rows without overwriting a concurrently saved
     password: PASSWORD,
   })
 
-  // Concurrent save during rotation wins over lazy re-encryption.
   const { repository: repo2 } = memoryRepository()
   await storeWith(oldRing, repo2).save('u1', { username: '21BCE0001', password: 'old' })
   const racing: VTOPCredentialRepository = {
@@ -233,19 +229,16 @@ test('legacy import populates an empty account and never overwrites existing or 
   const keyring = await createVTOPKeyring({ current: KEY_A })
   const user = { createdAt: new Date(NOW - 100 * DAY) }
 
-  // Empty account: imported.
   const { repository, rows } = memoryRepository()
   const store = storeWith(keyring, repository)
   const imported = await store.importLegacy('u1', legacyCookies('21BCE0001', PASSWORD, NOW - 10 * DAY), user)
   assert.deepEqual(imported, { status: 'imported', username: '21BCE0001' })
   assert.deepEqual(await store.get('u1'), { username: '21BCE0001', password: PASSWORD })
 
-  // Existing credentials: never overwritten.
   const skipped = await store.importLegacy('u1', legacyCookies('22BAI0042', 'theirs', NOW - DAY), user)
   assert.deepEqual(skipped, { status: 'skipped', reason: 'existing' })
   assert.equal(rows.get('u1')?.username, '21BCE0001')
 
-  // Concurrent link during import wins via atomic insert.
   const { repository: repo2, rows: rows2 } = memoryRepository()
   const racing: VTOPCredentialRepository = {
     ...repo2,

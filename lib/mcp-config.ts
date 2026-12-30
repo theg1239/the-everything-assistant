@@ -4,10 +4,6 @@ const mcpTransportTypeSchema = z.enum(['http', 'sse'])
 
 export type MCPTransportType = z.infer<typeof mcpTransportTypeSchema>
 
-/**
- * Configs come from localStorage / request JSON. Identity fields are required;
- * bookkeeping fields fall back instead of rejecting the entry.
- */
 const mcpClientConfigSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -21,7 +17,6 @@ const mcpClientConfigSchema = z.object({
 
 export type MCPClientConfig = z.infer<typeof mcpClientConfigSchema>
 
-/** Keeps the entries of an untrusted array that are valid MCP client configs. */
 export function parseMCPConfigList(value: unknown): MCPClientConfig[] {
   if (!Array.isArray(value)) return []
   return value.flatMap(item => {

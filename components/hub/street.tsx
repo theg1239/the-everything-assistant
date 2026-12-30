@@ -20,14 +20,11 @@ import { Tower } from '../campus-tower'
 import tower from '../campus-tower.module.css'
 import type { Tool } from './lookups'
 
-/** A building standing with its left end at `x` and its foot at `y`. */
 type Spot = { of: Building; x: number; y: number; scale: number }
-/** `span` is the strip of the picture that opens the lookup, in percent from the left. */
 type Place = Spot & { tool: Tool; span: [from: number, to: number] }
 type Scene = {
   size: [width: number, height: number]
   horizon: number
-  /** The rest of the campus, faint behind. The stepped tower is measured from its centre. */
   far: Spot[]
   tower: Omit<Spot, 'of'>
   places: Place[]
@@ -107,7 +104,6 @@ function Picture({ scene, active, missing }: { scene: Scene; active?: Tool; miss
         className={styles.ground}
         d={`M${-edge} ${horizon}H${edge * 2}V${size[1] + size[0]}H${-edge}Z`}
       />
-      {/* Whatever stands nearer is drawn later. */}
       {[...places]
         .sort((a, b) => a.y - b.y)
         .map((place, i) => (
@@ -133,7 +129,6 @@ function Picture({ scene, active, missing }: { scene: Scene; active?: Tool; miss
   )
 }
 
-/** The campus, standing on the bottom edge of whatever it is put in. */
 export function CampusScene({
   open,
   busy = false,
@@ -141,7 +136,6 @@ export function CampusScene({
 }: {
   open?: (tool: Tool) => void
   busy?: boolean
-  /** A building that isn't there, only the outline of where it would stand. */
   missing?: Tool
 }) {
   const [active, setActive] = useState<Tool>()

@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { handleWebAuthnAssertion } from '@/lib/mfa-challenge'
 import { webAuthnVerifyAuthSchema } from '@/types/api/mfa'
 
-/** Verifies a security-key assertion for the MFA challenge (login and step-up). */
 export async function POST(request: NextRequest) {
   try {
     const rawBody: unknown = await request.json().catch(() => null)

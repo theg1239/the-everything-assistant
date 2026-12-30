@@ -1,0 +1,50 @@
+# 0008 Pages that load fast and do not move
+
+## Why
+
+Most students use a phone on a shared network. Two things make the site feel slow: code that is not needed yet, and content that jumps.
+
+## Decided
+
+**Load late**
+
+- The player, news, settings, search, sharing and the second step are separate files, fetched when wanted or when the browser is idle (`app/_components/deferred-widgets.tsx`). Analytics starts after the page works.
+- Code colouring and diagrams load with their first use, maths when the text may contain it (`lib/streamdown-config.ts`). On the server the page waits for maths so both sides agree. In the browser the text shows first.
+- The second step's status is fetched while its code downloads, and that copy is used once, within ten seconds.
+- A field that focuses itself is not a reason to load the renderer.
+- The registry of answer parts loads only when an answer starts one.
+
+**Redraw little**
+
+- Typed text lives in a store outside React, one per chat, so a key press redraws the composer and not the chat. The same goes for the song's clock.
+- Messages that did not change keep the same object, so only the one being written is redrawn. Treat both forms as read only (`lib/ai-message-conversion.ts`). Bubbles are keyed by id.
+- Updates are slowed only after the first readable words, because the library's first notice can be an empty one.
+- Sidebar rows are remembered, so opening a chat redraws two.
+
+**Agree between server and browser**
+
+- The session, the sidebar's state and the first page of chats come with the document. An open sidebar arrives full, a closed one fetches when idle.
+- Greetings use campus time and change once an hour.
+- People type before the page is ready. Fields start from what is in them, not from an empty value (`lib/hydration-safe.ts`). The early text is published after the first render, and a form that is sent early does not reload the page.
+- The sidebar cookie's name lives outside the client file, so the server reads the real string.
+
+**Keep still**
+
+- Everything that can change size holds its largest: questions share one cell, `Steady` keeps the tallest height at a given width, problem lines are always there, and suggestions have their space reserved.
+- Attendance rows open on their own, because closing another would move the one being pressed. The paper buttons are counted over every paper, not the chosen exam.
+- Waiting lines appear after a moment, so quick answers never flash.
+- Showing earlier messages keeps what was on screen in place.
+- Links to files keep their number when a list is filtered.
+
+**Layers and phones**
+
+- The back button closes the top layer first (`useLayerHistory`). React rehearses effects in development, so the first history entry waits for the second run.
+- On a phone the sidebar is a drawer and starts closed. Narrowing a window puts it away and widening brings it back.
+- iOS keeps the page's height while the keyboard is open, so `components/mobile-viewport-fix.tsx` follows the visible height. Long pages keep their place.
+- A layer grows from the click that opened it. Keyboard clicks have no place, so theirs open still.
+
+**Small platform facts**
+
+- A course name inside a sentence is not a native button, because a button does not wrap.
+- The native date picker covers its pill, so the date can be written the way people say it.
+- Private windows refuse storage. Every use of it is allowed to fail, and the page works until it is closed.

@@ -162,7 +162,6 @@ export function useGuestSession({
   function handleGuestError(err: unknown) {
     const code = err instanceof Error ? parseChatErrorBody(err.message)?.error : null
     if (code === 'GUEST_LIMIT') return
-    // The stream headers reflect a reservation, even when its model call later fails.
     setQuota(null)
     void refreshQuota()
     setError(

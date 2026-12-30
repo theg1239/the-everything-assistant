@@ -54,7 +54,7 @@ describe('OAuth provider hardening', () => {
     const provider = freshProvider({ clientsFilePath: path.join(tmp, 'clients.json'), codeTtlSeconds: 1 })
     const client = await provider.clientsStore.registerClient({ redirect_uris: ['http://localhost:9999/cb'] })
     const { code } = await issueCode(provider, client)
-    provider.codes.get(code).expiresAt = Date.now() - 1 // simulate passage of time without cleanup
+    provider.codes.get(code).expiresAt = Date.now() - 1
     await assert.rejects(provider.challengeForAuthorizationCode(client, code), /expired|Invalid/)
     const { code: code2 } = await issueCode(provider, client)
     provider.codes.get(code2).expiresAt = Date.now() - 1

@@ -1,7 +1,6 @@
 const HOUR = 3_600_000
 const CAMPUS_OFFSET = 5.5 * HOUR
 
-/** One greeting an hour, on campus time, so the server and the browser agree before it is painted. */
 function greetingFor(now: number) {
   const campus = new Date(now + CAMPUS_OFFSET)
   const hour = campus.getUTCHours()

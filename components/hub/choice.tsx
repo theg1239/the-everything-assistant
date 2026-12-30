@@ -1,4 +1,3 @@
-/** A few options side by side, one of them on. */
 export function Choice<T extends string>({
   label,
   of,

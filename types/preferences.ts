@@ -27,7 +27,6 @@ export const preferencesPatchSchema = userPreferencesSchema
   })
   .refine(patch => Object.keys(patch).length > 0)
 
-/** `GET /api/user/preferences` */
 export const userPreferencesResponseSchema = z.object({
   preferences: userPreferencesSchema,
 })

@@ -1,18 +1,4 @@
 #!/usr/bin/env tsx
-/**
- * Simple helper script that sends a test chat message to the local dev server.
- *
- * Usage:
- *   SESSION_COOKIE="next-auth.session-token=..." npx tsx scripts/test-chat-api.ts --message "show all the dsa fat papers"
- *
- * Or pass the cookie explicitly:
- *   npx tsx scripts/test-chat-api.ts --cookie "next-auth.session-token=..." --message "show all the dsa fat papers"
- *
- * Notes:
- * - The dev server (next dev) must already be running on localhost:3000.
- * - Use your browser dev-tools to copy the `next-auth.session-token` cookie value
- *   after logging in, then export it as SESSION_COOKIE before running this script.
- */
 
 export {}
 

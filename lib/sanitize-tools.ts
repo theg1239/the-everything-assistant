@@ -42,7 +42,6 @@ export function sanitizeVtopFields(value: unknown) {
   return isJsonObject(args) ? args : {}
 }
 
-/** Legacy/OpenAI-style invocations name the tool via `toolName` or `function.name`. */
 export const isVtopTool = (name: unknown) =>
   typeof name === 'string' &&
   ['queryVTOP', 'getVTOPFiles', 'requestVTOP', 'continueVTOP'].includes(name)
@@ -58,7 +57,6 @@ export function isQueryVtopInvocation(tool: unknown): boolean {
   )
 }
 
-/** Clones tool invocations to plain JSON and strips VTOP credentials from `queryVTOP` calls. */
 export function sanitizeToolInvocations(toolInvocations: readonly unknown[]): JsonValue[] {
   if (!Array.isArray(toolInvocations)) {
     return []

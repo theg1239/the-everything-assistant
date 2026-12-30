@@ -18,9 +18,6 @@ const {
   countAboveThreshold,
 } = relevance
 
-// --- helpers --------------------------------------------------------------------------------------
-
-/** An Experimental_DecisionModelV4 whose answers come from `respond(options, callNumber)`. */
 function stubDecisionModel(respond) {
   const calls = []
   const model = {
@@ -36,7 +33,6 @@ function stubDecisionModel(respond) {
   return { model, calls }
 }
 
-/** Candidate post whose title is "T-<id>", so a stub can tell which result a question names. */
 function post(id, extra = {}) {
   return {
     type: 'post',
@@ -53,7 +49,6 @@ function post(id, extra = {}) {
 
 const idInQuestion = question => /T-(\w+)/.exec(question.instructions)?.[1]
 
-/** Stub that answers each question with probabilities[<candidate id>] (default 0). */
 function probabilityModel(probabilities) {
   return stubDecisionModel(({ questions }) => ({
     answers: Object.fromEntries(
@@ -97,8 +92,6 @@ function makeService({ knowledgeBase, decisionModel, refinementAgent }) {
   })
 }
 
-// --- question construction ------------------------------------------------------------------------
-
 describe('relevance questions', () => {
   it('puts the student question in state and each result in its own uniquely named question', () => {
     const candidates = [
@@ -121,8 +114,6 @@ describe('relevance questions', () => {
     )
   })
 })
-
-// --- judgeRelevance -------------------------------------------------------------------------------
 
 describe('judgeRelevance', () => {
   it('makes one Decisions call and returns P(true) per candidate, mapped by question id', async () => {
@@ -200,8 +191,6 @@ describe('judgeRelevance', () => {
   })
 })
 
-// --- selection rule -------------------------------------------------------------------------------
-
 describe('selectRelevantResults', () => {
   const scored = ps => ps.map((p, i) => ({ id: i, relevanceScore: p }))
 
@@ -239,8 +228,6 @@ describe('selectRelevantResults', () => {
     assert.equal(countAboveThreshold(scored([0.3, 0.6, 0.8]), 0.6), 2)
   })
 })
-
-// --- agentic search -------------------------------------------------------------------------------
 
 describe('AgenticRAGService.agenticSearch', () => {
   const savedEnv = {}
@@ -305,9 +292,7 @@ describe('AgenticRAGService.agenticSearch', () => {
       ['a']
     )
     assert.equal(calls.length, 2)
-    // b was judged in the first pass, so only d and e are asked about again.
     assert.deepEqual(Object.values(calls[1].questions).map(idInQuestion), ['d', 'e'])
-    // Every question is about the original query, even on the refined search.
     assert.equal(calls[1].state[0].text, 'A VIT Vellore student asked: "q"')
     assert.deepEqual(
       outcome.relevantResults.map(r => r.reddit_id),
@@ -380,8 +365,6 @@ describe('AgenticRAGService.agenticSearch', () => {
   })
 })
 
-// --- retrieval fusion (no DB) ---------------------------------------------------------------------
-
 describe('KnowledgeBase fusion and de-duplication', () => {
   const kb = Object.create(KnowledgeBase.prototype)
 
@@ -425,8 +408,6 @@ describe('KnowledgeBase fusion and de-duplication', () => {
     )
   })
 })
-
-// --- no keyword scoring left ----------------------------------------------------------------------
 
 describe('no natural-language heuristics remain', () => {
   const removedServiceMethods = [

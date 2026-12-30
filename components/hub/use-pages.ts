@@ -146,7 +146,6 @@ export function usePages(initial: HubPage[]) {
         const result = await undoPage(old.id)
         if (!result.ok) throw new Error()
         if (result.data) {
-          // The student may have answered questions since the rewrite.
           const marks = pages.find(p => p.id === old.id)?.marks
           if (marks && marks !== old.marks) {
             const changes = changedMarks(old.marks, marks)

@@ -36,7 +36,6 @@ export function imageUrl(value: unknown) {
   return undefined
 }
 
-/** A readable name for a page that came without a title. */
 export function sourceName(href: string) {
   const { hostname, pathname } = new URL(href)
   const site = hostname.replace(/^www\./, '')

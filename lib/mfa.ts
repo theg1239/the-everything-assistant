@@ -6,9 +6,6 @@ import { getClientIp, detectHostingPlatform } from './client-ip'
 
 export const TOTP_PERIOD_SECONDS = 30
 
-// otplib v12 generated 10-byte secrets by default; v13 rejects anything under
-// 16 bytes. Relax the floor for verification so already-enrolled users keep
-// working. New secrets are always generated at the RFC-recommended 20 bytes.
 const LEGACY_SECRET_GUARDRAILS = createGuardrails({ MIN_SECRET_BYTES: 10 })
 
 export function generateTOTPSecret(): string {
@@ -27,30 +24,21 @@ export async function generateQRCode(
   return await qrcode.toDataURL(generateTOTPUri(secret, userEmail, serviceName))
 }
 
-/**
- * Verifies a TOTP code (±1 step of drift) and returns the time step it matched, so the caller
- * can reject replays of an already-accepted step (see `claimTotpTimeStep` in `lib/mfa-state`).
- */
 export function matchTOTP(token: string, secret: string): { timeStep: number } | null {
   try {
     const result = verifySync({
       token,
       secret,
       period: TOTP_PERIOD_SECONDS,
-      // ±1 step, matching the previous `window: 1` behaviour.
       epochTolerance: TOTP_PERIOD_SECONDS,
       guardrails: LEGACY_SECRET_GUARDRAILS,
     })
-    // TOTP results always carry `timeStep` (the step counter that matched); the HOTP arm of
-    // otplib's union never applies here, and is rejected rather than trusted.
     return result.valid && 'timeStep' in result ? { timeStep: result.timeStep } : null
   } catch {
-    // Malformed tokens/secrets throw in v13; treat them as a failed check.
     return null
   }
 }
 
-/** Stateless TOTP check. Login/step-up paths must use {@link matchTOTP} plus replay protection. */
 export function verifyTOTP(token: string, secret: string): boolean {
   return matchTOTP(token, secret) !== null
 }
@@ -64,13 +52,8 @@ export function generateBackupCodes(count: number = 10): string[] {
   return codes
 }
 
-/** Prefix of peppered (HMAC-SHA256) backup-code hashes; unprefixed hex is legacy plain SHA-256. */
 const PEPPERED_BACKUP_CODE_PREFIX = 'hmac1$'
 
-/**
- * Server-side secret mixed into backup-code and email-code hashes, so a database leak alone
- * doesn't let an attacker brute-force the (low-entropy) codes offline.
- */
 export function getMfaPepper(): string {
   const pepper = process.env.MFA_BACKUP_CODE_PEPPER?.trim() || process.env.NEXTAUTH_SECRET?.trim()
   if (!pepper) {
@@ -79,7 +62,6 @@ export function getMfaPepper(): string {
   return pepper
 }
 
-/** Users may type backup codes in lower case or with spaces/dashes. */
 export function normalizeBackupCode(code: string): string {
   return code.replace(/[\s-]/g, '').toUpperCase()
 }
@@ -100,12 +82,6 @@ export function hashBackupCodes(codes: string[], pepper: string): string[] {
   return codes.map(code => hashBackupCode(code, pepper))
 }
 
-/**
- * Finds `code` among the stored hashes: peppered `hmac1$…` entries and legacy plain SHA-256
- * entries (written before peppering) are both accepted. Returns the matching index, or `null`.
- * The caller removes that entry (codes are single-use), which retires a legacy hash on use;
- * regenerating the codes replaces any remaining legacy hashes with peppered ones.
- */
 export function findBackupCode(
   code: string,
   hashedCodes: readonly string[],
@@ -127,12 +103,10 @@ export function findBackupCode(
   return null
 }
 
-/** A uniformly random 6-digit code from the CSPRNG. */
 export function generateEmailCode(): string {
   return randomInt(100000, 1000000).toString()
 }
 
-/** Peppered hash of an emailed login code. */
 export function hashEmailCode(code: string, pepper: string): string {
   return hmacHex(pepper, 'email-code', code.trim())
 }

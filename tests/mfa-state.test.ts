@@ -176,7 +176,6 @@ test('emailed codes are single-use under concurrency, replaced by newer codes, e
   )
   assert.equal(raced.filter(Boolean).length, 1)
 
-  // Resend cooldown, replacement of old code, and expiry.
   assert.equal(await issueEmailLoginCode(kv, { userId: USER, codeHash: 'cc33' }, async () => true), 'issued')
   assert.equal(await issueEmailLoginCode(kv, { userId: USER, codeHash: 'dd44' }, async () => true), 'cooldown')
   advance(EMAIL_CODE_RESEND_COOLDOWN_MS)
@@ -185,7 +184,6 @@ test('emailed codes are single-use under concurrency, replaced by newer codes, e
   advance(EMAIL_CODE_TTL_SECONDS * 1000)
   assert.equal(await consumeEmailLoginCode(kv, { userId: USER, codeHash: 'dd44' }), false)
 
-  // Send limit across cooldowns.
   const { kv: kv2, advance: advance2 } = fakeStore()
   const outcomes = []
   for (let i = 0; i < EMAIL_CODE_SEND_LIMIT.max + 1; i++) {

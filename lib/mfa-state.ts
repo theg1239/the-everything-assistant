@@ -28,7 +28,6 @@ function fingerprint(value: string): string {
   return createHash('sha256').update(value).digest('hex').slice(0, 16)
 }
 
-/** Which factor satisfied MFA for a session (stored for audit / future policy). */
 export const mfaFactorSchema = z.enum(['authenticator', 'email', 'backup_code', 'security_key'])
 export type MfaFactor = z.infer<typeof mfaFactorSchema>
 
@@ -39,21 +38,14 @@ const sessionVerificationSchema = z.object({
 })
 export type SessionMfaVerification = z.infer<typeof sessionVerificationSchema>
 
-/** How recent an MFA verification must be for sensitive changes (disable MFA, delete account…). */
 export const MFA_STEP_UP_MAX_AGE_MS = 10 * 60 * 1000
 
-/** Fallback TTL when the session's expiry is unknown (next-auth's default `maxAge`). */
 const DEFAULT_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 
-/** Session records are bound to a hash of the session cookie, never the raw token. */
 export function hashSessionToken(sessionToken: string): string {
   return createHash('sha256').update(sessionToken).digest('hex')
 }
 
-/**
- * The session's MFA verification, or `null` if it has none. A record written for a different
- * user (should be impossible: tokens are unique) is ignored.
- */
 export async function readSessionVerification(
   kv: MfaKv,
   tokenHash: string,
@@ -65,10 +57,6 @@ export async function readSessionVerification(
   return record.success && record.data.userId === userId ? record.data : null
 }
 
-/**
- * Fail-closed read used for access decisions: no store, no session token, a malformed record
- * or any store error all mean "not verified" (errors are logged, never thrown).
- */
 export async function readSessionVerificationOrNull(
   kv: MfaKv | null,
   tokenHash: string | null,
@@ -83,7 +71,6 @@ export async function readSessionVerificationOrNull(
   }
 }
 
-/** Marks the session as MFA-verified now; the record lives as long as the session does. */
 export async function recordSessionVerification(
   kv: MfaKv,
   tokenHash: string,
@@ -106,7 +93,6 @@ export async function clearSessionVerification(kv: MfaKv, tokenHash: string): Pr
   ])
 }
 
-/** Whether the verification is recent enough to authorise a sensitive change. */
 export function isStepUpFresh(
   verification: SessionMfaVerification | null,
   now: number,
@@ -117,11 +103,6 @@ export function isStepUpFresh(
   return age >= 0 && age <= maxAgeMs
 }
 
-/* -------------------------------------------------------------------------------------------- */
-/* Rate limiting                                                                                 */
-/* -------------------------------------------------------------------------------------------- */
-
-/** Counts this call against `scope`'s window; `false` once more than `max` calls were made. */
 export async function consumeRateLimit(
   kv: MfaKv,
   scope: string,
@@ -134,16 +115,11 @@ function attemptScope(input: { userId: string; ip: string }) {
   return `verify:${input.userId}:${createHash('sha256').update(input.ip).digest('hex')}`
 }
 
-/** Code-guessing limits: per user and IP, plus a per-user ceiling across all IPs. */
 const VERIFICATION_ATTEMPT_LIMITS = {
   perUserAndIp: { max: 5, windowSeconds: 15 * 60 },
   perUser: { max: 20, windowSeconds: 15 * 60 },
 } satisfies Record<string, RateLimit>
 
-/**
- * Counts one verification attempt (successful or not) before the code is checked, so parallel
- * guesses can't race past the limit. Returns `false` if the attempt must be rejected.
- */
 export async function consumeVerificationAttempt(
   kv: MfaKv,
   input: { userId: string; ip: string }
@@ -155,7 +131,6 @@ export async function consumeVerificationAttempt(
   return byUserAndIp && byUser
 }
 
-/** After a successful verification the user+IP window starts over (the per-user ceiling stays). */
 export async function resetVerificationAttempts(
   kv: MfaKv,
   input: { userId: string; ip: string }
@@ -163,14 +138,6 @@ export async function resetVerificationAttempts(
   await kv.getByName(keys.rateLimit(attemptScope(input))).resetWindow()
 }
 
-/* -------------------------------------------------------------------------------------------- */
-/* TOTP replay protection                                                                        */
-/* -------------------------------------------------------------------------------------------- */
-
-/**
- * Accepts a matched TOTP time step at most once per user and secret, and never a step at or
- * before the last accepted one (RFC 6238 §5.2). Returns `false` for a replay.
- */
 export async function claimTotpTimeStep(
   kv: MfaKv,
   input: { userId: string; secret: string; timeStep: number }
@@ -187,7 +154,6 @@ export async function issueEmailLoginCode(
   const id = crypto.randomUUID()
   const reservation = await subject.reserveEmail(id)
   if (reservation !== 'reserved') return reservation
-  // Provider errors may include the email body.
   const sent = await deliver().catch(() => false)
   const committed = await subject.finishEmail(id, sent ? input.codeHash : null)
   return sent && committed ? 'issued' : 'unavailable'
@@ -200,7 +166,6 @@ export async function consumeEmailLoginCode(
   return kv.getByName(keys.emailCode(input.userId)).takeEmail(input.codeHash)
 }
 
-/** Per-session, so a login/step-up assertion never clobbers a pending method change in the DB. */
 export async function storeWebAuthnChallenge(
   kv: MfaKv,
   tokenHash: string,
@@ -209,7 +174,6 @@ export async function storeWebAuthnChallenge(
   await kv.getByName(keys.webAuthnChallenge(tokenHash)).putChallenge(input)
 }
 
-/** Returns and deletes the challenge (single use), or `null` if missing/expired/foreign. */
 export async function takeWebAuthnChallenge(
   kv: MfaKv,
   tokenHash: string,

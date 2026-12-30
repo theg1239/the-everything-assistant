@@ -6,7 +6,6 @@ export async function publicLookup<T extends { data: unknown; ttl: number }>(
   fields: string[],
   load: () => Promise<T>
 ): Promise<T['data'] | null> {
-  // The Worker makes the outer HTTP response private. Cache only the public data.
   const key = new URL('/_lookup/' + kind, req.url)
   key.searchParams.set('v1', JSON.stringify(fields))
   let cache: Cache | undefined

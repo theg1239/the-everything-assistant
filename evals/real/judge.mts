@@ -1,4 +1,3 @@
-/** Grades answers one at a time with yes/no questions. The judge never sees which prompt wrote an answer. */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { generateText, Output } from 'ai'
 import * as z from 'zod'
@@ -8,7 +7,6 @@ import { costUSD, tryModel } from '../try-model'
 const dir = new URL('../private/', import.meta.url)
 const read = (name: string) => JSON.parse(readFileSync(new URL(name, dir), 'utf8'))
 type Run = { id: string; variant: string; messages: { role: string; content: string }[]; calls: { name: string; input: unknown; output?: unknown }[]; text: string; error?: string }
-/** JUDGE=provider:model:effort judge.mts <runs.json> <output.json> [--past <cases.json>] */
 tryModel('thinkHarder', process.env.JUDGE ?? 'openai:gpt-6.2-sol:low')
 const [, , runsFile = 'runs.json', outFile = 'grades.json', pastFlag, casesFile = 'cases.json'] = process.argv
 const runs: Run[] = read(runsFile)

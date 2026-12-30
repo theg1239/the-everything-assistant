@@ -12,11 +12,6 @@ function presentedKey(req) {
   return (req.get('x-proxy-key') || '').trim()
 }
 
-/**
- * Shared-secret authentication for the proxy HTTP API (`Authorization: Bearer <PROXY_API_KEY>`
- * or `X-Proxy-Key`). Fails closed: without a configured key every protected route answers 503,
- * unless PROXY_AUTH_DISABLED=true outside production.
- */
 function requireApiKey(config) {
   const expected = config.apiKey ? digest(config.apiKey) : null
   return (req, res, next) => {

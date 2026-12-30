@@ -10,8 +10,6 @@ const { TtlCache } = require('./cache')
 const { deriveKey } = require('./workflow/token')
 
 const MAX_RUNS_PER_REQUEST = 5
-// cli-top selection_request messages for a search that was ambiguous / missed / out of range:
-// the table it returns is re-numbered (or partial), so the proxy re-runs for stable indices.
 const FILTERED_SELECTION = /^(multiple matches|no matches|no valid matches|invalid)/i
 const DEFAULT_SYNC = ['profile', 'timetable', 'attendance', 'marks', 'cgpa', 'exams', 'da']
 const RETRYABLE_KINDS = new Set(['vtop_unavailable', 'captcha_failed', 'cli_crashed', 'session_expired'])
@@ -19,10 +17,6 @@ const ID_RANGES = /^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/
 
 const stable = value => JSON.stringify(Object.keys(value).sort().map(key => [key, value[key]]))
 
-/**
- * Orchestrates cli-top runs: validation -> cache -> single-flight -> scheduler -> runner, and the
- * generic multi-step workflow on top (selection steps, missing-input steps, confirmations).
- */
 class VtopService {
   constructor({ config, catalog, runner, scheduler, cache, flight, files, tokens, logger }) {
     this.config = config
@@ -36,11 +30,10 @@ class VtopService {
     this.logger = logger
     this.credKey = deriveKey(config.tokenSecret, 'vtop-proxy/credential-key/v1')
     this.optionCache = new TtlCache({ maxEntries: 2000 })
-    this.spawnWindows = new Map() // per-user spawn timestamps (abuse limit)
+    this.spawnWindows = new Map()
     this.counters = { spawns: 0, cacheHits: 0, retries: 0, autoSelections: 0 }
   }
 
-  // ---------------------------------------------------------------- helpers
   validateCredentials(username, password) {
     if (typeof username !== 'string' || !this.config.usernamePattern.test(username.trim())) {
       throw new ValidationError('username is not a valid VTOP username', 'username')
@@ -51,7 +44,6 @@ class VtopService {
     return { username: username.trim().toUpperCase(), password }
   }
 
-  /** Cache / single-flight key component: only callers with the same user AND password share it. */
   credentialKey(creds) {
     return crypto.createHmac('sha256', this.credKey).update(`${creds.username}\u0000${creds.password}`).digest('base64url')
   }
@@ -71,8 +63,6 @@ class VtopService {
     this.spawnWindows.set(userTag, recent)
   }
 
-  // ---------------------------------------------------------------- one cli-top run
-  /** Spawns cli-top once and normalises the envelope into an "invocation". Never throws for CLI errors. */
   async spawnOnce(entry, args, creds, userTag, { sessionId, signal, progress }) {
     const onSpawn = () => {
       this.checkSpawnBudget(userTag)
@@ -118,7 +108,6 @@ class VtopService {
     }
 
     const shaped = this.shapeEnvelope(env, outcome.scrub)
-    // Batch results never expose downloads. Leave them in the run directory for cleanup.
     const stored = entry.cliCommand !== 'sync' && outcome.downloads.length ? await this.files.ingest(outcome.downloads, { owner: userTag }) : []
     const inv = {
       ...base,
@@ -176,8 +165,6 @@ class VtopService {
         : kindInfo(kind).message
       return { ...inv, kind: 'error', error: { kind, message, detail: error.message } }
     }
-    // cli-top features often print "Error ...: x" and return nil (success=true). With nothing
-    // else to show, surface that as an error instead of an empty success.
     if (!inv.tables.length && !inv.storedFiles.length) {
       const failure = inv.lines.find(line => /^(Error|Failed|Unable)\b/.test(line))
       if (failure) {
@@ -189,7 +176,6 @@ class VtopService {
     return { ...inv, kind: 'ok' }
   }
 
-  /** Cache -> single-flight -> scheduler -> spawn, with retry for transient failures. */
   async invoke(entry, flags, creds, { fresh = false, signal, sessionId, progress } = {}) {
     const userTag = this.tokens.userTag(creds.username)
     const args = this.catalog.toCliArgs(flags)
@@ -235,7 +221,6 @@ class VtopService {
     return inv
   }
 
-  // ---------------------------------------------------------------- results
   baseResult(entry, inv, state) {
     const files = (inv && inv.storedFiles ? inv.storedFiles : []).map(meta => this.files.describe(meta))
     const result = {
@@ -300,7 +285,7 @@ class VtopService {
   pendingResult(entry, inv, state, status, step, options) {
     const { token, jti } = this.tokens.seal({
       u: this.tokens.userTag(state.creds.username),
-      un: state.creds.username, // encrypted inside the token; lets clients continue without resending it
+      un: state.creds.username,
       c: entry.command,
       f: state.flags,
       sessionId: state.sessionId,
@@ -335,7 +320,6 @@ class VtopService {
     }
   }
 
-  // ---------------------------------------------------------------- workflow
   async execute({ command, username, password, flags, select, confirm, listing = false, form = false, sessionId, progress, fresh, signal }) {
     const entry = this.catalog.get(command)
     if (!entry || entry.command === 'sync') {
@@ -426,10 +410,6 @@ class VtopService {
     }
   }
 
-  /**
-   * The workflow loop: run cli-top; when it asks for a selection, hand the full option list to the
-   * client. The only automatic step is structural: cli-top offering exactly one option.
-   */
   async drive(entry, state, { fresh, signal } = {}) {
     if (state.listing) {
       const final = entry.steps.at(-1)?.param
@@ -454,7 +434,7 @@ class VtopService {
       inv = await this.invoke(entry, state.flags, state.creds, { fresh, signal, sessionId: state.sessionId, progress: state.progress })
 
       if (inv.kind === 'ok') {
-        if (state.flags.semester === LIST_SEMESTERS) delete state.flags.semester // cli-top did not ask
+        if (state.flags.semester === LIST_SEMESTERS) delete state.flags.semester
         return this.completedResult(entry, inv, state)
       }
 
@@ -464,29 +444,25 @@ class VtopService {
         return this.errorResult(entry, inv.error, inv, state)
       }
 
-      // ---- selection requested
       const selection = inv.selection
       const step = this.catalog.stepFor(entry, selection.subject)
       if (!step) {
         this.logger.warn(`[service] ${entry.command}: unmapped selection subject`)
         return this.completedResult(entry, inv, state)
       }
-      // A changed selection invalidates any earlier registration approval.
       if (entry.writeWhen === 'confirm') {
         delete state.flags.confirm
         state.confirmed = false
       }
       const current = state.flags[step.param]
-      delete state.flags[step.param] // this step is being asked; the client's choice replaces it
+      delete state.flags[step.param]
       if (FILTERED_SELECTION.test(selection.message || '') && current !== undefined && current !== LIST_SEMESTERS) {
-        // cli-top's own search was ambiguous or missed (or the index was out of range) and the
-        // rows it returned are re-numbered: re-run without the flag to get stable indices.
         if (typeof current === 'string') state.queries[step.param] = current
         continue
       }
 
       const options = buildOptions(selection.table)
-      const isData = entry.selectionIsData && entry.steps[0] === step // the table is what was asked for
+      const isData = entry.selectionIsData && entry.steps[0] === step
       if (options.length === 1 && !isData && !state.listing) {
         this.autoSelect(state, step, options[0])
         continue
@@ -496,7 +472,6 @@ class VtopService {
     return this.errorResult(entry, { kind: 'execution_error', message: 'The VTOP workflow did not converge.' }, inv, state)
   }
 
-  /** cli-top offered exactly one option: take it (structural, never text-based). */
   autoSelect(state, step, option) {
     state.flags[step.param] = step.select === 'multi' ? option.id : option.index
     state.history.push({ step: step.param, label: step.label, choice: option.label, value: [option.id], auto: true })
@@ -504,7 +479,6 @@ class VtopService {
     this.counters.autoSelections++
   }
 
-  /** cli-top apply flows report missing/invalid fields as errors; turn them into input steps. */
   inputStepFromError(entry, inv, state) {
     const detail = inv.error.detail || inv.error.message || ''
     if (/registration confirmation required/i.test(detail) && entry.params.includes('confirm')) {
@@ -542,11 +516,6 @@ class VtopService {
     return this.pendingResult(entry, inv.tables ? inv : null, state, 'needs_input', view, options)
   }
 
-  // ---------------------------------------------------------------- sync
-  /**
-   * Batch refresh. Cached commands are answered immediately (and streamed first when `onEntry`
-   * is given); the rest run in ONE cli-top `sync` invocation, i.e. one VTOP login.
-   */
   async sync({ username, password, commands, flags, fresh, onEntry, signal }) {
     const started = Date.now()
     const creds = this.validateCredentials(username, password)
@@ -637,8 +606,6 @@ class VtopService {
   }
 
   syncEntry(entry, inv) {
-    // For commands whose first selection table *is* the data (da subjects), a pending
-    // selection is a successful snapshot.
     const asData = inv.kind === 'selection' && entry.selectionIsData
     if (inv.kind === 'ok' || asData) {
       const result = { ...this.baseResult(entry, inv, null), success: true, status: asData ? 'needs_selection' : 'completed', message: `Fetched ${entry.title} from VTOP.` }
@@ -673,7 +640,6 @@ class VtopService {
   }
 }
 
-// ---------------------------------------------------------------- small helpers
 function toProxyError(error, logger) {
   if (error instanceof ProxyError || error instanceof ValidationError) return error
   logger.error('[service] unexpected error')
@@ -684,7 +650,6 @@ function humanize(param) {
   return param.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase())
 }
 
-/** The needs_selection step shown to clients: every option cli-top listed, in cli-top's order. */
 function selectStep(step, options, query) {
   const multiple = step.select === 'multi'
   const what = step.label.toLowerCase()
@@ -704,12 +669,6 @@ function selectStep(step, options, query) {
 
 const describeChoice = choice => (typeof choice === 'string' ? `"${choice}"` : JSON.stringify(choice) || String(choice))
 
-/**
- * Validates a continue choice for a select step against the option ids that were offered.
- * Accepts an id (string, or integer), an array of ids, and for multi-select the id range grammar
- * "1,3-5" or "all". Anything else is rejected with the valid ids; nothing is matched by text.
- * Returns { value: flag value for cli-top, ids: chosen option ids | "all" }.
- */
 function parseSelectChoice(step, choice, ids) {
   const reject = () => {
     const how = step.multiple ? 'option ids (string, array, or range like "1,3-5") or "all"' : 'exactly one option id'
@@ -752,7 +711,6 @@ function describeSelection(picked, options) {
   return labels.length > 3 ? `${labels.slice(0, 3).join(', ')} +${labels.length - 3} more` : labels.join(', ')
 }
 
-/** "CC1 (Hostel Office), CC2 (Academic Block)" -> options with id = value. */
 function parseFormOptions(text) {
   return [...String(text).matchAll(/\s*([^,(]+?)(?:\s*\(([^)]*)\))?\s*(?:,|$)/g)]
     .filter(m => m[1] && m[1].trim())

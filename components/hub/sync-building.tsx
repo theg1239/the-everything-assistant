@@ -11,7 +11,6 @@ const names: Partial<Record<CampusPart, string>> = {
 
 const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
-/** What each record holds, so a student can see at a glance that the sync found the right things. */
 const found: Record<CampusPart, (state: CampusState) => string> = {
   timetable: s => s.classes.length + ' a week',
   attendance: s => {
@@ -36,7 +35,6 @@ const found: Record<CampusPart, (state: CampusState) => string> = {
   calendar: s => (s.daysOff.length ? count(s.daysOff.length, 'day') : 'none listed'),
 }
 
-/** One window per record. It is lit when the record is here, and flickers while it is being read. */
 export function SyncBuilding({
   state,
   reading,

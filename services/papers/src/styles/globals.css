@@ -5,10 +5,6 @@
 
 @plugin '@tailwindcss/typography';
 
-/*
-  Theme migrated from the former tailwind.config.ts (Tailwind v3) to v4's CSS-first config.
-  `inline` makes utilities reference the runtime CSS variables so `.dark` overrides apply.
-*/
 @theme inline {
   --breakpoint-xs: 475px;
 
@@ -67,7 +63,6 @@
   }
 }
 
-/* Tailwind v4 dropped the pointer cursor on buttons; keep the v3 behaviour. */
 @layer base {
   button:not(:disabled),
   [role='button']:not(:disabled) {
@@ -212,7 +207,6 @@
   }
 }
 
-/* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

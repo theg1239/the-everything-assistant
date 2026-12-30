@@ -11,7 +11,6 @@ import type { Course } from './types'
 export type CampusDocument = {
   kind: 'assignment' | 'syllabus' | 'lecture'
   course: string
-  /** The deadline id, course code for a syllabus, or exact lecture topic. */
   id: string
 }
 
@@ -50,7 +49,6 @@ async function downloadDocument(
     if (!index) return null
     result = await lookup(login, command, { ...flags, [step]: index }, signal, false)
   }
-  // Older proxies auto-select when there is just one choice.
   return result.success && result.status === 'completed' ? (result.files?.[0] ?? null) : null
 }
 

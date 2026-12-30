@@ -23,7 +23,6 @@ export default {
         { status: 503 }
       )
     }
-    // Container time is billed outside the account's spend caps, so only authenticated calls may start it.
     if (isHealth) return Response.json({ status: 'ok' })
     if (request.method === 'OPTIONS') return new Response(null, { status: 204 })
     if (api.test(pathname) && !(await authorized(request.headers, env.PROXY_API_KEY))) {
@@ -37,7 +36,6 @@ export default {
     upstream.headers.delete('x-forwarded-host')
     upstream.headers.set('x-forwarded-for', request.headers.get('cf-connecting-ip') || '127.0.0.1')
     upstream.headers.set('x-forwarded-proto', 'https')
-    // One fixed name caps this Worker at one container and keeps signed downloads on their owner.
     return ctx.exports.VtopProxy.getByName('vtop').fetch(upstream)
   },
 }
@@ -51,7 +49,6 @@ export class VtopProxy extends DurableObject {
   async ready() {
     const container = this.ctx.container
     const { kv } = this.ctx.storage
-    // A release leaves the running container on its old image. Replace it on the first request after.
     const image = JSON.stringify(container.images.proxy)
     if (container.running && kv.get('image') !== image) await container.destroy()
     if (!container.running) {
@@ -80,7 +77,6 @@ export class VtopProxy extends DurableObject {
         await response.body?.cancel()
         if (response.ok) return
       } catch {
-        // The process can be running before Express binds its port.
       }
       await new Promise(resolve => setTimeout(resolve, 200))
     }
@@ -91,15 +87,12 @@ export class VtopProxy extends DurableObject {
     try {
       if (!this.ctx.container.running) {
         this.readiness = undefined
-        // Downloads live on the container's disk, so a stopped container has none left to serve.
         if (download.test(new URL(request.url).pathname)) {
           return Response.json({ success: false, error: 'This download has expired', errorKind: 'not_found' }, { status: 410 })
         }
       }
       this.readiness ??= this.ready()
       await this.readiness
-      // Replay only the readiness probe. A VTOP request can submit a form.
-      // Container ports only accept http URLs; X-Forwarded-Proto carries the public scheme.
       const url = request.url.replace(/^https:/, 'http:')
       return await this.ctx.container.getTcpPort(3001).fetch(new Request(url, request))
     } catch (error) {

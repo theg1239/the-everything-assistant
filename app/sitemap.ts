@@ -22,7 +22,6 @@ const featurePages = [
 export default function sitemap(): MetadataRoute.Sitemap {
   const currentDate = new Date()
 
-  // Main pages
   const mainPages: MetadataRoute.Sitemap = [
     {
       url: BASE_URL,
@@ -56,7 +55,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ]
 
-  // Feature pages
   const featureSitemap: MetadataRoute.Sitemap = featurePages.map(page => ({
     url: `${BASE_URL}${page.url}`,
     lastModified: currentDate,
@@ -64,7 +62,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: page.priority,
   }))
 
-  // Subject-based paper pages (topic slugs)
   const subjectPaperPages: MetadataRoute.Sitemap = Object.keys(SUBJECTS).map(subject => ({
     url: `${BASE_URL}/features/past-papers/subject/${subject}`,
     lastModified: currentDate,
@@ -72,8 +69,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }))
 
-  // All course codes from COURSE_MAP for comprehensive SEO
-  // Generates URLs like /features/past-papers/course/bcse202l
   const courseCodePages: MetadataRoute.Sitemap = Object.keys(COURSE_MAP).map(code => ({
     url: `${BASE_URL}/features/past-papers/course/${code.toLowerCase()}`,
     lastModified: currentDate,

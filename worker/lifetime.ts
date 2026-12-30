@@ -9,7 +9,6 @@ export class RequestLifetime {
   }
 
   async finish() {
-    // vinext registers after() work as the stream closes. Those tasks can enqueue more work.
     while (this.tasks.length) await Promise.allSettled(this.tasks.splice(0))
     await Promise.all(this.cleanup.map(close => close()))
   }

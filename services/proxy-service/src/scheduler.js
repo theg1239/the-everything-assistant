@@ -2,13 +2,6 @@
 
 const { ProxyError } = require('./cli/errors')
 
-/**
- * FIFO work queue with a global concurrency cap and a per-key (per VTOP user) cap.
- *
- * Per-user concurrency defaults to 1: VTOP sessions are per account, and parallel logins for the
- * same student race each other (and look like abuse to VTOP). Requests beyond the caps wait in
- * the queue instead of failing; a full queue or a long wait yields a retryable `busy` error.
- */
 class Scheduler {
   constructor({ maxConcurrent, perKeyConcurrency, maxQueue, perKeyMaxQueue, queueTimeoutMs }) {
     this.maxConcurrent = maxConcurrent
@@ -27,7 +20,6 @@ class Scheduler {
     return this.queue.reduce((count, item) => count + (item.key === key ? 1 : 0), 0)
   }
 
-  /** Runs `task()` when capacity allows. Resolves with { value, queuedMs }. */
   schedule(key, task, { signal } = {}) {
     if (this.queue.length >= this.maxQueue || this.queuedFor(key) >= this.perKeyMaxQueue) {
       this.rejected++

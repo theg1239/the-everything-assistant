@@ -13,7 +13,6 @@ const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
   ])
 )
 
-/** Every command the proxy exposes (cli-top v2.12.1 parity + legacy aliases). */
 export const VTOP_COMMANDS = [
   'profile',
   'marks',
@@ -65,10 +64,6 @@ export const vtopOptionSchema = z.object({
 })
 export type VtopOption = z.infer<typeof vtopOptionSchema>
 
-/**
- * A pending workflow step. `options` is the full list VTOP offered; continue with option ids.
- * `cliQuery` echoes a search cli-top itself ran that did not identify a single option.
- */
 export const vtopStepSchema = z.object({
   id: z.string(),
   kind: z.enum(['select', 'input', 'confirm']),
@@ -116,7 +111,6 @@ export const vtopProgressSchema = z.object({
 })
 export type VtopProgress = z.infer<typeof vtopProgressSchema>
 
-/** One proxy result (POST /vtop, /vtop/continue, MCP tool structuredContent). */
 export const vtopProxyResultSchema = z
   .object({
     success: z.boolean(),
@@ -142,13 +136,11 @@ export const vtopProxyResultSchema = z
     retryable: z.boolean().optional(),
     requiresCredentials: z.boolean().optional(),
     field: z.string().optional(),
-    /** On an `invalid_input` choice: the option ids that would have been accepted. */
     validIds: z.array(z.string()).optional(),
   })
   .loose()
 export type VtopProxyResult = z.infer<typeof vtopProxyResultSchema>
 
-/** Error bodies from the proxy (auth failures, validation errors, legacy shapes). */
 export const vtopProxyErrorSchema = z
   .object({
     error: z.string().optional(),
@@ -165,7 +157,6 @@ const manifestEntrySchema = z
   .object({ command: z.string(), params: z.array(z.string()).optional() })
   .loose()
 
-/** Allowed flag names per command, from the shared hub-capabilities.json manifest. */
 const PARAMS_BY_COMMAND: ReadonlyMap<string, readonly string[]> = new Map(
   z
     .array(manifestEntrySchema)

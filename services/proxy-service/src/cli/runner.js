@@ -18,22 +18,10 @@ const PASSTHROUGH_ENV = [
   'http_proxy',
   'https_proxy',
   'no_proxy',
-  'SYSTEMROOT', // Windows networking
+  'SYSTEMROOT',
 ]
 const MAX_FILES_PER_RUN = 500
 
-/**
- * Spawns `cli-top proxy <user> <pass> <command> [flags]`.
- *
- * Every invocation gets a private working directory used as cwd, HOME and XDG dirs:
- *  - cli-top resolves its config file from cwd first; we pre-seed it with a stable UUID so the
- *    binary doesn't register a fresh analytics UUID per call, and no state leaks between users.
- *  - downloads land in $HOME/Downloads/CLI-TOP Downloads/... and are collected after exit.
- *  - the child gets an allow-listed environment (no proxy secrets, DB URLs, etc.).
- *
- * The password is passed in argv because cli-top v2.12.1's proxy subcommand only reads
- * credentials from its positional arguments (see README "Security").
- */
 class CliRunner {
   constructor({ config, latestJson, logger }) {
     this.config = config
@@ -97,10 +85,6 @@ class CliRunner {
     return { runDir, home }
   }
 
-  /**
-   * @returns {Promise<object>} outcome: { envelope, preamble, problem, exitCode, signal, timedOut,
-   *   spawnError, stderrTail, durationMs, downloads, scrub(text), cleanup() }
-   */
   async run({ cliCommand, args = [], username, password, timeoutMs, signal }) {
     this.ensureBinary()
     const { runDir, home } = await this.prepareRunDir()
@@ -192,7 +176,6 @@ function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** Removes per-run absolute paths from cli-top output ("File saved to: /tmp/run-x/home/..."). */
 function makeScrubber(runDir, home) {
   const downloads = path.join(home, DOWNLOAD_ROOT) + path.sep
   const patterns = [downloads, home + path.sep, runDir + path.sep, runDir].map(
@@ -204,7 +187,6 @@ function makeScrubber(runDir, home) {
   }
 }
 
-/** Regular files under $HOME/Downloads/CLI-TOP Downloads (symlinks are ignored, never followed). */
 async function collectDownloads(home) {
   const root = path.join(home, DOWNLOAD_ROOT)
   const found = []
@@ -215,7 +197,6 @@ async function collectDownloads(home) {
     } catch {
       return
     }
-    // Stat this directory's files together, then descend into subdirectories.
     const files = entries.filter(entry => entry.isFile()).map(entry => path.join(dir, entry.name))
     const stats = await Promise.all(files.map(abs => fsp.lstat(abs).catch(() => null)))
     files.forEach((abs, i) => {

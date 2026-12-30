@@ -26,12 +26,6 @@ import {
 } from '@/lib/session'
 import type { WebAuthnAuthenticationCredential } from '@/types/api/mfa'
 
-/**
- * The MFA challenge (login and step-up): verifies a factor for the signed-in user and, in the
- * same request, records the session as MFA-verified (`lib/session.ts`). These handlers accept
- * sessions that are still pending MFA; every other route goes through `auth()`, which doesn't.
- */
-
 const VALID_TRANSPORTS: AuthenticatorTransport[] = ['usb', 'nfc', 'ble', 'hybrid', 'internal']
 const VALID_TRANSPORT_SET: ReadonlySet<string> = new Set(VALID_TRANSPORTS)
 
@@ -39,7 +33,6 @@ function isAuthenticatorTransport(transport: string): transport is Authenticator
   return VALID_TRANSPORT_SET.has(transport)
 }
 
-/** WebAuthn relying party for the current environment. */
 export function webAuthnRelyingParty(): { rpID: string; origin: string } {
   if (process.env.NODE_ENV !== 'production') {
     return { rpID: 'localhost', origin: 'http://localhost:3000' }
@@ -71,7 +64,6 @@ function badRequest(error: string, status = 400): NextResponse {
   return NextResponse.json({ error }, { status })
 }
 
-/** Records the verification on the session, then answers `{ success: true, message }`. */
 async function completeChallenge(
   context: ChallengeContext,
   userId: string,
@@ -89,7 +81,6 @@ async function completeChallenge(
     console.error('[mfa] failed to record session verification', error)
     return mfaUnavailableResponse()
   }
-  // Independent best-effort writes (attempt counter reset, DB audit row); neither throws.
   await Promise.all([
     resetVerificationAttemptLimit(context.kv, userId, request),
     logSecurityEvent(userId, 'MFA_LOGIN_SUCCESS', { method: factor }, request),
@@ -111,8 +102,6 @@ async function verifyBackupCodeFactor(user: ChallengeUser, code: string): Promis
   const match = findBackupCode(code, user.backupCodes, getMfaPepper())
   if (!match) return { ok: false, error: 'Invalid backup code' }
   const remaining = user.backupCodes.filter((_, index) => index !== match.index)
-  // Optimistic concurrency: only consume if the list is unchanged since we read it, so the
-  // same code can't be redeemed twice by parallel requests.
   const { count } = await prisma.user.updateMany({
     where: { id: user.id, backupCodes: { equals: user.backupCodes } },
     data: { backupCodes: remaining },
@@ -173,9 +162,6 @@ async function verifyCodeFactor(
   return { ok: false, error: 'Invalid verification code' }
 }
 
-/**
- * `POST /api/auth/mfa-verify`: a code from the user's method (authenticator TOTP or emailed code) or a backup code.
- */
 export async function handleCodeChallenge(
   request: Request,
   input: { kind: 'code' | 'backup_code'; code: string }
@@ -209,7 +195,6 @@ export async function handleCodeChallenge(
   return completeChallenge(context, user.id, outcome.factor, request, outcome.message)
 }
 
-/** `POST /api/user/mfa/webauthn/authenticate` without a credential: assertion options. */
 export async function handleWebAuthnAssertionOptions(): Promise<NextResponse> {
   const context = await challengeContext()
   if (context instanceof NextResponse) return context
@@ -249,10 +234,6 @@ export async function handleWebAuthnAssertionOptions(): Promise<NextResponse> {
   return NextResponse.json(options)
 }
 
-/**
- * `POST /api/user/mfa/webauthn/verify-auth` (and `/authenticate` with a credential): verifies
- * a security-key assertion against the challenge issued to this session.
- */
 export async function handleWebAuthnAssertion(
   request: Request,
   credential: WebAuthnAuthenticationCredential

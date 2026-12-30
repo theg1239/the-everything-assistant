@@ -18,7 +18,6 @@ import styles from './buildings.module.css'
 import { Tower } from './campus-tower'
 import tower from './campus-tower.module.css'
 
-/** Where the walk stops: the middle of each view, and the sky above it. */
 const stops = {
   tower: { x: 0, moon: [-34, -20, 0.24], dusk: 5 },
   block: { x: 960, moon: [-23, -38, 0.24], dusk: 8 },
@@ -32,10 +31,6 @@ export type Stop = keyof typeof stops
 
 const WALK_WIDTH = 5400
 
-/**
- * Real campus blocks placed along the tutorial walk in campus-inspired order:
- * TT -> PRP -> SJT -> Gandhi -> Library -> Canteen -> Main Gate -> M Block Hostel -> SMV -> MB -> Road.
- */
 const shown = [
   { stop: undefined, x: 410, of: prp, scale: 0.78 },
   { stop: 'block', x: 760, of: sjt, scale: 0.96 },
@@ -75,7 +70,6 @@ const stars =
   'M40 30h.01M118 62h.01M196 22h.01M262 74h.01M330 34h.01M402 58h.01M468 20h.01M540 70h.01M574 96h.01M84 104h.01M300 110h.01M512 112h.01'
 const pan = (x: number) => ({ translate: `${((-x / WALK_WIDTH) * 100).toFixed(3)}% 0` })
 
-/** One long drawing of the campus. Moving to a stop walks there and puts its lights on. */
 export function CampusWalk({ at, moon = true }: { at: Stop; moon?: boolean }) {
   const {
     x,

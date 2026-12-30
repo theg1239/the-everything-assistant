@@ -30,11 +30,9 @@ export function factSource(fact: string): CampusPart | undefined {
   return undefined
 }
 
-// Course pages are read overnight, never because a page was opened.
 const needsSync = ({ sync }: CampusState) =>
   CAMPUS_PARTS.some(part => part !== 'lectures' && sync.parts[part].stale)
 
-/** A first page written without these would have to guess. */
 const firstPage: CampusPart[] = ['timetable', 'attendance', 'da', 'calendar', 'messages']
 
 async function* events(body: ReadableStream<Uint8Array>) {
@@ -74,7 +72,6 @@ export function useCampus(initial: Initial) {
     requested.current = true
     setBusy(true)
     setError('')
-    // Course pages are read overnight, never here.
     const left = new Set(
       CAMPUS_PARTS.filter(part => part !== 'lectures' && (force || current.sync.parts[part].stale))
     )

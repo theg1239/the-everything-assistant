@@ -2,7 +2,6 @@ import { prisma } from '../prisma'
 
 export const idleLimit = 14 * 86400000
 
-// Only authenticated opens and confirmed interactions count. Mail scanners must not extend the window.
 export async function recordHubOpen(userId: string) {
   const now = new Date().toISOString()
   await prisma.$executeRaw`

@@ -37,7 +37,6 @@ let proxy
 try {
   proxy = createProxy(config, { logger })
 } catch (error) {
-  // e.g. MCP OAuth enabled without MCP_OAUTH_CONSENT_SECRET, or an invalid manifest.
   logger.error('Failed to initialise proxy:', error.message)
   process.exit(1)
 }
@@ -90,7 +89,6 @@ async function shutdown(signal) {
     logger.info(
       `Terminated ${children.total} CLI process(es) (${children.forced} force-killed); closed ${mcpSessions} MCP session(s)`
     )
-    // In-flight requests settle once their CLI children are gone; drop any sockets still open after that.
     const lingering = setTimeout(() => server && server.closeAllConnections(), 2000)
     await httpClosed
     clearTimeout(lingering)

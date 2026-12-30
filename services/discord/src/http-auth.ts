@@ -1,5 +1,3 @@
-// Shared-secret auth for the bot's /api/* routes. Callers send `Authorization: Bearer <secret>`.
-// Uses structural request/response types (not express's) so it stays dependency-free and testable.
 import { createHash, timingSafeEqual } from 'node:crypto'
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -8,7 +6,6 @@ export type ApiAuthConfig = { mode: 'secret'; secret: string } | { mode: 'insecu
 
 const sha256 = (value: string): Buffer => createHash('sha256').update(value, 'utf8').digest()
 
-/** Constant-time comparison; hashing first gives equal-length buffers whatever the input lengths. */
 export const secretsMatch = (expected: string, provided: string | null): boolean => {
   if (!expected || !provided) return false
   return timingSafeEqual(sha256(expected), sha256(provided))
@@ -19,10 +16,6 @@ export const extractBearerToken = (headerValue: string | undefined): string | nu
   return match?.[1]?.trim() || null
 }
 
-/**
- * Fails closed: without the secret the service refuses to start. `<insecureVar>=1` opts out, and
- * only when NODE_ENV is not production.
- */
 export const resolveApiAuthConfig = (
   env: Env,
   options: { secretVar: string; insecureVar: string; serviceName: string }
@@ -56,5 +49,4 @@ export const createApiAuthMiddleware =
     res.status(401).json({ error: 'Unauthorized' })
   }
 
-/** Loopback unless HOST is configured (e.g. HOST=0.0.0.0 inside a container). */
 export const resolveBindHost = (env: Env): string => env.HOST?.trim() || '127.0.0.1'

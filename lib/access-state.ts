@@ -39,7 +39,6 @@ type Storage = {
   write(row: SubjectRow | undefined): Promise<void>
 }
 
-// Saturate at the cap. Rejections never extend a fixed window.
 function consume(counter: Counter | undefined, limit: RateLimit, now: number, amount = 1) {
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > limit.max) return null
   if (counter && counter.expiresAt > now) {
@@ -73,7 +72,6 @@ function chatBuckets(
     }
   }
 
-  // Each window spends independently, even when another window denies the request.
   const minute = refill(previous?.minute, config.requestsPerMinute, 60)
   const hour = refill(previous?.hour, config.requestsPerHour, 3600)
   const day = refill(previous?.day, config.requestsPerDay, 86400)
@@ -102,7 +100,6 @@ function chatBuckets(
   }
 }
 
-// No await between reading a subject and submitting its replacement to SQLite.
 export class AccessSubject {
   constructor(
     private storage: Storage,

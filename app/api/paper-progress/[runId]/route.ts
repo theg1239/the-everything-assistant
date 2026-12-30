@@ -16,7 +16,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<Params
   const scopedId = scopedRunId(session.user.id, runId)
 
   const encoder = new TextEncoder()
-  // Clients only ever see their own run id, never the scoped key.
   const encode = (evt: PaperProgressEvent) =>
     encoder.encode(`data: ${JSON.stringify({ ...evt, runId })}\n\n`)
 

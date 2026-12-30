@@ -3,15 +3,6 @@
 import { useEffect } from 'react'
 import { useGo } from '@/hooks/use-go'
 
-/**
- * Scira-style global keyboard shortcuts:
- *   - Shift + Cmd/Ctrl + O  -> start a new chat (route to `/`)
- *   - Cmd/Ctrl + K          -> reserved for the chat-history command dialog,
- *     which is wired up inside `components/chat-history-dialog.tsx`.
- *
- * Listening at the root level avoids every chat surface re-registering the
- * shortcut and keeps behavior consistent across pages.
- */
 export function NewChatHotkey() {
   const go = useGo()
 

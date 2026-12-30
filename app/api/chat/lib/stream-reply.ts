@@ -16,7 +16,6 @@ export async function streamReply(
   const calls = new Map<string, { toolName: string; args: unknown }>()
   for (let attempt = 0; attempt < 2; attempt++) {
     if (signal.aborted) break
-    // A retry must never repeat an action or append to an already visible answer.
     const pending: Chunk[] = []
     let sent = false
     let failed = false

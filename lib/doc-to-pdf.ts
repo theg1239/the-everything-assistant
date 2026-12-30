@@ -87,7 +87,7 @@ export const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
       container.style.position = 'absolute'
       container.style.left = '-99999px'
       container.style.top = '0'
-      container.style.width = '816px' // 8.5" at 96dpi - letter size
+      container.style.width = '816px'
       container.style.background = '#ffffff'
       container.style.pointerEvents = 'none'
       container.style.overflow = 'visible'
@@ -101,15 +101,12 @@ export const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
           className: 'docx-render',
         })
 
-        // Wait for images/fonts to load
         await new Promise(resolve => setTimeout(resolve, 300))
 
-        // Try to find individual pages first
         let pageNodes = Array.from(
           container.querySelectorAll<HTMLElement>('.docx-render section.docx')
         )
 
-        // If no section pages, try wrapper articles or the main wrapper
         if (!pageNodes.length) {
           pageNodes = Array.from(
             container.querySelectorAll<HTMLElement>(
@@ -118,7 +115,6 @@ export const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
           )
         }
 
-        // Fallback: render the entire container as one page
         if (!pageNodes.length) {
           const wrapper = container.querySelector<HTMLElement>('.docx-wrapper')
           if (wrapper) {
@@ -153,7 +149,6 @@ export const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
           }
 
           const pdfBytes = await pdf.save()
-          // Copy into a plain ArrayBuffer-backed view (File rejects SharedArrayBuffer views).
           const pdfBuffer = new Uint8Array(pdfBytes)
           const pdfName = file.name.replace(/\.docx?$/i, '.pdf') || `${file.name}.pdf`
           return new File([pdfBuffer], pdfName, { type: 'application/pdf' })
@@ -163,7 +158,6 @@ export const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
       }
     }
 
-    // Fallback: text-based conversion (DOC or if rendering failed)
     const decoder = new TextDecoder('utf-8', { fatal: false })
     const textContent =
       decoder
@@ -197,7 +191,6 @@ export const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
     }
 
     const pdfBytes = await pdf.save()
-    // Copy into a plain ArrayBuffer-backed view (File rejects SharedArrayBuffer views).
     const pdfBuffer = new Uint8Array(pdfBytes)
     const pdfName = file.name.replace(/\.docx?$/i, '.pdf') || `${file.name}.pdf`
     return new File([pdfBuffer], pdfName, { type: 'application/pdf' })

@@ -5,7 +5,6 @@ import { controls, playSong, useNowPlaying } from '@/lib/listen/now-playing'
 import type { Song } from '@/lib/listen/room'
 import { Bars } from './music-row'
 
-/** A song in an answer. It plays from here too, long after the answer was written. */
 export function SongCard({ song }: { song: Song }) {
   const now = useNowPlaying()
   const on = now.song?.id === song.id

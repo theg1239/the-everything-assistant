@@ -8,7 +8,6 @@ const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'U
 const daysTo = (day: string, today: string) => (Date.parse(day) - Date.parse(today)) / dayMs
 const sentenceCase = (text: string) => (/[a-z]/.test(text) ? text : text.toLowerCase())
 
-/** When, the way a student would say it. A date past this week reads better without its day. */
 function when(day: string, today: string) {
   const days = daysTo(day, today)
   if (days === 0) return ' today'
@@ -16,7 +15,6 @@ function when(day: string, today: string) {
   return days < 7 ? ' on ' + weekday.format(new Date(day)).toLowerCase() : ''
 }
 
-/** What this student would likely ask today, most pressing first. Reads saved records only. */
 export function homeQuestions(state: CampusState, now: Date, count = 4) {
   const today = indiaDay(now)
   const { resting, exam: exams } = calendarNow(today)
@@ -61,7 +59,6 @@ export function homeQuestions(state: CampusState, now: Date, count = 4) {
   }
   found.push(resting ? 'when do classes start again?' : `what’s for ${mealAt(+now)}?`)
 
-  // A different course each day, so the same two do not sit there all semester.
   const names = state.courses.flatMap(course => nameOf(course.code) ?? [])
   const turn = Date.parse(today) / dayMs
   if (names.length) {

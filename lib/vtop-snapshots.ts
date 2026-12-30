@@ -8,7 +8,6 @@ export type VTOPSnapshotPayload = {
   fetchedAt: Date
 }
 
-/** Only the columns snapshot consumers read (skips id/userId). */
 const snapshotSelect = {
   command: true,
   data: true,
@@ -29,7 +28,6 @@ export async function listVTOPSnapshots(
   })
 }
 
-/** Snapshot payloads are formatter output; normalize to plain JSON before storing. */
 const toSnapshotJson = (data: unknown): Prisma.InputJsonValue | typeof Prisma.JsonNull => {
   const json = toJsonValue(data)
   return json === null || json === undefined ? Prisma.JsonNull : json

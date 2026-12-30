@@ -1,8 +1,3 @@
-/**
- * Draws the pictures chat apps show under a link, and the street at the foot of our emails,
- * from the app's own campus drawing.
- * CHROME=/path/to/playwright-core node_modules/.bin/tsx scripts/link-previews.mts
- */
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { build } from 'vite'

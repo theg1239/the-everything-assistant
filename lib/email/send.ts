@@ -24,7 +24,6 @@ export async function sendEmail(
 ) {
   if (!binding) return 'unavailable'
   const { features, limits } = await readSettings()
-  // Anyone can ask for a sign-in code, so those have their own ceiling and can't use up the rest.
   if (kind === 'sign-in') {
     if (!limits.signInEmails) return 'limited'
     const today = new Date().toISOString().slice(0, 10)
@@ -53,7 +52,6 @@ export async function sendEmail(
     return messageId ? 'sent' : 'unavailable'
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? error.code : null
-    // The message itself can hold the address or the letter.
     console.error('[email] not sent', code ?? (error instanceof Error ? error.name : 'unknown'))
     return code === 'E_DAILY_LIMIT_EXCEEDED' || code === 'E_RATE_LIMIT_EXCEEDED'
       ? 'limited'

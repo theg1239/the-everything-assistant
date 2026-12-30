@@ -6,7 +6,6 @@ export const listedSemester = lists.semester
 
 export type Section = {
   faculty: string
-  /** Theory slot, or the lab slot of a course that is only a lab. Empty for project work. */
   slot: string
   room: string
   lab?: { slot: string; room: string }
@@ -23,7 +22,6 @@ const listSchema = z.record(
 type Row = { slot: string; room: string; faculty: string }
 
 const isLab = (slot: string) => /^L\d/.test(slot)
-/** `SATYAJIT  DAS K` as people write it. */
 export const personName = (name: string) =>
   name
     .trim()
@@ -34,7 +32,6 @@ export const personName = (name: string) =>
       (_, before: string, letter: string) => before + letter.toUpperCase()
     )
 
-/** Morning theory goes with an afternoon lab, and the other way round. */
 const inOtherHalf = (theory: string, lab: string) =>
   /1(?:\+|$)/.test(theory) !== Number(lab.match(/\d+/)![0]) <= 30
 
@@ -49,7 +46,6 @@ function withLabs(theory: Row[], labs: Row[]): Section[] {
   })
 }
 
-/** Courses the way a student registers for them: theory and its lab together, same faculty. */
 export function readOffered(list: unknown): Offered[] {
   const courses = new Map<string, { code: string; title: string; rows: Row[] }>()
   for (const group of Object.values(listSchema.parse(list)))

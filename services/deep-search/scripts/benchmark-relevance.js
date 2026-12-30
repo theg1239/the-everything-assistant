@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Benchmarks the production relevance judge (OpenAI Decisions via `judgeRelevance`) against the
- * hand-labeled fixture in test/fixtures/relevance-labeled.json. Calls the real API, never a
- * database.
- *
- *   OPENAI_API_KEY=... node scripts/benchmark-relevance.js
- *
- * Env: BENCH_RUNS (default 3), DEEP_SEARCH_DECISION_MODEL, DEEP_SEARCH_RELEVANCE_THRESHOLD,
- * AGENTIC_RELEVANCE_TIMEOUT_MS (default 10000 here so slow calls are measured, not dropped).
- */
 const path = require('path')
 const { openai } = require('@ai-sdk/openai')
 const {
@@ -26,7 +16,6 @@ const thresholdEnv = Number.parseFloat(process.env.DEEP_SEARCH_RELEVANCE_THRESHO
 const threshold = Number.isFinite(thresholdEnv) ? thresholdEnv : DEFAULT_RELEVANCE_THRESHOLD
 const timeoutMs = Number.parseInt(process.env.AGENTIC_RELEVANCE_TIMEOUT_MS || '10000', 10)
 
-/** Probability that a random positive outranks a random negative (ties count half). */
 function auc(items) {
   const positives = items.filter(item => item.label)
   const negatives = items.filter(item => !item.label)
@@ -76,11 +65,11 @@ async function run() {
 
   const model = openai.decisionModel(modelId)
   const latencies = []
-  const pooled = [] // every (run, candidate) judgement
+  const pooled = []
   const failures = []
   const perQueryAuc = []
   const selection = { tp: 0, fp: 0, fn: 0 }
-  const meanP = new Map() // candidate key -> { label, sum, n, text }
+  const meanP = new Map()
 
   console.log(
     `model=${modelId} runs=${runs} threshold=${threshold} queries=${fixture.queries.length} candidates=${fixture.queries.reduce((n, q) => n + q.candidates.length, 0)}`

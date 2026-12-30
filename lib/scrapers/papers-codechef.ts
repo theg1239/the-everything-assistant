@@ -7,7 +7,6 @@ const endpoint = 'https://www.papers.codechefvit.com/api/papers'
 
 const responseSchema = z.object({ data: z.object({ papers: z.array(z.unknown()) }) })
 const paperSchema = z.object({
-  /** "Operating Systems [BCSE303L]" */
   subject: z.string(),
   file_url: z.string(),
   exam: z.string().catch(''),
@@ -17,7 +16,6 @@ const paperSchema = z.object({
   campus: z.string().catch(''),
 })
 
-/** Their search matches any part of "Title [CODE]", so one request covers a code or a title. */
 export async function searchCodeChef(
   { codes, terms, examType, year }: PaperQuery,
   signal: AbortSignal
@@ -36,7 +34,6 @@ export async function searchCodeChef(
     })
   )
   return pages.flat().flatMap(paper => {
-    // Name the campus only when it is not the one these students attend.
     const campus = /^vellore$/i.test(paper.campus.trim()) ? '' : paper.campus
     const [, title = paper.subject, code = ''] = /^(.*?)\s*\[([^\]]+)\]/.exec(paper.subject) ?? []
     const courseCode = code.trim().toUpperCase()

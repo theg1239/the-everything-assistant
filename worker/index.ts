@@ -38,7 +38,6 @@ export default {
     })
   },
   fetch(request: Request, bindings: typeof env, ctx: Context) {
-    // Passkeys and sign-in cookies belong to https on www.
     const url = new URL(request.url)
     if (
       url.hostname === 'everything-assistant.com' ||
@@ -50,7 +49,6 @@ export default {
     }
     const code = url.pathname.match(/^\/listen\/socket\/(.+)$/)?.[1]
     if (code) {
-      // Browsers let any site open a socket here, so the page it came from must be ours.
       const ours = request.headers.get('Origin') === url.origin
       const live = request.headers.get('Upgrade') === 'websocket'
       if (!ours || !live || !CODE.test(code)) return new Response('not a room', { status: 400 })
@@ -73,7 +71,6 @@ export default {
             passThroughOnException: () => ctx.passThroughOnException(),
           }
         )
-        // Assets bypass this handler. Dynamic pages, RSC payloads and APIs are private.
         const headers = new Headers(response.headers)
         for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value)
         const sketch =
@@ -96,7 +93,6 @@ export default {
         sent = response.body.pipeTo(writable)
         return new Response(readable, init)
       } finally {
-        // pipeTo propagates cancellation and errors to the client. Both paths must release the pools.
         const finish = () => scope.finish()
         ctx.waitUntil(sent ? sent.then(finish, finish) : finish())
       }

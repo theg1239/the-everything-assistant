@@ -3,7 +3,6 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
-// Use the same workerd as cf build. The test entrypoint exists only in this isolated runtime.
 const require = createRequire(import.meta.url)
 const { Miniflare } = createRequire(require.resolve('cf'))('miniflare')
 const output = resolve('.cloudflare/output/v1/workers/default')

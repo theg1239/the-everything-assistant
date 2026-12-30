@@ -6,7 +6,6 @@ import { Compose, Panel as PanelIcon, Search } from '@/components/icons'
 import { MusicMark } from '@/components/music/music-row'
 import { useSidebar } from '@/contexts/sidebar-context'
 
-/** One page inside the panel. Only what is under its bar moves in, see `.chat-bar + *`. */
 export function Page({ children, ...props }: { children: ReactNode; 'data-study'?: boolean }) {
   return (
     <div className="space-page" {...props}>
@@ -23,7 +22,6 @@ export function PageBar({
 }: {
   title?: ReactNode
   onNewChat?: () => void
-  /** Holds the new chat button in place while it cannot be used. */
   busy?: boolean
   children?: ReactNode
 }) {

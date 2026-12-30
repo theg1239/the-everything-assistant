@@ -48,13 +48,11 @@ interface SidebarProps {
   isOpen: boolean
 }
 
-/** Settings is rarely opened: load its (large) chunk on demand, never during SSR. */
 const SettingsDialog = dynamic(
   () => import('@/components/settings-dialog').then(mod => mod.SettingsDialog),
   { ssr: false }
 )
 
-/** Fetches one page of the chat list; null on network/HTTP failure. */
 async function fetchChatPage(offset: number, signal: AbortSignal): Promise<Chat[] | null> {
   try {
     const response = await fetch(`/api/chats?limit=${CHATS_PAGE_SIZE}&offset=${offset}`, { signal })
@@ -66,7 +64,6 @@ async function fetchChatPage(offset: number, signal: AbortSignal): Promise<Chat[
   }
 }
 
-/** Runs `callback` when the browser is idle (or after `timeout` ms); returns a canceller. */
 function scheduleIdle(callback: () => void, timeout: number): () => void {
   if (typeof window.requestIdleCallback === 'function') {
     const id = window.requestIdleCallback(callback, { timeout })
@@ -78,7 +75,6 @@ function scheduleIdle(callback: () => void, timeout: number): () => void {
 
 const campusDay = (time: number) => Math.floor((time + 5.5 * 3_600_000) / 86_400_000)
 
-/** Chats gather under a few headings, on campus time so the server names the same ones. */
 function groupOf(iso: string, now: number) {
   const time = Date.parse(iso)
   const days = campusDay(now) - campusDay(time)
@@ -97,7 +93,6 @@ function groupOf(iso: string, now: number) {
     .toLowerCase()
 }
 
-/** Lets a finger pull the drawer shut. */
 function drawerDrag(close: () => void) {
   let from: Touch | undefined
   let at = 0
@@ -135,7 +130,6 @@ function drawerDrag(close: () => void) {
   }
 }
 
-/** Remembered, so opening a chat redraws two rows and not the whole list. */
 const ChatRow = memo(function ChatRow({
   chat,
   current,
@@ -213,7 +207,6 @@ export function Sidebar({ isOpen }: SidebarProps) {
   const { data: session } = useSession()
   const { resolvedTheme, setTheme } = useTheme()
   const [drag] = useState(() => drawerDrag(() => setIsOpen(false)))
-  // The row lights up on the click, before its page arrives.
   const next = useSpaceView(view => view.next)
   const current = next ?? pathname
   const flags = useFlags()
@@ -331,9 +324,6 @@ export function Sidebar({ isOpen }: SidebarProps) {
     [chats.length, chatsLoaded, setChats, setChatsLoaded]
   )
 
-  // Initial chat list: fetched right away when the sidebar is open, otherwise once the browser
-  // is idle so it doesn't compete with the first render (and is ready before the user opens it).
-  // Chat routes are prefetched on hover/focus intent only (see the list items below).
   const initialFetchStartedRef = useRef(false)
   useEffect(() => {
     if (chatsLoaded || initialFetchStartedRef.current) return
@@ -422,7 +412,6 @@ export function Sidebar({ isOpen }: SidebarProps) {
     open(path)
   }
 
-  // One highlight slides between the rows.
   const list = useRef<HTMLDivElement>(null)
   const mark = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {

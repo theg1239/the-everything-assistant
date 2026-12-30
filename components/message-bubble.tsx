@@ -32,7 +32,6 @@ export type NormalizedToolInvocation = {
   providerExecuted?: boolean
 }
 
-/** Item currently maximized inside an artifact; owned by ToolCallDisplay/ArtifactDisplay. */
 export type MaximizedItem = NonNullable<ComponentProps<typeof ToolCallDisplay>['maximizedItem']>
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -72,7 +71,6 @@ const normalizeToolInvocations = (message: LegacyMessage): NormalizedToolInvocat
     message.parts.forEach((part, index) => {
       if (!part || typeof part !== 'object' || typeof part.type !== 'string') return
       if (!isToolUIPart(part)) return
-      // Persisted parts may still carry legacy `toolName` / `args` / `result` fields.
       const raw: Record<string, unknown> = part
 
       const toolName =
@@ -204,7 +202,6 @@ const PureMessageBubble = ({
   const attachments = useMemo(() => {
     const partFiles: Attachment[] = (message.parts ?? []).flatMap((part): Attachment[] => {
       if (typeof part !== 'object' || part === null || part.type !== 'file') return []
-      // Stored file parts may use legacy shapes (`name`, nested `file`, attachmentName metadata).
       const filePart: Record<string, unknown> = part
       const nested = isRecord(filePart.file) ? filePart.file : undefined
       const url = readString(filePart.url) ?? readString(nested?.url)
@@ -256,13 +253,10 @@ const PureMessageBubble = ({
     return toolInvocations?.some(t => t.toolName === 'knowledgeBase' && t.state !== 'result')
   }, [toolInvocations])
 
-  // Build ordered render segments from message.parts
-  // Reasoning is shown inline where it appears in the conversation flow
   const orderedSegments = useMemo(() => {
     const segments: Segment[] = []
 
     if (!Array.isArray(message.parts) || message.parts.length === 0) {
-      // Fallback: no parts, use legacy structure
       if (reasoningText) {
         segments.push({ type: 'reasoning', reasoningText })
       }
@@ -320,30 +314,23 @@ const PureMessageBubble = ({
 
       const partType = part.type
 
-      // Handle reasoning - inline where it appears
       if (part.type === 'reasoning' && typeof part.text === 'string') {
         const reasoningPartText = part.text.trim()
         if (reasoningPartText) {
-          // Flush text/tools before reasoning to maintain order
           flushText()
           flushTools()
-          // Accumulate consecutive reasoning
           currentReasoningContent += (currentReasoningContent ? '\n\n' : '') + reasoningPartText
         }
         continue
       }
 
-      // Handle text parts
       if (part.type === 'text' && typeof part.text === 'string') {
-        // Flush reasoning and tools before text
         flushReasoning()
         flushTools()
         currentTextContent += (currentTextContent ? '\n\n' : '') + part.text
         continue
       }
 
-      // Handle source-url citation parts collect them to render as chips
-      // after the surrounding text via the shared SourceUrlPart component.
       if (part.type === 'source-url') {
         const url = part.url
         if (url) {
@@ -355,14 +342,11 @@ const PureMessageBubble = ({
         continue
       }
 
-      // Handle tool invocations
       if (typeof partType === 'string' && isToolUIPart(part)) {
-        // Persisted parts may still carry a legacy `toolName` field on static tool parts.
         const raw: Record<string, unknown> = part
         const legacyToolName = typeof raw.toolName === 'string' ? raw.toolName : undefined
         const toolCallId = part.toolCallId || legacyToolName
 
-        // Skip hidden tools
         const toolName = legacyToolName || deriveToolNameFromType(partType, 'tool')
         if (
           toolName === 'knowledgeBase' ||
@@ -373,11 +357,9 @@ const PureMessageBubble = ({
           continue
         }
 
-        // Skip duplicates
         if (toolCallId && seenToolCallIds.has(toolCallId)) continue
         if (toolCallId) seenToolCallIds.add(toolCallId)
 
-        // Find the matching normalized tool invocation
         const normalizedTool = visibleToolCalls.find(
           t =>
             t.toolCallId === toolCallId ||
@@ -385,7 +367,6 @@ const PureMessageBubble = ({
         )
 
         if (normalizedTool) {
-          // Flush reasoning and text before adding tool
           flushReasoning()
           flushText()
           currentToolCalls.push(normalizedTool)
@@ -394,13 +375,11 @@ const PureMessageBubble = ({
       }
     }
 
-    // Flush remaining content in order
     flushReasoning()
     flushTools()
     flushText()
     flushSources()
 
-    // If we have tool calls that weren't in parts (legacy toolInvocations), add them
     const segmentToolIds = new Set(
       segments
         .filter(s => s.type === 'tools')
@@ -408,7 +387,6 @@ const PureMessageBubble = ({
     )
     const remainingTools = visibleToolCalls.filter(t => !segmentToolIds.has(t.toolCallId))
     if (remainingTools.length > 0) {
-      // Insert remaining tools at the appropriate position (after any initial reasoning)
       const firstTextIdx = segments.findIndex(s => s.type === 'text')
       const insertIdx = firstTextIdx >= 0 ? firstTextIdx : segments.length
       segments.splice(insertIdx, 0, { type: 'tools', toolCalls: remainingTools })
@@ -440,7 +418,6 @@ const PureMessageBubble = ({
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-role={message.role}>
-      {/* Render ordered segments for assistant messages */}
       {!isUser && !message.metadata?.sharedHistory && (
         <AnswerMusic toolInvocations={toolInvocations} live={!!isLoading} />
       )}

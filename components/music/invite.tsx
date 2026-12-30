@@ -17,7 +17,6 @@ const problems: Record<Exclude<Entry, 'in'>, string> = {
 }
 const button = 'min-h-14 rounded-2xl px-9 text-[1.0625rem] font-medium'
 
-/** The page behind an invite link. Joining needs a press, or the browser keeps the sound off. */
 export function Invite({ code, room }: { code: string; room: Glimpse | null }) {
   const go = useGo()
   const { setIsOpen } = useSidebar()
@@ -99,7 +98,6 @@ export function Invite({ code, room }: { code: string; room: Glimpse | null }) {
   )
 }
 
-/** The song playing, with the next two waiting behind it. */
 function Covers({ songs }: { songs: Song[] }) {
   return (
     <div aria-hidden className="relative mt-8 aspect-video">
@@ -110,7 +108,6 @@ function Covers({ songs }: { songs: Song[] }) {
             key={id + i}
             src={`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`}
             alt=""
-            // YouTube answers with a tiny grey picture when a video has no large cover.
             onLoad={event => {
               if (event.currentTarget.naturalWidth < 200)
                 event.currentTarget.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`

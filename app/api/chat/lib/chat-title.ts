@@ -11,7 +11,6 @@ export async function generateChatTitle(
   signal?: AbortSignal
 ): Promise<string> {
   try {
-    // A message this short is already a usable title; no LLM call needed.
     if (userMessage.trim().length < 10) {
       return extractTitleFromContent(userMessage)
     }

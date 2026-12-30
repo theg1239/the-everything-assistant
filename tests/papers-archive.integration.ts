@@ -4,7 +4,6 @@ import test from 'node:test'
 import { Client } from 'pg'
 import { searchArchive } from '../lib/papers/archive'
 
-// Run with TEST_PAPERS_DATABASE_URL pointing at a disposable local PostgreSQL database.
 test('archive filters are literal, newest 100 come first and the year is exact', async () => {
   const url = new URL(process.env.TEST_PAPERS_DATABASE_URL ?? '')
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))

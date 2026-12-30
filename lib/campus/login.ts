@@ -14,7 +14,6 @@ export async function withCampusLogin<T>(
   work: (login: Login) => Promise<T>
 ): Promise<T | 'link' | 'busy'> {
   const claimedAt = new Date()
-  // One atomic acquisition even when both tabs see a student with no previous sync.
   const [claim] = await prisma.$queryRaw<{ errors: Record<string, string> }[]>`
     INSERT INTO campus_syncs ("userId","claimedAt","updatedAt")
     SELECT ${userId}, ${claimedAt}, ${claimedAt}
@@ -36,7 +35,6 @@ export async function withCampusLogin<T>(
   }
 }
 
-/** One visit at a time per student. Whatever asks second waits for the first to finish. */
 export async function whenFree<T>(work: () => Promise<T | 'busy'>, signal?: AbortSignal) {
   const until = Date.now() + 75_000
   for (;;) {

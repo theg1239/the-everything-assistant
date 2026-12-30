@@ -1,0 +1,48 @@
+# 0011 Papers, courses, menus and the planner
+
+## Decided
+
+**Course names** (`lib/course-map.ts`)
+
+- The catalogue is plain data with exact lookups. Nicknames are not expanded in code. The model does that and passes the official words.
+- Search takes words in any order, closest title first and labs last unless asked for. Spelling slips count only when nothing matches as typed. A code beside a title settles it.
+
+**Past papers** (`lib/papers`)
+
+- All sources are searched at once. One that fails is named and the others still answer.
+- People often leave out the last letter of a code, so `BCSE302` finds `BCSE302L`.
+- Our own uploads are stored as `CAT-1`, callers send `cat1`. Labels are compared by letters and digits.
+- The public search accepts a code or a title. If several courses match it returns them and asks for one.
+- A paper names its campus only when it is not this one.
+
+**Calendar** (`lib/data/academic-calendar.ts`)
+
+- Terms start on the dates in the circulars. The list ends where the next date is only tentative.
+
+**Menus** (`lib/scrapers/mess-menu-scraper.ts`)
+
+- Menus change at most daily and are kept for an hour. A mess that cannot be reached is left out.
+
+**Placements** (`lib/scrapers/placement-scraper.ts`)
+
+- The same offer can appear in several monthly files and is counted once.
+- One file has no dates, so it is used only when no year was asked for.
+- The sheet uses single byte spaces and is read in that encoding.
+
+**Faculty**
+
+- The directory and the class lists write the same name differently. Titles and capitals are ignored when joining them.
+
+**Planner** (`lib/planner`)
+
+- `scripts/ffcs-data.mts` reads the lists as syntax and stops at anything it does not expect. Some files export their list under another name, so a file with one export uses it.
+- Flattened lists are shared between requests. Callers must not change them.
+- Theory in the morning goes with a lab in the afternoon, and the other way round. A lab can still overlap its own theory, so that is checked.
+- The week is stored as bits of ten minutes, and two slots clash when their bits meet.
+- The course with the fewest choices goes first, so dead ends show early. With thousands of answers the search stops, so it starts among the wanted faculty.
+- When nothing fits it gives the smallest reason. When a student does not say which list is theirs, the one that knows most of their courses is used.
+- A plan lives in the part of the link after `#`, which browsers do not send. A plan somebody sent stays apart until it is taken.
+
+**Knowledge search**
+
+- The same question gives the same vector, so vectors are reused between requests.

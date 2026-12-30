@@ -32,7 +32,6 @@
   stroke-opacity: 0.9;
 }
 
-/* Somebody turns in, somebody else sits down to work. */
 @media (prefers-reduced-motion: no-preference) {
   .tower .lit {
     animation: night 11s ease-in-out calc(var(--n, 0) * -2.3s) infinite;
@@ -42,7 +41,6 @@
   }
 }
 
-/* Signing in turns the lights on, floor by floor. */
 main:has([data-signing-in]) + .tower .window {
   fill-opacity: 0.6;
   transition-delay: calc(var(--n, 0) * 130ms);

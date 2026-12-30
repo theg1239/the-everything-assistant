@@ -28,7 +28,6 @@ const slotsOf = (picks: Pick[], hours = anyHours) =>
 const list = (id: string) => readOffered(JSON.parse(readFileSync(`public/ffcs/${id}.json`, 'utf8')))
 
 test('a lab clashes with theory it overlaps, not only with its own name', () => {
-  // A1 is monday at 8 and wednesday at 9. L1+L2 is monday 8:00 to 9:40.
   assert.deepEqual(
     slotsOf([pick('os', [section('A1', 'Rao')]), pick('lab', [section('L1+L2', 'Nair')])]),
     []

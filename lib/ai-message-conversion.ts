@@ -113,7 +113,6 @@ export function legacyMessageToUiMessage(message: LegacyMessage): AppUIMessage {
       const toolCallId = toolInvocation.toolCallId || generateId()
       const state = LEGACY_TO_UI_STATE[toolInvocation.state || 'result'] || 'output-available'
       const partType = `tool-${toolInvocation.toolName}` as const
-      // The tool name is only known at runtime, so TS can't match the `tool-${NAME}` part union.
       parts.push({
         type: partType,
         toolCallId,
@@ -150,20 +149,12 @@ export function uiMessagesToLegacyMessages(messages: AppUIMessage[]): LegacyMess
   return messages.map(uiMessageToLegacyMessage)
 }
 
-/** Like `uiMessagesToLegacyMessages`, but unchanged UI messages map to the same legacy objects. */
 export function cachedUiMessagesToLegacyMessages(messages: AppUIMessage[]): LegacyMessage[] {
   return messages.map(cachedUiMessageToLegacyMessage)
 }
 
-/**
- * Conversions keyed by UI message identity. `useChat` keeps the object identity of unchanged
- * messages (only the streaming message is replaced by a fresh snapshot each update), so repeated
- * conversions return the same legacy object and memoized consumers skip unchanged messages.
- * Callers must treat both the UI messages and the returned legacy messages as immutable.
- */
 const legacyMessageCache = new WeakMap<AppUIMessage, LegacyMessage>()
 
-/** Memoized `uiMessageToLegacyMessage`: the same UI message object yields the same legacy object. */
 function cachedUiMessageToLegacyMessage(message: AppUIMessage): LegacyMessage {
   const cached = legacyMessageCache.get(message)
   if (cached) return cached
@@ -207,7 +198,6 @@ export function uiMessageToLegacyMessage(message: AppUIMessage): LegacyMessage {
           error: part.errorText,
         })
       } else if (part.type === 'file') {
-        // Older persisted parts nest the file under `file` and keep the name in other fields.
         const filePart: Record<string, unknown> = part
         const nested = isRecord(filePart.file) ? filePart.file : undefined
         const url = stringField(filePart, 'url') ?? stringField(nested, 'url')

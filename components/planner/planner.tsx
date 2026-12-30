@@ -81,7 +81,6 @@ function asText(courses: Placed[], titles: Map<string, string>) {
 export function Planner() {
   const { data: session } = useSession()
   const [plan, setPlan] = useState<SavedPlan>()
-  /** A plan someone sent. It stays apart from the student's own until they take it. */
   const [visiting, setVisiting] = useState(false)
   const [at, setAt] = useState(0)
   const [active, setActive] = useState<string>()
@@ -109,9 +108,7 @@ export function Planner() {
     if (visiting) return
     try {
       localStorage.setItem(storeKey, JSON.stringify(next))
-    } catch {
-      // Private windows may refuse storage. The plan still works until the tab closes.
-    }
+    } catch {}
   }
   const changeCourse = (code: string, part: Partial<SavedCourse>) =>
     change({
@@ -176,7 +173,6 @@ export function Planner() {
       toast.error('could not copy. try again.')
     }
   }
-  /** The link holds this exact week: its slots, and the faculty shown. */
   function share() {
     if (!week) return
     const chosen = new Map(week.courses.map(course => [course.code, course.sections[0]!]))

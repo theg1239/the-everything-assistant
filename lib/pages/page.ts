@@ -7,7 +7,6 @@ export type Facts = ReadonlyMap<string, Fact>
 const FACT = /\{([a-z][a-z0-9_]*)\}/g
 const SKETCH_LIMIT = 24_000
 
-/** Runs `change` on every line the student reads and leaves sketch code alone. */
 function eachLine(body: string, change: (line: string, isPart: boolean) => string) {
   let fence = ''
   return body
@@ -27,7 +26,6 @@ function eachLine(body: string, change: (line: string, isPart: boolean) => strin
     .join('\n')
 }
 
-/** Puts today's values into a page or email. Values are data, so they never act as markup. */
 export function fillFacts(body: string, facts: Facts) {
   return eachLine(body, (line, isPart) =>
     line.replace(FACT, (match, name: string) => {
@@ -49,10 +47,6 @@ export function parsePage(body: string, facts: Facts) {
   return { blocks, inputs: values }
 }
 
-/**
- * What a writer must fix before a page or email can be shown, in words it can act on. It checks
- * that facts are real and the page runs. What the page says and how is the writer's business.
- */
 export function checkPage(body: string, facts: Facts, links: ReadonlySet<string> = new Set()) {
   const problems = new Set<string>()
   const typed = [...facts.values()].filter(({ value }) =>

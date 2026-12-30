@@ -1,4 +1,3 @@
-/** The paper our emails are written on. The street drawing is coloured to stand on it. */
 export const paper = { light: '#ebe8f2', dark: '#0f1524' }
 const ground = { light: '#d6d1e3', dark: '#1a2338' }
 const ink = { light: '#101223', dark: '#f3f5fd' }
@@ -19,7 +18,6 @@ export function escapeHtml(text: string) {
     .replaceAll("'", '&#39;')
 }
 
-/** The line that says the point. Everything after it is set smaller. */
 export const lead = (html: string) =>
   `<p style="margin:0 0 20px;font-size:24px;line-height:32px;letter-spacing:-.01em">${html}</p>`
 
@@ -33,7 +31,6 @@ export const linkButton = (href: string, label: string) =>
 export const formButton = (label: string) =>
   `<form method="post" style="margin:28px 0 0"><button class="button" name="confirm" value="yes" style="${button};font-family:inherit;cursor:pointer">${label}</button></form>`
 
-/** One look for every email, and for the pages its links open. Tables and inline styles, for Outlook and Gmail. */
 export function layout({
   title,
   body,
@@ -72,7 +69,6 @@ export function layout({
 export const quietLink = (href: string, label: string) =>
   `<a href="${escapeHtml(href)}" style="display:inline-block;padding:4px 8px;margin:-4px 0;color:${quiet.light};text-decoration:underline;text-underline-offset:3px">${label}</a>`
 
-/** An email that is one six digit code. */
 export function codeMail(reason: string, code: string) {
   const rest = 'it works for 10 minutes. if you did not ask for it, ignore this email.'
   return {

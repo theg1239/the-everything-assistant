@@ -7,7 +7,6 @@ import { hasSeenTutorial } from './tutorial'
 
 const seen = 'seen-pwa-install-prompt'
 
-/** iPhones only add a site to the home screen by hand, so say how once. */
 export function PWAInstallDialog() {
   const [open, setOpen] = useState(false)
   useEffect(() => {

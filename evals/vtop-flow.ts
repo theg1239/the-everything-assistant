@@ -1,4 +1,3 @@
-/** Loopback only. The optional --real MODEL runs intent extraction on synthetic text. */
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -66,7 +65,6 @@ const trials: Trial[] = [
   },
 ]
 
-// Only the pre-change tool and offline service are unpacked. No checkout or external API.
 function baseline(dir: string) {
   const archive = execFileSync('git', [
     'archive',

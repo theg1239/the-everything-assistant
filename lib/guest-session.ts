@@ -33,9 +33,7 @@ function read(storage: StorageLike, key: string) {
 function save(storage: StorageLike, key: string, value: unknown) {
   try {
     storage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Storage may be unavailable in private browsing.
-  }
+  } catch {}
 }
 
 export function readStoredGuestSession(
@@ -46,7 +44,6 @@ export function readStoredGuestSession(
   if (!data) return null
   const quota = quotaSchema.safeParse(data.quota).data
   const messages: unknown[] = Array.isArray(data.messages) ? data.messages : []
-  // Older clients saved public transcripts into the visitor's private conversation.
   if (messages.some(m => isRecord(m) && isRecord(m.metadata) && m.metadata.sharedHistory === true))
     return null
   return {

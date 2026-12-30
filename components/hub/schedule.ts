@@ -7,7 +7,6 @@ export function waitLabel(wait: number) {
   return ['in', hours && `${hours} hr`, rest && `${rest} min`].filter(Boolean).join(' ')
 }
 
-/** The storey in a room such as "SJT 402" or "TT G05"; ground is 0. */
 export function floorOf(room?: string) {
   const match = room?.match(/(G|\d{1,2})\d{2}[A-Z]?\b/i)?.[1]
   return match === undefined ? undefined : Number(match) || 0

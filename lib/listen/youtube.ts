@@ -1,4 +1,3 @@
-/** The part of YouTube's own player this app uses. */
 export type Video = {
   loadVideoById(id: string, from?: number): void
   cueVideoById(id: string, from?: number): void
@@ -49,7 +48,6 @@ const load = () =>
     document.head.append(script)
   }))
 
-/** One frame for every song, so a browser that let the first one play lets the rest play too. */
 export async function openVideo(
   box: HTMLElement,
   events: { state: (state: number) => void; error: () => void },

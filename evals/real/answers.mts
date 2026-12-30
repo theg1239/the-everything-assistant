@@ -4,7 +4,6 @@ import { chatInstructions } from '../../lib/prompts'
 import { languageModel, providerOptions } from '../../lib/ai'
 import { tryModel } from '../try-model'
 
-// pnpm exec tsx evals/real/answers.mts --live [provider:model:effort]
 const cases: [string, string][] = [
   [
     'I attended 29 out of 37. Let me slide from 0 to 6 missed classes and see my new percentage.',

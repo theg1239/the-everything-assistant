@@ -90,8 +90,6 @@ export async function signInWithCode(input: { email: string; code: string }): Pr
     })
     const sessionToken = newSessionToken()
     const expires = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000)
-    // An emailed code is this person's second step too, so they are not sent another one.
-    // Every other second step is still asked for.
     if (user.mfaEnabled && user.mfaMethod === 'email')
       await recordSessionVerification(kv, hashSessionToken(sessionToken), {
         userId: user.id,

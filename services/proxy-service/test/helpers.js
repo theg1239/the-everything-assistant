@@ -8,7 +8,6 @@ const http = require('http')
 const FAKE_CLI = path.join(__dirname, 'fixtures', 'fake-cli-top.js')
 const API_KEY = 'test-proxy-key'
 
-/** Stand-in for https://cli-top.acmvit.in/latest.json. */
 function startLatestJsonServer(doc = { version: '2.12.1', killSwitch: 0, baseUrl: '/buildFiles' }) {
   const state = { doc, hits: 0 }
   const server = http.createServer((req, res) => {
@@ -23,10 +22,6 @@ function startLatestJsonServer(doc = { version: '2.12.1', killSwitch: 0, baseUrl
   )
 }
 
-/**
- * Starts an in-process proxy wired to the fake cli-top. Each call gets private temp dirs and an
- * invocation log (one JSON line per cli-top spawn).
- */
 async function startProxy(overrides = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vtop-proxy-test-'))
   const logFile = path.join(tmp, 'cli.log')
@@ -52,7 +47,6 @@ async function startProxy(overrides = {}) {
     if (value === undefined) delete process.env[key]
     else process.env[key] = value
   }
-  // Fresh module graph per proxy so config/env changes apply.
   for (const key of Object.keys(require.cache)) {
     if (key.includes(`${path.sep}proxy-service${path.sep}src${path.sep}`)) delete require.cache[key]
   }

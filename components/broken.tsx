@@ -1,8 +1,7 @@
-import { faculty, Drawing } from './buildings'
+import { smv, Drawing } from './buildings'
 import tower from './campus-tower.module.css'
 import { primary } from './settings/controls'
 
-/** The lights are out. Loading the page again usually brings them back. */
 export function Broken() {
   return (
     <main
@@ -11,11 +10,11 @@ export function Broken() {
     >
       <svg
         className={tower.tower + ' h-40 w-auto [--glow:0] [--ground:hsl(var(--background))]'}
-        viewBox={`0 0 ${faculty.width} 302`}
+        viewBox={`0 0 ${smv.width} 302`}
         aria-hidden
       >
-        <Drawing of={faculty} />
-        <path d={`M-60 300H${faculty.width + 60}`} />
+        <Drawing of={smv} />
+        <path d={`M-60 300H${smv.width + 60}`} />
       </svg>
       <h1 className="text-[1.75rem] font-light tracking-[-.03em]">this page didn’t load</h1>
       <div className="flex gap-2">

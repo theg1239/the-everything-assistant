@@ -1,15 +1,4 @@
-/**
- * SSRF policy for user-supplied MCP server URLs and headers. Pure functions (no
- * DNS, no Node APIs) so they run anywhere and are unit-testable; the DNS
- * re-check of resolved addresses lives in `lib/mcp-server.ts`.
- */
-
-/** Upper bound of MCP servers connected for a single chat request. */
 export const MAX_MCP_SERVERS_PER_REQUEST = 5
-
-// ---------------------------------------------------------------------------
-// IP classification
-// ---------------------------------------------------------------------------
 
 function parseIPv4(value: string): number[] | null {
   const parts = value.split('.')
@@ -24,12 +13,10 @@ function parseIPv4(value: string): number[] | null {
   return octets
 }
 
-/** 8 hextets for an IPv6 literal (brackets allowed, zone ids rejected), or null. */
 function parseIPv6(value: string): number[] | null {
   let text = value.startsWith('[') && value.endsWith(']') ? value.slice(1, -1) : value
   if (text.includes('%') || !text.includes(':')) return null
 
-  // Trailing dotted IPv4 (e.g. ::ffff:127.0.0.1) becomes two hextets.
   const lastColon = text.lastIndexOf(':')
   const tail = text.slice(lastColon + 1)
   if (tail.includes('.')) {
@@ -69,21 +56,21 @@ const inV4Range = (ip: number[], base: [number, number, number, number], bits: n
 }
 
 const BLOCKED_V4: Array<[[number, number, number, number], number]> = [
-  [[0, 0, 0, 0], 8], // "this network"
-  [[10, 0, 0, 0], 8], // private
-  [[100, 64, 0, 0], 10], // CGNAT
-  [[127, 0, 0, 0], 8], // loopback
-  [[169, 254, 0, 0], 16], // link-local, incl. 169.254.169.254 cloud metadata
-  [[172, 16, 0, 0], 12], // private
-  [[192, 0, 0, 0], 24], // IETF protocol assignments
-  [[192, 0, 2, 0], 24], // TEST-NET-1
-  [[192, 88, 99, 0], 24], // 6to4 relay anycast
-  [[192, 168, 0, 0], 16], // private
-  [[198, 18, 0, 0], 15], // benchmarking
-  [[198, 51, 100, 0], 24], // TEST-NET-2
-  [[203, 0, 113, 0], 24], // TEST-NET-3
-  [[224, 0, 0, 0], 4], // multicast
-  [[240, 0, 0, 0], 4], // reserved + broadcast
+  [[0, 0, 0, 0], 8],
+  [[10, 0, 0, 0], 8],
+  [[100, 64, 0, 0], 10],
+  [[127, 0, 0, 0], 8],
+  [[169, 254, 0, 0], 16],
+  [[172, 16, 0, 0], 12],
+  [[192, 0, 0, 0], 24],
+  [[192, 0, 2, 0], 24],
+  [[192, 88, 99, 0], 24],
+  [[192, 168, 0, 0], 16],
+  [[198, 18, 0, 0], 15],
+  [[198, 51, 100, 0], 24],
+  [[203, 0, 113, 0], 24],
+  [[224, 0, 0, 0], 4],
+  [[240, 0, 0, 0], 4],
 ]
 
 function isBlockedIPv4(octets: number[]): boolean {
@@ -99,26 +86,22 @@ const embeddedV4 = (h: number[], hiIndex: number) => {
 function isBlockedIPv6(h: number[]): boolean {
   const [h0 = 0, h1 = 0, h2 = 0, h3 = 0, h4 = 0, h5 = 0, h6 = 0] = h
   const first4Zero = h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0
-  // ::, ::1 and the deprecated IPv4-compatible ::a.b.c.d
   if (first4Zero && h4 === 0 && h5 === 0) return h6 === 0 || isBlockedIPv4(embeddedV4(h, 6))
-  // IPv4-mapped ::ffff:a.b.c.d and IPv4-translated ::ffff:0:a.b.c.d
   if (first4Zero && ((h4 === 0 && h5 === 0xffff) || (h4 === 0xffff && h5 === 0))) {
     return isBlockedIPv4(embeddedV4(h, 6))
   }
-  // NAT64 64:ff9b::/96 embeds an IPv4 address; 64:ff9b:1::/48 is local-use.
   if (h0 === 0x64 && h1 === 0xff9b) return h2 === 1 || isBlockedIPv4(embeddedV4(h, 6))
-  if (h0 === 0x2002) return isBlockedIPv4(embeddedV4(h, 1)) // 6to4
-  if (h0 === 0x2001 && h1 === 0) return true // Teredo (embeds an obfuscated IPv4)
-  if (h0 === 0x2001 && h1 === 0xdb8) return true // documentation
-  if (h0 === 0x100 && h1 === 0 && h2 === 0 && h3 === 0) return true // discard-only
-  if ((h0 & 0xfe00) === 0xfc00) return true // fc00::/7 unique-local (incl. fd00::/8)
-  if ((h0 & 0xffc0) === 0xfe80) return true // fe80::/10 link-local
-  if ((h0 & 0xffc0) === 0xfec0) return true // fec0::/10 site-local (deprecated)
-  if ((h0 & 0xff00) === 0xff00) return true // multicast
+  if (h0 === 0x2002) return isBlockedIPv4(embeddedV4(h, 1))
+  if (h0 === 0x2001 && h1 === 0) return true
+  if (h0 === 0x2001 && h1 === 0xdb8) return true
+  if (h0 === 0x100 && h1 === 0 && h2 === 0 && h3 === 0) return true
+  if ((h0 & 0xfe00) === 0xfc00) return true
+  if ((h0 & 0xffc0) === 0xfe80) return true
+  if ((h0 & 0xffc0) === 0xfec0) return true
+  if ((h0 & 0xff00) === 0xff00) return true
   return false
 }
 
-/** True for an IP literal (v4 or v6) that is not a public unicast address. */
 export function isBlockedIpAddress(address: string): boolean {
   const v4 = parseIPv4(address)
   if (v4) return isBlockedIPv4(v4)
@@ -130,10 +113,6 @@ export function isBlockedIpAddress(address: string): boolean {
 export function isIpLiteral(host: string): boolean {
   return parseIPv4(host) !== null || parseIPv6(host) !== null
 }
-
-// ---------------------------------------------------------------------------
-// URL validation
-// ---------------------------------------------------------------------------
 
 const BLOCKED_HOSTNAMES = new Set([
   'localhost',
@@ -164,16 +143,9 @@ const LOCAL_DEV_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 export type MCPUrlCheck = { ok: true; url: URL } | { ok: false; reason: string }
 
 export interface MCPUrlPolicyOptions {
-  /** Permit http://localhost / 127.0.0.1 / [::1] (local development only). */
   allowLocalhost?: boolean
 }
 
-/**
- * Accepts only https URLs to public hostnames or public IP literals. Rejects
- * credentials in the URL, private/loopback/link-local/CGNAT/metadata addresses in
- * any encoding the WHATWG URL parser normalises (decimal, hex, octal, IPv4-mapped
- * IPv6, ...), internal TLDs and single-label hostnames.
- */
 export function checkMCPServerUrl(raw: string, options: MCPUrlPolicyOptions = {}): MCPUrlCheck {
   let url: URL
   try {
@@ -209,10 +181,6 @@ export function checkMCPServerUrl(raw: string, options: MCPUrlPolicyOptions = {}
   return { ok: true, url }
 }
 
-// ---------------------------------------------------------------------------
-// Header filtering
-// ---------------------------------------------------------------------------
-
 const DROPPED_HEADERS = new Set([
   'host',
   'connection',
@@ -238,10 +206,6 @@ const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9a-z-]{1,64}$/i
 const MAX_HEADERS = 20
 const MAX_HEADER_VALUE = 4096
 
-/**
- * User-supplied headers minus hop-by-hop, routing/identity and cookie headers,
- * invalid names and CR/LF-carrying values.
- */
 export function sanitizeMCPHeaders(
   headers: Record<string, string> | undefined
 ): Record<string, string> | undefined {

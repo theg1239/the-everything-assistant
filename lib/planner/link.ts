@@ -1,14 +1,12 @@
 import * as z from 'zod'
 import { anyHours } from './plan'
 
-/** What a student chose, small enough to live in a link or on the device. */
 export const planSchema = z.object({
   list: z.string(),
   courses: z
     .array(
       z.object({
         code: z.string().max(40),
-        /** The list it came from. Missing for a course the student typed in. */
         list: z.string().max(20).optional(),
         title: z.string().max(120).optional(),
         slot: z.string().max(60).optional(),
@@ -29,7 +27,6 @@ export const planSchema = z.object({
 export type SavedPlan = z.infer<typeof planSchema>
 export type SavedCourse = SavedPlan['courses'][number]
 
-/** The part after `#`, which browsers keep to themselves. */
 export function planHash(plan: SavedPlan) {
   const bytes = new TextEncoder().encode(JSON.stringify(plan))
   return btoa(String.fromCharCode(...bytes))

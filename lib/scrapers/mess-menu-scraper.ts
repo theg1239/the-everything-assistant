@@ -28,7 +28,6 @@ const parseMessMenuData = (value: unknown): MessMenuData | null => {
 
 const toIsoDate = (date: Date = new Date()): string => date.toISOString().slice(0, 10)
 
-/** Why `getMessMenu` failed: no menu published for the date, or the menu source was unreachable. */
 export type MessMenuErrorKind = 'menu_unavailable' | 'menu_fetch_failed'
 
 export interface MessMenuResponse {
@@ -79,7 +78,6 @@ const MEAL_TYPES: Partial<Record<number, string>> = {
   4: 'Dinner',
 }
 
-/** The upstream menus change at most daily; one hour keeps "today" correct while sparing the fetch. */
 const MENU_CACHE_TTL_SECONDS = 60 * 60
 const menuMemoryCache = new Map<string, { data: MessMenuData; expiresAt: number }>()
 
@@ -342,10 +340,8 @@ export function organizeMenuByMealType(menuItems: Array<{ type: number; menu: st
 }
 
 type Meals = ReturnType<typeof organizeMenuByMealType>
-/** `mens-veg` and so on, then the date, then the meals. */
 export type MessWeeks = Record<string, Record<string, Meals>>
 
-/** The next seven days at every mess. One that can't be reached is left out. */
 export async function messWeeks(from: string): Promise<MessWeeks> {
   const messes = (['mens', 'ladies'] as const).flatMap(hostel =>
     (['veg', 'nonveg', 'special'] as const).map(mess => [hostel, mess] as const)

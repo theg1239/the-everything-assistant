@@ -1,9 +1,7 @@
-// Shared-secret auth for the bot's /api/* routes. Callers send `Authorization: Bearer <secret>`.
 const crypto = require('node:crypto')
 
 const sha256 = value => crypto.createHash('sha256').update(String(value), 'utf8').digest()
 
-/** Constant-time comparison; hashing first gives equal-length buffers whatever the input lengths. */
 function secretsMatch(expected, provided) {
   if (typeof expected !== 'string' || typeof provided !== 'string' || !expected || !provided) {
     return false
@@ -17,10 +15,6 @@ function extractBearerToken(headerValue) {
   return match ? match[1].trim() || null : null
 }
 
-/**
- * Fails closed: without the secret the service refuses to start. `<insecureVar>=1` opts out, and
- * only when NODE_ENV is not production.
- */
 function resolveApiAuthConfig(env, { secretVar, insecureVar, serviceName }) {
   const secret = (env[secretVar] || '').trim()
   if (secret) return { mode: 'secret', secret }
@@ -44,7 +38,6 @@ function createApiAuthMiddleware(config) {
   }
 }
 
-/** Loopback unless HOST is configured (e.g. HOST=0.0.0.0 inside a container). */
 function resolveBindHost(env) {
   return (env.HOST || '').trim() || '127.0.0.1'
 }

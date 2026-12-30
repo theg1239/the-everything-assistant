@@ -11,7 +11,6 @@ const optionalText = z
   .optional()
   .transform(value => value || undefined)
 
-/** Server actions are callable from the client, so their inputs are validated at runtime. */
 const SearchFiltersSchema = z.object({
   courseCode: optionalText,
   year: z.number().int().positive().optional(),

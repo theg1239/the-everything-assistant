@@ -9,7 +9,6 @@ import { serverNow, tell, useRoom } from '@/lib/listen/use-room'
 import { BUFFERING, ENDED, openVideo, PAUSED, PLAYING, type Video } from '@/lib/listen/youtube'
 import { useMiniPlayerStore, usePlayhead } from '@/lib/stores/useMiniPlayerStore'
 
-/** The only thing that makes sound. It stays mounted while the panel is closed. */
 export function Screen() {
   const { song, playing, together, offline } = useNowPlaying()
   const room = useRoom(state => state.room)
@@ -18,11 +17,9 @@ export function Screen() {
   const [video, setVideo] = useState<Video>()
   const [muted, mute] = useState(false)
   const [blocked, block] = useState(false)
-  /** The last song that made a sound. Until then its cover hides YouTube's own buttons. */
   const [heard, hear] = useState<string>()
   const changed = useRef(0)
   const failures = useRef(0)
-  /** What the video was last told. Loading a song already says whether to play it. */
   const told = useRef(false)
   const loaded = useRef<string | undefined>(undefined)
   const lastPlay = useRef(playCount)
@@ -36,7 +33,6 @@ export function Screen() {
       hear(id)
       if (!together) player.setIsPlaying((told.current = true))
     }
-    // Headphones and keyboards pause the video itself. Changing songs does too, briefly.
     if (now === PAUSED && !together && performance.now() - changed.current > 1500) {
       player.setIsPlaying((told.current = false))
       player.setPosition(video?.getCurrentTime() || usePlayhead.getState().time)
@@ -124,7 +120,6 @@ export function Screen() {
     }
   }, [video, id, playing, together])
 
-  // A browser may refuse to start sound that nobody tapped for. Then the song is not playing.
   useEffect(() => {
     if (!video || !playing || together) return
     const timer = setTimeout(() => {
@@ -147,7 +142,6 @@ export function Screen() {
     const seek = (event: Event) => {
       const to = (event as CustomEvent<number>).detail
       const now = video.getPlayerState()
-      // A cued video starts playing on seekTo in some browsers; recuing keeps it paused.
       if (!useMiniPlayerStore.getState().isPlaying && now !== PLAYING && now !== PAUSED)
         video.cueVideoById(id, to)
       else video.seekTo(to, true)
@@ -168,7 +162,6 @@ export function Screen() {
       const now = video.getPlayerState()
       const length = video.getDuration() || 0
       const last = usePlayhead.getState()
-      // YouTube reports 0 while cued or buffering; preserve the restored position until playback starts.
       const active = now === PLAYING || now === PAUSED
       const time = active ? video.getCurrentTime() || 0 : last.time
       if (time !== last.time || length !== last.length) usePlayhead.setState({ time, length })
@@ -188,7 +181,6 @@ export function Screen() {
     }
   }, [video, id])
 
-  // Keeps this browser with the room. A jump lands late by however long it loads, so aim ahead.
   const lead = useRef(0)
   const jumped = useRef(false)
   useEffect(() => {

@@ -4,10 +4,6 @@ import { prisma } from '@/lib/prisma'
 import { sendMfaEmail } from '@/lib/mfa-email'
 import { getMfaKv, mfaUnavailableResponse } from '@/lib/session'
 
-/**
- * Emails a single-use login/step-up code to a user whose MFA method is `email`. The code is
- * checked by `POST /api/auth/mfa-verify` with `{ code }`. Allowed while MFA is pending.
- */
 export async function POST() {
   try {
     const session = await authAllowingPendingMfa()

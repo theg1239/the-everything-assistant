@@ -31,7 +31,6 @@ interface ChatHistoryDialogBodyProps {
   onOpenChange: (open: boolean) => void
 }
 
-/** Jumps to a chat by name. `ChatHistoryDialog` loads it on the first Cmd/Ctrl+K. */
 export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHistoryDialogBodyProps) {
   const goTo = useGo()
   const [chats, setChats] = React.useState<ChatSummary[]>([])

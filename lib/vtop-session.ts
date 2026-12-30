@@ -7,7 +7,6 @@ import type { Lecture } from './campus/types'
 import { listVTOPSnapshots } from './vtop-snapshots'
 import { inSession } from './vtop-session-id'
 
-/** The sync caller can retain previous rows for ambiguous or unavailable courses. */
 export function listVtopLectures(userId: string, signal?: AbortSignal) {
   return inSession(() =>
     withCampusLogin(userId, async login => {

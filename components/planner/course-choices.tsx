@@ -7,7 +7,6 @@ type Part = 'faculty' | 'slots' | 'labs'
 const toggled = (list: string[], value: string) =>
   list.includes(value) ? list.filter(item => item !== value) : [...list, value]
 
-/** What a student will accept for one course. Nothing chosen means anything goes. */
 export function CourseChoices({
   pick,
   open,
@@ -15,7 +14,6 @@ export function CourseChoices({
   onPreview,
 }: {
   pick: Pick
-  /** Slots that still leave a whole week possible. */
   open: Set<string>
   onChange: (part: Partial<Record<Part, string[]>>) => void
   onPreview: (meetings: Meeting[]) => void

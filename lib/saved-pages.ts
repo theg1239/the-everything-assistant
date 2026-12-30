@@ -1,4 +1,3 @@
-/** The part of vinext's browser runtime that `router.refresh()` uses to drop its saved pages. */
 const KEY = Symbol.for('vinext.navigationRuntime')
 
 type Runtime = {
@@ -11,8 +10,6 @@ function clearer() {
   return runtime?.functions?.clearNavigationCaches
 }
 
-/** A chat may only be fetched early if the copy can be thrown away once the chat changes. */
 export const canSavePages = () => !!clearer()
 
-/** Call after a chat changed, so going back to it shows what it says now. */
 export const forgetSavedPages = () => clearer()?.({ pingVisibleLinks: false })

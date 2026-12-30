@@ -14,7 +14,6 @@ function json(body: VTOPCredentialStatus | { error: string }, status = 200) {
   return NextResponse.json(body, { status, headers: NO_STORE })
 }
 
-/** Expires the pre-server-storage cookies on this response, if the request carried any. */
 function withLegacyCookiesExpired(request: Request, response: NextResponse): NextResponse {
   const cookieHeader = request.headers.get('cookie') ?? ''
   for (const name of LEGACY_VTOP_COOKIES) {
@@ -37,8 +36,6 @@ function serverError(operation: string, error: unknown) {
 
 async function unauthorized(request: Request) {
   const response = json({ error: 'Unauthorized' }, 401)
-  // Fully signed out (not merely mid-MFA): drop legacy cookies so the next account to sign in
-  // on this browser (shared lab PCs) can never import them.
   if (await authAllowingPendingMfa()) return json({ error: 'Verify your identity first.' }, 403)
   withLegacyCookiesExpired(request, response)
   return response

@@ -40,7 +40,6 @@ export async function renameKeptPage(id: string, title: string) {
   )
 }
 
-// removePage retires every version of a key together. Leave earlier undos retired.
 export async function restoreKeptPage(id: string) {
   return runAction({ ...user, schema: pageId }, id, async ({ id: userId }, id) =>
     prisma.$transaction(async tx => {

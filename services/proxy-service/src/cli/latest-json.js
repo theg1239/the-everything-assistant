@@ -9,15 +9,6 @@ const latestSchema = z
   })
   .loose()
 
-/**
- * cli-top's Execute() blocks on GET https://cli-top.acmvit.in/latest.json (5 s timeout) before
- * every command to read the kill switch -- a fresh TLS handshake per spawn (measured 110-520 ms).
- * cli-top honours CLI_TOP_LATEST_JSON_URL, so the proxy fetches the document periodically and
- * serves the cached copy to its own children over loopback. Kill-switch semantics are preserved:
- * whatever upstream says (including "decommissioned") is what the child sees, at most
- * `refreshMs` late. With no fresh-enough copy the override is dropped and the child fetches
- * upstream itself.
- */
 class LatestJsonCache {
   constructor({ upstream, refreshMs, maxStaleMs, enabled, logger, fetchImpl = fetch }) {
     this.upstream = upstream
@@ -66,7 +57,6 @@ class LatestJsonCache {
     return Boolean(this.doc && Date.now() - this.fetchedAt <= this.maxStaleMs)
   }
 
-  /** URL to hand to children, or null to let them fetch upstream themselves. */
   childUrl() {
     return this.enabled && this.localUrl && this.fresh() ? this.localUrl : null
   }
@@ -82,7 +72,6 @@ class LatestJsonCache {
     }
   }
 
-  /** Express handler; only loopback callers (our own children) may read it. */
   handler() {
     return (req, res) => {
       const address = req.socket.remoteAddress || ''

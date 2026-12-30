@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { sanitizeHtml } from '../lib/sanitize-html'
 
-/** No executable surface may survive: handlers, script-ish URLs, active elements, style. */
 function assertInert(output: string, name: string) {
   const lower = output.toLowerCase()
   assert.doesNotMatch(

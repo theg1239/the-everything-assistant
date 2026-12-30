@@ -1,23 +1,6 @@
 import { webUrl, imageUrl } from './output-url'
 import { FilterXSS, escapeAttrValue, type IWhiteList } from 'xss'
 
-/**
- * Strict allow-list HTML sanitizer for untrusted markup (LLM-formatted VTOP /
- * placement results, deep-search responses, tool outputs from shared chats).
- *
- * Built on js-xss, which parses with plain string scanning (no DOM), so the
- * same code runs identically in the browser, the Node runtime and Cloudflare
- * Workers. Anything not explicitly allowed below is removed:
- * - tags outside the list are stripped (their text is kept and escaped);
- *   `script`/`style`/`template`/... are dropped together with their contents;
- * - every attribute not in the list is dropped (so all `on*` handlers, `style`,
- *   `srcset`, `formaction`, `xlink:href`, ...);
- * - `href` accepts only http(s), `src` only trusted image origins;
- * - `class` keeps only `hub-*` / `vtop-*` tokens (our own formatter classes), so
- *   injected utility classes cannot restyle the page (e.g. a full-screen overlay);
- * - links always get `target="_blank" rel="noopener noreferrer"`.
- */
-
 const GLOBAL_ATTRS = ['class', 'title']
 
 const allow = (...extra: string[]) => [...GLOBAL_ATTRS, ...extra]
@@ -79,7 +62,6 @@ const ALLOWED_TAGS: IWhiteList = {
   ul: allow(),
 }
 
-/** Tags removed together with everything inside them. */
 const DROP_WITH_CONTENT = [
   'script',
   'style',
@@ -117,7 +99,6 @@ const NAMED_ENTITIES: Record<string, string> = {
   comma: ',',
 }
 
-/** Decodes numeric and the handful of named entities that can spell a URL scheme. */
 function decodeEntities(value: string): string {
   return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);?/gi, (match, body: string) => {
     if (body[0] === '#') {
@@ -144,7 +125,6 @@ const INTEGER_ATTRS = new Set(['colspan', 'rowspan', 'span', 'start', 'width', '
 const OL_TYPES = new Set(['1', 'a', 'A', 'i', 'I'])
 const TH_SCOPES = new Set(['row', 'col', 'rowgroup', 'colgroup'])
 
-/** Validated attribute value, or null to drop the attribute. */
 function attrValue(tag: string, name: string, value: string): string | null {
   if (name === 'href') return webUrl(decodeEntities(value)) ?? null
   if (name === 'src') return imageUrl(decodeEntities(value)) ?? null
@@ -167,25 +147,14 @@ const filter = new FilterXSS({
     const safe = attrValue(tag, name, value)
     return safe === null ? '' : `${name}="${escapeAttrValue(safe)}"`
   },
-  // Non-allow-listed attributes are always dropped (default would keep data-*).
   onIgnoreTagAttr: () => '',
 })
 
 const LINK_ATTRS = ' target="_blank" rel="noopener noreferrer"'
 
-/**
- * Sanitizes untrusted HTML for `innerHTML` rendering. Safe on server and client;
- * the output for a given input is identical on both, so it hydrates cleanly.
- */
 export function sanitizeHtml(html: string | null | undefined): string {
   if (!html) return ''
-  // A `<` not followed by a letter, `/`, `!` or `?` is text to an HTML parser (e.g.
-  // "attendance < 75%"), but js-xss would read it as a tag and strip what follows.
   const input = String(html).replace(/<(?![a-zA-Z/!?])/g, '&lt;')
-  // js-xss marks dropped bodies with `[removed]`/`[/removed]`; unbalanced markers
-  // (e.g. an unclosed `<svg>`) are left behind as text, so strip them.
   const clean = filter.process(input).replace(/\[\/?removed\]/g, '')
-  // After filtering, every literal `<a` that starts a tag is an allow-listed anchor
-  // (text `<` and attribute values are entity-escaped), so this cannot match content.
   return clean.replace(/<a(?=[\s>])/gi, `<a${LINK_ATTRS}`)
 }

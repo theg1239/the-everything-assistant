@@ -1,0 +1,13 @@
+# 0012 Which model does what
+
+## Decided
+
+- `lib/model-registry.ts` holds the defaults, and the control room can change them. Claude always thinks a little, so its lowest effort is `low`.
+- Guest chat stays with OpenAI, because guests may search once with OpenAI's own web search. Decisions and embeddings exist only there too.
+- A safety filter can stop a harmless question. `fallbacks: 'default'` lets another Claude answer it (`lib/ai.ts`).
+- Tools and shared rules come first in the prompt and are the same for everyone, so the provider can reuse them (`lib/prompts.ts`).
+- A provider may ignore a cancel, or wait for its own retries, so a tool read has its own time limit (`lib/tools.ts`).
+- Course lookups without a filter visit every school. The lists load together first.
+- Options are ranked without changing their VTOP ids or hiding any (`lib/vtop-resolve.ts`).
+- Markdown eats the backslashes in TeX before the maths plugin sees them, so `lib/markdown-math.ts` rewrites them first and keeps the indent inside numbered steps.
+- Changing a line in `lib/link-preview.ts` means running `scripts/link-previews.mts` again.

@@ -63,7 +63,6 @@ export default function Sketch({
         if (!active) return
         key = 'failed-sketch:' + Array.from(new Uint8Array(hash)).join('.')
         if (failed.has(key) || sessionStorage.getItem(key)) return fail(true)
-        // Stays behind if the sketch freezes the tab, so a reload shows its description instead.
         sessionStorage.setItem(key, '1')
         timer = window.setTimeout(stop, 8000)
         enable(true)

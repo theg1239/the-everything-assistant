@@ -9,7 +9,6 @@ import {
 
 type VtopCredentialFields = { username: string; password: string }
 
-/** POST /vtop: start a command with exact cli-top flags (option indices, dates, ids). */
 export type VtopRunRequest = VtopCredentialFields & {
   command: VtopCommand
   flags?: Record<string, string | number | boolean>
@@ -20,25 +19,17 @@ export type VtopRunRequest = VtopCredentialFields & {
   fresh?: boolean
 }
 
-/**
- * Answer to a pending step: option id(s) for select steps (an id, ids, or for `multiple` steps
- * the "1,3-5" id-range grammar / "all"), the raw value for input steps, a boolean to confirm.
- * The proxy rejects anything else with `invalid_input` + `validIds`.
- */
 export type VtopChoice = string | number | boolean | Array<string | number>
 
-/** POST /vtop/continue */
 export type VtopContinueRequest = VtopCredentialFields & {
   continuation: string
   choice: VtopChoice
 }
 
-/** Failure of the HTTP call itself (network / non-JSON). Proxy-reported errors are results. */
 export class VtopProxyUnavailableError extends Error {
   override name = 'VtopProxyUnavailableError'
 }
 
-/** Only local development may use an HTTP proxy. */
 export function vtopProxyBaseUrl(): string {
   const url = new URL(process.env.VTOP_PROXY_URL || 'http://localhost:3001')
   const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
@@ -51,7 +42,6 @@ export function vtopProxyBaseUrl(): string {
   return url.href.replace(/\/+$/, '')
 }
 
-/** Throws in production when the key is missing, instead of sending a request the proxy rejects. */
 export function vtopProxyHeaders(): Record<string, string> {
   const key =
     process.env.VTOP_PROXY_API_KEY?.trim() ||
@@ -104,10 +94,6 @@ export function callVtopSync(
   return postVtop('/sync?stream=1', { username, password, commands, fresh: force }, { signal })
 }
 
-/**
- * POSTs to the proxy and validates the body. HTTP error statuses still carry a result body
- * (`success: false`, `errorKind`, ...), which is returned rather than thrown.
- */
 export async function callVtopProxy(
   path: '/vtop' | '/vtop/continue',
   body: VtopRunRequest | VtopContinueRequest,

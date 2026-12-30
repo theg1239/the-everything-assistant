@@ -8,10 +8,8 @@ const youtube = createSearchTool({
   source_policy: { include_domains: ['youtube.com'] },
 })
 
-/** YouTube's answers for a video that is private, gone or kept off other sites. */
 const refused = new Set<unknown>([400, 401, 403, 404])
 
-/** Songs on YouTube, best match first. Videos their owners keep off other sites are left out. */
 export async function searchSongs(query: string, signal?: AbortSignal): Promise<Song[]> {
   const found = await youtube.execute!(
     {

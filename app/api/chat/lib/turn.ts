@@ -14,7 +14,6 @@ export const interrupted = 'reply interrupted. try again.'
 export const stopped = 'stopped.'
 export type TurnStatus = 'generating' | 'stopping' | 'stopped' | 'failed' | 'complete'
 
-// The existing transcript reader preserves structured results alongside the text.
 function marker(id: string, status: TurnStatus) {
   return [
     {
@@ -113,7 +112,6 @@ export async function beginTurn(
     }
     const history: LegacyMessage[] = latest.reverse().map(toMessage)
     if (previous?.id !== question.id) history.push(question)
-    // Even a Worker terminated before the first token leaves a retryable turn.
     await tx.message.create({
       data: {
         chatId,
@@ -142,7 +140,6 @@ export async function stopTurn(userId: string, chatId: string, id: string) {
   return update.count > 0
 }
 
-// A stop may reach a different isolate. Replaced turns also lose their claim on the row.
 export function watchStop(id: string, controller: AbortController) {
   let done = false
   let timer: ReturnType<typeof setTimeout>

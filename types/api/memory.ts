@@ -1,10 +1,7 @@
 import * as z from 'zod'
 
-/** Response schemas for `app/api/memories/**`, as they arrive over JSON (dates serialized). */
-
 export const autoSaveFilterSchema = z.enum(['low', 'medium', 'high'])
 
-/** A `Memory` from `lib/memory/memory-service` (`toMemory`). */
 export const memoryResponseSchema = z.object({
   id: z.string(),
   userId: z.string(),
@@ -18,14 +15,11 @@ export const memoryResponseSchema = z.object({
 
 export type MemoryResponse = z.infer<typeof memoryResponseSchema>
 
-/** `GET /api/memories?page&pageSize` returns a bare array (no pagination envelope). */
 export const memoriesResponseSchema = z.array(memoryResponseSchema)
 
-/** `GET /api/memories/settings` */
 export const memorySettingsResponseSchema = z.object({
   isEnabled: z.boolean(),
   autoSave: z.boolean(),
-  /** Stored as a free-form string column; anything unexpected reads as the default. */
   autoSaveFilter: autoSaveFilterSchema.catch('medium'),
   maxTokens: z.number(),
   maxOutputTokens: z.number(),

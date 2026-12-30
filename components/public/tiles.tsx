@@ -74,7 +74,6 @@ function Papers() {
 
 const taken = new Set([0, 3, 6, 7, 12, 14, 16, 18, 24, 27, 29, 31])
 
-/** Every feature as a small piece of itself. */
 export function Tiles({ now }: { now: Date }) {
   const exam = nextExam(now)
   return (

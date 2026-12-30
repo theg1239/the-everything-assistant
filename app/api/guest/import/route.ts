@@ -37,7 +37,6 @@ export async function POST(req: Request) {
     try {
       chat = await createChat(userId, title, `/chat/${id}`, id)
     } catch (error) {
-      // A second tab may have created the same chat during sign-in.
       chat = await getChat(id, userId)
       if (!chat) throw error
     }

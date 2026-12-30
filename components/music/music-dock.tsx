@@ -8,7 +8,6 @@ import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
 
 const Player = lazy(() => import('./player'))
 
-/** Fetches the player the first time music is wanted, and keeps it playing between pages. */
 export default function MusicDock() {
   const { data: session } = useSession()
   const signedIn = !!session?.user

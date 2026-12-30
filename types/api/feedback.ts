@@ -13,7 +13,6 @@ export const feedbackRequestSchema = z.discriminatedUnion('type', [
 
 export type FeedbackRequest = z.infer<typeof feedbackRequestSchema>
 
-/** `GET /api/knowledge`: rows of `vit_rag_chunks` (`id` is a uuid, `metadata` is jsonb). */
 export const knowledgeChunksResponseSchema = z.array(
   z.object({
     id: z.string(),

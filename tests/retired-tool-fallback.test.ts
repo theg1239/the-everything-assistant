@@ -111,7 +111,6 @@ test('retired tool parts resolve to the generic fallback and render without cras
       `expected rendered fallback card for ${toolName} to include "${expectedText}"`
     )
 
-    // ToolCallDisplay itself renders the message's retired tool part without throwing.
     const wrapperHtml = renderToStaticMarkup(
       React.createElement(
         VTOPProvider,

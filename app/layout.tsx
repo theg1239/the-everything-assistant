@@ -88,7 +88,6 @@ export const viewport = {
   ],
 }
 
-/** A page from before a release can ask for a script that is gone. Load the new page, once. */
 const reloadWhenStale = `(() => {
   const fresh = () => {
     try {
@@ -104,7 +103,6 @@ const reloadWhenStale = `(() => {
 async function LatestBroadcast() {
   try {
     const latest = await getLatestBroadcast()
-    // Someone who joins later has no use for old news.
     const recent = latest && Date.now() - Date.parse(latest.createdAt) < 14 * 86_400_000
     return recent && <GlobalBroadcastDialog latestBroadcast={latest} />
   } catch (error) {
@@ -118,8 +116,6 @@ export default async function RootLayout({
 }: Readonly<{
   children: ReactNode
 }>) {
-  // Seed the client session even while an MFA challenge is pending (auth() returns null
-  // then), so the MFA gate can render the challenge instead of bouncing to /login.
   const [session, cookieStore, requestHeaders, settings] = await Promise.all([
     authAllowingPendingMfa(),
     cookies(),
@@ -133,7 +129,6 @@ export default async function RootLayout({
     flags.notice = null
   const sidebarCookie = cookieStore.get(SIDEBAR_OPEN_COOKIE)?.value
   const initialSidebarOpen = sidebarCookie === undefined ? undefined : sidebarCookie === 'true'
-  // An open sidebar arrives filled in. A closed one fetches its list when the browser is idle.
   const initialChats =
     initialSidebarOpen && isFullySignedIn && session?.user?.id
       ? await listChats(session.user.id, { limit: CHATS_PAGE_SIZE }).catch(() => undefined)
@@ -287,7 +282,6 @@ export default async function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            {/* Clean neutral surface (Scira-inspired); animated backgrounds opt-in via settings. */}
             <div aria-hidden className="fixed inset-0 w-full h-full z-[-10] bg-background" />
             <MobileViewportFix />
             <ScrollToTop />

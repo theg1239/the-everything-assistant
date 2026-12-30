@@ -1,4 +1,3 @@
-/** Two judges pick the better study page for the same student and evidence, without knowing who wrote it. */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { generateText, Output } from 'ai'
 import * as z from 'zod'

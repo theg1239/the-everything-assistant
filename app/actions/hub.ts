@@ -35,7 +35,6 @@ async function limitHub(userId: string) {
 }
 
 async function buildHubState(userId: string): Promise<PersonalHubState> {
-  // Status by user id: the caller already ran auth(), which isn't memoised in server actions.
   const [{ linked }, data] = await Promise.all([
     getUserVTOPCredentialStatus(userId),
     readHubSnapshots(userId),
@@ -68,7 +67,6 @@ async function formatAndPersistVTOPResult(
     }
   }
 
-  // Independent rows (snapshot, usage log): written together, one round trip instead of two.
   const usageTotals = usage ? normalizeTokenUsage(usage) : null
   await Promise.all([
     upsertVTOPSnapshot(userId, command, object),
@@ -116,7 +114,6 @@ async function executeVTOPCommand(
   }
 
   const raw = await executeVtop({ command }, `vtop-${Date.now()}`)
-  // A rejected/missing login must reach the UI as a re-link prompt, not a formatted snapshot.
   if (requiresVtopCredentials(raw)) {
     const record = isRecord(raw) ? raw : {}
     return {
@@ -187,7 +184,6 @@ export async function runHubToolAction(
     { toolName, args },
     async ({ id }, input) => {
       const execute = getToolExecutor(
-        // Signed-in placement answers are summarised by a model, which this view never shows.
         createVITTools(input.toolName === 'getPlacementInfo' ? '' : id),
         input.toolName
       )

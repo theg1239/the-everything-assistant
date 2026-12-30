@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { runHubToolAction } from '@/app/actions/hub'
 import { asRecord } from '@/components/narrow'
 
-/** One lookup and its answer. The same question again in the next ten minutes is instant. */
 export function useLookup(tool: string, args: Record<string, string> | undefined) {
   return useQuery({
     queryKey: ['lookup', tool, args],

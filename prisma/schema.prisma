@@ -205,9 +205,7 @@ model Memory {
   tags       String[]  @default([])
   importance Int       @default(1)
   lastUsedAt DateTime  @default(now())
-  /// The dream that wrote this. Null when the student or a chat did.
   dreamId    String?
-  /// Set instead of deleting when a dream replaces a memory, so it can be undone.
   retiredAt  DateTime?
   retiredBy  String?
   createdAt  DateTime  @default(now())
@@ -355,15 +353,10 @@ model VTOPSnapshot {
   @@map("vtop_snapshots")
 }
 
-/// The user's VTOP (VIT portal) login, AES-256-GCM encrypted server-side (lib/vtop-credential-store.ts).
-/// The password is never returned to the browser. `keyVersion` identifies the encryption key
-/// (a fingerprint of VTOP_CREDENTIALS_KEY / _PREVIOUS); the AAD binds the row to userId + username.
 model VTOPCredential {
   userId     String   @id
   username   String
-  /// base64 AES-GCM ciphertext including the 16-byte tag
   ciphertext String
-  /// base64 12-byte GCM nonce
   iv         String
   keyVersion Int
   createdAt  DateTime @default(now())
@@ -378,13 +371,10 @@ enum crdb_internal_region {
   aws_ap_south_1 @map("aws-ap-south-1")
 }
 
-/// One row per linked student. The claim keeps two tabs or a dream from logging in twice.
 model CampusSync {
   userId    String    @id
   claimedAt DateTime?
-  /// Set when VTOP rejects the login. Repeated failures lock the account, so nothing retries it.
   pausedAt  DateTime?
-  /// Per part: last error, by CampusPart.
   errors    Json      @default("{}")
   updatedAt DateTime  @updatedAt
 
@@ -407,16 +397,12 @@ model CampusChange {
   @@map("campus_changes")
 }
 
-/// One overnight run for one student and day.
 model Dream {
   id        String    @id @default(cuid())
   userId    String
-  /// IST calendar day the run is for.
   day       String
   status    String    @default("running")
-  /// Everything the agent was given and every step it took, so a run can be replayed and graded.
   trace     Json?
-  /// `{ subject, body }`, or null when the day was not worth an email.
   email     Json?
   feedback  String?
   usage     Json?
@@ -430,19 +416,15 @@ model Dream {
   @@map("dreams")
 }
 
-/// One written version of a hub page. Rewriting adds a row, so any version can be brought back.
 model HubPage {
   id        String    @id @default(cuid())
   userId    String
-  /// `today`, or a stable id for a page the student keeps.
   key       String
   title     String
   body      String
   writtenBy String
-  /// What the student asked for, when they did.
   wish      String?
   dreamId   String?
-  /// Ticks and control values the student left on it.
   marks     Json      @default("{}")
   retiredAt DateTime?
   createdAt DateTime  @default(now())

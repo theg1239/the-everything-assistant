@@ -56,7 +56,6 @@ const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'findPastPapers',
 ])
 
-/** Only the most recent turns reach the model (bounds cost of long shared histories). */
 const GUEST_MAX_HISTORY_MESSAGES = 12
 const GUEST_MAX_MESSAGE_CHARS = 16_000
 
@@ -124,7 +123,6 @@ export async function POST(req: Request) {
 
   try {
     const rawPayload = await req.json().catch(() => null)
-    // Client `system` messages are already stripped by the parser.
     const payload = parseChatRequestPayload(rawPayload)
 
     if (!payload) {

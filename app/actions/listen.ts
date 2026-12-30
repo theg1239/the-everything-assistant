@@ -26,7 +26,6 @@ async function listener(id: string): Promise<Person> {
   return { id, name: plainName(user?.name) || 'someone', image: user?.image ?? undefined }
 }
 
-/** Opens a room and lets its first person in. */
 export async function startRoom(songs: Song[]): Promise<Result<{ code: string; ticket: string }>> {
   if (!(await featureOn('rooms'))) return { ok: false, code: 'unavailable' }
   return runAction({ ...spec, schema: songsSchema }, songs, async ({ id }, queue) => {
@@ -42,7 +41,6 @@ export async function startRoom(songs: Song[]): Promise<Result<{ code: string; t
   })
 }
 
-/** `not_found` when the room has ended, `conflict` when it is full. */
 export async function joinRoom(code: string): Promise<Result<{ ticket: string }>> {
   return runAction({ ...spec, schema: z.string().regex(CODE) }, code, async ({ id }, name) => {
     const room = getRoom(name)

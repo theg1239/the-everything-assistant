@@ -8,7 +8,6 @@ import { descriptions } from './tool-descriptions'
 type NamedSong = Required<Song>
 
 export type MusicPlayerToolState = {
-  /** In a listening room, where the queue belongs to everyone. */
   together: boolean
   isPlaying: boolean
   currentTrack: NamedSong | null
@@ -49,7 +48,6 @@ const failed = (message: string) => ({ success: false as const, message })
 export function createMusicPlayerTool(player?: MusicPlayerToolState | null) {
   const found = new Map<string, Song>()
 
-  /** The songs whose title or artist holds every word asked for. */
   function owned(query: string) {
     const words = query.toLowerCase().split(/\s+/)
     return (player?.tracks ?? []).filter(({ title, artist }) => {

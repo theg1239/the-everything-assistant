@@ -3,10 +3,6 @@ import { handleWebAuthnAssertion, handleWebAuthnAssertionOptions } from '@/lib/m
 import { isRecord } from '@/lib/json'
 import { webAuthnAuthenticationCredentialSchema } from '@/types/api/mfa'
 
-/**
- * Without a body (or without `credential`): assertion options for the MFA challenge.
- * With `{ credential }`: verifies it, like `POST /api/user/mfa/webauthn/verify-auth`.
- */
 export async function POST(request: NextRequest) {
   try {
     const text = await request.text()

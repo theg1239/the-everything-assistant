@@ -41,10 +41,8 @@ test('many browsers finishing a song skip it once', () => {
 test('requests play in order, before the songs the room started with', () => {
   const r = run(room(), 2000, { do: 'add', song: song(8) }, { do: 'add', song: song(9) })
   assert.deepEqual(titles(r), ['song 0', 'song 8', 'song 9', 'song 1', 'song 2'])
-  // Asking for a song that is already waiting moves it up. Asking twice does nothing.
   const again = run(r, 2000, { do: 'add', song: song(2) }, { do: 'add', song: song(2) })
   assert.deepEqual(titles(again), ['song 0', 'song 8', 'song 9', 'song 2', 'song 1'])
-  // A played request goes round as an ordinary song.
   const played = run(r, 3000, { do: 'pick', key: r.queue[0]!.key }, { do: 'pick', key: r.queue[1]!.key })
   assert.equal(played.queue.at(-1)?.title, 'song 8')
   assert.equal(played.queue.at(-1)?.by, undefined)

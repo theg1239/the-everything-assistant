@@ -1,6 +1,5 @@
 'use strict'
 
-/** Makes the relative /files URLs in a result absolute for the caller. */
 function absolutize(result, base) {
   if (!base || !result || typeof result !== 'object') return result
   const fix = url => (typeof url === 'string' && url.startsWith('/') ? `${base}${url}` : url)

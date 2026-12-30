@@ -161,9 +161,7 @@ export function Checklist({ data, id, checklist }: Props<'Checklist'>) {
   useEffect(() => {
     try {
       if (!checklist) setChecks(localStorage.getItem(key) ?? '')
-    } catch {
-      /* Storage may be disabled. */
-    }
+    } catch {}
   }, [key, checklist])
   return (
     <div className={panel}>
@@ -187,9 +185,7 @@ export function Checklist({ data, id, checklist }: Props<'Checklist'>) {
               setChecks(next)
               try {
                 localStorage.setItem(key, next)
-              } catch {
-                /* Keep local state. */
-              }
+              } catch {}
             }}
           />
           {item}
@@ -217,7 +213,6 @@ export function Quiz({ data, quiz }: Props<'Quiz'>) {
   const numbered = (i: number) => (data.items.length > 1 ? `${i + 1}. ` : '')
   return (
     <section className={panel}>
-      {/* Every question, answered, shares one cell, so answering and moving on change no heights. */}
       <div className="grid [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:min-w-0">
         {data.items.map((item, i) => (
           <div key={i} aria-hidden className="invisible">

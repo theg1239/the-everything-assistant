@@ -13,7 +13,6 @@ import {
 
 const PERIOD = 30
 const NOW_SECONDS = 1_800_000_015
-// 10-byte secret (16 base32 chars): otplib v12 default, still held by enrolled users.
 const LEGACY_10_BYTE_SECRET = 'JBSWY3DPEHPK3PXP'
 const LEGACY_GUARDRAILS = createGuardrails({ MIN_SECRET_BYTES: 10 })
 const PEPPER = 'test-pepper-0123456789'

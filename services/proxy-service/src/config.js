@@ -50,7 +50,6 @@ function resolveBinaryPath(env) {
   return path.resolve(__dirname, '..', name)
 }
 
-/** All runtime configuration, read once from the environment. */
 function loadConfig(env = process.env) {
   const nodeEnv = (env.NODE_ENV || 'development').toLowerCase()
   const isProduction = nodeEnv === 'production'
@@ -73,20 +72,16 @@ function loadConfig(env = process.env) {
     port: int(env.PORT, 3001),
     verboseLogs: !isProduction && bool(env.PROXY_VERBOSE_LOGS, false),
 
-    // HTTP API authentication (shared secret with the Next app).
     apiKey,
-    // Explicit, development-only opt-out. Ignored in production (fail closed).
     authDisabled: authOptOut && !isProduction,
     authOptOutRequestedInProduction: authOptOut && isProduction,
 
-    // Continuation tokens + signed download URLs.
     tokenSecret,
     tokenSecretEphemeral,
     workflowTtlSeconds: int(env.WORKFLOW_TOKEN_TTL_SECONDS, 15 * 60),
     publicBaseUrl: (env.PROXY_PUBLIC_URL || '').replace(/\/+$/, ''),
     trustProxy: env.TRUST_PROXY === '1' ? 1 : env.TRUST_PROXY || false,
 
-    // cli-top process management
     binaryPath: resolveBinaryPath(env),
     cliTimeoutMs: int(env.CLI_TIMEOUT, 120_000),
     cliDownloadTimeoutMs: int(env.CLI_DOWNLOAD_TIMEOUT, 300_000),
@@ -99,29 +94,24 @@ function loadConfig(env = process.env) {
     retryAttempts: Math.max(0, int(env.CLI_RETRY_ATTEMPTS, 1)),
     maxStdoutBytes: int(env.CLI_MAX_STDOUT_BYTES, 32 * 1024 * 1024),
 
-    // Concurrency / queueing
     maxConcurrent: Math.max(1, int(env.CLI_MAX_CONCURRENCY, Math.max(4, os.cpus().length * 2))),
     perUserConcurrency: Math.max(1, int(env.CLI_PER_USER_CONCURRENCY, 1)),
     maxQueue: Math.max(1, int(env.CLI_MAX_QUEUE, 200)),
     perUserMaxQueue: Math.max(1, int(env.CLI_PER_USER_MAX_QUEUE, 8)),
     queueTimeoutMs: int(env.CLI_QUEUE_TIMEOUT_MS, 60_000),
 
-    // Result cache
     cacheEnabled: bool(env.RESULT_CACHE_ENABLED, true),
     cacheMaxEntries: int(env.RESULT_CACHE_MAX_ENTRIES, 5000),
 
-    // Downloaded files
     fileStoreDir: env.FILE_STORE_DIR || path.join(tmp, 'vtop-proxy-files'),
     fileTtlSeconds: int(env.FILE_TTL_SECONDS, 60 * 60),
     fileStoreMaxBytes: int(env.FILE_STORE_MAX_BYTES, 2 * 1024 * 1024 * 1024),
 
-    // latest.json (kill switch) cache served to children over loopback
     latestJsonCache: bool(env.CLI_TOP_LATEST_JSON_CACHE, true),
     latestJsonUpstream: env.CLI_TOP_LATEST_JSON_UPSTREAM || 'https://cli-top.acmvit.in/latest.json',
     latestJsonRefreshMs: int(env.CLI_TOP_LATEST_JSON_REFRESH_MS, 5 * 60_000),
     latestJsonMaxStaleMs: int(env.CLI_TOP_LATEST_JSON_MAX_STALE_MS, 60 * 60_000),
 
-    // Abuse limits
     globalRateLimit: int(env.GLOBAL_RATE_LIMIT, 120),
     vtopRateLimit: int(env.VTOP_RATE_LIMIT, 30),
     perUserLimit: int(env.VTOP_USER_LIMIT, 15),

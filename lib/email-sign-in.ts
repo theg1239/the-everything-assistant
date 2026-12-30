@@ -14,7 +14,6 @@ import {
 
 export const emailAddress = z.string().trim().toLowerCase().max(254).pipe(z.email())
 
-/** Many students share the campus network, so its limit is only there to stop a flood. */
 const SENDS_PER_NETWORK = { max: 200, windowSeconds: 60 * 60 }
 const SENDS_PER_ADDRESS = { max: 12, windowSeconds: 24 * 60 * 60 }
 const TRIES_PER_CODE = { max: 5, windowSeconds: EMAIL_CODE_TTL_SECONDS }
@@ -22,7 +21,6 @@ const TRIES_PER_CODE = { max: 5, windowSeconds: EMAIL_CODE_TTL_SECONDS }
 const digest = (value: string) => createHash('sha256').update(value).digest('hex')
 const subject = (email: string) => 'sign-in:' + digest(email)
 
-/** The code only works in the browser that asked for it, which holds `ticket` in a cookie. */
 const codeHash = (email: string, ticket: string, code: string) =>
   hashEmailCode(['sign-in', email, ticket, code].join(':'), getMfaPepper())
 
@@ -60,7 +58,6 @@ export async function sendSignInCode(
   if (issued === 'issued') return { ticket }
   if (limited || issued === 'rate_limited') return 'limited'
   if (issued === 'unavailable') return 'unavailable'
-  // Asked again too soon. The code this browser already has still works.
   return held?.endsWith('.' + digest(email).slice(0, 16)) ? { ticket: held } : 'cooldown'
 }
 
@@ -77,7 +74,6 @@ export async function checkSignInCode(
   return right ? 'ok' : 'wrong'
 }
 
-/** "asha.rao2023@..." is shown as "asha rao" until something better is known. */
 export function nameFromEmail(email: string) {
   const words = email
     .split('@')[0]!

@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation'
 
-/** Questions that open the chat with the words already typed. */
 export function Ask({ questions }: { questions: readonly string[] }) {
   const router = useRouter()
   return (

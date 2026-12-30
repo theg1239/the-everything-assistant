@@ -15,11 +15,9 @@ import type { RoomClient } from '../lib/listen/rooms'
 const HOUR = 60 * 60 * 1000
 type Seat = { person: Person; since: number; sent: number }
 
-/** One room. It sleeps between messages, so a quiet room costs nothing. */
 export class ListeningRoom extends DurableObject implements RoomClient {
   constructor(ctx: DurableObject['ctx'], env: unknown) {
     super(ctx, env)
-    // Keeps idle connections open without waking the room.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
   }
 
@@ -84,7 +82,6 @@ export class ListeningRoom extends DurableObject implements RoomClient {
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
     server.serializeAttachment({ person: ticket.person, since: 0, sent: 0 } satisfies Seat)
-    // An empty room was paused where the last person left it.
     const next = people.length ? room : { ...room, playing: !!room.current, at: Date.now() }
     if (next !== room) kv.put('room', next)
     this.#tell(next)
@@ -118,7 +115,6 @@ export class ListeningRoom extends DurableObject implements RoomClient {
     if (!command.success || !room) return
     const next = applyCommand(room, command.data, seat.person.name, now)
     if (next !== room) this.ctx.storage.kv.put('room', next)
-    // An unchanged room still answers, so a browser that guessed ahead settles back.
     this.#tell(next)
   }
 

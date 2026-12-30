@@ -59,7 +59,6 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
 }
 
 export function Attendance({ courses }: { courses: Course[] }) {
-  // Rows open on their own. Closing another one would move the row being pressed.
   const [open, setOpen] = useState([0])
   return (
     <div className="[container-type:inline-size] divide-y divide-border px-[min(1rem,5%)]">

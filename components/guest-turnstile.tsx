@@ -31,7 +31,6 @@ export function GuestTurnstile({
 }: {
   sitekey: string
   onToken: (token: string | null) => void
-  /** The visitor has been shown a box to tick. */
   onAsk: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)

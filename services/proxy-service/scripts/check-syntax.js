@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 'use strict'
 
-// `node --check` every JS file in the service (excluding node_modules).
 const fs = require('fs')
 const path = require('path')
 const { execFileSync } = require('child_process')

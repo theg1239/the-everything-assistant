@@ -10,15 +10,6 @@ function deriveKey(secret, info) {
   return Buffer.from(crypto.hkdfSync('sha256', Buffer.from(secret), Buffer.alloc(0), Buffer.from(info), 32))
 }
 
-/**
- * Opaque continuation tokens for multi-step workflows.
- *
- * Payload = the accumulated, already-validated flags + which step is pending (and its option ids) + the
- * user it belongs to (as an HMAC tag, never the password). Sealed with AES-256-GCM so it is
- * confidential (leave reasons etc. stay private) and tamper-proof, deflated to stay short, and
- * stamped with an expiry. Any instance sharing PROXY_TOKEN_SECRET can resume it, which is what
- * makes the workflow survive restarts and scale horizontally.
- */
 class TokenSealer {
   constructor({ secret, ttlSeconds }) {
     this.key = deriveKey(secret, 'vtop-proxy/continuation/v1')

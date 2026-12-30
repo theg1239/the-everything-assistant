@@ -1,8 +1,5 @@
 import * as z from 'zod'
 
-/** Response schemas for `app/api/chats/**`, as they arrive over JSON (dates serialized). */
-
-/** One entry of `GET /api/chats` (also the `newChatCreated` event detail). */
 export const chatSummarySchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -13,17 +10,14 @@ export const chatSummarySchema = z.object({
 
 export type ChatSummary = z.infer<typeof chatSummarySchema>
 
-/** `GET /api/chats?limit&offset[&archived=true]` */
 export const chatSummariesResponseSchema = z.array(chatSummarySchema)
 
-/** `GET /api/chats/[id]/title` */
 export const chatTitleResponseSchema = z.object({
   id: z.string(),
   title: z.string(),
   updatedAt: z.string(),
 })
 
-/** A stored tool invocation as `lib/db` returns it (`readToolInvocations`). */
 const storedToolInvocationSchema = z.object({
   toolCallId: z.string(),
   toolName: z.string(),
@@ -33,7 +27,6 @@ const storedToolInvocationSchema = z.object({
   error: z.string().optional(),
 })
 
-/** A stored file attachment as `lib/db` returns it (`readAttachments`). */
 const storedAttachmentSchema = z.object({
   url: z.string(),
   name: z.string().nullish(),

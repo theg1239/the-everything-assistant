@@ -15,14 +15,12 @@ import {
 
 type View = 'menu' | 'contribute' | 'feedback'
 
-/** What an entry is about: its first line of words, without the markdown. */
 const gist = (chunk: string) =>
   chunk
     .split('\n')
     .map(line => line.replace(/[#*_`>|]|^\s*-+/g, ' ').trim())
     .find(line => /[a-z]{3}/i.test(line)) ?? 'untitled'
 
-/** Find one entry, open it, change it. */
 function Entries({
   chunks,
   edits,

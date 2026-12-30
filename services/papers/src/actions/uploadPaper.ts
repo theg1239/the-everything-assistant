@@ -98,7 +98,6 @@ interface CloudinaryUpload {
   public_id: string
 }
 
-/** Extracts metadata + OCR text from a PDF or image using the LLM, validated by zod. */
 async function extractPaperContent(data: Buffer, mediaType: string): Promise<PaperExtraction> {
   const kind = mediaType === 'application/pdf' ? 'PDF' : 'image'
   const { output } = await generateText({

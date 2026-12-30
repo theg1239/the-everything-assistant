@@ -21,8 +21,6 @@ export interface UserContext {
   guildId?: string
 }
 
-// One `data:` payload of the AI SDK UI message stream. Only the fields we read are validated;
-// fields with an unexpected type are treated as absent.
 const uiStreamChunkSchema = z.looseObject({
   type: z.string().optional().catch(undefined),
   delta: z.string().optional().catch(undefined),
@@ -33,7 +31,6 @@ const uiStreamChunkSchema = z.looseObject({
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
-/** Reads `value[key]` when `value` is an object, otherwise `undefined`. */
 const getProp = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
 
 const errorMessage = (error: unknown): string =>
@@ -115,7 +112,6 @@ class APIClient {
       const contentType = (response.headers.get('content-type') || '').toLowerCase()
       const isSse = contentType.includes('text/event-stream')
 
-      // Prefer UI/SSE parsing whenever the payload contains data: lines or SSE content type
       if (isSse || rawText.includes('data:')) {
         const { text, reasoning } = this.parseUIStream(rawText)
         if (text || reasoning) {
@@ -126,14 +122,12 @@ class APIClient {
             error: undefined,
           }
         }
-        // Regex fallback in case structured parsing missed deltas
         const regexText = this.extractTextDeltas(rawText)
         if (regexText) {
           return { text: regexText, reasoning: '', toolResults: [], error: undefined }
         }
       }
 
-      // Fast path for plain text streams that already contain the full answer
       const plainText = rawText.trim()
       const firstLine = plainText.split('\n')[0] || ''
       if (plainText && !/^[0-4aefd]:/.test(firstLine)) {
@@ -201,7 +195,6 @@ class APIClient {
                     finalText += chunk.delta || ''
                     break
                   case 'reasoning-delta':
-                    // reasoning chunks are informational for Discord; ignore for now
                     break
                   case 'tool-result':
                     toolResults.push(chunk)
@@ -211,7 +204,6 @@ class APIClient {
                     break
                 }
               } catch {
-                // ignore malformed SSE payloads
               }
             }
           } else if (trimmedLine.startsWith('d:')) {
@@ -255,7 +247,6 @@ class APIClient {
         }
       }
 
-      // Last-gasp fallback: scrape any text-delta payloads in the entire stream
       if (!finalText.trim()) {
         const regexDelta =
           this.extractTextDeltas(rawText) || this.extractTextDeltas(rawText.replace(/\\"/g, '"'))
@@ -310,9 +301,6 @@ class APIClient {
     }
   }
 
-  /**
-   * Read the (web stream) response body as UTF-8 text.
-   */
   private async readTextStream(response: Response): Promise<string> {
     if (!response.body) return ''
 
@@ -327,11 +315,7 @@ class APIClient {
     return result
   }
 
-  /**
-   * Parse AI SDK UI SSE stream for reasoning + text deltas.
-   */
   private parseUIStream(rawText: string): { text: string; reasoning: string } {
-    // Robust per-line parser; handles SSE payload even if content-type wasn't SSE
     const lines = rawText.split(/\r?\n/)
     let reasoning = ''
     let text = ''
@@ -397,7 +381,6 @@ class APIClient {
   }
 
   private extractTextDeltas(rawText: string): string {
-    // Capture any text-delta blocks even when other quoted fields appear between type and delta
     const matches = [
       ...rawText.matchAll(/"type"\s*:\s*"text-delta"[\s\S]*?"delta"\s*:\s*"([^"]*)"/g),
     ]

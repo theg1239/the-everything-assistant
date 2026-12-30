@@ -8,7 +8,6 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-/** Strict standard-alphabet base64 decode; throws on anything else. */
 export function base64ToBytes(value: string): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length % 4 !== 0) {
     throw new TypeError('invalid base64')

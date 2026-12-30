@@ -47,6 +47,5 @@ export async function readTotpSecret(userId: string, stored: string, tokenHash?:
     if (!previous) throw error
     secret = await decryptSecret(previous, context, record)
   }
-  // Pending secrets lose their session binding only when promoted to the enrolled factor.
   return { secret, replacement: await seal(current, aad(userId), secret) }
 }

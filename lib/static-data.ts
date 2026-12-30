@@ -1,7 +1,6 @@
 import { requestResource } from './request-resource'
 export { fetchAsset } from '@/lib/runtime'
 
-// Reuse parsed data across the isolate, but only share in-flight I/O inside one Worker request.
 export function memoizeAsync<T>(load: () => Promise<T>): () => Promise<T> {
   let resolved: { value: T } | undefined
   const state = requestResource<{ pending?: Promise<T> }>(() => ({}))
@@ -18,7 +17,6 @@ export function memoizeAsync<T>(load: () => Promise<T>): () => Promise<T> {
   }
 }
 
-/** `memoizeAsync` per key (e.g. one FFCS dataset per school). */
 export function memoizeAsyncByKey<K, T>(load: (key: K) => Promise<T>): (key: K) => Promise<T> {
   const memos = new Map<K, () => Promise<T>>()
   return key => {

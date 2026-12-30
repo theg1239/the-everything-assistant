@@ -1,8 +1,3 @@
-/**
- * Client-side readers and normalizers for `/api/public/papers/search` responses.
- * Plain narrowing (no zod) keeps the client bundles small.
- */
-
 import {
   EXAM_TYPE_ORDER,
   compareExamTypes,
@@ -32,7 +27,6 @@ export interface PaperSearchSummary {
   partial?: boolean
   totalFound?: number
   candidates?: CourseCandidate[]
-  /** Each paper as an untyped record; pick the fields you need with `pickPaperFields`. */
   papers?: JsonRecord[]
 }
 
@@ -66,7 +60,6 @@ export function readPaperSearchResponse(value: unknown): PaperSearchSummary {
   }
 }
 
-/** Copies the listed fields that hold strings (numbers are stringified, e.g. `year: 2023`). */
 export function pickPaperFields<K extends string>(
   paper: JsonRecord,
   keys: readonly K[]

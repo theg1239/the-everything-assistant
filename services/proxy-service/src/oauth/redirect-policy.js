@@ -1,19 +1,5 @@
 'use strict'
 
-/**
- * Redirect-URI policy for OAuth clients.
- *
- * - Always rejected: non-URLs, URLs with credentials or fragments, and dangerous schemes
- *   (javascript:, data:, file:, vbscript:, blob:, about:).
- * - Plain http is only accepted for loopback hosts (native/desktop MCP clients).
- * - When an allow-list is configured (MCP_OAUTH_REDIRECT_ALLOWLIST), the redirect must match
- *   one of its entries:
- *     "example.com"        exact host (any https port)
- *     "*.example.com"      any subdomain of example.com (not the apex)
- *     "cursor:"            a custom URL scheme (native apps)
- *     "http://localhost"   loopback (any port)
- */
-
 const BLOCKED_SCHEMES = new Set(['javascript:', 'data:', 'file:', 'vbscript:', 'blob:', 'about:'])
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
@@ -35,7 +21,6 @@ function describeRedirect(uri) {
   }
 }
 
-/** Returns null when allowed, otherwise a human-readable reason. */
 function checkRedirectUri(uri, allowlist = []) {
   let url
   try {

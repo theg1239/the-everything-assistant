@@ -5,11 +5,9 @@ type Parsed = NonNullable<ReturnType<(typeof registry)[Tag]['parse']>>
 export type Block =
   | { kind: 'markdown'; text: string }
   | { kind: 'literal'; text: string }
-  /** Code the writer made for this page. It only ever runs in a frame with no network. */
   | { kind: 'sketch'; key: string; text: string; alt: string; height: number; html: string }
   | ({ kind: 'part'; tag: Tag; key: string; children: Block[] } & Parsed)
 
-// A tag occupies one line. Decode only quoted strings or JSON inside braces.
 function attributes(source: string) {
   const result: Record<string, unknown> = Object.create(null)
   const attr = /\s+([a-zA-Z]\w*)\s*=\s*("(?:[^"\\]|\\.)*"|\{)/y
@@ -104,9 +102,7 @@ export function parseAnswer(content: string) {
         attrs = attributes(raw.slice(start[0].length, -2).trimEnd())
       else if (raw === '<Columns>') attrs = {}
       else if (tag === 'Ask' && /^<Ask>[^<]+<\/Ask>$/.test(raw)) attrs = { text: inner }
-    } catch {
-      // An incomplete or malformed JSON value is local to this line.
-    }
+    } catch {}
     const part = attrs && Object.hasOwn(registry, tag) && registry[tag as Tag].parse(attrs)
     if (!part || (tag === 'Columns' && target !== blocks)) {
       if (tag === 'Ask' && raw.startsWith('<Ask>')) continue

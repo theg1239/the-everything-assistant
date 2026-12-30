@@ -103,7 +103,6 @@ export async function resolveOptions(
   return choice.status === 'picked' ? candidates.filter(o => o.id === choice.id) : []
 }
 
-// Rank unresolved choices without changing their portal ids or hiding alternatives.
 export function rankOptions(field: string, options: VtopOption[], input: Intent) {
   const query =
     field === 'course' && 'course' in input

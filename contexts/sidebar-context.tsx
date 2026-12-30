@@ -25,16 +25,10 @@ interface SidebarContextType {
 
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined)
 
-/** On a phone the sidebar is a drawer over the page, so it always starts closed. */
 const drawer = () => matchMedia('(max-width: 760px)')
 
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 
-/**
- * `initialOpen` comes from the `sidebarOpen` cookie (read by the root layout), so
- * the server render and hydration agree. `undefined` = no cookie yet: fall back
- * to the legacy localStorage value after mount.
- */
 export function SidebarProvider({
   children,
   initialOpen,
@@ -65,7 +59,6 @@ export function SidebarProvider({
     document.cookie = `${SIDEBAR_OPEN_COOKIE}=${keep}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; samesite=lax`
   }, [isOpen, isInitialized])
 
-  // Narrowing the window puts the sidebar away. Widening it again brings it back.
   const beside = useRef(false)
   useEffect(() => {
     const media = drawer()

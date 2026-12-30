@@ -2,7 +2,6 @@ import schedule from '@/public/ffcs/schemas/vellore.json'
 
 export const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri'] as const
 export type Weekday = (typeof weekdays)[number]
-/** One meeting. Times are minutes after midnight. */
 export type Meeting = { slot: string; day: number; start: number; end: number }
 
 const minutes = (time: string) => {
@@ -38,7 +37,6 @@ export const slotNames = (slots: string) =>
 
 export const isSlot = (name: string) => meetings.has(name)
 
-/** Every meeting of a slot such as `A1+TA1`. Lab halves that follow each other are one meeting. */
 export function meetingsOf(slots: string): Meeting[] {
   const all = slotNames(slots)
     .flatMap(name => meetings.get(name) ?? [])
@@ -55,7 +53,6 @@ export function meetingsOf(slots: string): Meeting[] {
 const dayStart = 8 * 60
 const step = 10
 const steps = 72
-/** The week as bits, ten minutes each, so two slots clash when their bits meet. */
 export function busyBits(list: Meeting[]) {
   let bits = 0n
   for (const { day, start, end } of list)

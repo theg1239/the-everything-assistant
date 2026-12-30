@@ -22,7 +22,6 @@ export type Result<T> = { ok: true; data: T } | Failure
 
 type GetSession = () => Promise<{ user?: { id?: string; email?: string | null } } | null>
 
-/** Fail-closed: with no admin email configured, nobody is an admin. */
 export async function actorFor(role: Role, getSession: GetSession = auth): Promise<Result<Actor>> {
   const admin = process.env.RATE_LIMIT_ADMIN_EMAIL?.trim()
   if (role === 'admin' && !admin) return { ok: false, code: 'unavailable' }
@@ -32,10 +31,6 @@ export async function actorFor(role: Role, getSession: GetSession = auth): Promi
   return { ok: true, data: { id: user.id, email: user.email ?? null } }
 }
 
-/**
- * Runs a Server Action body after checking the session, the input and the quota, in that order.
- * Server Actions are public endpoints, so callers must scope every query to `actor.id`.
- */
 export async function runAction<S extends z.ZodType, T>(
   spec: {
     role: Role

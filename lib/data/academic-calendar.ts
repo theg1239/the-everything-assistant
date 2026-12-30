@@ -1,12 +1,9 @@
 import type { ContextData } from './index'
 
-// Inclusive starts from the circulars below. Stop at the tentative summer
-// boundary until a calendar confirms the next term.
 const fallStart = '2026-07-06'
 const winterStart = '2026-12-02'
 const summerBoundary = '2027-05-10'
 
-/** The dates students plan around, from the same circular as the text below. */
 export const keyDates = [
   { name: 'winter vacation', from: '2026-12-20', to: '2027-01-03' },
   { name: 'pongal holidays', from: '2027-01-15', to: '2027-01-17' },
@@ -18,7 +15,6 @@ export const keyDates = [
   { name: 'theory FAT begins', from: '2027-04-19', to: '2027-04-19' },
 ]
 
-/** Single days off in the same circular. */
 export const daysOff = [
   { name: 'republic day', from: '2027-01-26', to: '2027-01-26' },
   { name: 'holi', from: '2027-03-22', to: '2027-03-22' },

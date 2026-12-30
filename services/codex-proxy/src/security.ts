@@ -1,23 +1,11 @@
-// Auth and Codex isolation helpers for codex-proxy. Dependency-free (node: built-ins only) so the
-// root test suite can exercise them; the Codex lockdown mirrors lib/codex/sandbox.ts in the main app
-// (kept as a copy because this service is deployed on its own).
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { chmod, lstat, mkdir, realpath, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
 type Env = Readonly<Record<string, string | undefined>>
 
-// ---------------------------------------------------------------------------------------------
-// HTTP auth
-// ---------------------------------------------------------------------------------------------
-
 export type ProxyAuthConfig = { mode: 'token'; token: string } | { mode: 'insecure-dev' }
 
-/**
- * The bearer token is the only thing that authorises a caller to act on behalf of any `userId`
- * (the main app is trusted to put the signed-in user's id in the body), so the proxy refuses to
- * start without one. `CODEX_PROXY_INSECURE_DEV=1` opts out, and only outside production.
- */
 export const resolveProxyAuthConfig = (env: Env): ProxyAuthConfig => {
   const token = env.CODEX_PROXY_AUTH_TOKEN?.trim() ?? ''
   if (token) return { mode: 'token', token }
@@ -33,7 +21,6 @@ export const resolveProxyAuthConfig = (env: Env): ProxyAuthConfig => {
 
 const sha256 = (value: string): Buffer => createHash('sha256').update(value, 'utf8').digest()
 
-/** Constant-time comparison; hashing first gives equal-length buffers whatever the input lengths. */
 export const tokensMatch = (expected: string, provided: string | null): boolean => {
   if (!expected || !provided) return false
   return timingSafeEqual(sha256(expected), sha256(provided))
@@ -50,13 +37,8 @@ export const extractProvidedToken = (headers: Headers): string | null => {
 export const isRequestAuthorized = (config: ProxyAuthConfig, headers: Headers): boolean =>
   config.mode === 'insecure-dev' || tokensMatch(config.token, extractProvidedToken(headers))
 
-/** Loopback unless explicitly configured (VM deployments set CODEX_PROXY_HOST=0.0.0.0 behind TLS). */
 export const resolveBindHost = (env: Env): string =>
   env.CODEX_PROXY_HOST?.trim() || env.HOST?.trim() || '127.0.0.1'
-
-// ---------------------------------------------------------------------------------------------
-// Codex isolation (see lib/codex/sandbox.ts for how this was verified)
-// ---------------------------------------------------------------------------------------------
 
 export const CODEX_DISABLED_FEATURES = [
   'shell_tool',
@@ -88,7 +70,6 @@ export const CODEX_DISABLED_FEATURES = [
   'request_permissions_tool',
 ] as const
 
-/** Dotted-key overrides applied on the process (`-c`) and per thread (`thread/start` `config`). */
 export const CODEX_LOCKDOWN_CONFIG: Readonly<Record<string, string | boolean>> = {
   ...Object.fromEntries(CODEX_DISABLED_FEATURES.map(feature => [`features.${feature}`, false])),
   web_search: 'disabled',
@@ -119,7 +100,6 @@ export const CODEX_CHILD_ENV_PASSTHROUGH = [
   'RUST_LOG',
 ] as const
 
-/** Only non-secret variables plus HOME/CODEX_HOME; CODEX_PROXY_AUTH_TOKEN etc. never reach Codex. */
 export const buildCodexChildEnv = (source: Env, codexHome: string): Record<string, string> => {
   const env: Record<string, string> = {}
   for (const name of CODEX_CHILD_ENV_PASSTHROUGH) {
@@ -134,7 +114,6 @@ export const buildCodexChildEnv = (source: Env, codexHome: string): Record<strin
 
 const SAFE_SEGMENT = /^[A-Za-z0-9_-]{1,128}$/u
 
-/** Plain ids verbatim; anything else hashed (hashed names contain `.`, so they can't collide). */
 export const codexUserSegment = (userId: string): string =>
   SAFE_SEGMENT.test(userId) ? userId : `h.${createHash('sha256').update(userId).digest('hex')}`
 
@@ -155,7 +134,6 @@ const ensurePrivateDir = async (dir: string, allowSymlink: boolean): Promise<voi
   if ((info.mode & 0o077) !== 0) await chmod(dir, 0o700)
 }
 
-/** 0700 root, user CODEX_HOME and empty workspace; the home must be a direct child of the root. */
 export const prepareCodexUserDirs = async (
   homeRoot: string,
   userId: string
@@ -186,7 +164,6 @@ const isLockedConfigOverride = (assignment: string): boolean => {
   return LOCKED_CONFIG_PREFIXES.some(prefix => key === prefix || key.startsWith(`${prefix}.`))
 }
 
-/** Strips operator flags that would weaken the lockdown (unsafe modes, sandbox/approval, --enable, locked -c keys). */
 export const sanitizeCodexArgs = (
   args: readonly string[],
   source: string,

@@ -6,7 +6,6 @@ import type { AccessStore } from './access-state'
 export const uploadPath = '/api/files/upload'
 
 const ownerOf = (userId: string) => createHash('sha256').update(userId).digest('hex')
-// VTOP downloads have a 22 character id. The bucket deletes everything under temp/ after 31 days.
 const keyFor = (owner: string, file: string) =>
   file.length === 22 ? `temp/${owner}/${file}` : `${owner}/${file}`
 
@@ -28,7 +27,6 @@ function signature(key: string, expires: string) {
     .digest('hex')
 }
 
-// Only the model adapter sees a read grant. Chats and shares keep the session-only URL.
 export function modelUploadUrl(url: URL, userId: string) {
   const file = fileId(url)
   if (

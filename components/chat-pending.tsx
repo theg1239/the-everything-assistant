@@ -14,7 +14,6 @@ import { createChatInputStore } from '@/lib/stores/chat-input-store'
 
 const nothing = () => {}
 
-/** Only the messages are missing. The title comes from the sidebar and the composer is the real one. */
 export function ChatPending() {
   const path = usePathname()
   const { chats } = useSidebar()

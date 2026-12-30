@@ -1,14 +1,4 @@
 #!/usr/bin/env ts-node
-/**
- * scripts/sanitize-existing-tool-invocations.ts
- *
- * This script sanitizes existing tool invocations in the database to remove
- * any stored passwords and usernames from queryVTOP tool calls.
- *
- * Usage:
- *   ts-node scripts/sanitize-existing-tool-invocations.ts
- *   ts-node scripts/sanitize-existing-tool-invocations.ts --dry-run  # Preview changes without applying
- */
 
 import { prisma } from '../lib/prisma'
 import { isRecord } from '../lib/json'
@@ -17,22 +7,16 @@ import { isQueryVtopInvocation, sanitizeToolInvocations } from '../lib/sanitize-
 const hasCredentials = (args: unknown): boolean =>
   isRecord(args) && Boolean(args.password || args.username)
 
-// Check if this tool invocation is a queryVTOP call that still carries credentials
 function containsVtopCredentials(tool: unknown): boolean {
   if (!isRecord(tool) || !isQueryVtopInvocation(tool)) return false
-  // Check args
   if (hasCredentials(tool.args)) return true
-  // Check function.arguments
   const fnArgs = isRecord(tool.function) ? tool.function.arguments : undefined
   if (fnArgs) {
     try {
       const args: unknown = typeof fnArgs === 'string' ? JSON.parse(fnArgs) : fnArgs
       if (hasCredentials(args)) return true
-    } catch {
-      // Ignore parsing errors
-    }
+    } catch {}
   }
-  // Check result.args
   return isRecord(tool.result) && hasCredentials(tool.result.args)
 }
 
@@ -42,7 +26,6 @@ async function sanitizeExistingData() {
   console.log(`${isDryRun ? 'DRY RUN:' : ''} Starting sanitization of existing tool invocations...`)
 
   try {
-    // Get all messages with tool invocations
     const messagesWithTools = await prisma.message.findMany({
       select: {
         id: true,
@@ -50,7 +33,6 @@ async function sanitizeExistingData() {
       },
     })
 
-    // Filter messages that have tool invocations
     const messagesWithActualTools = messagesWithTools.filter(
       msg =>
         msg.tool_invocations &&
@@ -68,7 +50,6 @@ async function sanitizeExistingData() {
         continue
       }
 
-      // Check if this message contains queryVTOP calls with credentials
       const containsCredentials = message.tool_invocations.some(containsVtopCredentials)
 
       if (containsCredentials) {
@@ -77,10 +58,8 @@ async function sanitizeExistingData() {
         if (isDryRun) {
           console.log(`Would sanitize message ${message.id}`)
         } else {
-          // Sanitize the tool invocations
           const sanitizedToolInvocations = sanitizeToolInvocations(message.tool_invocations)
 
-          // Update the message
           await prisma.message.update({
             where: { id: message.id },
             data: {
@@ -113,7 +92,6 @@ async function sanitizeExistingData() {
   }
 }
 
-// Run the script
 sanitizeExistingData().catch(error => {
   console.error('Failed to run sanitization script:', error)
   process.exit(1)

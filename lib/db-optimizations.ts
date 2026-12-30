@@ -11,7 +11,6 @@ const messageSearchRowsSchema = z.array(
   })
 )
 
-/** `DATE(...)` comes back from the pg driver as a `Date`; other drivers may return a string. */
 const activityRowsSchema = z.array(
   z.object({
     date: z.union([z.date(), z.string()]),
@@ -305,7 +304,6 @@ export class QueryCache {
       return null
     }
 
-    // Heterogeneous string-keyed cache: the caller that chose the key knows the stored type.
     return cached.data as T
   }
 

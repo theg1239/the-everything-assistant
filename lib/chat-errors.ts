@@ -1,23 +1,14 @@
-/**
- * Structured classification of chat request/stream errors. Decisions read status codes, error
- * classes and the JSON bodies our own routes send (`app/api/chat`, `app/api/guest-chat`), never
- * the wording of an error message.
- *
- * Client-safe (zod + `ai` error classes only); also used server-side for provider 429s.
- */
 import { APICallError, RetryError } from 'ai'
 import * as z from 'zod'
 import { isRecord } from '@/lib/json'
 
 export const TURN_TIMEOUT_MS = 300_000
 
-/** JSON error bodies sent by the chat routes (see `jsonResponse` in app/api/chat/route.ts). */
 export const chatErrorBodySchema = z
   .object({
     error: z.string().optional(),
     message: z.string().optional(),
     type: z.enum(['user_rate_limit', 'model_rate_limit']).optional(),
-    /** When the limit lifts: ISO string or epoch milliseconds. */
     resetTime: z.union([z.string(), z.number()]).optional(),
   })
   .loose()
@@ -35,7 +26,6 @@ export type ChatErrorInfo =
   | { kind: 'paused' }
   | { kind: 'other' }
 
-/** Parses a response body as one of our JSON error bodies; null when it isn't JSON / that shape. */
 export function parseChatErrorBody(text: string | undefined): ChatErrorBody | null {
   if (!text) return null
   let json: unknown
@@ -48,7 +38,6 @@ export function parseChatErrorBody(text: string | undefined): ChatErrorBody | nu
   return parsed.success ? parsed.data : null
 }
 
-/** HTTP status and body of an error, read from its fields (APICallError or error-like objects). */
 function httpFieldsOf(error: unknown): { status?: number; body?: string } {
   if (APICallError.isInstance(error)) {
     return { status: error.statusCode, body: error.responseBody }
@@ -80,16 +69,11 @@ export function classifyChatError(error: unknown): ChatErrorInfo {
   return { kind: 'other' }
 }
 
-/** A provider call rejected with HTTP 429 (directly, or as the last attempt of a retry loop). */
 export function providerRateLimitOf(error: unknown): APICallError | null {
   const candidate = RetryError.isInstance(error) ? error.lastError : error
   return APICallError.isInstance(candidate) && candidate.statusCode === 429 ? candidate : null
 }
 
-/**
- * Reset time (epoch ms) from a provider 429's `Retry-After` header (delta-seconds or HTTP date).
- * Header values are a machine format, not prose.
- */
 export function retryAfterResetTime(
   error: APICallError,
   now: number = Date.now()

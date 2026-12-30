@@ -1,4 +1,3 @@
-/** Number files before filtering or pagination, so a link keeps its label across views. */
 export function fileNumbers<T>(
   papers: T[],
   label: (paper: T) => string,

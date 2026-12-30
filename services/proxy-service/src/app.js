@@ -24,7 +24,6 @@ const { absolutize } = require('./http/respond')
 
 const requestContext = new AsyncLocalStorage()
 
-/** Absolute base URL for links in responses (PROXY_PUBLIC_URL wins over the request's Host). */
 function baseUrlFor(config, req) {
   if (config.publicBaseUrl) return config.publicBaseUrl
   if (!req) return ''
@@ -56,10 +55,6 @@ function errorBody(error) {
   }
 }
 
-/**
- * Builds the proxy (Express app + services). `start()` binds the port and warms caches;
- * `stop()` releases timers. Graceful process shutdown lives in index.js.
- */
 function createProxy(config, { logger = createLogger(config) } = {}) {
   const catalog = Catalog.fromFile(config.manifestPath)
   const latestJson = new LatestJsonCache({
@@ -108,7 +103,6 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
     res.status(503).json({ success: false, error: 'Server is shutting down', errorKind: 'busy' })
   })
 
-  // Children read the cached kill-switch document from here (loopback only; before rate limits).
   app.get('/internal/cli-top/latest.json', latestJson.handler())
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
@@ -160,7 +154,6 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
     }
   }
 
-  // ------------------------------------------------------------------ public
   app.get('/health', (req, res) => {
     const binary = fs.existsSync(config.binaryPath)
     const cli = latestJson.status()
@@ -216,14 +209,12 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
     })
   })
 
-  // Signed, expiring download links (the signature is the authorisation).
   app.get('/files/bundle/:id/:name', files.bundleHandler())
   app.get('/files/:id/:name', files.fileHandler())
   app.get('/download/:fileId', (req, res) =>
     res.status(410).json({ success: false, error: 'This download link has expired. Run the command again for a fresh link.' })
   )
 
-  // ------------------------------------------------------------------ authenticated API
   app.post(
     '/vtop',
     auth,
@@ -320,7 +311,6 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
 
   app.get('/stats', auth, (req, res) => res.json({ ...service.stats(), cli: latestJson.status() }))
 
-  // ------------------------------------------------------------------ MCP (OAuth-protected)
   let mcp
   if (config.mcpEnabled) {
     const { setupMcpOAuth } = require('./oauth')

@@ -256,7 +256,7 @@ async function testVideoAnalysis(redditUrl = null) {
 }
 
 if (require.main === module) {
-  const redditUrl = process.argv[2] // Get URL from command line argument
+  const redditUrl = process.argv[2]
 
   if (redditUrl && !redditUrl.includes('reddit.com')) {
     console.error('❌ Please provide a valid Reddit URL')

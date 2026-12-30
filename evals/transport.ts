@@ -1,8 +1,6 @@
 import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModelUsage } from 'ai'
 
-// Nanodollars per token, Standard tier, short context, default cache lifetime.
-// https://developers.openai.com/api/docs/pricing
 const rates = {
   'gpt-6.1-terra': { input: 1000, write: 1250, read: 50, output: 5000 },
   'gpt-6-luna': { input: 100, write: 125, read: 10, output: 500 },
@@ -49,7 +47,6 @@ export function meter(model: Model, budget: Budget, mock?: typeof fetch) {
       if (!res.ok) throw Error(`Token count HTTP ${res.status}`)
       const count = (await res.json()).input_tokens
       if (!Number.isSafeInteger(count) || count < 1 || count > 64000) throw Error('Unpriced input count')
-      // Reserve synchronously before dispatch. Lost streams retain their entire reservation.
       settle = budget.reserve(count * rate.write + limit * rate.output)
       return send(url, { ...init, redirect: 'error', body: JSON.stringify({ ...body, service_tier: 'default' }) })
     },

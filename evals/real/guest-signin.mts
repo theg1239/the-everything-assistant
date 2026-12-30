@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs'
 const R = new URL('../../', import.meta.url).pathname
 const { languageModel, providerOptions } = await import(R+'lib/ai.ts')
 const { chatInstructions } = await import(R+'lib/prompts.ts')
-// Read the description from the route so the check follows the shipped wording.
 const src=readFileSync(R+'app/api/guest-chat/route.ts','utf8')
 const desc=src.match(/tools\.askToSignIn = tool\(\{\s*description:\s*"([^"]+)"/)![1]
 const cases:[string,boolean][]=[

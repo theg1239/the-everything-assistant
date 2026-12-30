@@ -23,7 +23,6 @@ function firstParam(value?: string | string[]): string | undefined {
   return Array.isArray(value) ? value[0] : value
 }
 
-/** Someone sent a listening link is asked to sign in first, and their chat app follows them here. */
 export async function generateMetadata({ searchParams }: LoginPageProps) {
   const listening = firstParam((await searchParams).callbackUrl)?.startsWith('/listen/')
   return listening

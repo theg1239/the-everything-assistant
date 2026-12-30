@@ -55,7 +55,6 @@ test('failed sources are named, never mistaken for "no papers", and leak no erro
     throw new Error('private db error')
   })
   t.mock.method(globalThis, 'fetch', async (url: string) =>
-    // An unknown shape, as when CodeChef changed its API.
     url.includes('codechef') ? Response.json({ papers: [] }) : new Response(null, { status: 503 })
   )
   const result = await searchPapers('BCSE302L')

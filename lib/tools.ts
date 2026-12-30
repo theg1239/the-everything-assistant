@@ -37,7 +37,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const readString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined
 
-/** `message` of a thrown value (Error or error-like object), if it has one. */
 const getErrorMessage = (error: unknown): string | undefined =>
   isRecord(error) ? readString(error.message) : undefined
 
@@ -111,12 +110,10 @@ const syllabusEntrySchema: z.ZodType<SyllabusEntry> = z.union([
 
 type FacultyData = z.infer<typeof facultyDataSchema>
 
-/** Per-call tool tracing; off unless CHAT_DEBUG=true (these run on the chat hot path). */
 const debugLog = (...args: unknown[]) => {
   if (process.env.CHAT_DEBUG === 'true') console.debug(...args)
 }
 
-/** `public/faculty.json` (~520 KB), fetched and validated once per instance. */
 const loadFacultyData = memoizeAsync(async (): Promise<FacultyData> => {
   const res = await fetchAsset('/faculty.json')
   if (!res.ok) throw new Error('Could not load faculty.json')
@@ -129,12 +126,10 @@ class SyllabiLoadError extends Error {
   }
 }
 
-/** `public/syllabi.json`, fetched and filtered to well-formed entries once per instance. */
 const loadSyllabusEntries = memoizeAsync(async (): Promise<SyllabusEntry[]> => {
   const res = await fetchAsset('/syllabi.json')
   if (!res.ok) throw new SyllabiLoadError(res.status)
   const data: unknown = await res.json()
-  // Keep only entries that are a filename or a `{ code, title, file }` record.
   return Array.isArray(data)
     ? data.flatMap(entry => {
         const parsedEntry = syllabusEntrySchema.safeParse(entry)
@@ -168,8 +163,6 @@ const toSchool = (value: string): School | null => {
   return SCHOOL_VALUES.find(school => school === normalized) ?? null
 }
 
-/** Case-insensitive substring test; an empty needle matches nothing. */
-/** The parts of a name that identify someone, without titles. */
 const nameWords = (name: string) =>
   (name.toLowerCase().match(/[a-z]+/g) ?? []).filter(
     word => !['dr', 'prof', 'mr', 'mrs', 'ms'].includes(word)
@@ -178,11 +171,6 @@ const nameWords = (name: string) =>
 const containsText = (haystack: string | undefined, needle: string): boolean =>
   needle.length > 0 && (haystack ?? '').toLowerCase().includes(needle)
 
-/**
- * Joins a faculty.json name to the FFCS dataset's FACULTY column (two data sources that format
- * the same name differently: "Dr. Anuj Kumar" vs "ANUJ KUMAR"). Data normalisation, not query
- * interpretation.
- */
 const facultyJoinKey = (name: string | undefined) =>
   (name ?? '')
     .replace(/^Dr\.?\s*|\s+/g, '')
@@ -191,7 +179,6 @@ const facultyJoinKey = (name: string | undefined) =>
 
 type FfcsCourse = Awaited<ReturnType<typeof getCourseData>>['allCourses'][number]
 
-/** FFCS rows taught by `facultyName`, optionally restricted to a code/title substring. */
 function coursesTaughtBy(
   facultyName: string,
   allCourses: FfcsCourse[],
@@ -230,10 +217,6 @@ type SyllabusCandidate = {
   url: string
 }
 
-/**
- * One syllabus index entry as `{ filename, code, title, url }`. Bare entries are filenames in
- * the index's `<CODE>_<Title_Words>.pdf` format, which is parsed for code and title.
- */
 function syllabusCandidate(entry: SyllabusEntry): SyllabusCandidate[] {
   const fields: Exclude<SyllabusEntry, string> = typeof entry === 'string' ? { file: entry } : entry
   const filename = fields.file || fields.filename || (fields.code ? `${fields.code}.pdf` : '')
@@ -255,7 +238,6 @@ function syllabusCandidate(entry: SyllabusEntry): SyllabusCandidate[] {
   ]
 }
 
-// A provider may ignore cancellation or wait for its own retries before rejecting.
 async function readWithLimit<T>(parent: AbortSignal | undefined, read: (signal: AbortSignal) => T) {
   parent?.throwIfAborted()
   const controller = new AbortController()
@@ -632,8 +614,6 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           const facultyFilter = facultyName ? nameWords(facultyName) : null
           const similar = new Set<string>()
           const courseFilter = courseQuery ? courseQuery.toLowerCase() : null
-          // Unfiltered course lookups visit every school; warm each school's (memoized) course
-          // data in parallel instead of fetching them one by one inside the loop below.
           if ((courseFilter || includeCourses) && !facultyFilter && !deptFilter) {
             const schoolKeys = new Set<School>()
             for (const entry of schools) {
@@ -647,7 +627,6 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             if (!schoolName) continue
             const schoolKey = toSchool(deriveSchoolAcronym(schoolName))
             if (school && schoolKey !== school) continue
-            // A department filter that names the school keeps all of its departments.
             const wholeSchool = deptFilter !== null && containsText(schoolName, deptFilter)
             for (const dept of schoolEntry.departments || []) {
               const departmentName = dept.department || dept.name || ''

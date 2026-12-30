@@ -14,9 +14,7 @@ export interface Paper {
 }
 
 export interface PaperQuery {
-  /** Every returned paper belongs to one of these. */
   codes: string[]
-  /** What to type into a source's search box: a code, or course titles. */
   terms: string[]
   examType?: string
   year?: string
@@ -44,11 +42,9 @@ async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>) {
 
 const isWebUrl = (url: string) => /^https?:\/\//i.test(url) && URL.canParse(url)
 
-/** Turns a course code or a course name into the codes and titles to search for. */
 function resolveCourse(course: string): Pick<PaperQuery, 'codes' | 'terms'> {
   const code = normalizeCourseCode(course)
   if (isCourseCodeFormat(code)) {
-    // Students often drop the last letter, as in BCSE302 for BCSE302L.
     const known = searchCourseCatalog(code).results.map(entry => entry.code)
     return { codes: [code, ...known.filter(other => other.startsWith(code) && other !== code)], terms: [code] }
   }
@@ -57,7 +53,6 @@ function resolveCourse(course: string): Pick<PaperQuery, 'codes' | 'terms'> {
   return { codes: results.map(entry => entry.code), terms: [...titles.values()].slice(0, 3) }
 }
 
-/** Searches every source at once. A source that fails is named in `unavailable`. */
 export async function searchPapers(course: string, examType?: string, year?: string, abortSignal?: AbortSignal) {
   const query = { ...resolveCourse(course), examType, year }
   if (!query.codes.length) return { codes: [], papers: [], sources: [], unavailable: [] }

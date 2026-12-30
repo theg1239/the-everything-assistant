@@ -22,6 +22,8 @@ Each document links back to the relevant source files (paths are repo-relative, 
 3. [`03-tools-and-integrations.md`](./03-tools-and-integrations.md) – `lib/tools`, hub capabilities, scrapers, RAG assets, placements/mess/course data.
 4. [`04-multi-channel-and-services.md`](./04-multi-channel-and-services.md) – VTOP proxy, papers portal, FFCS extension, and companion services.
 5. [`05-operations-and-data.md`](./05-operations-and-data.md) – context data, scripts, seeding, broadcasts, telemetry, environment + known gaps.
+6. [`adr/`](./adr/README.md) – why the code is the way it is. The code itself carries no comments.
+7. [`scripts.md`](./scripts.md) – how to run every script and eval.
 
 ## Keeping This Folder Fresh
 

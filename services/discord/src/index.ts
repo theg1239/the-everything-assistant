@@ -4,7 +4,6 @@ const createServer = (): DiscordBotServer => {
   try {
     return new DiscordBotServer()
   } catch (error) {
-    // e.g. DISCORD_BOT_API_SECRET missing: fail closed with a readable message.
     console.error(`Failed to start Discord Bot Server: ${error instanceof Error ? error.message : String(error)}`)
     process.exit(1)
   }

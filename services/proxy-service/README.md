@@ -478,6 +478,11 @@ See `.env.example` for every variable. Key ones: `PROXY_API_KEY`, `PROXY_TOKEN_S
   envelopes, selection requests, login-failure text, downloads under `$HOME`, kill switch, sync)
   with switches for failures (password `wrong`/`locked`/`captcha`/`down`/`crash`/`garbage`/`slow`/
   `pending`/`flaky-*`).
+  It follows cli-top's `cmd/proxy_command.go`, `internal/proxyutil` and `helpers/table-renderer.go`:
+  the kill switch document is read first and a killed build prints plain text without an envelope,
+  a failed login prints text before the envelope, a selection stops the run, and downloads are
+  written under `$HOME/Downloads/CLI-TOP Downloads`. `homefail` fails after login. `FAKE_LOGIN_MS`,
+  `FAKE_LATEST_JSON_MS` and `FAKE_SLOW_MS` set delays, and `FAKE_CLI_LOG` records each run.
 - `test/http.test.js`: auth, argv safety, error mapping, retries, cache/single-flight/queueing,
   env isolation, path scrubbing.
 - `test/workflow.test.js`: every multi-step flow driven by option ids only (course-page, syllabus,

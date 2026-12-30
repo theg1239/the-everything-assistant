@@ -11,7 +11,6 @@ import {
 
 export type { MCPClientConfig, MCPTransportType } from './mcp-config'
 
-/** Time allowed for an MCP server to answer a request with headers / to list tools. */
 const MCP_CONNECT_TIMEOUT_MS = 10_000
 
 export interface MCPTransportConfig {
@@ -25,17 +24,8 @@ export interface MCPTransportConfig {
 const isCloudflareWorkers = () =>
   typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers'
 
-/**
- * Re-checks the host after DNS resolution (a public name can point at 10.0.0.1 or
- * 169.254.169.254). Only possible where `node:dns` exists (Vercel's Node runtime).
- * On Cloudflare Workers outbound `fetch` cannot reach private networks or cloud
- * metadata endpoints, so the literal/hostname checks are the whole policy there.
- * Note: the connection re-resolves, so a DNS-rebinding host can still race this.
- */
 async function assertPublicHost(hostname: string): Promise<void> {
   if (isIpLiteral(hostname) || isCloudflareWorkers()) return
-  // getBuiltinModule instead of an import: invisible to bundlers, so Worker builds
-  // never try to resolve `node:dns`.
   const dns =
     typeof process.getBuiltinModule === 'function'
       ? process.getBuiltinModule('node:dns')
@@ -47,12 +37,6 @@ async function assertPublicHost(hostname: string): Promise<void> {
   }
 }
 
-/**
- * `fetch` for one MCP transport: same-origin only (SSE servers announce their POST
- * endpoint, which must not move us to another host), never follows redirects, and
- * aborts when response headers take longer than `MCP_CONNECT_TIMEOUT_MS` (the
- * timer is cleared once headers arrive, so long-lived SSE bodies keep streaming).
- */
 function createGuardedFetch(origin: string): typeof fetch {
   const guarded = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const target = new URL(input instanceof Request ? input.url : input.toString())
@@ -73,7 +57,6 @@ function createGuardedFetch(origin: string): typeof fetch {
   return guarded
 }
 
-/** Transport for a config whose URL already passed `checkMCPServerUrl`. */
 export function createTransportConfig(config: MCPClientConfig, url: URL): MCPTransportConfig {
   return {
     type: config.transportType,
@@ -147,7 +130,6 @@ export async function fetchMCPTools(configs: MCPClientConfig[]): Promise<{
   clients: MCPClient[]
   errors: Array<{ config: MCPClientConfig; error: string }>
 }> {
-  // Capped so one request cannot fan out to an unbounded number of servers.
   const enabledConfigs = configs.filter(c => c.enabled).slice(0, MAX_MCP_SERVERS_PER_REQUEST)
 
   if (enabledConfigs.length === 0) {

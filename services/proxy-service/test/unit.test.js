@@ -62,13 +62,11 @@ describe('catalog', () => {
     for (const legacy of ['courseQuery', 'semesterQuery', 'facultyQuery', 'materialQuery']) {
       assert.throws(() => catalog.normalizeParams(entry, { [legacy]: 'dsa' }), err => err.field === legacy)
     }
-    // course is an index-only step in course-page: text is rejected, not interpreted
     assert.throws(() => catalog.normalizeParams(entry, { course: 'CSE2001' }), /positive integer option index/)
     assert.throws(() => catalog.normalizeParams(entry, { semester: 'previous' }), /positive integer/)
     assert.throws(() => catalog.normalizeParams(entry, { materials: 'module 2' }), /materials must look like/)
     assert.throws(() => catalog.normalizeParams(entry, { materials: 'everything' }), /materials must look like/)
     assert.throws(() => catalog.normalizeParams(catalog.get('leave'), { apply: 'yes' }), /boolean/)
-    // where cli-top runs its own search (select: "fuzzy") a string is forwarded verbatim
     assert.deepEqual(catalog.normalizeParams(entry, { faculty: 'anuj' }), { faculty: 'anuj' })
     assert.deepEqual(catalog.normalizeParams(catalog.get('syllabus'), { course: 'CSE2001' }), { course: 'CSE2001' })
   })

@@ -16,24 +16,16 @@ import {
   type SessionMfaVerification,
 } from '@/lib/mfa-state'
 
-/**
- * Next.js glue for server-side MFA state (`lib/mfa-state.ts`): the session-token cookie, the
- * verification store, and the response helpers MFA routes share.
- */
-
-/** next-auth's database-session cookie (the `__Secure-` variant is used over HTTPS). */
 const SESSION_COOKIE_NAMES = [
   '__Secure-next-auth.session-token',
   'next-auth.session-token',
 ] as const
 
-/** Where this deployment keeps its session, matching next-auth's own choice. */
 export function sessionCookie() {
   const secure = process.env.NEXTAUTH_URL?.startsWith('https://') ?? false
   return { name: SESSION_COOKIE_NAMES[secure ? 0 : 1], secure }
 }
 
-/** The raw session token from the request cookies, or `null` outside a request / signed out. */
 export async function readSessionToken(): Promise<string | null> {
   try {
     const store = await cookies()
@@ -54,23 +46,14 @@ export async function readSessionTokenHash(): Promise<string | null> {
 
 export const getMfaKv = getAccessStore
 
-/**
- * This request's session MFA verification (one object read, memoised per request in server
- * components). Fails closed: any store problem reads as "not verified".
- */
 export const getCurrentSessionVerification = cache(
   async (userId: string): Promise<SessionMfaVerification | null> =>
     readSessionVerificationOrNull(getMfaKv(), await readSessionTokenHash(), userId)
 )
 
-/**
- * Records that the current session just passed MFA. Only verification endpoints call this,
- * in the same request that checked the code / assertion. Throws if the store is unavailable.
- */
 export async function recordCurrentSessionVerification(input: {
   userId: string
   factor: MfaFactor
-  /** The session's `expires` (ISO string), so the record never outlives the session. */
   sessionExpires?: string
 }): Promise<void> {
   const kv = getMfaKv()
@@ -85,7 +68,6 @@ export async function recordCurrentSessionVerification(input: {
   })
 }
 
-/** Drops a session's MFA record (sign-out, account deletion). Never throws. */
 export async function clearSessionVerificationForToken(sessionToken: string): Promise<void> {
   const kv = getMfaKv()
   if (!kv) return
@@ -101,10 +83,6 @@ export async function clearCurrentSessionVerification(): Promise<void> {
   if (token) await clearSessionVerificationForToken(token)
 }
 
-/**
- * Whether a sensitive change is allowed: always for users without MFA, otherwise only within
- * `MFA_STEP_UP_MAX_AGE_MS` of this session's last MFA verification.
- */
 export async function hasFreshMfa(input: {
   userId: string
   mfaEnabled: boolean
@@ -132,10 +110,6 @@ export function requestIp(request: Pick<Request, 'headers'>): string {
   return getClientIp(request.headers, detectHostingPlatform()) ?? 'unknown'
 }
 
-/**
- * Counts a verification attempt for user+IP; returns the 429/503 response to send if the
- * attempt must be rejected, else `null`.
- */
 export async function limitVerificationAttempt(
   kv: MfaKv,
   userId: string,

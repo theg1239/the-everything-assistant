@@ -9,7 +9,6 @@ import { DECISION_MODEL, type LanguageRole, type ModelConfig } from './model-reg
 export const openai = createOpenAI()
 const anthropic = createAnthropic()
 
-// Grant access at the provider boundary so neither stored messages nor shares contain bearer URLs.
 const grantUploads: LanguageModelMiddleware = {
   async transformParams({ params }) {
     let userId: string | undefined
@@ -65,7 +64,6 @@ export function optionsFor(
       anthropic: {
         effort: effort === 'none' ? 'low' : effort,
         cacheControl: { type: 'ephemeral' },
-        // A safety filter may stop a harmless question. Another Claude then answers it.
         fallbacks: 'default',
       },
     }

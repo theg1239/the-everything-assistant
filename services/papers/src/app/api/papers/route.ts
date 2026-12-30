@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { searchPapers, type SearchFilters } from '../../../actions/searchPapers'
 
-/** Empty/missing values become undefined; unparsable numbers fall back to the default. */
 const optionalParam = z
   .string()
   .nullable()

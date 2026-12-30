@@ -1,13 +1,11 @@
 import type { Section } from './offered'
 import { busyBits, meetingsOf, type Meeting } from './slots'
 
-/** One course a student wants, and what they will accept for it. Empty lists accept anything. */
 export type Pick = {
   code: string
   title: string
   labCode?: string
   sections: Section[]
-  /** Most wanted first. */
   faculty: string[]
   slots: string[]
   labs: string[]
@@ -17,7 +15,6 @@ export const anyHours: Hours = { from: 8 * 60, until: 20 * 60, off: [] }
 
 export type Placed = {
   code: string
-  /** Everyone who teaches it at these times, most wanted first. */
   sections: Section[]
   meetings: (Meeting & { lab: boolean })[]
 }
@@ -38,7 +35,6 @@ function fits({ start, end, day }: Meeting, hours: Hours) {
   return start >= hours.from && end <= hours.until && !hours.off.includes(day)
 }
 
-/** The different times a course can take, best faculty first. */
 function layoutsOf(pick: Pick, hours: Hours): Layout[] {
   const layouts = new Map<string, Layout>()
   for (const section of pick.sections) {
@@ -54,7 +50,6 @@ function layoutsOf(pick: Pick, hours: Hours): Layout[] {
     const theory = meetingsOf(section.slot)
     const lab = section.lab ? meetingsOf(section.lab.slot) : []
     const meetings = [...theory, ...lab]
-    // A lab beside its own theory class can still overlap it.
     if (!meetings.every(m => fits(m, hours)) || busyBits(theory) & busyBits(lab)) continue
     layouts.set(key, {
       key: pick.code + ':' + key,
@@ -96,10 +91,8 @@ function weekOf(layouts: Layout[], order: string[]): Week & { cost: number } {
   }
 }
 
-/** Every way the choices fit together, up to a limit. */
 function combine(choices: Layout[][], max: number) {
   const found: Layout[][] = []
-  // The course with the fewest choices goes first, so dead ends show early.
   const order = [...choices].sort((a, b) => a.length - b.length)
   let steps = 0
   function place(at: number, busy: bigint, chosen: Layout[]) {
@@ -116,7 +109,6 @@ function combine(choices: Layout[][], max: number) {
   return { found, more: found.length >= max || steps > maxSteps }
 }
 
-/** The smallest reason nothing fits, in words the student can act on. */
 function problemOf(picks: Pick[], choices: Layout[][], hours: Hours): Plan['problem'] {
   const none = picks.filter((_, i) => !choices[i]!.length)
   if (none.length) {
@@ -156,7 +148,6 @@ function problemOf(picks: Pick[], choices: Layout[][], hours: Hours): Plan['prob
   }
 }
 
-/** The slots of one course that still leave a whole week possible. */
 export function openSlots(picks: Pick[], hours: Hours, code: string) {
   const at = picks.findIndex(pick => pick.code === code)
   if (at < 0) return new Set<string>()
@@ -172,13 +163,11 @@ export function openSlots(picks: Pick[], hours: Hours, code: string) {
   return open
 }
 
-/** Clash-free weeks, wanted faculty first, then fewer days and shorter gaps. */
 export function planWeeks(picks: Pick[], hours: Hours): Plan {
   if (!picks.length) return { weeks: [], more: false }
   const choices = picks.map(pick => layoutsOf(pick, hours))
   if (!choices.every(choice => choice.length))
     return { weeks: [], more: false, problem: problemOf(picks, choices, hours) }
-  // With thousands of answers the search stops early, so look among the wanted faculty first.
   const wanted = choices.map((choice, i) => {
     const liked = choice.filter(layout => layout.cost < picks[i]!.faculty.length)
     return liked.length ? liked : choice

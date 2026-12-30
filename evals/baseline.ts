@@ -4,7 +4,6 @@ import { asSchema, type ToolSet } from 'ai'
 import { descriptions, type ToolName } from '../lib/tool-descriptions'
 import { chatInstructions, referenceMessage, type Session } from '../lib/prompts'
 
-// Load only the tool schemas. The CLI runs fixture executors.
 const blocked =
   /^(?:\.\/server-vtop-credentials|\.\/memory-service|\.\/scrapers\/(?!exam-type)|\.\/(?:feedback|redis|vtop-credential-store|mcp-tokens|ffcs-tool|request-resource|static-data|ai|decisions)$|@\/lib\/runtime)/
 const hook = registerHooks({

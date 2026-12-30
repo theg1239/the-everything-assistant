@@ -62,13 +62,10 @@ const average = (values: number[]) =>
 
 const students = (offers: PlacementRecord[]) => new Set(offers.map(o => o.Reg_No)).size
 
-/** CSV text from `public/placements/<fileName>`: the filesystem on Node, the public URL elsewhere. */
 async function readPlacementCsv(fileName: string): Promise<string> {
   try {
-    // The spreadsheet uses single-byte nonbreaking spaces between words.
     return await fs.readFile(path.join(process.cwd(), 'public', 'placements', fileName), 'latin1')
   } catch (fsError) {
-    // No `public/` on the filesystem (Cloudflare Workers, trimmed serverless bundles).
     const response = await fetchAsset(`/placements/${fileName}`)
     if (!response.ok) {
       throw new Error(
@@ -102,7 +99,6 @@ const loadOffers = memoizeAsync(async () => {
   for (const row of sources.flat()) {
     const Company = companyName(row.Company)
     if (!row.Reg_No || !Company) continue
-    // The same offer can appear in more than one monthly update.
     const key = [row.Reg_No, Company.toLowerCase(), row.CTC.trim()].join('\0')
     if (!unique.has(key)) unique.set(key, { ...row, Company })
   }
@@ -122,7 +118,6 @@ export async function scrapePlacementInfo(
         offer.Company.toLowerCase().includes(filter) &&
         (!campus || offer.Campus?.endsWith(' - ' + campus))
     )
-    // WITCH-P has no dates. Include it only when no period was requested.
     const offers = year
       ? matches.filter(({ Month }) => {
           if (!Month) return false

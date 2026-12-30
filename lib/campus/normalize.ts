@@ -29,8 +29,6 @@ export type CampusData = Partial<
   >
 >
 
-// Keep existing proxy keys in vtop_snapshots. The interactive calendar and
-// the holiday list are separate VTOP commands and must never share a row.
 export function snapshotCommand(part: CampusPart) {
   return part === 'messages' ? 'msg' : part === 'calendar' ? 'holiday' : part
 }
@@ -65,13 +63,11 @@ function messageLines(data: Row) {
     : []
 }
 
-// Every marks table is followed by its total, such as "21.50/50", and preceded by its course.
 function marksHeadings(lines: string[]) {
   const named = lines.filter(s => s && !/^no data found/i.test(s))
   return named.flatMap((s, i) => (/^[\d.]+\/\d+$/.test(s) && i ? [named[i - 1]!] : []))
 }
 
-// cli-top removes table headings from the rendered text and emits them as messages.
 function tableRows(data: Row, output: string, part?: CampusPart) {
   const tables: Row[] = rows(data.tables)
   if (!tables.length) tables.push(...extractCliTables(output))
@@ -163,7 +159,6 @@ function courseOf(row: Row, fallback?: unknown): Course | null {
   }
 }
 
-// A lab is held as two class hours at a time, so what can be missed is counted in whole labs.
 function attendance(
   attended: number,
   total: number,
@@ -227,7 +222,6 @@ function results(part: 'attendance' | 'marks', records: Row[]) {
     const entry = courseOf(row, part === 'marks' ? row.heading : row.title)
     if (!entry) continue
     const lab = part === 'attendance' && isLab(row)
-    // Theory and lab share a name but each needs its own 75%.
     if (lab && theory.has(entry.code)) {
       entry.code += ' lab'
       entry.title += ' lab'
@@ -275,7 +269,6 @@ function results(part: 'attendance' | 'marks', records: Row[]) {
   return courses.size ? { courses: [...courses.values()] } : null
 }
 
-// What cli-top prints when a page has nothing on it yet. That is an answer, not a failure.
 const nothingYet: Partial<Record<CampusPart, { said: RegExp; data: CampusData }>> = {
   attendance: { said: /^no attendance data (?:available|found)/im, data: { courses: [] } },
   marks: { said: /^no data found/im, data: { courses: [] } },
@@ -285,7 +278,6 @@ const nothingYet: Partial<Record<CampusPart, { said: RegExp; data: CampusData }>
   leave: { said: /^no leave requests found/im, data: { leave: [] } },
 }
 
-/** Headings and message count only. Safe to log, it holds nothing about the student. */
 export function resultShape(raw: unknown) {
   const data = asRecord(asRecord(raw)?.structured_data) ?? {}
   return {
@@ -552,13 +544,10 @@ export function lectureRows(course: string, raw: unknown, at: Date) {
   return lectureOutline(lectures, at)
 }
 
-// Dates on course pages are uploads, often copied from last year. Outside the
-// published calendar keep the outline, without implying a date for its topics.
 function lectureOutline(rows: Lecture[], at: Date): Lecture[] {
   const today = indiaDay(at)
   const start = semesterStart(today)
   const counts = new Map<string, number>()
-  // Count before deduplication. Four identical rows still mean a bulk upload.
   for (const row of rows) {
     if (row.day === null) continue
     const key = row.course + '/' + row.day

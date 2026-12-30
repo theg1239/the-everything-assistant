@@ -10,18 +10,6 @@ import {
 } from './vtop-credential-schema'
 import { getVTOPCredentialStore, type LegacyImportResult } from './vtop-credential-store'
 
-/**
- * Request-scoped VTOP credential access for the signed-in `auth()` user, on top of the
- * encrypted server store (lib/vtop-credential-store.ts). Server-only.
- *
- * Also performs the one-time migration of the pre-server-storage cookies
- * (`vtop_linked_credentials` + `vtop_master_key`): if the user has no server record but the
- * request carries both cookies, they are decrypted here, saved under this user (subject to
- * `isPlausibleLegacyImport`, never over an existing record), and expired when the context
- * allows setting cookies (route handlers / server actions; in RSC the next
- * `GET /api/user/vtop-credentials` clears them).
- */
-
 function logFailure(operation: string, error: unknown) {
   if (error instanceof VTOPCredentialsConfigError) {
     console.error(`[vtop-credentials] ${operation} failed: ${error.message}`)
@@ -41,31 +29,20 @@ async function readLegacyCookies() {
   }
 }
 
-/** True if the request still carries either legacy cookie. */
 export async function hasLegacyVTOPCookies(): Promise<boolean> {
   const store = await cookies()
   return LEGACY_VTOP_COOKIES.some(name => store.has(name))
 }
 
-/**
- * Expires both legacy cookies via `next/headers`. Works in route handlers (before the response
- * is returned) and server actions; a no-op where cookies are read-only (RSC).
- */
 export async function expireLegacyVTOPCookies(): Promise<void> {
   try {
     const store = await cookies()
     for (const name of LEGACY_VTOP_COOKIES) {
       if (store.has(name)) store.delete({ name, path: '/' })
     }
-  } catch {
-    // Read-only cookie context (Server Component render): cleared by the next API call instead.
-  }
+  } catch {}
 }
 
-/**
- * Imports the request's legacy cookies for `userId` when it has no server record.
- * Does NOT expire the cookies; callers do that (route handlers on their response).
- */
 export async function importLegacyVTOPCookiesForUser(
   userId: string,
   request?: Request
@@ -88,7 +65,6 @@ export async function importLegacyVTOPCookiesForUser(
   return result
 }
 
-/** Imports and expires legacy cookies. Returns whether a migration was attempted. */
 async function migrateLegacyCookies(userId: string): Promise<boolean> {
   if (!(await hasLegacyVTOPCookies())) return false
   try {
@@ -99,7 +75,6 @@ async function migrateLegacyCookies(userId: string): Promise<boolean> {
   }
 }
 
-/** Link status of `userId` (migrating legacy cookies first if needed). Never throws. */
 export async function getUserVTOPCredentialStatus(userId: string): Promise<VTOPCredentialStatus> {
   try {
     const store = getVTOPCredentialStore()

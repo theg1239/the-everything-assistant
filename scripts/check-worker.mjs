@@ -36,7 +36,6 @@ assert.equal(Buffer.from(await icon.arrayBuffer()).toString('hex', 0, 8), '89504
 const providers = await check('/api/auth/providers', 200, 'application/json')
 assert.equal((await providers.json()).google?.id, 'google')
 
-// A pool that escapes a request can work once, then hang in the next workerd request.
 for (let i = 0; i < 2; i++) {
   const rows = await check('/api/knowledge', 200, 'application/json')
   assert.ok(Array.isArray(await rows.json()))

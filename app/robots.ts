@@ -8,15 +8,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: [
-          '/api/',
-          '/mgmt/',
-          '/dev/',
-          '/chat/*', // Individual chat sessions shouldn't be indexed
-          '/share/*', // Share links are private
-          '/_next/',
-          '/workflows/',
-        ],
+        disallow: ['/api/', '/mgmt/', '/dev/', '/chat/*', '/share/*', '/_next/', '/workflows/'],
       },
       {
         userAgent: 'Googlebot',

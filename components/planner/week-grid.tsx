@@ -5,7 +5,6 @@ const hourLabel = (hour: number) => (hour % 12 || 12) + (hour < 12 ? ' am' : ' p
 const clock = (time: number) =>
   `${Math.floor(time / 60) % 12 || 12}:${String(time % 60).padStart(2, '0')}`
 
-/** `Structured and Object-Oriented Programming` is `SOOP` where there is no room for more. */
 export function initials(title: string) {
   const words = title
     .split(/[\s-]+/)
@@ -18,7 +17,6 @@ export function initials(title: string) {
     : title
 }
 
-/** Monday to Friday, drawn to scale. */
 export function WeekGrid({
   courses,
   titles,
@@ -32,12 +30,9 @@ export function WeekGrid({
   courses: Placed[]
   titles: Map<string, string>
   active?: string
-  /** Times to try on before choosing them. */
   preview: Meeting[]
-  /** A course keeps its colour between the list and the week. */
   tints: Map<string, number>
   off?: number[]
-  /** Keeps a day free, or opens it again. */
   onDay?: (day: number) => void
   onPick: (code: string) => void
 }) {

@@ -1,6 +1,5 @@
 import { resourceOwner } from '@/lib/runtime'
 
-// Worker sockets and pending I/O belong to their creating request. Node can reuse the process pool.
 export function requestResource<T>(create: () => T, close?: (value: T) => Promise<void>): () => T {
   const resources = new WeakMap<object, T>()
   return () => {

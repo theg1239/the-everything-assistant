@@ -1,6 +1,5 @@
 import { cn } from '@/lib/utils'
 
-/** Things the student could send next, drawn as the messages they would become. */
 export function Suggestions({
   items,
   onPick,

@@ -42,7 +42,6 @@ const prisma = {
   $transaction: (run: (tx: typeof db) => Promise<unknown>) => run(db),
 }
 
-// Exercise the actions and routes with request cookies and an in-memory account.
 function substitute(path: string, exports: object) {
   const id = require.resolve(path)
   const stub = new Module(id)

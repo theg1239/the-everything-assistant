@@ -7,8 +7,6 @@ const { trackChild } = require('../child-processes')
 const { ProxyError } = require('./errors')
 const { parseEnvelope } = require('./envelope')
 
-// A stock binary must never see a speculative command, especially on a write.
-// The protocol greeting is embedded in both the Go executable and the test fixture.
 function supportsSessions(runner) {
   runner.ensureBinary()
   return runner.sessionSupport ??= fs.readFile(runner.config.binaryPath).then(bytes => bytes.includes('cli-top-session-v1'))
@@ -19,7 +17,6 @@ async function runSession(runner, key, request, onSpawn) {
   let session = runner.sessions.get(key)
   if (!session) {
     if (runner.sessions.size >= Math.min(32, runner.config.maxConcurrent * 3)) {
-      // A completed or abandoned task must not reserve capacity for the next 90 seconds.
       const idle = Array.from(runner.sessions.values()).find(other => !other.busy)
       if (!idle) throw new ProxyError('busy')
       idle.close()

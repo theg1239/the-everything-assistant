@@ -1,6 +1,5 @@
 const EASE = 'cubic-bezier(.2,.8,.25,1)'
 
-/** Where the last pointer click landed. Keyboard clicks have no place, so their layers open still. */
 let pressed: { x: number; y: number } | null = null
 if (typeof document !== 'undefined') {
   document.addEventListener(
@@ -14,13 +13,11 @@ if (typeof document !== 'undefined') {
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Grows a layer out of the point that opened it. Use as a ref. */
 export function approach(node: HTMLElement | null) {
   if (!node || !pressed || still()) return
   const box = node.getBoundingClientRect()
   const shift = new DOMMatrix(getComputedStyle(node).transform)
   node.style.transformOrigin = `${pressed.x - box.left + shift.m41}px ${pressed.y - box.top + shift.m42}px`
-  // `scale` leaves a layer's own centring transform alone.
   node.animate(
     [
       { opacity: 0, scale: 0.92 },
@@ -33,7 +30,6 @@ export function approach(node: HTMLElement | null) {
   )
 }
 
-/** Moves a node from where something else was to where it is now. */
 export function glide(node: Element | null, from: DOMRect | null, duration = 180) {
   if (!node || !from || still()) return
   const to = node.getBoundingClientRect()
@@ -43,7 +39,6 @@ export function glide(node: Element | null, from: DOMRect | null, duration = 180
   node.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { duration, easing: EASE })
 }
 
-/** Swaps the theme in a circle that opens from the button. */
 export function revealTheme(event: { clientX: number; clientY: number }, change: () => void) {
   if (!document.startViewTransition || still()) return change()
   const { clientX: x, clientY: y } = event
@@ -51,7 +46,6 @@ export function revealTheme(event: { clientX: number; clientY: number }, change:
   document.documentElement.dataset.theming = ''
   const reveal = document.startViewTransition(async () => {
     change()
-    // next-themes writes the class in an effect.
     await new Promise(done => setTimeout(done, 40))
   })
   reveal.ready

@@ -3,12 +3,10 @@ import { isRecord } from '@/lib/json'
 
 let token: Promise<string | undefined> | undefined
 
-/** Fetches what the sign-in request needs, so the click goes straight to Google. */
 export function warmGoogleSignIn() {
   token ??= getCsrfToken().catch(() => undefined)
 }
 
-/** Leaves for Google. Resolves with an error code only when it could not. */
 export async function signInWithGoogle(callbackUrl: string): Promise<string | undefined> {
   warmGoogleSignIn()
   const csrfToken = await token
@@ -24,7 +22,6 @@ export async function signInWithGoogle(callbackUrl: string): Promise<string | un
     if (response.ok && url) {
       const error = new URL(url, location.href).searchParams.get('error')
       if (error) return error
-      // An expired token comes back as our own sign-in page.
       if (new URL(url, location.href).origin !== location.origin) {
         location.assign(url)
         return undefined

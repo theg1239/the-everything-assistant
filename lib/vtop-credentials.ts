@@ -7,23 +7,12 @@ import {
   type VTOPCredentialStatus,
 } from './vtop-credential-schema'
 
-/**
- * Client side of VTOP credential linking. The password never stays in the browser: it is sent
- * once (HTTPS) to the link action, stored AES-256-GCM encrypted on the server,
- * and never returned. The browser only knows `{ linked, username }`, cached here for the
- * synchronous checks in the chat / hub UI.
- *
- * No crypto-js, cookies or storage of secrets on the client any more.
- */
-
 const ENDPOINT = '/api/user/vtop-credentials'
-/** Pre-server-storage browser keys: username-only prefill, and the old per-tab cipher key. */
 const LEGACY_STORAGE_KEYS = [
   ['localStorage', 'vtop_credentials'],
   ['sessionStorage', 'vtop_session_key'],
 ] as const
 
-/** A request to the credentials API failed. `message` is safe to show to the user. */
 export class VTOPCredentialsRequestError extends Error {
   constructor(
     message: string,
@@ -54,18 +43,12 @@ const UNKNOWN: null = null
 const getSnapshot = () => status
 const getServerSnapshot = () => UNKNOWN
 
-/** True if the browser still holds either pre-server-storage cookie. */
 export function hasLegacyVTOPCookies(): boolean {
   if (typeof document === 'undefined') return false
   const jar = `; ${document.cookie}`
   return LEGACY_VTOP_COOKIES.some(name => jar.includes(`; ${name}=`))
 }
 
-/**
- * Deletes the pre-server-storage cookies and storage keys. The server also expires the cookies
- * (they were JS-written, non-HttpOnly), but call this before `signOut()` so a shared browser
- * keeps nothing for the next account.
- */
 export function clearLegacyVTOPClientState(): void {
   if (typeof document === 'undefined') return
   const secure = window.location.protocol === 'https:' ? ';secure' : ''
@@ -75,9 +58,7 @@ export function clearLegacyVTOPClientState(): void {
   for (const [area, key] of LEGACY_STORAGE_KEYS) {
     try {
       window[area].removeItem(key)
-    } catch {
-      // Storage disabled (privacy mode): nothing to clear.
-    }
+    } catch {}
   }
 }
 
@@ -110,10 +91,6 @@ async function request(): Promise<VTOPCredentialStatus> {
   return parsed.data
 }
 
-/**
- * Fetches `{ linked, username }` from the server (deduplicated while in flight). The server
- * also migrates and expires the legacy cookies on this call.
- */
 export function refreshVTOPCredentialStatus(): Promise<VTOPCredentialStatus> {
   inflight ??= request().finally(() => {
     inflight = null
@@ -147,15 +124,10 @@ export async function unlinkVTOPCredentials(): Promise<void> {
   applyChange(await unlinkVtop())
 }
 
-/** Last known status, or null if not fetched yet. */
 export function getCachedVTOPCredentialStatus(): VTOPCredentialStatus | null {
   return status
 }
 
-/**
- * Subscribes to the link status, fetching it on first use. `null` while unknown (and during
- * SSR). Pass `enabled: false` for signed-out users to skip the request.
- */
 export function useVTOPCredentialStatus(enabled = true): VTOPCredentialStatus | null {
   const current = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
   useEffect(() => {
@@ -165,11 +137,6 @@ export function useVTOPCredentialStatus(enabled = true): VTOPCredentialStatus | 
   return current
 }
 
-/**
- * Mount once near the root of signed-in UI (VTOPProvider). Fetches the link status that the
- * synchronous checks read (without re-rendering the caller), and if the browser still holds the
- * legacy cookies, lets the server import + expire them, then clears them client-side too.
- */
 export function useVTOPCredentialBootstrap(enabled = true): void {
   useEffect(() => {
     if (!enabled) return
@@ -180,19 +147,10 @@ export function useVTOPCredentialBootstrap(enabled = true): void {
         if (hadLegacy) clearLegacyVTOPClientState()
       },
       (error: unknown) => {
-        // Signed out: drop them. Network / server errors: keep them for the next attempt.
         if (hadLegacy && error instanceof VTOPCredentialsRequestError && error.status === 401) {
           clearLegacyVTOPClientState()
         }
       }
     )
   }, [enabled])
-}
-
-/**
- * @deprecated Use {@link useVTOPCredentialStatus} / {@link refreshVTOPCredentialStatus}.
- * Synchronous read of the cached server status (false until fetched).
- */
-export function hasVTOPCredentials(): boolean {
-  return status?.linked === true
 }

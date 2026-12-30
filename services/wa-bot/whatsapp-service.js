@@ -2,10 +2,8 @@ const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js')
 const qrcode = require('qrcode-terminal')
 const EventEmitter = require('events')
 
-// Max concurrent WhatsApp Web (puppeteer) lookups when resolving contacts for chat history.
 const CONTACT_LOOKUP_CONCURRENCY = 5
 
-/** Maps items with at most `limit` calls of `fn` in flight; results keep input order. */
 async function mapWithConcurrency(items, limit, fn) {
   const results = new Array(items.length)
   let nextIndex = 0
@@ -30,17 +28,17 @@ class WhatsAppService extends EventEmitter {
       puppeteerArgs: options.puppeteerArgs || ['--no-sandbox', '--disable-setuid-sandbox'],
       ...options,
     }
-    this.activeChats = new Map() // Track active conversations
-    this.messageQueue = new Map() // Queue messages for users
-    this.rateLimits = new Map() // Rate limiting per user
-    this.recentBotMessages = new Set() // Track recent bot messages to prevent loops
-    this.conversationContext = new Map() // Store recent conversation history per user
+    this.activeChats = new Map()
+    this.messageQueue = new Map()
+    this.rateLimits = new Map()
+    this.recentBotMessages = new Set()
+    this.conversationContext = new Map()
     this.contactLookupDisabled = false
     this.contactLookupDisabledReason = null
     this.contextConfig = {
-      maxMessages: 10, // Keep last 10 messages per user
-      maxAge: 30 * 60 * 1000, // 30 minutes in milliseconds
-      cleanupInterval: 5 * 60 * 1000, // Cleanup every 5 minutes
+      maxMessages: 10,
+      maxAge: 30 * 60 * 1000,
+      cleanupInterval: 5 * 60 * 1000,
     }
   }
 
@@ -66,7 +64,7 @@ class WhatsAppService extends EventEmitter {
     }
 
     console.log('🌐 Using default Puppeteer Chromium')
-    return undefined // Let Puppeteer use its bundled Chromium
+    return undefined
   }
 
   async initialize() {
@@ -82,13 +80,11 @@ class WhatsAppService extends EventEmitter {
           headless: true,
           args: this.options.puppeteerArgs,
           executablePath: this.getChromePath(),
-          timeout: 60000, // Increase timeout
+          timeout: 60000,
           handleSIGINT: false,
           handleSIGTERM: false,
           handleSIGHUP: false,
         },
-        // whatsapp-web.js >=1.26 ships a known-good default WA Web version with a local
-        // cache. Only pin a specific version when WHATSAPP_WEB_VERSION is set.
         ...(process.env.WHATSAPP_WEB_VERSION
           ? {
               webVersion: process.env.WHATSAPP_WEB_VERSION,
@@ -181,7 +177,7 @@ class WhatsAppService extends EventEmitter {
       console.log('✅ WhatsApp client is ready!')
       console.log('📱 Client info:', this.client.info)
       this.isReady = true
-      this.startContextCleanup() // Start conversation context cleanup
+      this.startContextCleanup()
       this.emit('ready')
     })
 
@@ -610,7 +606,7 @@ class WhatsAppService extends EventEmitter {
         chatName: chat.name,
         hasMedia: message.hasMedia,
         messageType: message.type,
-        fromMe: message.fromMe, // Track if message is from the bot itself
+        fromMe: message.fromMe,
       }
 
       if (!message.isStatus && messageBody && messageBody.trim().length > 0) {
@@ -655,12 +651,11 @@ class WhatsAppService extends EventEmitter {
     const { body, from, fromName, chatId, isGroup } = messageData
     const command = body.toLowerCase().split(' ')[0]
     const args = body.slice(command.length).trim()
-    const botOwnerNumber = '917975100121' // Your phone number
+    const botOwnerNumber = '917975100121'
     const isBotOwner = messageData.fromMe || from === botOwnerNumber
 
     console.log(`🤖 Processing command: ${command} from ${fromName}`)
 
-    // Reuse the chat already fetched by handleIncomingMessage; the personal-chat lookup is independent.
     const [originalChat, userChat] = await Promise.all([
       resolvedChat ?? originalMessage.getChat(),
       this.getUserPersonalChat(from),
@@ -698,7 +693,6 @@ class WhatsAppService extends EventEmitter {
         break
 
       case '!help':
-        // Different chats, and sendMessageToChat never throws, so send both at once.
         await Promise.all([
           isGroup
             ? this.sendMessageToChat(originalChat, `sent help info to ${fromName} in dm`)
@@ -759,7 +753,6 @@ class WhatsAppService extends EventEmitter {
         `📚 Found ${conversationHistory.length} messages in conversation history for ${userName}`
       )
 
-      // Typing indicator is cosmetic and sendTypingToChat swallows errors: don't block the AI request on it.
       void this.sendTypingToChat(originalChat)
 
       const startTime = Date.now()
@@ -772,7 +765,7 @@ class WhatsAppService extends EventEmitter {
         question,
         messageData,
         startTime,
-        conversationHistory, // Include conversation context
+        conversationHistory,
         respondCallback: response =>
           this.handleAIResponseSmart(originalChat, userChat, response, startTime, messageData),
       })
@@ -811,7 +804,6 @@ class WhatsAppService extends EventEmitter {
       const json = await res.json()
       const linkMsg = `🔗 VTOP secure link\n\nTap: ${json.link}\n\nExpires in ~10 minutes. After approving, come back here and run your VTOP command (e.g., attendance).`
 
-      // Different chats, and sendMessageToChat never throws, so send both at once.
       await Promise.all([
         messageData.isGroup
           ? this.sendMessageToChat(originalChat, `sent a secure VTOP link to ${userName} in dm`)
@@ -885,12 +877,11 @@ class WhatsAppService extends EventEmitter {
         limitOverride: sanitizedLimit,
       })
 
-      // Typing indicator is cosmetic and sendTypingToChat swallows errors: run it alongside the history fetch.
       void this.sendTypingToChat(originalChat)
 
       const defaultLimit = 150
       const maxAutoLimit = 800
-      const fetchAllThreshold = 220 // avoid large single fetches without explicit limit
+      const fetchAllThreshold = 220
 
       let historyLimit =
         sanitizedLimit ?? (trimmedQuestion ? Math.min(maxAutoLimit, 250) : defaultLimit)
@@ -945,7 +936,7 @@ Keep the response concise but informative.`
         question: analysisPrompt,
         messageData: { ...messageData, isContextAnalysis: true, contextLimit: historyLimit },
         startTime,
-        conversationHistory: [], // Don't include previous context for this analysis
+        conversationHistory: [],
         respondCallback: response =>
           this.handleAIResponseSmart(originalChat, userChat, response, startTime, messageData),
       })
@@ -996,7 +987,6 @@ Keep the response concise but informative.`
 
       const chronologicalMessages = messages.slice().reverse()
 
-      // Pass 1 (sync): filter and format, keeping the first maxCount usable messages in order.
       const candidates = []
       for (const message of chronologicalMessages) {
         if (message.isStatus || message.type === 'notification') {
@@ -1031,7 +1021,6 @@ Keep the response concise but informative.`
           normalizedId,
           messageText,
           timestamp,
-          // resolveContact depends only on the sender id and fromMe, so one lookup per sender suffices.
           contactKey: normalizedId
             ? `${message.fromMe ? 'me' : 'other'}:${normalizedId}`
             : `message:${candidates.length}`,
@@ -1046,7 +1035,6 @@ Keep the response concise but informative.`
         return []
       }
 
-      // Pass 2: resolve each distinct sender once, a few at a time (was one sequential lookup per message).
       const firstCandidateByKey = new Map()
       for (const candidate of candidates) {
         if (!firstCandidateByKey.has(candidate.contactKey)) {
@@ -1114,7 +1102,7 @@ Keep the response concise but informative.`
     try {
       const endTime = Date.now()
       const duration = endTime - startTime
-      const botOwnerNumber = '917975100121' // Your phone number
+      const botOwnerNumber = '917975100121'
 
       console.log(`✅ AI Response ready in ${duration}ms`)
 
@@ -1148,18 +1136,16 @@ Keep the response concise but informative.`
         shouldTagEveryone
       )
       const responseLength = formattedResponse.text.length
-      const isLongResponse = responseLength > 300 // Threshold for smart routing
+      const isLongResponse = responseLength > 300
       const isBotOwner = messageData.from === botOwnerNumber
 
       console.log(
         `📏 Response length: ${responseLength} chars, ${isLongResponse ? (isBotOwner ? 'bot owner - sending in current chat' : 'sending to DM') : 'sending in current chat'}${shouldTagEveryone ? ' with @everyone tags' : ''}`
       )
 
-      // If we showed reasoning, keep the final message in the same chat to mimic an edit.
       if (reasoningText.trim()) {
         await this.sendMessageToChat(originalChat, formattedResponse)
       } else if (isLongResponse && messageData.isGroup && !isBotOwner) {
-        // Different chats, and sendMessageToChat never throws, so send both at once.
         await Promise.all([
           this.sendMessageToChat(originalChat, `sent a detailed response in dm`),
           this.sendMessageToChat(userChat, formattedResponse),
@@ -1170,7 +1156,7 @@ Keep the response concise but informative.`
 
       if (thinkingMessage && typeof thinkingMessage.delete === 'function') {
         try {
-          await thinkingMessage.delete(true) // try delete for everyone (if supported)
+          await thinkingMessage.delete(true)
         } catch (err) {
           try {
             await thinkingMessage.delete()
@@ -1193,7 +1179,7 @@ Keep the response concise but informative.`
       return false
     }
 
-    const botOwnerNumber = '917975100121' // Your phone number
+    const botOwnerNumber = '917975100121'
     if (messageData.from !== botOwnerNumber) {
       return false
     }

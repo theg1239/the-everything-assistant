@@ -14,7 +14,6 @@ import { tell, useRoom } from './use-room'
 
 const inRoom = () => useRoom.getState().status !== 'out'
 
-/** The song on now: the room's while in one, otherwise your own. */
 export function useNowPlaying() {
   const track = useMiniPlayerStore(currentTrack)
   const playing = useMiniPlayerStore(state => state.isPlaying)
@@ -26,7 +25,6 @@ export function useNowPlaying() {
     : { song: (track && toSong(track)) ?? undefined, playing, together, offline: false }
 }
 
-/** One set of controls. In a room they move everyone. */
 export const controls = {
   play(on?: boolean) {
     if (inRoom()) {
@@ -51,7 +49,6 @@ export const controls = {
   },
 }
 
-/** Plays any song. In a room, a song nobody queued yet waits its turn. */
 export async function playSong(song: Song) {
   if (inRoom()) {
     const room = useRoom.getState().room
@@ -75,7 +72,6 @@ export async function queueSong(song: Song) {
   } else (await ready()).queueSong(song)
 }
 
-/** Your own player, turned on and with its songs loaded. */
 async function ready() {
   const player = useMiniPlayerStore.getState()
   player.setEnabled(true)
@@ -83,7 +79,6 @@ async function ready() {
   return player
 }
 
-/** What the chat's music tool is told about the player. */
 export function musicPlayerState(): MusicPlayerToolState {
   const player = useMiniPlayerStore.getState()
   const { room } = useRoom.getState()

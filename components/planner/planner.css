@@ -184,7 +184,6 @@ select.plan-field, .plan-hours select {
 .plan-hours select:hover {color: hsl(var(--foreground))}
 .plan-send {margin-left: auto}
 
-/* One family of colours around the app's violet, even in weight. */
 [data-tint] {--tint: oklch(var(--tint-l) var(--tint-c) var(--tint-h)); --tint-l: .86; --tint-c: .055}
 .dark [data-tint] {--tint-l: .37; --tint-c: .075}
 [data-tint='0'] {--tint-h: 296}
@@ -234,7 +233,6 @@ button.week-day:hover {color: hsl(var(--foreground)); background-color: hsl(var(
 }
 .week-class strong {display: -webkit-box; overflow: hidden; font-weight: 500; -webkit-box-orient: vertical; -webkit-line-clamp: 2}
 .week-class span {overflow: hidden; opacity: .8; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap}
-/* A narrow week has room for the initials only. */
 .week-class strong[aria-hidden] {display: none}
 @media (max-width: 1023px) {
   .week-class strong {display: none}

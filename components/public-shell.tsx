@@ -22,7 +22,6 @@ const more = [
 const link =
   'inline-flex min-h-11 items-center rounded-xl px-2.5 text-[.9375rem] text-muted-foreground transition-colors duration-150 hover:text-foreground'
 
-/** The frame every page outside the chat shares: its pages above, the campus below. */
 export function PublicShell({ children }: { children: ReactNode }) {
   return (
     <div className="public-page flex min-h-[100dvh] flex-col overflow-x-clip bg-sidebar text-foreground">

@@ -14,9 +14,7 @@ import { campusSnapshot } from './snapshot'
 import { CAMPUS_PARTS, type CampusPart, type PartStatus } from './types'
 
 export type SyncOptions = {
-  /** Defaults to stale batch commands. Course pages run separately through refreshLectures. */
   parts?: readonly CampusPart[]
-  /** The student asked. Reads again unless the saved copy is only minutes old. */
   force?: boolean
   onPart?: (part: CampusPart, status: PartStatus) => void
   signal?: AbortSignal
@@ -39,7 +37,6 @@ export function syncCampus(userId: string, options: SyncOptions = {}): Promise<O
 
 type Extra = (command: HubVTOPCommand, result: unknown) => Promise<void>
 
-/** Non-campus hub commands can ride along in the same login. */
 export async function syncSnapshots(
   userId: string,
   commands: readonly HubVTOPCommand[],
@@ -64,7 +61,6 @@ export async function syncSnapshots(
         return shouldRead(part, { at, visited: last?.updatedAt, asked: options.force }, Date.now())
       })
     )
-    // Decide before claiming the login, so a page that needs nothing never signs in.
     if (!pending.size && !last?.pausedAt) {
       if (isRecord(last?.errors) && last.errors.login === 'captcha_failed') return 'captcha_failed'
       return 'ok'
@@ -177,9 +173,7 @@ export async function syncSnapshots(
           try {
             await extra(command, result)
             stored++
-          } catch {
-            // A failed optional lookup stays out of the hub's updated list.
-          }
+          } catch {}
         }
       }
       await prisma.campusChange.deleteMany({
@@ -193,8 +187,6 @@ export async function syncSnapshots(
   }
 }
 
-// Flush all complete lines from this network read together. Never wait for the next
-// chunk. The owning lease fences both writes against a re-link or a takeover.
 async function commitBatch(
   { userId, claimedAt, errors }: Login,
   at: Date,
@@ -238,9 +230,7 @@ async function* streamBatches(response: Response) {
         try {
           const entry: unknown = JSON.parse(line, omitVtopCredentials)
           if (isRecord(entry)) entries.push(entry)
-        } catch {
-          // A malformed line leaves its part pending. Other complete lines remain usable.
-        }
+        } catch {}
       }
       if (entries.length) yield entries
       if (done) break

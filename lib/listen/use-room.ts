@@ -11,11 +11,9 @@ import {
 
 type State = {
   code?: string
-  /** `lost` while the connection is being made again. The last known room stays on screen. */
   status: 'out' | 'joining' | 'in' | 'lost'
   room?: Room
   people: Person[]
-  /** Server clock minus this browser's clock, in ms. */
   offset: number
 }
 
@@ -28,19 +26,15 @@ export const serverNow = () => Date.now() + useRoom.getState().offset
 let socket: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
 let failures = 0
-/** The quickest clock answer so far. The quicker the answer, the better the estimate. */
 let quickest = Infinity
 
 function remember(code?: string) {
   try {
     if (code) sessionStorage.setItem(KEY, code)
     else sessionStorage.removeItem(KEY)
-  } catch {
-    /* Storage may be disabled. */
-  }
+  } catch {}
 }
 
-/** The room this tab was in before it reloaded. */
 export function rememberedRoom() {
   try {
     return sessionStorage.getItem(KEY)
@@ -84,7 +78,6 @@ function open(code: string, ticket: string) {
   live.onmessage = event => hear(event.data)
   live.onclose = () => {
     clearInterval(beat)
-    // Leaving, or a newer connection, already replaced this one.
     if (socket !== live) return
     socket = undefined
     useRoom.setState({ status: 'lost' })
@@ -94,7 +87,6 @@ function open(code: string, ticket: string) {
 
 export type Entry = 'in' | 'ended' | 'full' | 'failed'
 
-/** Joins, or joins again after a dropped connection. */
 export async function enter(code: string): Promise<Entry> {
   clearTimeout(retry)
   const again = useRoom.getState().code === code && useRoom.getState().room
@@ -139,7 +131,6 @@ export function leave() {
   useRoom.setState(out)
 }
 
-/** Shows the change at once. The room answers with what really happened. */
 export function tell(command: Command, name = '') {
   const { room } = useRoom.getState()
   if (!room || socket?.readyState !== WebSocket.OPEN) return

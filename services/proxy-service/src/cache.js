@@ -1,6 +1,5 @@
 'use strict'
 
-/** Small LRU with per-entry TTL. Keys are opaque strings (already include the user hash). */
 class TtlCache {
   constructor({ maxEntries = 5000 } = {}) {
     this.maxEntries = maxEntries
@@ -33,7 +32,6 @@ class TtlCache {
     while (this.map.size > this.maxEntries) this.map.delete(this.map.keys().next().value)
   }
 
-  /** Drop every entry carrying `tag` (used to invalidate one user's reads after a write). */
   invalidateTag(tag) {
     let removed = 0
     for (const [key, entry] of this.map) {
@@ -50,7 +48,6 @@ class TtlCache {
   }
 }
 
-/** Collapses concurrent identical work onto one promise. */
 class SingleFlight {
   constructor() {
     this.inflight = new Map()

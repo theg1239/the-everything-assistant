@@ -10,7 +10,6 @@
   .text-primary-foreground {
     --lit: currentColor;
   }
-  /* Everything is sized in rem, so big screens get a slightly bigger page. */
   @media (min-width: 1500px) {html {font-size: 104%}}
   html,
   body {
@@ -114,14 +113,12 @@
     }
   }
 
-  /* Respect reduced motion preferences for scrolling */
   @media (prefers-reduced-motion: no-preference) {
     html {
       scroll-behavior: smooth;
     }
   }
 
-  /* Minimize motion for users who prefer reduced motion */
   @media (prefers-reduced-motion: reduce) {
     *:not([data-allow-motion]) {
       animation: none !important;
@@ -159,7 +156,6 @@
     letter-spacing: 0.01em;
   }
 
-  /* Streamdown table styles */
   .streamdown-content :is([data-streamdown="unordered-list"], [data-streamdown="ordered-list"]) {list-style-position: outside; padding-left: 1.4em}
   [data-streamdown="table-wrapper"] {
     width: 100%;
@@ -236,7 +232,6 @@
     }
   }
 
-  /* Streamdown content base styles */
   .streamdown-content {
     font-size: 1rem;
     line-height: 1.7;
@@ -244,7 +239,6 @@
     color: hsl(var(--foreground));
   }
 
-  /* Fallback table styles for streamdown-content (raw HTML tables) */
   .streamdown-content table {
     width: 100%;
     border-collapse: collapse;
@@ -385,7 +379,6 @@
   }
 }
 
-/* One short line that follows the theme. */
 .toast {
   display: flex;
   align-items: center;
@@ -446,7 +439,6 @@
   padding: 1.5rem .5rem 12dvh;
 }
 .home-stage[data-guest] {position: relative; justify-content: safe flex-start; gap: 2rem; padding: 14dvh .5rem 0}
-/* The building takes the room the questions leave, and goes when that is too little. */
 .campus-foot {
   container-type: size;
   position: relative;
@@ -538,7 +530,6 @@
 .chat-thread[data-anchor] .chat-turn[data-latest] {min-height: calc(100cqh - 1rem)}
 .chat-thread > * + :is(.chat-question,.chat-turn) {margin-top: 1.75rem}
 .chat-question + .chat-answer {margin-top: .5rem}
-/* Editing keeps the message where it is. Its corner, size and type match the sent one. */
 .question-editor {display: flex; min-width: 0; align-items: flex-start; justify-content: flex-end; gap: .25rem}
 .question-draft {
   position: relative;
@@ -577,7 +568,6 @@
 @media (pointer: coarse) {.question-draft {font-size: 1rem}}
 .chat-turn > * {transition: opacity 180ms}
 .chat-question:has(.question-editor) ~ *, .chat-turn:has(.question-editor) ~ .chat-turn {opacity: .35}
-/* Offered questions share the shape of the sent message they turn into. */
 .suggestions {display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem}
 .suggestions button {
   min-height: 2.75rem;
@@ -700,7 +690,6 @@
   }
 }
 
-/* The sidebar lies on the floor beside the panel. */
 .space-sidebar {
   position: fixed;
   inset: 0 auto 0 0;
@@ -801,7 +790,6 @@
   .history-title {padding-right: 2.875rem}
 }
 
-/* Waiting. Nothing here shows for the first moment, so quick answers never flash. */
 .bones {display: grid; gap: .875rem; animation: appear 240ms ease-out 160ms backwards}
 .bone {
   display: block;
@@ -943,11 +931,9 @@ input[type=range].accent-primary::-webkit-slider-runnable-track {height: .25rem;
 input[type=range].accent-primary::-moz-range-track {height: .25rem; border-radius: 1rem; background: hsl(var(--muted-foreground) / .35)}
 input[type=range].accent-primary::-webkit-slider-thumb {appearance: none; width: 1.25rem; height: 1.25rem; margin-top: -.5rem; border-radius: 50%; background: hsl(var(--primary))}
 input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25rem; border: 0; border-radius: 50%; background: hsl(var(--primary))}
-/* The sync button is one window. Its light breathes while records are read. */
 .sync-mark {--lit: hsl(var(--primary))}
 .sync-mark[data-look=reading] svg {color: hsl(var(--primary)); animation: breathe .9s ease-in-out infinite alternate}
 .sync-mark[data-look=failed] {--lit: hsl(var(--warning)); color: hsl(var(--warning)) !important}
-/* Music lives in the sidebar. On a phone it is a sheet. */
 .music {
   position: fixed;
   z-index: 30;
@@ -1018,7 +1004,6 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
   }
   .music-shade[data-open] {opacity: 1; pointer-events: auto}
 }
-/* A building with one window for each record the sync reads. */
 .sync-building {--wall: hsl(var(--primary) / .38)}
 .sync-building .roof {
   display: block;
@@ -1082,7 +1067,6 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
 }
 @media (max-width: 21rem) {.sync-building ul {grid-template-columns: 1fr 1fr}}
 
-/* Things arrive from where they belong. */
 :root {--glide: 260ms cubic-bezier(.2,.8,.25,1); interpolate-size: allow-keywords}
 @media (prefers-reduced-motion: reduce) {
   .shimmer {background: none; color: hsl(var(--muted-foreground))}
@@ -1123,7 +1107,6 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
     transition: block-size 220ms cubic-bezier(.2,.8,.25,1), opacity 180ms, content-visibility 220ms allow-discrete;
   }
   details[open]::details-content {block-size: auto; opacity: 1}
-  /* A new page keeps its bar and composer still. What lies between them arrives, unless it was just sent. */
   .chat-bar + :not(:has([data-anchor])) {animation: page-in 220ms cubic-bezier(.2,.8,.25,1) backwards}
 }
 ::view-transition {pointer-events: none}
@@ -1153,7 +1136,6 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
   @keyframes paper-enter {from {transform: translateX(16px); opacity: 0}}
 }
 
-/* Folded text opens with a small plus, not the browser's triangle. */
 summary {
   list-style: none;
 }

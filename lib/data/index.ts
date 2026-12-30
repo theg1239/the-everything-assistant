@@ -47,5 +47,4 @@ export function getFormattedContextForAI(includeAll: boolean = false): string {
   return `# Current VIT Context Data\n\n${sections}\n\nNote: This data is automatically updated and should be referenced for the most current information about VIT Vellore.`
 }
 
-// Individual exports for direct access
 export { academicCalendar, currentStatus, examSchedule, holidays, latestEvents, workingSaturdays }

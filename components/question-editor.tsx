@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowUp, X } from '@/components/icons'
 
-/** The sent message, opened up where it stands. What follows it fades, since sending replaces it. */
 export function QuestionEditor({
   text,
   onSend,
@@ -25,7 +24,6 @@ export function QuestionEditor({
         <X size={16} />
       </button>
       <div className="question-draft">
-        {/* The copy gives the field its size, so it grows with the words like the message did. */}
         <span aria-hidden>{draft + ' '}</span>
         <textarea
           rows={1}

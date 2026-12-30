@@ -3,7 +3,6 @@ import type { Song } from './room'
 
 const VIDEO = /^[\w-]{11}$/
 
-/** The video in a YouTube link, or the id itself. */
 export function videoId(input: string): string | null {
   const text = input.trim()
   if (VIDEO.test(text)) return text
@@ -21,7 +20,6 @@ export function videoId(input: string): string | null {
 
 export const watch = (id: string) => 'https://www.youtube.com/watch?v=' + id
 
-/** The name and channel of a video. Throws when the video cannot be played here. */
 export async function findSong(link: string, signal?: AbortSignal): Promise<Song> {
   const id = videoId(link)
   if (!id) throw new Error('that is not a youtube link')

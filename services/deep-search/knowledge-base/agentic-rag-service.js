@@ -13,10 +13,8 @@ const {
   meanRelevance,
 } = require('./relevance-judge')
 
-/** Query refinement and answer generation stay on the chat model. */
 const CHAT_MODEL_ID = 'gpt-6.1-terra'
 
-/** Results kept, in retrieval (RRF) order, when the relevance call fails before anything was judged. */
 const RETRIEVAL_FALLBACK_RESULTS = 8
 
 function parsePositiveInt(value, fallback) {
@@ -43,15 +41,6 @@ function resultKey(result) {
   return `${result?.type}:${result?.reddit_id}`
 }
 
-/**
- * Agentic retrieval over the Reddit knowledge base.
- *
- * Each iteration: hybrid retrieval (pgvector + Postgres full-text, RRF) -> one OpenAI Decisions
- * call that returns P(relevant) for every new candidate -> stop once enough candidates clear the
- * threshold, otherwise ask the chat model for a refined query and repeat. Selection runs over every
- * candidate judged in any iteration (probabilities are all against the original question, so they
- * are comparable). Answer generation stays on the chat model.
- */
 class AgenticRAGService {
   constructor(options = {}) {
     this.knowledgeBase = options.knowledgeBase || new KnowledgeBase()
@@ -76,7 +65,6 @@ class AgenticRAGService {
       process.env.AGENTIC_RESPONSE_RETRY_MAX_OUTPUT_TOKENS,
       550
     )
-    // Stop searching once this many judged candidates have P(relevant) >= threshold.
     this.minConfidentResults = parsePositiveInt(process.env.AGENTIC_FIRST_PASS_MIN_RESULTS, 4)
     this.relevanceThreshold = parseFraction(
       process.env.DEEP_SEARCH_RELEVANCE_THRESHOLD,
@@ -144,8 +132,8 @@ class AgenticRAGService {
     logger.info(`Starting agentic search for: "${originalQuery}"`)
 
     const threshold = this.relevanceThreshold
-    const judged = new Map() // resultKey -> candidate with relevanceScore = P(relevant)
-    const seen = new Set() // every candidate sent to the judge (incl. refused ones)
+    const judged = new Map()
+    const seen = new Set()
     const attempts = []
     const queriesUsed = []
     let fallbackResults = null
@@ -178,8 +166,6 @@ class AgenticRAGService {
         continue
       }
 
-      // The question is always the student's original one, so probabilities from every iteration
-      // are on the same scale.
       const verdict = await judgeRelevance({
         model: this.decisionModel,
         query: originalQuery,
@@ -206,7 +192,7 @@ class AgenticRAGService {
       candidates.forEach((candidate, index) => {
         seen.add(resultKey(candidate))
         const probability = verdict.probabilities[index]
-        if (probability == null) return // refused: never selected
+        if (probability == null) return
         judged.set(resultKey(candidate), {
           ...candidate,
           relevanceScore: probability,
@@ -260,7 +246,6 @@ class AgenticRAGService {
     return context.trim()
   }
 
-  /** Posts, then comments, then chunks; within a type by P(relevant); otherwise incoming order. */
   prioritizeResponseResults(searchResults = [], minCount = 5) {
     const ranked = [...(Array.isArray(searchResults) ? searchResults : [])].sort((a, b) => {
       const typeScore = value => (value?.type === 'post' ? 2 : value?.type === 'comment' ? 1 : 0)
@@ -405,8 +390,6 @@ Rules:
 - If evidence is weak, say so clearly.
 - ${searchInfo}${evidenceNote}`
 
-    // AI SDK v7 rejects `role: 'system'` entries in `messages`; the system prompt goes in
-    // `instructions`, and client-supplied history is limited to user/assistant turns.
     const messages = []
 
     conversationHistory.forEach(msg => {
@@ -524,7 +507,6 @@ Do not use markdown.`
   }
 }
 
-/** Generates the next search query with the chat model. Returns null when it has nothing new. */
 class QueryRefinementAgent {
   static QUERY_REFINEMENT_OUTPUT_SCHEMA = z.object({
     refinedQuery: z.string().min(5),

@@ -13,7 +13,6 @@ const path = require('path')
 const { spawn } = require('child_process')
 const sharp = require('sharp')
 
-/** Comments stored at once per post (embedding requests + DB transactions in flight). */
 const COMMENT_STORE_CONCURRENCY = 4
 
 class RedditScraper {
@@ -578,7 +577,7 @@ class RedditScraper {
       const posts = this.parsePosts(response.data)
 
       if (posts.length > 0) {
-        const post = posts[0] // The specific post should be the first one
+        const post = posts[0]
         logger.info(`Found specific post: ${post.title}`)
         return post
       } else {
@@ -1001,8 +1000,6 @@ Please provide:
             return true
           })
 
-          // Comments are independent rows (no FK between them), so store a few at a time: each
-          // one waits on an embedding request and its own transaction.
           await mapWithConcurrency(storableComments, COMMENT_STORE_CONCURRENCY, async comment => {
             const commentData = {
               reddit_id: comment.id,
@@ -1447,7 +1444,7 @@ Please provide:
   async analyzeVideoFrames(framePaths, postContext = {}, videoData = {}) {
     const frameImages = []
     try {
-      const maxFramesToAnalyze = 8 // Limit to avoid token limits
+      const maxFramesToAnalyze = 8
 
       for (let i = 0; i < Math.min(framePaths.length, maxFramesToAnalyze); i++) {
         try {
@@ -1489,7 +1486,7 @@ Please provide:
       if (contextInfo.comments.length > 0) {
         const topComments = contextInfo.comments
           .filter(c => c.content && c.content.trim())
-          .slice(0, 5) // Top 5 comments for context
+          .slice(0, 5)
           .map(
             c =>
               `- ${c.author} (${c.score} points): ${c.content.substring(0, 200)}${c.content.length > 200 ? '...' : ''}`

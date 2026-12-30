@@ -20,7 +20,6 @@ const MAX_FILES = 6
 const NO_FILES: DraftFile[] = []
 
 interface MultimodalInputProps {
-  /** Composer text lives in this store so typing doesn't re-render the owner of the input. */
   inChat: boolean
   inputId: string
   inputStore: ChatInputStore
@@ -33,7 +32,6 @@ interface MultimodalInputProps {
   maxLength?: number
   autoFocus?: boolean
   showAttachments?: boolean
-  /** Read lazily when an autocomplete request fires, so streaming messages don't re-render the input. */
   getRecentMessages?: () => RecentMessage[]
   disabled?: boolean
   files?: DraftFile[]
@@ -107,7 +105,6 @@ const PureMultimodalInput = ({
         warmChatMarkdown()
       }
       if (autoFocus && window.innerWidth >= 768) {
-        // Desktop autofocus alone is not a reason to fetch the renderer.
         autoFocusing.current = true
         textareaRef.current.focus()
         autoFocusing.current = false
@@ -144,7 +141,6 @@ const PureMultimodalInput = ({
         onInteract?.()
         setHistoryIndex(-1)
         setInput(value)
-        // Clear ghost suggestion immediately on input change to avoid stale suggestions
         setGhostSuggestion('')
         autocomplete.current?.abort()
         adjustHeight()
@@ -340,9 +336,7 @@ const PureMultimodalInput = ({
         })
         const suggestion = response.ok ? await response.text() : ''
         if (!signal.aborted) setGhostSuggestion(suggestion)
-      } catch {
-        // Suggestions are optional. A failed request must leave the draft alone.
-      }
+      } catch {}
     }, 400)
     signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
     return () => controller.abort()

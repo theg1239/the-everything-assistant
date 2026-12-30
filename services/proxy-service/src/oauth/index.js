@@ -136,8 +136,6 @@ function setupMcpOAuth(app) {
       )
   })
 
-  // Auto-registration during /authorize bypasses dynamic client registration entirely, so it is
-  // opt-in and additionally requires a redirect allow-list.
   let autoRegisterEnabled = process.env.MCP_OAUTH_AUTO_REGISTER === 'true'
   if (autoRegisterEnabled && !redirectAllowlist.length) {
     console.warn(

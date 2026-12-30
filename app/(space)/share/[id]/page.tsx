@@ -13,7 +13,6 @@ interface SharePageProps {
 
 const getShared = cache(getChatShareWithMessages)
 
-/** Anyone with the link can read a shared chat, but it stays out of search results. */
 export async function generateMetadata({ params }: SharePageProps): Promise<Metadata> {
   const shared = await getShared((await params).id)
   return {
@@ -41,7 +40,6 @@ export default async function SharePage({ params }: SharePageProps) {
       role: msg.role,
       content: msg.content,
       toolInvocations: msg.toolInvocations,
-      // No source chat id: it would be rendered into the public page payload.
       metadata: { sharedHistory: true, shareId: id },
       createdAt: msg.created_at,
     }))

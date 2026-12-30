@@ -34,7 +34,6 @@
 .study-document .study-prose :is(h1, h2, h3):not(:first-child) {
   margin-block-start: 2em;
 }
-/* The opening line uses the same light voice as the home greeting. */
 .study-document > .study-prose:first-child > h1:first-child,
 .study-document > .study-prose:only-child > p:only-child {
   font-size: clamp(2.125rem, 1.65rem + 2vw, 3rem);
@@ -122,7 +121,6 @@
 .study-document .study-fact:hover {
   color: hsl(var(--primary));
 }
-/* Anything a student can use sits on a raised card. */
 .study-document .study-stage {
   margin: 0;
   padding: 1.5rem;
@@ -168,7 +166,6 @@
   font-weight: 300;
   letter-spacing: -0.035em;
 }
-/* Two figures next to each other read as a comparison. */
 .study-document .study-parts > .answer-part:has(> output):has(+ .answer-part > output),
 .study-document .study-parts > .answer-part:has(> output) + .answer-part:has(> output) {
   grid-column: auto;

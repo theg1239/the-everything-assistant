@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { Spinner } from '@/components/icons'
 import { cn } from '@/lib/utils'
 
-/** A label that gives way to a spinner in the same space, so its button never changes size. */
 export function Busy({ on, children }: { on: boolean; children: ReactNode }) {
   return (
     <span className="busy" data-on={on || undefined}>
@@ -12,7 +11,6 @@ export function Busy({ on, children }: { on: boolean; children: ReactNode }) {
   )
 }
 
-/** Lines in the shape of what is coming. They wait a moment, so a quick answer never flashes them. */
 export function Bones({
   of,
   widths,
@@ -32,7 +30,6 @@ export function Bones({
   )
 }
 
-/** What the assistant is doing right now: a small building whose rooms light up in turn. */
 export function Thinking({ children }: { children: ReactNode }) {
   return (
     <span role="status" className="thinking">

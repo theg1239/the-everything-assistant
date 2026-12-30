@@ -7,18 +7,8 @@ import type {
   PluginConfig,
 } from 'streamdown'
 
-/*
- * Heavy Streamdown plugins are loaded on demand so they stay out of the initial bundle:
- * - code: `@streamdown/code` (shiki core, regex engine, language map) loads on the first highlight;
- *   the real plugin also returns null until its highlighter is ready, so the first paint is unchanged.
- * - mermaid: `@streamdown/mermaid` (and with it `mermaid`) loads on the first diagram render.
- * - math: `@streamdown/math` (remark-math, rehype-katex, katex) loads only for content that can
- *   contain math; see `contentMayContainMath` and `OptimizedMarkdown`.
- */
-
 type CodeModule = typeof import('@streamdown/code')
 
-/** Same defaults as `@streamdown/code`; a stable reference keeps Streamdown's context stable. */
 const CODE_THEMES: ReturnType<CodeHighlighterPlugin['getThemes']> = ['github-light', 'github-dark']
 
 let codePlugin: CodeHighlighterPlugin | null = null
@@ -74,7 +64,6 @@ const loadMermaidPlugin = (): Promise<DiagramPlugin> => {
   return mermaidPluginPromise
 }
 
-/** Mirrors `@streamdown/mermaid`'s `getMermaid(config)` but defers loading mermaid to the first render. */
 const createLazyMermaidInstance = (initialConfig: MermaidConfig): MermaidInstance => {
   let config = initialConfig
   return {
@@ -101,11 +90,6 @@ export const streamdownPlugins: PluginConfig = {
   cjk,
 }
 
-/**
- * Whether markdown may contain syntax handled by the math plugin: `$` / `$$` delimiters
- * (remark-math with `singleDollarTextMath`) or ```math fences (rendered by rehype-katex).
- * False positives only cost loading the math chunk.
- */
 export const contentMayContainMath = (content: string): boolean =>
   content.includes('$') || /(?:`{3,}|~{3,})[ \t]*math\b/i.test(content)
 
@@ -113,7 +97,6 @@ let pluginsWithMath: PluginConfig | null = null
 let pluginsWithMathPromise: Promise<PluginConfig> | null = null
 const mathListeners = new Set<() => void>()
 
-/** Loads the math plugin once; resolves to the full plugin set (falls back to no math on failure). */
 export const loadStreamdownPluginsWithMath = (): Promise<PluginConfig> => {
   pluginsWithMathPromise ??= import('@streamdown/math')
     .then(({ createMathPlugin }) => {
@@ -135,7 +118,6 @@ export const loadStreamdownPluginsWithMath = (): Promise<PluginConfig> => {
   return pluginsWithMathPromise
 }
 
-/** Synchronous snapshot of the loaded plugin set with math, or null if not loaded yet. */
 export const getStreamdownPluginsWithMath = (): PluginConfig | null => pluginsWithMath
 
 export const subscribeStreamdownPluginsWithMath = (listener: () => void): (() => void) => {

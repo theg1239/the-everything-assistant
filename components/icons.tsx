@@ -1,9 +1,5 @@
 import type { ComponentProps } from 'react'
 
-/**
- * Drawn for this app on a 24 unit grid, in the same thin line as the campus tower.
- * `lit` is the faint filled area, like a window with its light on. Its colour is `--lit`. `solid` is full strength.
- */
 type Drawing = { line?: string; lit?: string; solid?: string; turn?: boolean }
 export type IconProps = ComponentProps<'svg'> & { size?: number }
 

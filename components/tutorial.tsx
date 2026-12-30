@@ -15,7 +15,6 @@ export const hasSeenTutorial = () => localStorage.getItem(seen) === 'true'
 
 export const showTutorial = () => window.dispatchEvent(new Event('showTutorial'))
 
-/** Opens by itself on a first visit to the home screen, and from settings on any page. */
 export function Tutorial() {
   const home = usePathname() === '/'
   const [open, setOpen] = useState<boolean>()

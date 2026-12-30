@@ -9,7 +9,6 @@ import { useRoom } from '@/lib/listen/use-room'
 import { useMiniPlayerStore, type Loop } from '@/lib/stores/useMiniPlayerStore'
 import { SongCard } from './song-card'
 
-/** Minimal shape of a tool invocation this handler inspects. `result` is unvalidated. */
 type Invocation = {
   toolName?: string
   toolCallId?: string
@@ -20,15 +19,12 @@ type Invocation = {
 
 const KEY = 'ea.musicPlayer.processedToolIds'
 
-/** Each action runs once in a tab, even when its chat is opened again. */
 function firstTime(id: string) {
   try {
     const done = (sessionStorage.getItem(KEY) ?? '').split(' ')
     if (done.includes(id)) return false
     sessionStorage.setItem(KEY, [...done.slice(-99), id].join(' '))
-  } catch {
-    /* Storage may be disabled. */
-  }
+  } catch {}
   return true
 }
 
@@ -73,13 +69,11 @@ async function apply(result: Record<string, unknown>) {
   }
 }
 
-/** Does what an answer asked of the player, and shows the songs it chose. */
 export function AnswerMusic({
   toolInvocations = [],
   live,
 }: {
   toolInvocations?: Invocation[]
-  /** The answer is still being written. Opening an old chat must not start music. */
   live: boolean
 }) {
   const seen = useRef(new Set<string>())

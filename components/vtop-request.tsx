@@ -6,13 +6,11 @@ import { RequestSky } from './request-sky'
 import type { StudentAction, TaskCard } from '@/lib/vtop-contract'
 import { timeLabel } from '@/lib/campus/time'
 
-/** VTOP writes most labels in capitals and cuts long ones off mid bracket. */
 export const plain = (s: string) => {
   const text = s
     .replace(/\s*[—–]\s*/g, ' · ')
     .replace(/\s*\([^)]*$/, '')
     .trim()
-  // Room and course codes such as SJT 418 keep their capitals.
   return text === text.toUpperCase()
     ? text.replace(/\b[A-Z]{2,5}\s?\d\w*|\w+/g, word =>
         /^[A-Z]{2,5}\s?\d/.test(word) ? word : word.toLowerCase()
@@ -30,7 +28,6 @@ export const secondary = pill + ' bg-foreground/[.08] hover:bg-foreground/[.12]'
 type Field = NonNullable<TaskCard['fields']>[number]
 type Send = (event: StudentAction) => void
 
-// These choices change what the night slip form offers next.
 const controls = ['costCentreId', 'roomTypeId', 'buildingId', 'eventId', 'fromTime']
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
 
@@ -55,7 +52,6 @@ const legsOf = (value: (name: string) => string): Leg[] => [
   { name: 'back', day: value('toDate'), time: value('toTime') },
 ]
 const clock = (time: string) => (/^\d\d:\d\d/.test(time) ? timeLabel(minutes(time)) : time)
-/** VTOP lists some times as 08:00 PM. The drawing needs them as 20:00. */
 const hours = (time: string) => {
   const match = /^(\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(time)
   if (!match) return ''
@@ -67,7 +63,6 @@ const Sky = ({ legs: [out, back] }: { legs: Leg[] }) =>
     <RequestSky from={out.day + 'T' + hours(out.time)} to={back.day + 'T' + hours(back.time)} />
   ) : null
 
-/** Every value that will be sent, laid out as a trip instead of a record. */
 export function RequestPass({ fields }: { fields: Field[] }) {
   const text = (name: string) => {
     const field = fields.find(f => f.name === name)
@@ -188,7 +183,6 @@ export function RequestForm({ card, send }: { card: TaskCard; send: Send }) {
     if (f.type === 'select')
       return menu(f, 'inline-flex rounded-full bg-foreground/[.07] pl-4 pr-3')
     const value = values[name]
-    // The native picker covers the pill, so the date reads the way people say it.
     return (
       <span className="relative inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-foreground/[.07] px-4 focus-within:outline focus-within:outline-2 focus-within:outline-primary hover:bg-foreground/[.11]">
         <span aria-hidden className={value ? '' : 'text-muted-foreground'}>
@@ -210,7 +204,6 @@ export function RequestForm({ card, send }: { card: TaskCard; send: Send }) {
   return (
     <form
       id={'request-' + card.taskId}
-      // Before React loads, this keeps an early submit from reloading the page.
       method="dialog"
       onInput={e => set(read(e.currentTarget))}
       onSubmit={e => {

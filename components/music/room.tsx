@@ -22,7 +22,6 @@ const quiet =
 const FACES = 6
 const face = 'grid size-full place-items-center rounded-full border-2 border-sidebar bg-secondary'
 
-/** Everyone as their photo. Point at one, or tap it, for the name. */
 export function Faces({ people, big }: { people: Person[]; big?: boolean }) {
   const [broken, lose] = useState<string[]>([])
   const shown = people.slice(0, people.length > FACES ? FACES - 1 : FACES)
@@ -91,7 +90,6 @@ async function invite(code: string) {
   }
 }
 
-/** Starts from what is playing now, at the same moment, with the rest of the list behind it. */
 async function start() {
   const player = useMiniPlayerStore.getState()
   const now = currentTrack(player)

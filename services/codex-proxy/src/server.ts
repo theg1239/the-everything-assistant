@@ -41,13 +41,9 @@ type JsonRpcServerRequest = {
   params?: unknown
 }
 
-// Incoming JSON-RPC line from codex app-server. Fields with the wrong type are treated as absent
-// (mirrors the previous `typeof` checks) instead of rejecting the whole message.
 const jsonRpcIncomingMessageSchema = z.object({
   id: z.number().optional().catch(undefined),
   method: z.string().optional().catch(undefined),
-  // zod 4.6 treats a bare `z.unknown()` key as required; responses have no `params` and
-  // notifications no `result`, so both must be explicitly optional.
   params: z.unknown().optional(),
   result: z.unknown().optional(),
   error: z.object({ message: z.unknown() }).optional().catch(undefined),
@@ -72,8 +68,6 @@ type SessionConfig = {
 type ChatgptStatus = {
   available: boolean
   connected: boolean
-  // Known values are 'apiKey' | 'chatgpt' | 'chatgptAuthTokens'; any other string reported by
-  // codex app-server is forwarded verbatim.
   authMode: string | null
   email: string | null
   planType: string | null
@@ -133,8 +127,6 @@ type RunChatgptTurnOptions = {
   model?: string | null
   baseInstructions?: string | null
   developerInstructions?: string | null
-  // Known values are 'friendly' | 'pragmatic' | 'none'; any other string from the HTTP caller is
-  // forwarded verbatim to codex app-server (which validates it).
   personality?: string | null
   dynamicTools?: DynamicTool[]
 }
@@ -658,7 +650,6 @@ class JsonRpcConnection {
   private readonly pending = new Map<number, PendingRequest>()
   private readonly stdinSink: {
     write: (chunk: string) => unknown
-    /** Bun's FileSink buffers writes; flush so JSON-RPC lines reach codex immediately. */
     flush?: () => unknown
   }
 
@@ -803,7 +794,6 @@ class JsonRpcConnection {
         }
       }
     } catch {
-      // Ignore stderr consumer errors.
     }
   }
 
@@ -1277,11 +1267,9 @@ class CodexAppServerSession {
 
     const threadResult = readObject(await this.request('thread/start', {
       model: options.model ?? Bun.env.CODEX_APP_SERVER_MODEL ?? undefined,
-      // Server-chosen empty private dir; request bodies cannot pick the working directory.
       cwd: (await this.ensureUserDirs()).workspace,
       approvalPolicy: 'never',
       sandbox: 'read-only',
-      // Built-in shell/file/web tools off and no execution environment: only dynamic tools remain.
       config: { ...CODEX_LOCKDOWN_CONFIG },
       environments: [],
       baseInstructions: options.baseInstructions ?? undefined,
@@ -1470,7 +1458,6 @@ class CodexAppServerSession {
       try {
         this.process.kill()
       } catch {
-        // noop
       }
       this.process = null
     }
@@ -1518,7 +1505,6 @@ class CodexAppServerSession {
         ...this.config.codexArgs,
         'app-server',
         ...this.config.appServerArgs,
-        // Last so they win over any operator-supplied overrides.
         ...codexLockdownCliArgs(),
       ],
       {
@@ -1526,7 +1512,6 @@ class CodexAppServerSession {
         stdout: 'pipe',
         stderr: 'pipe',
         cwd: workspace,
-        // Allow-list only: CODEX_PROXY_AUTH_TOKEN and any other secrets never reach Codex.
         env: buildCodexChildEnv(Bun.env, codexHome),
       }
     )
@@ -1566,7 +1551,6 @@ class CodexAppServerSession {
         try {
           this.process.kill()
         } catch {
-          // noop
         }
       }
     })
@@ -1609,7 +1593,6 @@ class CodexAppServerSession {
       try {
         child.kill()
       } catch {
-        // noop
       }
       this.process = null
       this.connection = null
@@ -1936,7 +1919,6 @@ const disposeSession = (userId: string): void => {
   registry.sessions.delete(userId)
 }
 
-// Fail closed: without a token anyone who can reach the port could act as any user.
 const resolveAuthOrExit = (): ProxyAuthConfig => {
   try {
     return resolveProxyAuthConfig(Bun.env)
@@ -1951,10 +1933,6 @@ if (authConfig.mode === 'insecure-dev') {
   console.warn('[codex-proxy] CODEX_PROXY_INSECURE_DEV=1: requests are NOT authenticated (dev only)')
 }
 
-/**
- * `userId` in request bodies is trusted because only the main app holds CODEX_PROXY_AUTH_TOKEN and
- * it always sends the signed-in user's id; the token is what authorises acting on behalf of users.
- */
 const isAuthorized = (request: Request): boolean => isRequestAuthorized(authConfig, request.headers)
 
 const json = (body: unknown, init?: ResponseInit): Response =>

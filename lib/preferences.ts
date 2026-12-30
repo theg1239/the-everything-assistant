@@ -24,7 +24,6 @@ export async function getPreferences(id: string) {
 
 export async function mergePreferences(id: string, patch: UserPreferences) {
   const { dailyBriefing, ...root } = patch
-  // JSONB concatenation is shallow. Merge the daily settings one level deeper.
   const daily = dailyBriefing
     ? Prisma.sql`|| jsonb_build_object('dailyBriefing',
     COALESCE(NULLIF(preferences->'dailyBriefing', 'null'::jsonb), '{}'::jsonb) || ${JSON.stringify(dailyBriefing)}::jsonb)`

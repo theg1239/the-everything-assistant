@@ -105,7 +105,6 @@ function extractExtraDetail(paper: PaperRowItem, slot?: string): string | undefi
   return text && text.toLowerCase() !== course.toLowerCase() ? text : undefined
 }
 
-/** Strips trailing exam/year/slot/code tokens when deriving a single course heading from a paper title. */
 export function cleanCourseTitle(raw: string, courseCode?: string): string {
   let text = raw.replace(/\.pdf$/i, '').trim()
   if (courseCode) {
@@ -177,7 +176,6 @@ export function PaperRow({ title, exam, year, slot, archive, link }: PaperRowPro
 }
 
 export interface PaperCardProps {
-  /** Left out where the page is already headed by the course. */
   title?: string
   courseCode?: string
   papers: PaperRowItem[]
@@ -245,7 +243,6 @@ export function PaperCard({
   const start = currentPage * pageSize
   const count = `${filtered.length} ${filtered.length === 1 ? 'paper' : 'papers'}`
   const pagePapers = filtered.slice(start, start + pageSize)
-  // Counted over every paper, so choosing an exam cannot remove the row of buttons.
   const hasPager = papers.length > pageSize
 
   const distinctCodes = useMemo(

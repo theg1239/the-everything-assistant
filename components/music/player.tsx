@@ -197,7 +197,6 @@ function Lyrics() {
   )
 }
 
-/** Lets a finger pull the sheet down by its top edge. */
 function pull(close: () => void) {
   let from: { y: number; at: number } | undefined
   const sheet = (event: React.TouchEvent) =>

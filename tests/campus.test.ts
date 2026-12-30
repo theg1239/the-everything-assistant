@@ -5,7 +5,7 @@ import { joinCampus, lectureRows, normalizePart } from '../lib/campus/normalize'
 import { campusChanges } from '../lib/campus/changes'
 import type { CampusPart, CampusState } from '../lib/campus/types'
 
-const now = new Date('2026-12-27T18:31:00Z') // Monday 00:01 in India
+const now = new Date('2026-12-27T18:31:00Z')
 function table(part: CampusPart, headers: string[], ...rows: string[][]) {
   const data = normalizePart(part, { structured_data: { tables: [{ headers, rows }] } }, now)
   assert.ok(data)

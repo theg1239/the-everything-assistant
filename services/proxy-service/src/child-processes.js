@@ -1,5 +1,3 @@
-// Registry of CLI child processes so shutdown can terminate them instead of orphaning them.
-
 const activeChildren = new Set()
 
 const hasExited = child => child.exitCode !== null || child.signalCode !== null
@@ -33,10 +31,6 @@ function signalChild(child, signal) {
   }
 }
 
-/**
- * SIGTERM every running child, wait up to `graceMs`, then SIGKILL any that are still alive and
- * wait up to `killWaitMs` more.
- */
 async function terminateActiveChildren({ graceMs = 3000, killWaitMs = 1000 } = {}) {
   const children = [...activeChildren].filter(child => !hasExited(child))
   if (children.length === 0) return { total: 0, forced: 0 }

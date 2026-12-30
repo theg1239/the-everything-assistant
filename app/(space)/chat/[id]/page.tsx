@@ -16,9 +16,6 @@ export default async function ChatPage({ params }: ChatPageProps) {
     redirect('/login')
   }
 
-  // Ownership check and the newest page of messages are independent reads: run them together.
-  // Messages are only rendered once `getChat` has confirmed the chat belongs to the user. Older
-  // history is fetched on demand ("show earlier messages").
   const [chat, history] = await Promise.all([
     getChat(id, session.user.id),
     getMessagesPage(id, { limit: CHAT_HISTORY_PAGE_SIZE }),

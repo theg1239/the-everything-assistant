@@ -18,7 +18,6 @@ export function checkDraft(body: string, facts: Facts, links?: ReadonlySet<strin
   if (/!\[|<Result\b/.test(body)) errors.push('no remote images or chat results')
   if ((body.match(/^ {0,3}<Choice\b/gm)?.length ?? 0) > 1)
     errors.push('at most one optional choice')
-  // Catch hard-coded claims even if the invented value appears nowhere in the evidence.
   if (
     /\b\d{1,2}:\d{2}\b|\b(?:room|seat)\s*(?:[a-z]+\s*)?\d+\b/i.test(
       body.replace(/^```sketch[^]*?^```/gm, '').replace(/^<[A-Z].*$/gm, '')
@@ -32,7 +31,6 @@ export function checkLetter(mail: Letter, facts: Facts) {
   const source = mail.subject + '\n' + mail.body
   const errors = checkDraft(source, facts)
   const text = fillFacts(source, facts)
-  // A letter is read hours after it is written, so "in 4 days 2 hr" is wrong by then.
   if (/\{\w+_in\}/.test(source)) errors.push('use the date and time, not the time left')
   if (/<[a-z]|(?:```|~~~)sketch|https?:|www\.|\]\(|\b\S+@\S+|\b(?:vit|vellore)\b/i.test(text))
     errors.push('email must be plain Markdown without links or parts')

@@ -7,11 +7,6 @@ export type ImportedMessage = { role: 'user' | 'assistant'; content: string }
 
 const textPartSchema = z.object({ type: z.literal('text'), text: z.string() })
 
-/**
- * Guest history comes from localStorage, i.e. it is fully client-controlled. Only
- * user/assistant text survives import: tool invocations/outputs, file parts,
- * metadata and system messages are dropped.
- */
 const importMessageSchema = z.object({
   role: z.enum(['user', 'assistant', 'system']),
   parts: z.array(z.unknown()).max(200),

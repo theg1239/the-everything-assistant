@@ -1,4 +1,3 @@
-/** The sun's path between leaving and coming back, with a moon for each night away. */
 const WIDTH = 400
 const HEIGHT = 128
 const EDGE = 20
@@ -8,7 +7,6 @@ const HOUR = 3_600_000
 const sun = (hour: number) => -Math.cos((hour / 24) * 2 * Math.PI)
 const height = (hour: number) => {
   const up = sun(hour)
-  // Tall days and shallow nights, without a corner where they meet.
   return HORIZON - up * (38 + 7 * up)
 }
 const scatter = (n: number) => {
@@ -17,7 +15,6 @@ const scatter = (n: number) => {
 }
 
 export function RequestSky({ from, to }: { from: string; to: string }) {
-  // Both ends are campus local time, so reading them as UTC keeps the clock hours.
   const start = Date.parse(from + 'Z') / HOUR
   const end = Date.parse(to + 'Z') / HOUR
   if (!(end > start)) return null
@@ -36,7 +33,6 @@ export function RequestSky({ from, to }: { from: string; to: string }) {
   const noons = Array.from({ length: days }, (_, i) => midnight + i * 24 + 12).filter(
     h => Math.min(h - start, end - h) * scale > 14
   )
-  // Each night runs from six to six. Its moon sits over the part that is spent away.
   const nights = Array.from({ length: days + 1 }, (_, i) => midnight - 6 + i * 24).flatMap(dusk => {
     const a = Math.max(dusk, start)
     const b = Math.min(dusk + 12, end)

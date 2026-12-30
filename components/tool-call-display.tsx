@@ -177,7 +177,6 @@ function foundNothing(tool: ToolCallInput) {
   )
 }
 
-/** A record the assistant looked up for itself. The answer says what it found. */
 function readQuietly(tool: ToolCallInput) {
   const result = asRecord(tool.result)
   if (tool.toolName === 'queryVTOP' && result?.taskId) {
@@ -212,7 +211,6 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
       )
       .map(tool => lookupLabel(tool.toolName ?? '', commandOf(tool)))
   )
-  // One request to link the account is enough for the whole answer.
   const links = [...calls].filter(([, tool]) => asRecord(tool.result)?.status === 'link').slice(1)
   for (const [key] of links) calls.delete(key)
   return (

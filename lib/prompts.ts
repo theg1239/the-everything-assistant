@@ -51,7 +51,6 @@ for plans, advice and "what should i do", use their own courses, dates, attendan
   return [shared, guest, state, `now: ${time} IST.`].filter(Boolean).map((content, i) => ({
     role: 'system' as const,
     content,
-    // Tools and the shared rules are the same for everyone, so Claude can reuse them.
     ...(i === 0 && {
       providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } },
     }),

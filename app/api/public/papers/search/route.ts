@@ -31,14 +31,6 @@ const filters = z.object({
     .optional(),
 })
 
-/**
- * GET /api/public/papers/search?courseCode=BCSE302L[&examType=cat1][&year=2023]
- *
- * `courseCode` (aliases: subject, course, q, query) is either an exact course code, or text that is
- * matched against catalog codes and titles. A search with exactly one
- * catalog match uses that course; several matches return 400 `ambiguous_course` with
- * `candidates` so the caller can retry with an exact code. No nickname/acronym resolution.
- */
 export async function GET(req: NextRequest) {
   const started = Date.now()
   try {

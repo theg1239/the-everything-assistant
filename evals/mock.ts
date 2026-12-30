@@ -16,7 +16,6 @@ export function checkControls() {
   assert.ok(grade(gap, [], 'i don’t know', true).includes('evidence'))
 }
 
-// Script the provider protocol so both arms use the actual SDK stream and tool loop.
 export const offline: typeof fetch = async (url, init) => {
   const body = JSON.parse(String(init?.body))
   assert.doesNotMatch(JSON.stringify(body), /theg1239|the everything assistant|anuj kumar|v-in-together|nptelprep/i)

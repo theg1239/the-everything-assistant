@@ -23,7 +23,6 @@ function rotation(state: CampusState, checked: Record<string, unknown>, today: s
         .sort()[0]
       return { course: c, last: typeof last === 'string' ? last : '', next: next ?? '9999-12-31' }
     })
-  // Two a night at most, even across retries, and each course page once a week.
   const weekAgo = new Date(Date.parse(today) - 6 * dayMs).toISOString().slice(0, 10)
   const remaining = Math.max(0, 2 - candidates.filter(c => c.last === today).length)
   return candidates
@@ -60,7 +59,6 @@ export async function refreshLectures(userId: string, signal?: AbortSignal) {
       for (const { course } of picks) {
         const page = await listCoursePage(login, catalog, course, sections.get(course.code), stop)
         if (!page) {
-          // No listing for this subject is common. An ambiguous selection is not safe to guess.
           if (
             catalog.step?.id === 'course' &&
             !catalog.step.options?.some(option => matchesCourse(option, course))
@@ -80,7 +78,6 @@ export async function refreshLectures(userId: string, signal?: AbortSignal) {
           result.step?.options?.length === 0 ||
           result.status === 'completed'
         ) {
-          // An empty page or an older proxy that auto-selected a file has no rows to replace.
           refreshed = true
         } else failed = true
         checked[course.code] = today

@@ -21,7 +21,6 @@ const sendMessageBodySchema = z.object({
   message: z.string().min(1),
 })
 
-// zod 4.6 treats bare `z.unknown()` keys as required; both are optional in practice.
 const webhookBodySchema = z.object({
   type: z.unknown().optional(),
   data: z.unknown().optional(),
@@ -41,7 +40,6 @@ class DiscordBotServer {
   private apiClient: APIClient | null = null
 
   constructor() {
-    // Throws (caught in index.ts) when DISCORD_BOT_API_SECRET is missing, before anything starts.
     this.apiAuth = resolveApiAuthConfig(process.env, {
       secretVar: 'DISCORD_BOT_API_SECRET',
       insecureVar: 'DISCORD_BOT_INSECURE_DEV',
@@ -70,14 +68,13 @@ class DiscordBotServer {
     )
 
     const limiter = rateLimit({
-      windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000'), // 15 minutes
-      limit: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100'), // 100 requests per window
+      windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000'),
+      limit: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100'),
       message: {
         error: 'Too many requests from this IP, please try again later.',
       },
     })
     this.app.use('/api/', limiter)
-    // Every /api/* route needs the shared secret; checked before body parsing.
     this.app.use('/api', createApiAuthMiddleware(this.apiAuth))
 
     this.app.use(express.json({ limit: '10mb' }))
@@ -90,9 +87,6 @@ class DiscordBotServer {
   }
 
   private setupRoutes(): void {
-    // Liveness: always 200 while the process serves requests. `discordReady` reports the actual
-    // gateway state (same convention as the WhatsApp service's `whatsappReady`).
-    // Public: no client info, memory or version details.
     this.app.get('/health', (req, res) => {
       res.json({
         status: 'ok',
@@ -177,7 +171,6 @@ class DiscordBotServer {
       }
     })
 
-    // Disabled in production; elsewhere still behind the API secret.
     if (!isProduction()) this.setupDevRoutes()
 
     this.app.use((req, res) => {
@@ -189,7 +182,6 @@ class DiscordBotServer {
     })
 
     this.app.use(
-      // Express detects error handlers by arity, so all four parameters must stay.
       (error: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
         console.error('❌ Express error:', error)
         res.status(500).json({
@@ -265,8 +257,6 @@ class DiscordBotServer {
       console.error('Discord service error:', error)
     })
 
-    // DiscordService handles reconnection itself (discord.js resumes recoverable drops; the service
-    // re-logs in with backoff otherwise). This only fires once it has given up.
     this.discordService.on('disconnected', () => {
       console.error('Discord disconnected and automatic re-login gave up')
     })
@@ -325,7 +315,6 @@ class DiscordBotServer {
       await this.setupDiscord()
 
       this.app.listen(this.port, this.host, error => {
-        // Express 5 passes listen errors (e.g. EADDRINUSE) to this callback.
         if (error) {
           console.error(`Failed to listen on ${this.host}:${this.port}:`, error)
           return

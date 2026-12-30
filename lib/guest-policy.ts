@@ -41,7 +41,6 @@ export function normalizeClientIpForQuota(ip: string | null) {
   if (isIP(value) === 4) return value
   if (isIP(value) !== 6) return 'unknown'
 
-  // URL canonicalizes embedded IPv4 tails and compresses the longest zero run.
   const address = new URL(`http://[${value}]`).hostname.slice(1, -1)
   const [left, right] = address.split('::')
   const head = left ? left.split(':') : []
@@ -83,7 +82,6 @@ type Budget = [reason: 'guest' | 'ip' | 'global', key: string, max: number]
 
 async function reserve(store: GuestPolicyStore, ttl: number, budgets: [Budget, ...Budget[]]) {
   const held: { key: string; resetAt: number; count: number }[] = []
-  // Stream errors and completion can both report the same failed turn.
   async function refund() {
     await Promise.all(held.splice(0).map(({ key, resetAt }) => store.decrement(key, resetAt)))
   }

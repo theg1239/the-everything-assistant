@@ -1,7 +1,5 @@
 import * as z from 'zod'
 
-/** A listening room: one shared queue and one shared clock. Used by the room and by every browser. */
-
 export const CODE = /^[2-9A-HJKMNP-Z]{6}$/
 const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 export const ROOM_SIZE = 30
@@ -27,12 +25,10 @@ export const songSchema = z.object({
 export type Song = z.infer<typeof songSchema>
 export const songsSchema = z.array(songSchema).max(QUEUE_SIZE)
 
-/** `by` is set while a song is a request. The songs a room starts with play after the requests. */
 export type Queued = Song & { key: number; by?: string }
 
 export type Room = {
   playing: boolean
-  /** Seconds into the song at the moment `at` (server clock, ms). */
   position: number
   at: number
   current?: Queued
@@ -41,7 +37,6 @@ export type Room = {
 }
 
 export type Person = { id: string; name: string; image?: string }
-/** What an invite shows. `songs` starts with the one playing. */
 export type Glimpse = { people: Person[]; playing: boolean; songs: Song[] }
 
 const key = z.number().int()
@@ -49,7 +44,6 @@ export const commandSchema = z.discriminatedUnion('do', [
   z.object({ do: z.literal('play') }),
   z.object({ do: z.literal('pause') }),
   z.object({ do: z.literal('seek'), to: z.number().min(0).max(86400) }),
-  /** `from` is the song being left, so thirty browsers reaching the end together skip once. */
   z.object({ do: z.literal('next'), from: key }),
   z.object({ do: z.literal('pick'), key }),
   z.object({ do: z.literal('add'), song: songSchema }),
@@ -76,7 +70,6 @@ export function openRoom(songs: Song[], now: number): Room {
 export const positionAt = (room: Room, now: number) =>
   room.playing ? room.position + Math.max(0, now - room.at) / 1000 : room.position
 
-/** Moves to `next`. The song being left goes round to the back, so a room never runs dry. */
 function moveTo(room: Room, next: Queued | undefined, now: number): Room {
   const { by: _, ...left } = room.current ?? { by: undefined }
   const rest = room.queue.filter(song => song !== next)
@@ -85,7 +78,6 @@ function moveTo(room: Room, next: Queued | undefined, now: number): Room {
   return { ...room, current: next, queue: rest, position: 0, at: now, playing: true }
 }
 
-/** The room after a command, or the same room when it changes nothing. */
 export function applyCommand(room: Room, command: Command, by: string, now: number): Room {
   switch (command.do) {
     case 'play':

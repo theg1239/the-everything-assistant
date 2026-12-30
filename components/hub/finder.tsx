@@ -15,13 +15,11 @@ type Kind = {
   tool: string
   ask: string
   empty: string
-  /** What to load before anything is typed. */
   first?: Args
   by?: Record<string, string>
   args: (text: string, by: string) => Args | null
 }
 
-/** "dbms cat 1 2023" is a course, an exam and a year. */
 function paperQuery(text: string): Args | null {
   const exam = text.match(/\b(?:cat[\s-]?([12])|(fat|quiz))\b/i)
   const year = text.match(/\b(20\d{2})(?:\s*[-–/]\s*(?:20)?\d{2})?\b/)

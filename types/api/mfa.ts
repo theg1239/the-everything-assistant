@@ -71,7 +71,6 @@ export const webAuthnVerifyAuthSchema = z.object({
 })
 export type WebAuthnVerifyAuthRequest = z.infer<typeof webAuthnVerifyAuthSchema>
 
-/** `GET /api/user/mfa` (`mfaMethod` is a free-form DB column; unknown values read as null). */
 export const mfaStatusResponseSchema = z.object({
   mfaEnabled: z.boolean(),
   mfaMethod: mfaMethodSchema.nullable().catch(null),
@@ -83,10 +82,6 @@ export const mfaStatusResponseSchema = z.object({
 })
 export type MfaStatusResponse = z.infer<typeof mfaStatusResponseSchema>
 
-/**
- * `POST /api/user/mfa/webauthn/authenticate` (no credential in the body):
- * `PublicKeyCredentialRequestOptionsJSON` from `@simplewebauthn/server`.
- */
 export const webAuthnRequestOptionsSchema = z.object({
   challenge: z.string(),
   timeout: z.number().optional(),
@@ -105,24 +100,14 @@ export const webAuthnRequestOptionsSchema = z.object({
 
 export const MFA_STEP_UP_REQUIRED = 'MFA_STEP_UP_REQUIRED'
 
-/** `deleteAccountAction()` (`app/actions/account.ts`) result. */
 export type DeleteAccountResult = { ok: true } | { ok: false; error: typeof MFA_STEP_UP_REQUIRED }
 
-/**
- * `POST /api/auth/mfa-verify`,
- * `POST /api/user/mfa/webauthn/verify-auth` (and `/webauthn/authenticate` with a credential):
- * on success the current session is recorded as MFA-verified server-side.
- */
 export const mfaChallengeResponseSchema = z.object({
   success: z.literal(true),
   message: z.string().optional(),
 })
 export type MfaChallengeResponse = z.infer<typeof mfaChallengeResponseSchema>
 
-/**
- * `POST /api/user/mfa/email-code`: emails a single-use 6-digit code (valid 10 min) for users
- * whose method is `email`. `sent: false` means a send is in progress or on cooldown.
- */
 export const mfaEmailCodeResponseSchema = z.object({
   success: z.literal(true),
   sent: z.boolean(),

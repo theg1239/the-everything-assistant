@@ -1,10 +1,5 @@
 'use strict'
 
-/**
- * Error taxonomy. cli-top proxy mode only reports a handful of `error.kind`s (auth_failed,
- * selection_required, execution_error, partial_failure, invalid_flags, encoding_error); the
- * human text it prints around them is what distinguishes "wrong password" from "VTOP is down".
- */
 const KINDS = {
   missing_credentials: { status: 400, requiresCredentials: true, message: 'VTOP username and password are required.' },
   invalid_credentials: { status: 401, requiresCredentials: true, message: 'VTOP rejected the username or password.' },

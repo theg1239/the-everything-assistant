@@ -22,13 +22,11 @@ type Props = {
   streaming: boolean
 }
 
-// Keep the same text nodes mounted while the clock runs or a sheet opens.
 const Live = createContext<Pick<Props, 'facts' | 'inspect'> | null>(null)
 function Fact({ name }: { name: string }) {
   const live = useContext(Live)!
   const fact = live.facts.get(name)
   if (!fact) return <span className="text-muted-foreground">unavailable</span>
-  // A native button is an atomic box. Let course names wrap with the sentence.
   return (
     <span
       className="study-fact"
@@ -160,7 +158,6 @@ export function StudyDocument({ body, facts, marks, change, ask, inspect, stream
       </PartBoundary>
     )
   }
-  // Neighbouring controls and figures are one tool, so they share a card.
   const groups: { start: number; blocks: Block[]; card: boolean }[] = []
   page.blocks.forEach((block, start) => {
     const card = block.kind === 'part' && block.tag !== 'Ask'

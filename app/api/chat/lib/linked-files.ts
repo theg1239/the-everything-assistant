@@ -6,7 +6,6 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024
 const isUpload = (url: string) =>
   url.startsWith(process.env.NEXT_PUBLIC_BASE_URL + '/api/files/upload?')
 
-/** Whether a link opens as the kind of file its ending promises. */
 async function opens(file: LegacyAttachment, get: typeof fetch) {
   if (isUpload(file.url)) return true
   if (!checkMCPServerUrl(file.url.replace(/^http:/i, 'https:')).ok) return false
@@ -25,10 +24,6 @@ async function opens(file: LegacyAttachment, get: typeof fetch) {
   }
 }
 
-/**
- * OpenAI fails the whole reply when it can't fetch one file, and a dead link stays in the
- * chat's history. Links that don't open are left out and named, so the reply can say so.
- */
 export async function dropUnreadableFiles(messages: LegacyMessage[], get: typeof fetch = fetch) {
   return Promise.all(
     messages.map(async message => {

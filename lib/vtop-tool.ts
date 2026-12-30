@@ -10,7 +10,6 @@ import {
   type TaskCard,
 } from './vtop-contract'
 
-/** The user's latest message text from the tool call's model messages (empty if none). */
 export function latestUserText(messages: readonly ModelMessage[] | undefined): string {
   for (let i = (messages?.length ?? 0) - 1; i >= 0; i--) {
     const message = messages?.[i]

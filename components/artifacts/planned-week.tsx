@@ -4,7 +4,6 @@ import '@/components/planner/planner.css'
 import { busyBits, meetingsOf } from '@/lib/planner/slots'
 import type { PlannedWeek as Plan } from './results'
 
-/** The first timetable that fits. Tapping a class or the link opens all of them. */
 export default function PlannedWeek({ plan }: { plan: Plan | null }) {
   const open = (label: string) => (
     <Link

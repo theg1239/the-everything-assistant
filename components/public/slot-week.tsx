@@ -14,7 +14,6 @@ const minutes = (time: string) => {
 }
 const full = (time: string) => time.replace(/^0/, '').toLowerCase()
 
-/** The week by slot. Choose the ones you have and see where they land. */
 export function SlotWeek({ slots }: { slots: Record<Kind, SlotRow[]> }) {
   const [kind, setKind] = useState<Kind>('theory')
   const [mine, setMine] = useState<string[]>(['A1', 'TA1', 'C1', 'B2', 'L31', 'L32'])

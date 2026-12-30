@@ -29,7 +29,6 @@ function readUsual(): Usual {
   return first
 }
 
-/** Opens on today's food at the mess you looked at last. Public pages bring the menus along. */
 export function Mess({ ready }: { ready?: { now: number; weeks: MessWeeks } }) {
   const [now] = useState(() => ready?.now ?? Date.now())
   const [day, setDay] = useState(now)

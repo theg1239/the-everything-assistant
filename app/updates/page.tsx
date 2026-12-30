@@ -33,7 +33,6 @@ export default async function UpdatesPage() {
             const firstSlide = broadcast.slides[0]
             if (!firstSlide) return null
 
-            // The stock paintings that older posts name are gone.
             const picture = firstSlide.image?.startsWith('/onboarding-artwork/')
               ? null
               : firstSlide.image

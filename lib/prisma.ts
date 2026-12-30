@@ -13,7 +13,6 @@ function nodeClient() {
   return (node.__prismaClient ??= createClient())
 }
 
-// NextAuth keeps this reference for the lifetime of the isolate. Resolve delegates at call time.
 export const prisma: PrismaClient =
   typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers'
     ? new Proxy(Object.create(null), {

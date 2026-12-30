@@ -24,7 +24,6 @@ export const getRagPool = requestResource(
   async pool => (await pool).end()
 )
 
-/** Query embeddings are deterministic per (model, text): reuse them across requests. */
 const EMBEDDING_MEMORY_CACHE_MAX = 64
 const embeddingMemoryCache = new Map<string, number[]>()
 
@@ -85,14 +84,12 @@ const ragChunkRowSchema = z.object({
   dist: z.coerce.number(),
 })
 
-/** Embeds `query` and returns the nearest RAG chunks, or the static VIT context on failure. */
 export async function searchKnowledgeBase(
   { query, max_chunks = 4 }: KnowledgeBaseInput,
   { abortSignal }: { abortSignal?: AbortSignal } = {}
 ) {
   debugLog('[knowledgeBase] incoming query:', query, { max_chunks })
   try {
-    // Pool creation and the (possibly cached) embedding are independent.
     const [vector, pool] = await Promise.all([embedQuery(query, abortSignal), getRagPool()])
 
     const { rows } = await pool.query(

@@ -13,7 +13,6 @@ const RESEND_AFTER = 60 * 1000
 
 type Request = { email: string; at: number }
 
-/** The address a code was just sent to from this tab. */
 export function savedRequest(): Request | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Request | null
@@ -29,9 +28,7 @@ function remember(request: Request | null) {
   try {
     if (request) sessionStorage.setItem(KEY, JSON.stringify(request))
     else sessionStorage.removeItem(KEY)
-  } catch {
-    // Private windows can refuse storage. The page still works until it is reloaded.
-  }
+  } catch {}
 }
 
 const problems = {
@@ -179,7 +176,6 @@ export function EmailSignIn({ callbackUrl, back }: { callbackUrl: string; back: 
         </form>
       )}
       {sitekey && <GuestTurnstile sitekey={sitekey} onToken={onToken} onAsk={onAsk} />}
-      {/* The line is always there, so a problem appears without moving the links. */}
       <p role="status" className="min-h-[1.45em] text-center text-[0.875rem] leading-[1.45]">
         {notice}
       </p>

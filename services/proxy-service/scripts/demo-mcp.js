@@ -1,12 +1,6 @@
 #!/usr/bin/env node
 'use strict'
 
-/**
- * Walks the course-page workflow over MCP, always picking the first option.
- * For local use with MCP_OAUTH_ENABLED=false (inline credentials + PROXY_API_KEY).
- *
- *   VTOP_USERNAME=... VTOP_PASSWORD=... npm run demo:mcp
- */
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env'), quiet: true })
 
 const endpoint = process.env.MCP_URL || 'http://localhost:3001/mcp'

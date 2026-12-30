@@ -1,16 +1,3 @@
-/**
- * AES-256-GCM encryption of stored VTOP passwords, via WebCrypto only (`globalThis.crypto.subtle`)
- * so it runs unchanged on Node (Vercel) and Cloudflare Workers.
- *
- * Keys: `VTOP_CREDENTIALS_KEY` (current, 32 random bytes, base64 -- `openssl rand -base64 32`)
- * and optionally `VTOP_CREDENTIALS_KEY_PREVIOUS` (the key being rotated out). A row's
- * `keyVersion` is a fingerprint of the key that encrypted it, so rotation needs no extra
- * counter env var and a mis-set key is detected instead of silently failing GCM.
- *
- * AAD = `vtop:v1:${userId}:${username}`, so a ciphertext copied onto another user's row (or
- * relabelled with another username) fails authentication.
- */
-
 import { createSecretKeyring, decryptSecret, encryptSecret, importSecretKey } from './secret-crypto'
 
 const KEY_BYTES = 32
@@ -18,7 +5,6 @@ const AAD_PREFIX = 'vtop:v1'
 const KEY_ID_DOMAIN = 'vtop-credentials-key-id:v1:'
 const DEV_KEY_DOMAIN = 'the-everything-assistant:vtop-credentials:dev-key:v1:'
 
-/** Server misconfiguration (missing or malformed key). Never carries secret material. */
 export class VTOPCredentialsConfigError extends Error {
   constructor(message: string) {
     super(message)
@@ -26,7 +12,6 @@ export class VTOPCredentialsConfigError extends Error {
   }
 }
 
-/** The stored ciphertext could not be decrypted (tampered, moved, or unknown key). */
 export class VTOPCredentialDecryptError extends Error {
   constructor(message: string) {
     super(message)
@@ -35,7 +20,6 @@ export class VTOPCredentialDecryptError extends Error {
 }
 
 export interface VTOPKey {
-  /** Fingerprint of the raw key; stored as the row's `keyVersion`. Positive 31-bit int. */
   version: number
   key: CryptoKey
 }
@@ -65,11 +49,9 @@ async function keyFingerprint(raw: Uint8Array<ArrayBuffer>): Promise<number> {
   input.set(raw, domain.length)
   const digest = new DataView(await subtle().digest('SHA-256', input))
   input.fill(0)
-  // Positive, non-zero 31-bit int: fits Prisma `Int` (INT4) on every provider.
   return digest.getUint32(0) & 0x7fffffff || 1
 }
 
-/** Imports 32 raw key bytes and wipes the input buffer. */
 export async function importVTOPKey(raw: Uint8Array<ArrayBuffer>): Promise<VTOPKey> {
   try {
     if (raw.length !== KEY_BYTES) {
@@ -83,7 +65,6 @@ export async function importVTOPKey(raw: Uint8Array<ArrayBuffer>): Promise<VTOPK
   }
 }
 
-/** Builds a keyring from base64 key strings (as found in the env). */
 export async function createVTOPKeyring(keys: {
   current: string
   previous?: string | undefined
@@ -108,13 +89,6 @@ export interface VTOPKeyEnv {
   NODE_ENV?: string | undefined
 }
 
-/**
- * Keyring from `VTOP_CREDENTIALS_KEY` / `VTOP_CREDENTIALS_KEY_PREVIOUS`.
- *
- * Production without a key fails closed with {@link VTOPCredentialsConfigError}. Outside
- * production a deterministic dev key (derived from `NEXTAUTH_SECRET`) is used with a loud
- * warning, so local dev works without setup and keeps its rows decryptable across restarts.
- */
 export async function loadVTOPKeyringFromEnv(env: VTOPKeyEnv): Promise<VTOPKeyring> {
   const current = env.VTOP_CREDENTIALS_KEY?.trim()
   if (current) {
@@ -136,7 +110,6 @@ export async function loadVTOPKeyringFromEnv(env: VTOPKeyEnv): Promise<VTOPKeyri
 
 let cachedKeyring: { signature: string; keyring: Promise<VTOPKeyring> } | null = null
 
-/** {@link loadVTOPKeyringFromEnv} on `process.env`, memoised per process until the env changes. */
 export function getVTOPKeyring(): Promise<VTOPKeyring> {
   const env: VTOPKeyEnv = {
     VTOP_CREDENTIALS_KEY: process.env.VTOP_CREDENTIALS_KEY,
@@ -152,7 +125,6 @@ export function getVTOPKeyring(): Promise<VTOPKeyring> {
   ].join('\u0000')
   if (cachedKeyring?.signature !== signature) {
     const keyring = loadVTOPKeyringFromEnv(env)
-    // A failed load (misconfiguration) is retried on the next call rather than cached.
     keyring.catch(() => {
       if (cachedKeyring?.keyring === keyring) cachedKeyring = null
     })
@@ -167,7 +139,6 @@ export function keyForVersion(keyring: VTOPKeyring, version: number): CryptoKey 
   return null
 }
 
-/** Encrypts with the current key. The UTF-8 plaintext buffer is wiped afterwards. */
 export async function encryptVTOPPassword(
   keyring: VTOPKeyring,
   { userId, username, password }: { userId: string; username: string; password: string }
@@ -177,11 +148,6 @@ export async function encryptVTOPPassword(
   return { ...encrypted, keyVersion: version }
 }
 
-/**
- * Decrypts a stored row. Throws {@link VTOPCredentialDecryptError} if the row was encrypted
- * with a key not in the keyring, or fails authentication (tampered ciphertext/iv, or a row
- * moved to another user / username).
- */
 export async function decryptVTOPPassword(
   keyring: VTOPKeyring,
   record: { userId: string; username: string; ciphertext: string; iv: string; keyVersion: number }

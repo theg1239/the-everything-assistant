@@ -6,7 +6,6 @@ import { usePreferenceEditor } from '@/hooks/use-preferences'
 import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
 import { field, row, Toggle } from './controls'
 
-/** Saved when you leave the box, or when settings closes around it. */
 function Wish({
   saved,
   disabled,

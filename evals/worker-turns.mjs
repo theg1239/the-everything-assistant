@@ -1,4 +1,3 @@
-// Only for a disposable loopback Worker with fake credentials and outbound requests blocked.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'

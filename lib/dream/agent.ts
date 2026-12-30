@@ -292,7 +292,6 @@ export async function writeDream(
           instructions: reviewInstructions,
           abortSignal,
           maxRetries: 0,
-          // Claude's thinking counts towards the limit.
           maxOutputTokens: 4000,
           providerOptions: await providerOptions('hubWriter', 'low'),
           output: Output.object({ schema: review }),
@@ -328,7 +327,6 @@ export async function writeDream(
           inventedCloseness.length ||
           (unclear.length && !clarified)
         ) {
-          // Wording gets one more try. It never costs the student the whole page.
           clarified ||= unclear.length > 0
           usage.checksFailed++
           rejected = proposal

@@ -50,7 +50,6 @@ class PaperProgress extends EventEmitter {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(event),
-          // keepalive hint (OK if ignored in some runtimes)
           keepalive: true,
         }).catch(() => {})
       }
@@ -248,7 +247,6 @@ class PaperProgress extends EventEmitter {
 }
 
 declare global {
-  // Shared across module instances (dev HMR / multiple route bundles in one process).
   var __paperProgress: PaperProgress | undefined
 }
 

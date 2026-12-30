@@ -7,7 +7,6 @@ import type { FilePart, ModelMessage, TextPart } from 'ai'
 import type { LegacyAttachment, LegacyMessage } from '@/lib/ai-message-conversion'
 import { isRecord, readString, type UnknownRecord } from './tool-helpers'
 
-/** The parts of a tool invocation/result this module reads. */
 type ToolInvocationLike = {
   toolName?: string
   args?: unknown
@@ -106,10 +105,6 @@ export function enhanceMessagesWithToolContext(messages: LegacyMessage[]): Legac
   })
 }
 
-/**
- * Exact types only: for any other type the SDK downloads the client-supplied URL into the
- * Worker's memory instead of letting OpenAI fetch it.
- */
 const MODEL_MEDIA_TYPES = new Set([
   'application/pdf',
   'image/png',
@@ -142,7 +137,6 @@ export function prepareFinalMessages(history: LegacyMessage[]) {
     for (const att of m.attachments ?? []) {
       const contentType = att.contentType
       if (contentType && isModelAttachment(att)) {
-        // The SDK resolves URL strings itself (downloading only when the model needs bytes).
         parts.push({ type: 'file', data: att.url, mediaType: contentType })
       }
     }

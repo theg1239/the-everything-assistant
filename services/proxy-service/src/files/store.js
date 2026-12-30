@@ -27,7 +27,6 @@ const INLINE_SAFE = new Set(['application/pdf', 'image/png', 'image/jpeg'])
 const ID_PATTERN = /^[A-Za-z0-9_-]{16,40}$/
 const INGEST_CONCURRENCY = 8
 
-/** Promise.all with at most `limit` tasks in flight; results keep input order. */
 async function mapLimit(items, limit, fn) {
   const results = new Array(items.length)
   let next = 0
@@ -73,12 +72,6 @@ function contentDisposition(type, name) {
   return `${type}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`
 }
 
-/**
- * Holds files cli-top downloaded (course materials, syllabus, DA question papers, .ics files)
- * after the per-run directory is deleted. Files live in one flat directory under random ids,
- * metadata stays in memory, and downloads require an HMAC-signed, expiring URL (the URL is the
- * capability; it is only ever returned to the authenticated caller who triggered the download).
- */
 class FileStore {
   constructor({ dir, ttlSeconds, maxBytes, secret, logger }) {
     this.dir = dir
@@ -93,7 +86,6 @@ class FileStore {
   }
 
   async init() {
-    // Metadata is in-memory, so files from a previous process are unreachable: start clean.
     await fsp.rm(this.dir, { recursive: true, force: true })
     await fsp.mkdir(this.dir, { recursive: true, mode: 0o700 })
     this.timer = setInterval(() => void this.sweep(), 60_000)
@@ -109,7 +101,6 @@ class FileStore {
   }
 
   async ingest(downloads, { owner }) {
-    // Move + checksum files concurrently (bounded); order of the result follows `downloads`.
     const stored = await mapLimit(downloads, INGEST_CONCURRENCY, async download => {
       const id = this.newId()
       const target = path.join(this.dir, id)
@@ -165,7 +156,6 @@ class FileStore {
     return expected.length === provided.length && crypto.timingSafeEqual(expected, provided)
   }
 
-  /** Public, signed descriptor for API responses (relative URL; HTTP layer makes it absolute). */
   describe(meta) {
     const exp = Math.floor(meta.expiresAt / 1000)
     return {
@@ -224,7 +214,6 @@ class FileStore {
     return { files: this.files.size, bytes: this.totalBytes, bundles: this.bundles.size }
   }
 
-  /** GET /files/:id/:name?exp&sig */
   fileHandler() {
     return (req, res) => {
       const { id } = req.params
@@ -250,7 +239,6 @@ class FileStore {
     }
   }
 
-  /** GET /files/bundle/:id/:name?exp&sig -- store-only ZIP streamed from disk. */
   bundleHandler() {
     return async (req, res) => {
       const { id } = req.params
@@ -291,7 +279,6 @@ const write = (stream, chunk) =>
     stream.once('error', reject)
   })
 
-/** Minimal ZIP writer (stored entries, UTF-8 names, CRCs precomputed at ingest). */
 async function writeZip(out, files) {
   const { time, day } = dosDateTime(new Date())
   const central = []

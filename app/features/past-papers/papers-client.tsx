@@ -154,7 +154,6 @@ export function PastPapersClient({
     [popular]
   )
 
-  // Live search after typing pauses
   useEffect(() => {
     const trimmed = searchQuery.trim()
     if (trimmed === lastSearchRef.current) return
@@ -170,7 +169,6 @@ export function PastPapersClient({
     return () => window.clearTimeout(timer)
   }, [searchQuery, runSearch])
 
-  // Restore initial ?q= (and optional ?exam= / ?year=) from URL on mount.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     setInitialFilters({ exam: params.get('exam'), year: params.get('year') })

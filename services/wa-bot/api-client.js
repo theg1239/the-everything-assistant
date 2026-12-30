@@ -50,12 +50,12 @@ class APIClient {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'text/event-stream, text/plain',
-          'X-WABA-UI-STREAM': '1', // ask server for UI stream so we can capture reasoning
+          'X-WABA-UI-STREAM': '1',
           Authorization: `Bearer ${this.apiKey}`,
           'User-Agent': 'WhatsApp-Bot-Service/1.0.0',
         },
         body,
-        signal: AbortSignal.timeout(30000), // 30 second timeout
+        signal: AbortSignal.timeout(30000),
       }
 
       if (signature) {
@@ -120,14 +120,12 @@ class APIClient {
         }
       }
 
-      // Fast path for the new AI SDK text stream (plain text, no prefixes)
       const textFromPlainStream = rawText.trim()
       if (!isSse && textFromPlainStream && !/^[0-4aefd]:/.test(textFromPlainStream.split('\n')[0] || '')) {
         console.log('🆕 Parsed plain text stream response')
         return { text: textFromPlainStream, reasoning: '', toolResults: [], error: null }
       }
 
-      // Legacy parser (kept for backwards compatibility with numbered data streams)
       const lines = rawText.split('\n').filter(line => line.trim())
       console.log('📝 Total lines (legacy path):', lines.length)
 
@@ -196,7 +194,6 @@ class APIClient {
       }
     }
 
-    // Last-gasp fallback: scrape any text-delta payloads in the entire stream
     if (!finalText.trim()) {
       const regexDelta =
         this.extractTextDeltas(rawText) || this.extractTextDeltas(rawText.replace(/\\"/g, '"'))
@@ -268,10 +265,6 @@ class APIClient {
     return result
   }
 
-  /**
-   * Parse UI message SSE stream produced by AI SDK createUIMessageStreamResponse.
-   * Returns accumulated text (assistant answer) and reasoning (if streamed).
-   */
   parseUIStream(rawText) {
     const lines = rawText.split(/\r?\n/)
     let reasoning = ''
@@ -334,7 +327,6 @@ class APIClient {
   }
 
   extractTextDeltas(rawText) {
-    // Capture any text-delta blocks even when other quoted fields appear between type and delta
     const matches = [
       ...rawText.matchAll(/"type"\s*:\s*"text-delta"[\s\S]*?"delta"\s*:\s*"([^"]*)"/g),
     ]

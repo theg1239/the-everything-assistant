@@ -128,7 +128,6 @@ export const registry = {
         .map(([q, choices, i, why]) => `${q}\n${choices.join(' / ')}\n${choices[i]}: ${why}`)
         .join('\n')
   ),
-  // Keep unsent suggestions out of copies and conversation history.
   Ask: part(views.Ask, schemas.Ask, '>short follow-up</Ask>', () => ''),
   Result: part(
     views.Result,

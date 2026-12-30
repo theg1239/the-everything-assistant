@@ -15,7 +15,6 @@ const at = (day: string) => Date.parse(day)
 const show = (day: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(at(day)).toLowerCase()
 
-/** The exam under way or the next one, and how many days away it is. */
 export function nextExam(now: Date) {
   const today = indiaDay(now)
   const exam = entries.find(entry => entry.kind === 'exam' && entry.to >= today)
@@ -67,7 +66,6 @@ function Month({ month, today }: { month: string; today: string }) {
   )
 }
 
-/** What is left of the semester: the next exam, the months, then every date. */
 export function Semester({ now }: { now: Date }) {
   const today = indiaDay(now)
   const left = entries.filter(entry => entry.to >= today)

@@ -1,0 +1,48 @@
+# 0002 How often the app opens VTOP
+
+## Why
+
+VTOP is the university's own portal. It locks an account after repeated wrong passwords, and a flood of reads looks like abuse. The app should look like a student who checks now and then.
+
+## Decided
+
+**Pace** (`lib/campus/pace.ts`)
+
+- Nothing is read again while it is still likely to be right.
+- Opening the app never starts a second visit within three hours. Pressing refresh reads at most once every ten minutes.
+- `visitedAt` counts every visit, whatever came of it. Linking again resets it, so the first sync after linking does not wait.
+- The sync decides what it needs before it claims the login (`lib/campus/sync.ts`). If nothing is needed, nobody signs in.
+
+**One visit at a time** (`lib/campus/login.ts`)
+
+- The claim is a single atomic statement, so two tabs or an overnight run cannot sign in twice, even for a student who never synced.
+- Whoever asks second waits for the first. Writes check the claim again, so a new link or a takeover wins.
+
+**A refused password stops everything**
+
+- `CampusSync.pausedAt` is set when VTOP rejects the login. Nothing tries again until the student links again.
+
+**Course pages are read overnight** (`lib/campus/lectures.ts`)
+
+- Two a night at most, retries included, and each page once a week. Opening the app never reads them, and a page that is not ready yet is not a reason to sync.
+- A subject with no listing is normal. An ambiguous match is left alone and keeps the previous rows.
+- The first hub page waits for the records it would otherwise have to guess.
+
+**Reading what comes back** (`lib/campus/normalize.ts`)
+
+- The interactive calendar and the holiday list are different commands and never share a row in `vtop_snapshots`.
+- A lab is two class hours, so what can be missed is counted in whole labs. Theory and lab share a name and each needs its own 75%.
+- "Nothing there yet" is an answer, not a failure.
+- Each streamed line is saved as it arrives. A broken line leaves only its own part pending.
+
+**Tasks**
+
+- Only a real read starts the clock on a result. Using it again does not make it newer (`lib/vtop-task.ts`).
+
+**In the proxy**
+
+- One run at a time per student, because logins for one account race each other. More requests wait in line (`services/proxy-service/src/scheduler.js`).
+
+## What follows
+
+Test against the stand in at `services/proxy-service/test/fixtures/fake-cli-top.js`, not the real portal.

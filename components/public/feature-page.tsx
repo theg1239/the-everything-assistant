@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { PublicShell, publicTitle } from '@/components/public-shell'
 import { Ask } from './ask'
 
-/** One feature: its name, the thing itself to use right here, and what to ask in chat. */
 export function FeaturePage({
   title,
   note,

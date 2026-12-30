@@ -4,7 +4,6 @@ import { authAllowingPendingMfa } from '@/lib/auth'
 import { canEncryptTotpSecret } from '@/lib/mfa-secret'
 import { prisma } from '@/lib/prisma'
 
-/** MFA status. Also used by the MFA challenge, so it accepts sessions pending MFA. */
 export async function GET() {
   try {
     const session = await authAllowingPendingMfa()

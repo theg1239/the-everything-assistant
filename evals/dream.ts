@@ -281,7 +281,6 @@ function mock(evidence: Evidence, index: number) {
   ])
 }
 
-// Sørensen-Dice on adjacent word pairs, with punctuation and case removed.
 function similarity(a: string, b: string) {
   const pairs = (s: string) => {
     const words = s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
@@ -295,7 +294,6 @@ function similarity(a: string, b: string) {
 async function main() {
   const real = process.argv.includes('--real')
   const { modelId } = tryModel('hubWriter', process.env.MODEL)
-  // Claude Opus costs twice what GPT-6.2 Sol does. Cached input is the same.
   const rates =
     modelId === 'claude-opus-5-6'
       ? { input: 5, cached: 0.2, output: 20 }

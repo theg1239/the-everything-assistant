@@ -32,7 +32,6 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
     getStreamdownPluginsWithMath,
     getStreamdownPluginsWithMath
   )
-  // False during SSR and hydration, true for every client render after that.
   const isHydrated = useSyncExternalStore(subscribeNoop, getClientSnapshot, getServerSnapshot)
 
   let plugins = streamdownPlugins
@@ -40,10 +39,8 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
     if (loadedPluginsWithMath) {
       plugins = loadedPluginsWithMath
     } else if (!isHydrated) {
-      // SSR / hydration: wait for the math plugin so server and client markup match.
       plugins = use(loadStreamdownPluginsWithMath())
     }
-    // Client renders show the text without math until the plugin arrives, then re-render in place.
   }
 
   useEffect(() => {

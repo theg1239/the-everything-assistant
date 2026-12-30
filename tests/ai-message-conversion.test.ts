@@ -75,7 +75,6 @@ test('legacy <-> UI round-trips text, tool invocations (including errors), attac
     { url: 'https://x/blob', name: undefined, contentType: 'application/octet-stream' },
   ])
 
-  // Whitespace-only content is skipped; missing ids and states get defaults.
   const sparse = legacyMessageToUiMessage({
     id: '',
     role: 'user',

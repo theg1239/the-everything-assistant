@@ -4,7 +4,6 @@ import { CampusTower } from '@/components/campus-tower'
 export const doorButton =
   'inline-flex min-h-[3.25rem] items-center justify-center gap-2.5 rounded-[14px] px-[1.375rem] text-[1rem] font-medium transition-colors duration-150 disabled:opacity-60'
 
-/** The building at night with one thing to do in front of it. Sign in and its checks share it. */
 export function FrontDoor({
   title,
   links,

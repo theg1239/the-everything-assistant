@@ -21,7 +21,6 @@ const WORKFLOW_GUIDE =
 
 const positiveInt = z.number().int().min(1)
 
-/** Zod schema for one flag, mirroring the proxy's validation (src/catalog.js). */
 function flagSchema(name, spec, entry) {
   const describe = schema => schema.describe(spec.description)
   switch (spec.type) {
@@ -168,7 +167,6 @@ function createMcpHandlers({ service, catalog, config, logger, requestContext })
         })
     )
 
-    // Legacy course-page workflow tools (kept for existing MCP clients).
     server.registerTool(
       'course-page-interactive',
       {

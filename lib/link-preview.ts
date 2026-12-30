@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 
-/** One picture for each kind of link. Run scripts/link-previews.mts after changing a line. */
 export const previews = {
   home: { stop: 'tower', title: 'the everything assistant' },
   papers: { stop: 'library', title: 'past papers' },
@@ -22,7 +21,6 @@ export const invitation = {
 
 const site = 'https://www.everything-assistant.com'
 
-/** What search results and chat apps show for a page. Without a `path` the page has no public address. */
 export function linkPreview(
   picture: keyof typeof previews,
   { title, description, path }: { title: string; description: string; path?: string }

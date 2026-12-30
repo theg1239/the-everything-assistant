@@ -26,7 +26,6 @@ export function SelectionMenu({ containerRef, onQuote }: SelectionMenuProps) {
 
       const range = selection.getRangeAt(0)
 
-      // Check if the selection is within the container
       if (!container.contains(range.commonAncestorContainer)) {
         return
       }
@@ -48,7 +47,6 @@ export function SelectionMenu({ containerRef, onQuote }: SelectionMenuProps) {
 
     document.addEventListener('selectionchange', handleSelectionChange)
 
-    // Hide on scroll to prevent floating ghost menu
     const handleScroll = () => {
       if (position) {
         setPosition(null)

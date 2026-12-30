@@ -12,7 +12,6 @@ const YEAR_RANGE_REGEX = /\b((?:20)?\d{2})\s*-\s*((?:20)?\d{2})\b/
 const YEAR_REGEX = /\b(20\d{2})\b/
 const COURSE_CODE_REGEX = /([A-Z]{2,4}\d{3}[A-Z]{0,3})/g
 
-/** Every ExamCooker field is optional text; anything else is treated as absent. */
 const apiText = z.string().nullable().catch(null)
 
 const apiPaperSchema = z.object({

@@ -7,7 +7,6 @@ export type PlanRequest = {
   school?: string
   intake?: string
   courses: { course: string; faculty?: string[] }[]
-  /** Hours of the day, 8 to 20. */
   from?: number
   until?: number
   daysOff?: Weekday[]
@@ -36,7 +35,6 @@ function findCourse(offered: Offered[], wanted: string) {
   )
 }
 
-/** Turns what a student asked for in chat into a plan they can open and change. */
 export async function planFromRequest(
   { school, intake, courses, from, until, daysOff }: PlanRequest,
   load: (list: string) => Promise<Offered[]>
@@ -46,7 +44,6 @@ export async function planFromRequest(
       .filter(list => (!school || list.school === school) && (!intake || list.intake === intake))
       .map(async ({ id }) => ({ id, offered: await load(id) }))
   )
-  // Students rarely say which list is theirs, so use the one that knows the most of their courses.
   const matched = lists.map(({ id, offered }) => ({
     id,
     found: courses.map(({ course }) => findCourse(offered, course)),

@@ -5,7 +5,6 @@ import { parseAst } from 'vite'
 
 type Row = { slot: string; venue?: string; faculty: string }
 type Lists = Record<string, Record<string, Record<string, Row[]>>>
-// The parser's nodes, read by shape. Anything unexpected stops the script.
 type Node = { type: string; [key: string]: any }
 
 const root = process.argv[2]
@@ -46,7 +45,6 @@ function load(path: string): Record<string, unknown> {
     if (statement.type === 'ImportDeclaration') {
       const from = load(join(dirname(file), statement.source.value))
       for (const { local, imported } of statement.specifiers) {
-        // Some of their files export a single list under another name than the one imported.
         const only = Object.values(from)
         if (!(imported.name in from) && only.length !== 1)
           throw new Error(`${file}: no ${imported.name}`)
@@ -63,7 +61,6 @@ function load(path: string): Record<string, unknown> {
   return exported
 }
 
-/** Their name for each list, with the school and intake it covers. Sorted as students look for them. */
 const covers: [name: string, id: string, school: string, intake: string][] = [
   'SCOPE',
   'SCORE',

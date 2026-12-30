@@ -6,7 +6,6 @@ import { dayMs, indiaDay, timeLabel } from './time'
 
 const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 
-/** VTOP lists courses by title. Only an exact title names a code, which papers and syllabi need. */
 export function codeOf(course: { code: string; title: string }) {
   if (course.code !== course.title) return course.code
   const exact = searchCourseCatalog(course.title, 25).results.filter(
@@ -15,7 +14,6 @@ export function codeOf(course: { code: string; title: string }) {
   return exact.length === 1 ? exact[0]!.code : undefined
 }
 
-/** Joins days off that only have a weekend between them. */
 function ranges(days: CampusState['daysOff']) {
   const joined: { name: string; from: string; to: string }[] = []
   for (const { day, name } of days) {
@@ -40,7 +38,6 @@ export function attendanceAdvice(a: Attendance) {
   return `${a.attended}/${a.total} hours (${a.percent}%), ${unit}. can miss ${sessions(a.canMiss)}${limit}`
 }
 
-/** What the assistant already knows, so a chat rarely needs to open VTOP. */
 export function campusBrief(state: CampusState, now: Date) {
   const { parts } = state.sync
   const read = CAMPUS_PARTS.filter(part => parts[part].syncedAt)

@@ -26,7 +26,8 @@
     "preview": "pnpm build:worker && vite preview",
     "deploy:worker": "prisma generate && cf build --mode production && next typegen && node scripts/keep-assets.mjs && cf deploy --mode production --prebuilt --no-provision",
     "cf-typegen": "cf workers types --mode preview",
-    "lint": "oxlint --deny-warnings"
+    "lint": "pnpm lint:comments && oxlint --deny-warnings",
+    "lint:comments": "node scripts/comments.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.129",

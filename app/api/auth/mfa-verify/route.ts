@@ -3,10 +3,6 @@ import { mfaUnavailableResponse } from '@/lib/session'
 import { handleCodeChallenge } from '@/lib/mfa-challenge'
 import { mfaVerifyRequestSchema } from '@/types/api/mfa'
 
-/**
- * MFA challenge with a code: `{ code }` (authenticator TOTP or emailed code) or `{ backupCode }`.
- * On success the session is recorded as MFA-verified server-side (login and step-up).
- */
 export async function POST(request: Request) {
   try {
     const rawBody: unknown = await request.json().catch(() => null)

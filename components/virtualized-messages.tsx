@@ -6,10 +6,8 @@ import type { LegacyMessage } from '@/lib/ai-message-conversion'
 import { FollowUpSuggestions } from '@/components/follow-up-suggestions'
 import { Button } from '@/components/ui/button'
 
-/** Messages rendered at once; "show earlier messages" reveals (fetching if needed) this many more. */
 const RENDER_WINDOW = 50
 
-/** Nearest scrollable ancestor of `element`. */
 const findScrollParent = (element: HTMLElement | null): HTMLElement | null => {
   for (let node = element?.parentElement ?? null; node; node = node.parentElement) {
     const { overflowY } = window.getComputedStyle(node)
@@ -20,7 +18,6 @@ const findScrollParent = (element: HTMLElement | null): HTMLElement | null => {
 
 type ScrollAnchor = { container: HTMLElement; fromBottom: number }
 
-/** Keeps the content that was in view in place after content is inserted above it. */
 const restoreScrollAnchor = ({ container, fromBottom }: ScrollAnchor) => {
   container.scrollTop = container.scrollHeight - fromBottom
 }
@@ -43,10 +40,8 @@ interface VirtualizedMessagesProps {
   onRevise?: (message: LegacyMessage, text?: string) => void
   firstEditableId?: string
   working?: string
-  /** Whether older messages exist that `messages` doesn't include yet. */
   hasEarlier?: boolean
   loadingEarlier?: boolean
-  /** Fetches the next older page into `messages`. */
   onLoadEarlier?: () => Promise<void>
 }
 
@@ -80,7 +75,6 @@ export const VirtualizedMessages = memo(
     const hiddenCount = messages.length - visibleMessages.length
     const canShowEarlier = hiddenCount > 0 || (hasEarlier && Boolean(onLoadEarlier))
 
-    // Revealing earlier messages inserts content above the viewport: keep what was in view still.
     useLayoutEffect(() => {
       const anchor = scrollAnchorRef.current
       if (!anchor) return
@@ -107,8 +101,6 @@ export const VirtualizedMessages = memo(
       -1
     )
 
-    // Key by id so bubbles keep their identity when the render window slides (an index in the
-    // key remounted every bubble); a repeated id falls back to id+index to stay unique.
     const seenIds = new Set<string>()
     const keys = visibleMessages.map((message, idx) => {
       const key = seenIds.has(message.id) ? `${message.id}-${idx}` : message.id

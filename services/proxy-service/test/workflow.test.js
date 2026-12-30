@@ -112,7 +112,6 @@ describe('multi-step workflows', () => {
   })
 
   it('auto-advances only when cli-top offers exactly one option (auto: true)', async () => {
-    // CSE2001 has a single faculty: that step is taken, materials (5 options) is asked.
     const res = await start('course-page', { flags: { course: 2 } }, creds('21BCE0313'))
     assert.equal(res.json.status, 'needs_selection')
     assert.equal(res.json.step.id, 'materials')
@@ -127,7 +126,6 @@ describe('multi-step workflows', () => {
   })
 
   it("re-runs for stable numbering when cli-top's own search is ambiguous (no proxy matching)", async () => {
-    // "an" matches two faculty in cli-top's fuzzy search; its re-numbered subset is discarded.
     const res = await start('course-page', { flags: { course: 1, faculty: 'an' } }, creds('21BCE0302'))
     assert.equal(res.json.status, 'needs_selection')
     assert.equal(res.json.step.id, 'faculty')
@@ -142,7 +140,6 @@ describe('multi-step workflows', () => {
     assert.equal(res.json.step.id, 'semester')
     assert.deepEqual(res.json.step.options.map(o => o.label), ['Winter Semester 2024-25', 'Fall Semester 2025-26'])
     res = await cont(res.json.continuation, '1')
-    // the older semester has one course and one faculty: both auto-advance
     assert.equal(res.json.step.id, 'materials')
     assert.deepEqual(res.json.progress.map(s => [s.step, s.choice, Boolean(s.auto)]), [
       ['semester', 'Winter Semester 2024-25', false],
@@ -341,7 +338,6 @@ describe('downloads', () => {
     assert.ok(eocd > 0)
     assert.equal(buf.readUInt16LE(eocd + 10), 2)
     const { crc32Update } = require('../src/files/store')
-    // first local header: name + data, CRC must match
     const nameLen = buf.readUInt16LE(26)
     const size = buf.readUInt32LE(18)
     const data = buf.subarray(30 + nameLen, 30 + nameLen + size)

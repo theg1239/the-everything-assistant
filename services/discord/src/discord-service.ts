@@ -35,7 +35,6 @@ interface MessageData {
   isBot: boolean
 }
 
-/** Message data attached to an `ask` event (slash commands may not have a cached channel). */
 export interface AskMessageData extends Omit<MessageData, 'channel'> {
   channel: TextBasedChannel | null
   isContextAnalysis?: boolean
@@ -69,17 +68,14 @@ interface ChannelHistoryMessage {
 type DiscordServiceEvents = {
   ready: []
   error: [error: Error]
-  /** Emitted once the service has given up re-logging in after an unrecoverable gateway loss. */
   disconnected: []
   ask: [request: AskRequest]
 }
 
-/** Backoff for manual re-login after a disconnect discord.js will not recover from by itself. */
 const RECONNECT_BASE_DELAY_MS = 5_000
 const RECONNECT_MAX_DELAY_MS = 5 * 60_000
 const RECONNECT_MAX_ATTEMPTS = 10
 
-/** Rethrows the first rejection (in input order) once every promise has settled. */
 function throwFirstRejection(results: PromiseSettledResult<unknown>[]): void {
   for (const result of results) {
     if (result.status === 'rejected') throw result.reason
@@ -127,8 +123,8 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
     this.conversationContext = new Map()
     this.contextConfig = {
       maxMessages: 10,
-      maxAge: 30 * 60 * 1000, // 30 minutes
-      cleanupInterval: 5 * 60 * 1000, // 5 minutes
+      maxAge: 30 * 60 * 1000,
+      cleanupInterval: 5 * 60 * 1000,
     }
     this.rateLimits = new Map()
     this.recentBotMessages = new Set()
@@ -136,11 +132,6 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
     this.setupSlashCommands()
   }
 
-  /**
-   * Builds a Client with all handlers attached. A destroyed discord.js Client cannot be reliably
-   * logged in again (its WebSocketManager stays flagged as destroyed), so manual re-login always
-   * swaps in a fresh Client.
-   */
   private createClient(): Client {
     const client = new Client({
       intents: [
@@ -200,7 +191,6 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
   }
 
   private setupEventHandlers(client: Client): void {
-    // Lifecycle events from a Client that has since been replaced (during re-login) are ignored.
     const isCurrent = (): boolean => client === this.client
 
     client.on(Events.ClientReady, async readyClient => {
@@ -215,8 +205,6 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
       this.emit('ready')
     })
 
-    // discord.js 14 has no client-level 'disconnect' event. Gateway lifecycle is reported per shard,
-    // and discord.js resumes / re-identifies on its own for every recoverable close.
     client.on(Events.ShardReconnecting, shardId => {
       if (!isCurrent()) return
       console.log(`discord shard ${shardId} disconnected; discord.js is reconnecting`)
@@ -240,8 +228,6 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
       console.error(`discord shard ${shardId} websocket error:`, error)
     })
 
-    // Only emitted for unrecoverable close codes (auth failed, invalid/disallowed intents, invalid
-    // shard, sharding required, invalid API version); discord.js will not reconnect this shard.
     client.on(Events.ShardDisconnect, (closeEvent, shardId) => {
       if (!isCurrent()) return
       console.error(
@@ -251,7 +237,6 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
       this.scheduleReconnect(`shard ${shardId} closed with code ${closeEvent.code}`)
     })
 
-    // Declared by discord.js 14 but not currently emitted; handled in case a future 14.x restores it.
     client.on(Events.Invalidated, () => {
       if (!isCurrent()) return
       console.error('discord session invalidated')
@@ -299,7 +284,6 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
     })
   }
 
-  /** Schedules a manual re-login with exponential backoff; no-op if one is already pending. */
   private scheduleReconnect(reason: string): void {
     if (this.shuttingDown) return
     if (this.reconnectTimer || this.reconnectInFlight) {
@@ -336,7 +320,6 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
 
     let failure: unknown = null
     try {
-      // Swap first so late events from the old Client are ignored by its handlers.
       const previous = this.client
       this.client = this.createClient()
       await previous.destroy()
@@ -570,8 +553,6 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
       const isInGuild = !!interaction.guild
 
       if (isLongResponse && isInGuild && !isOwner) {
-        // Interaction webhook and DM channel are independent targets. allSettled (not all) so the
-        // catch below can't overwrite the reply before the in-flight notice edit lands.
         throwFirstRejection(
           await Promise.allSettled([
             interaction.editReply(`sent a detailed response to ${interaction.user.tag} in dm.`),
@@ -726,7 +707,6 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
         return
       }
 
-      // Typing indicator is cosmetic: don't block (or fail) the AI request on it.
       void channel.sendTyping().catch((error: unknown) => {
         console.warn('Failed to send typing indicator:', error)
       })
@@ -760,7 +740,6 @@ class DiscordService extends EventEmitter<DiscordServiceEvents> {
 
       console.log(`📚 Processing context request from ${author.tag}: ${question}`)
 
-      // Typing indicator is cosmetic: run it alongside the history fetch instead of before it.
       void channel.sendTyping().catch((error: unknown) => {
         console.warn('Failed to send typing indicator:', error)
       })
@@ -921,8 +900,6 @@ Keep the response concise but informative.`
       }
 
       if (isLongResponse && guild && !isOwner) {
-        // Different channels (guild channel vs DM), so send both at once; allSettled so the error
-        // reply in the catch below is only sent once both have finished.
         throwFirstRejection(
           await Promise.allSettled([
             channel.send(`Sent a detailed response to ${author.tag} in DM.`),
@@ -932,7 +909,6 @@ Keep the response concise but informative.`
       } else if (formattedResponse.length > 2000) {
         await this.sendLongMessage(channel, formattedResponse)
       } else if (thinkingMessage) {
-        // "Edit" the reasoning message into the final answer when possible
         try {
           await thinkingMessage.edit(formattedResponse)
         } catch (err) {
@@ -986,7 +962,6 @@ Keep the response concise but informative.`
   }
 
   private startContextCleanup(): void {
-    // clientReady fires again after a re-login; keep a single interval.
     if (this.contextCleanupTimer) return
     this.contextCleanupTimer = setInterval(() => {
       const now = Date.now()
@@ -1043,9 +1018,9 @@ Keep the response concise but informative.`
 
     let formatted = text.toString()
 
-    formatted = formatted.replace(/\*\*(.*?)\*\*/g, '**$1**') // Bold
-    formatted = formatted.replace(/\*(.*?)\*/g, '*$1*') // Italic
-    formatted = formatted.replace(/`([^`]+)`/g, '`$1`') // Inline code
+    formatted = formatted.replace(/\*\*(.*?)\*\*/g, '**$1**')
+    formatted = formatted.replace(/\*(.*?)\*/g, '*$1*')
+    formatted = formatted.replace(/`([^`]+)`/g, '`$1`')
 
     formatted = formatted.replace(/```([\s\S]*?)```/g, '```$1```')
 
@@ -1055,7 +1030,7 @@ Keep the response concise but informative.`
   }
 
   private async sendLongMessage(channel: TextChannel | DMChannel, text: string): Promise<void> {
-    const chunks = this.chunkMessage(text, 1900) // Leave some buffer
+    const chunks = this.chunkMessage(text, 1900)
 
     for (const [i, chunk] of chunks.entries()) {
       const prefix = chunks.length > 1 ? `**part ${i + 1}/${chunks.length}**\\n\\n` : ''
@@ -1171,11 +1146,6 @@ Keep the response concise but informative.`
     await this.client.destroy()
   }
 
-  /**
-   * Whether the gateway connection is up right now. Tracked from ClientReady/ShardReady/ShardResume
-   * (up) and ShardReconnecting/ShardDisconnect/Invalidated/shutdown (down); unlike
-   * {@link getClientInfo}, this goes false while discord.js is reconnecting.
-   */
   isConnected(): boolean {
     return this.isReady
   }

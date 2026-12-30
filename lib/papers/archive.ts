@@ -19,7 +19,6 @@ const archivePool = requestResource(
 )
 
 export async function searchArchive({ codes, examType, year }: PaperQuery): Promise<Paper[]> {
-  // Uploads store CAT-1 and CAT-2. Callers send cat1 and cat2.
   const { rows } = await archivePool().query<Omit<Paper, 'source'>>(
     `SELECT upper(replace(course_code, ' ', '')) AS "courseCode", title, file_url AS url,
             trim(slot || ' ' || semester) AS metadata, exam_type AS "examType", year::text AS year

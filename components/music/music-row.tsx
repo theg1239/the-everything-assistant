@@ -6,7 +6,6 @@ import { useSidebar } from '@/contexts/sidebar-context'
 import { controls, useNowPlaying } from '@/lib/listen/now-playing'
 import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
 
-/** Four lit windows that rise and fall with the song. */
 export const Bars = ({ on }: { on: boolean }) => (
   <span aria-hidden className="song-bars" data-on={on || undefined}>
     <i />
@@ -16,7 +15,6 @@ export const Bars = ({ on }: { on: boolean }) => (
   </span>
 )
 
-/** Music in the sidebar. Its row names the song once there is one. */
 export function MusicRow({ onOpen }: { onOpen: () => void }) {
   const { music } = useFlags()
   const { enabled, active, setOpen } = useMiniPlayerStore()
@@ -49,7 +47,6 @@ export function MusicRow({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-/** The way back to the music while the sidebar is away. */
 export function MusicMark() {
   const { music } = useFlags()
   const { enabled, active, setOpen } = useMiniPlayerStore()

@@ -41,6 +41,9 @@ jobs:
 
       - run: pnpm exec prisma generate
 
+      - name: No new comments
+        run: pnpm lint:comments
+
       - name: Typecheck
         run: pnpm exec tsc --noEmit -p .
 

@@ -1,5 +1,5 @@
 diff --git a/cmd/proxy_command.go b/cmd/proxy_command.go
-index 7330baa..d32b34e 100644
+index 7330baa..749a3bd 100644
 --- a/cmd/proxy_command.go
 +++ b/cmd/proxy_command.go
 @@ -54,10 +54,7 @@ type proxyResponse struct {
@@ -80,7 +80,7 @@ index 7330baa..d32b34e 100644
  	if !helpers.ValidateCookies(tokens) {
 -		return types.Cookies{}, "", fmt.Errorf("failed to initialize VTOP session")
 +		switch kind {
-+		case "invalid_credentials", "account_locked", "captcha_failed":
++		case "invalid_credentials", "account_locked", "login_failed", "captcha_failed":
 +		default:
 +			kind = "vtop_unavailable"
 +		}
@@ -192,10 +192,10 @@ index 1fc3577..bfb3bd6 100644
  			}
 diff --git a/cmd/session_result_test.go b/cmd/session_result_test.go
 new file mode 100644
-index 0000000..e845b5a
+index 0000000..74b97ed
 --- /dev/null
 +++ b/cmd/session_result_test.go
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,142 @@
 +package cmd
 +
 +import (
@@ -240,6 +240,7 @@ index 0000000..e845b5a
 +		{"Invalid Captcha", 200, "captcha_failed"},
 +		{"Invalid Credentials", 503, "vtop_unavailable"},
 +		{"", 200, "vtop_unavailable"},
++		{"Password expired", 302, "login_failed"},
 +	} {
 +		t.Run(tc.kind, func(t *testing.T) {
 +			localPortal(t, func(w http.ResponseWriter, r *http.Request) {
@@ -252,8 +253,14 @@ index 0000000..e845b5a
 +					fmt.Fprintf(w, `<div id="captchaBlock"><img src="data:image/jpeg;base64,%s"></div>`, base64.StdEncoding.EncodeToString(captcha.Bytes()))
 +				case "/vtop/login":
 +					w.Header().Add("Set-Cookie", "JSESSIONID=after")
++					if tc.status == 302 {
++						w.Header().Set("Location", "/vtop/login/error")
++						w.WriteHeader(302)
++					}
 +				case "/vtop/login/error":
-+					w.WriteHeader(tc.status)
++					if tc.status != 302 {
++						w.WriteHeader(tc.status)
++					}
 +					fmt.Fprint(w, tc.reply)
 +				case "/vtop/init/page":
 +					w.WriteHeader(503)
@@ -1770,10 +1777,29 @@ index 14f2ba9..292ef78 100644
  
  func formatOptions(options []FormOption) string {
 diff --git a/login/login.go b/login/login.go
-index 6e07ad9..c691067 100644
+index 6e07ad9..717491b 100644
 --- a/login/login.go
 +++ b/login/login.go
-@@ -105,6 +105,11 @@ func errorCheck(cookies types.Cookies) string {
+@@ -12,7 +12,7 @@ import (
+ )
+ 
+ // performLogin executes a single login attempt and returns any high-level error type.
+-// errorType is one of: "", "invalid_captcha", "invalid_credentials", "max_attempts", "network_error".
++// errorType is one of: "", "invalid_captcha", "invalid_credentials", "max_attempts", "login_failed", "network_error".
+ func performLogin(userInfo types.LogIn, cookies types.Cookies, captcha string) (types.Cookies, string) {
+ 	client := *helpers.GetHTTPClient()
+ 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+@@ -56,6 +56,9 @@ func performLogin(userInfo types.LogIn, cookies types.Cookies, captcha string) (
+ 	if errType := errorCheck(cookies); errType != "" {
+ 		return types.Cookies{}, errType
+ 	}
++	if strings.Contains(resp.Header.Get("Location"), "/login/error") {
++		return types.Cookies{}, "login_failed"
++	}
+ 
+ 	tokens := helpers.ExtractCookies(resp)
+ 
+@@ -105,6 +108,11 @@ func errorCheck(cookies types.Cookies) string {
  		}
  		return "invalid_captcha"
  	}
@@ -1785,7 +1811,7 @@ index 6e07ad9..c691067 100644
  	if strings.Contains(string(bodyText), "Invalid LoginId/Password") {
  		helpers.Println("\nInvalid LoginId/Password. Please check your cli-top config and try again...")
  		return "invalid_credentials"
-@@ -119,15 +124,15 @@ func errorCheck(cookies types.Cookies) string {
+@@ -119,15 +127,15 @@ func errorCheck(cookies types.Cookies) string {
  		return "invalid_credentials"
  	}
  
@@ -1806,7 +1832,7 @@ index 6e07ad9..c691067 100644
  	const maxCaptchaRetries = 3
  
  	userInfo := types.LogIn{
-@@ -141,13 +146,13 @@ func Login(regNo string, password string) types.Cookies {
+@@ -141,13 +149,13 @@ func Login(regNo string, password string) types.Cookies {
  			if debug.Debug {
  				helpers.Println(err)
  			}
@@ -1822,7 +1848,7 @@ index 6e07ad9..c691067 100644
  		}
  
  		if errType == "invalid_captcha" {
-@@ -157,11 +162,18 @@ func Login(regNo string, password string) types.Cookies {
+@@ -157,11 +165,20 @@ func Login(regNo string, password string) types.Cookies {
  			continue
  		}
  
@@ -1832,6 +1858,8 @@ index 6e07ad9..c691067 100644
 +			return types.Cookies{}, "invalid_credentials"
 +		case "max_attempts":
 +			return types.Cookies{}, "account_locked"
++		case "login_failed":
++			return types.Cookies{}, "login_failed"
 +		default:
 +			return types.Cookies{}, "vtop_unavailable"
 +		}

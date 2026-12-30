@@ -200,9 +200,12 @@ describe('error mapping', () => {
   })
 
   it('does not retry credential errors (avoids VTOP lockouts)', async () => {
-    const before = p.spawns()
-    await run('wrong')
-    assert.equal(p.spawns() - before, 1)
+    for (const [password, kind] of [['wrong', 'invalid_credentials'], ['expired', 'login_failed']]) {
+      const before = p.spawns()
+      const res = await run(password)
+      assert.equal(res.json.errorKind, kind)
+      assert.equal(p.spawns() - before, 1)
+    }
   })
 
   it('recovers from a transient network failure via retry', async () => {

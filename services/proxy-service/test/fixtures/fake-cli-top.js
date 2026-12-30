@@ -671,6 +671,7 @@ async function main(argv = process.argv.slice(2), loggedIn = false) {
 
   const authFailures = {
     wrong: 'invalid_credentials',
+    expired: 'login_failed',
     locked: 'account_locked',
     captcha: 'captcha_failed',
     down: 'vtop_unavailable',

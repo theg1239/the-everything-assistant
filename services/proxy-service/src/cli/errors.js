@@ -3,6 +3,7 @@
 const KINDS = {
   missing_credentials: { status: 400, requiresCredentials: true, message: 'VTOP username and password are required.' },
   invalid_credentials: { status: 401, requiresCredentials: true, message: 'VTOP rejected the username or password.' },
+  login_failed: { status: 401, requiresCredentials: true, message: 'VTOP did not accept the login. Check it on the portal first.' },
   account_locked: {
     status: 423,
     message: 'VTOP locked this account after too many failed logins. Reset the password on VTOP, then update it here.',

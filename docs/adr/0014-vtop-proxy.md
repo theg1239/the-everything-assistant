@@ -24,6 +24,7 @@
 **Results**
 
 - The CLI knows which request failed. It reports a refused login, a locked account, a captcha failure or an outage separately. Only the first two pause visits. A failed home page says nothing about the password.
+- VTOP sends a refused login to its error page. If the words there are new to us, the login still counts as refused (`login_failed`). It is never tried again by itself, because repeated tries lock the account.
 - Form errors carry a field and any choices. Tables carry their own headings and marks include the course and total. Text is for display.
 - The proxy ships first. It keeps display text and adds schema 2 to structured results. Saved pages without a version still need the old text reader until the next successful sync.
 

@@ -53,6 +53,7 @@ function commandOf(input: Intent): VtopCommand {
 const failures: Record<string, string> = {
   account_locked: 'vtop locked your account. unlock it on the portal before linking again.',
   invalid_credentials: 'vtop rejected your login. update it to continue.',
+  login_failed: 'vtop didn’t accept your login. check it on the portal, then link again.',
   missing_credentials: 'link your account to continue',
   busy: 'another check is running. try again in a moment.',
   rate_limited: 'vtop is busy. try again in a few minutes.',

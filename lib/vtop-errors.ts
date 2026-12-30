@@ -2,11 +2,13 @@ import { isRecord } from '@/lib/json'
 
 export const STALE_CREDENTIAL_ERROR_KINDS: ReadonlySet<string> = new Set([
   'invalid_credentials',
+  'login_failed',
   'missing_credentials',
 ])
 
 export const AUTH_REJECTED_ERROR_KINDS: ReadonlySet<string> = new Set([
   'invalid_credentials',
+  'login_failed',
   'account_locked',
 ])
 

@@ -79,7 +79,7 @@ export function Dashboard({
         </div>
         {isLinked && (
           <button
-            className="flex min-h-11 items-center gap-2 text-sm font-medium"
+            className="flex min-h-[44px] items-center gap-2 text-sm font-medium"
             disabled={busy}
             aria-label="refresh schedule"
             onClick={refresh}
@@ -112,6 +112,7 @@ export function Dashboard({
             <div>
               <button
                 className="relative flex min-h-[200px] w-full flex-col gap-1.5 overflow-hidden rounded-3xl bg-popover p-[22px] text-left shadow-lift"
+                data-hub="schedule"
                 onClick={() => open('schedule')}
               >
                 <span className="flex w-full items-center gap-2 text-sm font-medium text-primary">
@@ -134,7 +135,7 @@ export function Dashboard({
                 <Building />
               </button>
               <button
-                className="mx-3 -mt-6 flex w-[calc(100%-24px)] flex-wrap items-center gap-3 rounded-b-[20px] bg-card px-[18px] pb-[18px] pt-[42px] text-left text-sm"
+                className="mx-[12px] -mt-[24px] flex w-[calc(100%-24px)] flex-wrap items-center gap-3 rounded-b-[20px] bg-card px-[18px] pb-[18px] pt-[42px] text-left text-sm"
                 onClick={() => view('attendance')}
                 disabled={busy}
               >
@@ -163,7 +164,7 @@ export function Dashboard({
                     : 'no classes today'}
               </h3>
               <button
-                className="min-h-11 text-primary"
+                className="min-h-[44px] text-primary"
                 onClick={() => (schedule ? view('timetable') : refresh())}
                 disabled={busy}
               >
@@ -174,7 +175,7 @@ export function Dashboard({
           {agenda.length > 0 && (
             <>
               <h3 className="mb-1 mt-7 text-lg font-semibold">later today</h3>
-              <div className="divide-y">
+              <div className="divide-y divide-border">
                 {agenda.map((item, i) => (
                   <button
                     key={i}
@@ -206,11 +207,12 @@ export function Dashboard({
         </>
       )}
       <h3 className="mb-1 mt-7 text-lg font-semibold">campus</h3>
-      <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-6 [@media(max-width:19rem)]:grid-cols-1">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-x-[24px] min-[520px]:grid-cols-2">
         {(Object.keys(panels) as (keyof typeof panels)[]).map(key => (
           <button
-            className="flex min-h-12 items-center justify-between gap-1 border-b py-3 text-left text-[.9375rem] font-medium"
+            className="flex min-h-12 items-center justify-between gap-1 border-b border-border py-3 text-left text-[.9375rem] font-medium"
             key={key}
+            data-hub={key}
             onClick={() => open(key)}
           >
             {panels[key]}

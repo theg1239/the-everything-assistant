@@ -55,7 +55,7 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
   const daily = preferences?.dailyBriefing
   const status = useVTOPCredentialStatus()
   const opener = useRef(document.activeElement)
-  const lastButton = useRef<HTMLElement | null>(null)
+  const lastButton = useRef<string | undefined>(undefined)
   const backButton = useRef<HTMLButtonElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const position = useRef(0)
@@ -98,7 +98,7 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
   }
   function open(next: Page) {
     if (!page) {
-      lastButton.current = document.activeElement as HTMLElement
+      lastButton.current = next
       position.current = scroller.current?.scrollTop ?? 0
     }
     setPage(next)
@@ -108,11 +108,14 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
     else if (page) setPage(null)
     else onClose()
   }
-  useLayerHistory(1 + Number(!!page) + Number(!!viewer), back)
+  useLayerHistory(1 + Number(!!page), back)
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = page ? 0 : position.current
     if (page) backButton.current?.focus()
-    else lastButton.current?.focus({ preventScroll: true })
+    else if (lastButton.current)
+      scroller.current
+        ?.querySelector<HTMLButtonElement>('[data-hub="' + lastButton.current + '"]')
+        ?.focus({ preventScroll: true })
   }, [page])
   useEffect(() => {
     if (page !== 'briefing') return
@@ -226,7 +229,7 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-background" />
+        <Dialog.Overlay className="fixed inset-0 z-[61] bg-background" />
         <Dialog.Content
           aria-describedby={undefined}
           onEscapeKeyDown={e => {
@@ -237,7 +240,7 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
             e.preventDefault()
             if (opener.current instanceof HTMLElement) opener.current.focus()
           }}
-          className="fixed inset-0 z-50 flex h-dvh flex-col bg-background text-foreground tabular-nums [overflow-wrap:anywhere]"
+          className="fixed inset-0 z-[61] flex h-dvh flex-col [&~[data-radix-popper-content-wrapper]]:!z-[65] bg-background text-foreground tabular-nums [overflow-wrap:anywhere]"
           onKeyDown={e => {
             if (
               e.altKey ||
@@ -252,7 +255,7 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
             if (item) open(item)
           }}
         >
-          <header className="flex min-h-[60px] shrink-0 items-center gap-3 px-3 md:px-6">
+          <div className="flex min-h-[60px] shrink-0 items-center gap-[8px] px-[10px] md:px-6">
             {page ? (
               <button ref={backButton} aria-label="back" onClick={back} className={iconButton}>
                 <ArrowLeft size={18} />
@@ -269,7 +272,7 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
                 <Menu size={18} />
               </button>
             )}
-            <Dialog.Title className="mx-auto rounded-full bg-secondary px-4 py-2 text-sm font-semibold md:ml-0 md:bg-transparent md:px-0">
+            <Dialog.Title className="mx-auto rounded-full bg-secondary px-[14px] py-2 text-center text-sm font-semibold md:ml-0 md:bg-transparent md:px-0">
               {page ? titles[page] : 'campus hub'}
             </Dialog.Title>
             <Dialog.Close
@@ -278,20 +281,20 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
             >
               <X size={18} />
             </Dialog.Close>
-          </header>
+          </div>
           <div
             ref={scroller}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
             data-allow-touch-scroll
           >
-            <main className="mx-auto w-full max-w-[868px] px-5 pb-[max(40px,env(safe-area-inset-bottom))] pt-4 md:px-6 md:pt-8">
+            <main className="mx-auto w-full max-w-[868px] px-[20px] pb-[max(40px,env(safe-area-inset-bottom))] pt-4 md:px-6 md:pt-8">
               {(error || offline || loadFailed) && (
                 <div role="alert" className="mb-4 text-warning">
                   {offline ? 'offline' : error || 'could not load the hub'}{' '}
                   {!offline && (
                     <button
                       disabled={busy}
-                      className="min-h-11 text-primary"
+                      className="min-h-[44px] text-primary"
                       onClick={() => refresh(!state || !!loadFailed)}
                     >
                       retry
@@ -302,7 +305,7 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
               {!state ? (
                 !error && <p role="status">loading campus hub…</p>
               ) : page ? (
-                <div className="rounded-3xl bg-card p-5 shadow-lift [&_button]:min-h-11 [&_button]:whitespace-normal [&_input]:text-base">
+                <div className="rounded-3xl bg-card p-[10px] sm:p-[16px] shadow-lift [&>div.bg-transparent>div]:px-0 [&_button]:h-auto [&_button]:min-h-[44px] [&_button]:whitespace-normal [&_input]:text-base [&_input[type=date]]:px-[6px]">
                   {Panel && (
                     <HubToolProvider value={execute}>
                       <Panel />
@@ -320,7 +323,7 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
                   )}
                   {schedule && (
                     <>
-                      <div className="divide-y">
+                      <div className="divide-y divide-border">
                         {schedule.lessons.map((lesson, i) => (
                           <div key={i} className="flex flex-wrap items-center gap-3 py-4">
                             <span className="text-sm text-muted-foreground">
@@ -375,8 +378,10 @@ export default function HubShell({ actions, onClose, onLink }: HubProps) {
                     />
                   )}
                   {linked && (
-                    <div className="mt-5 flex flex-wrap gap-x-6 text-sm font-medium text-primary [&_button]:min-h-11">
-                      <button onClick={() => open('briefing')}>daily briefing</button>
+                    <div className="mt-5 flex flex-wrap gap-x-6 text-sm font-medium text-primary [&_button]:min-h-[44px]">
+                      <button data-hub="briefing" onClick={() => open('briefing')}>
+                        daily briefing
+                      </button>
                       {daily?.emailEnabled && (
                         <button disabled={sending} onClick={email}>
                           {sending

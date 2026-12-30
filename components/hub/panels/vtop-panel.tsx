@@ -39,7 +39,7 @@ export default function VTOPPanel({ linked, busy, onLink, run, snapshots, show }
     <>
       <h2 className="text-lg font-semibold">saved results</h2>
       {!snapshots.length && <p className="py-3 text-muted-foreground">no saved results</p>}
-      <div className="divide-y">
+      <div className="divide-y divide-border">
         {snapshots.map(snapshot => (
           <Entry key={snapshot.command} onClick={() => show(snapshot)}>
             <span>
@@ -54,7 +54,7 @@ export default function VTOPPanel({ linked, busy, onLink, run, snapshots, show }
       <h2 className="mb-2 mt-6 text-lg font-semibold">
         {busy ? 'refreshing…' : 'refresh from VTOP'}
       </h2>
-      <div className="divide-y">
+      <div className="divide-y divide-border">
         {(Object.keys(commands) as (keyof typeof commands)[]).map(key => (
           <Entry key={key} disabled={busy} onClick={() => run(key)}>
             {commands[key]}

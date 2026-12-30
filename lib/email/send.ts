@@ -13,21 +13,12 @@ export type EmailBinding = {
   }): Promise<{ messageId: string }>
 }
 
-export function escapeHtml(text: string) {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
-}
-
 export async function sendEmail(
   store: AccessStore,
   kind: 'briefing' | 'login',
   to: string,
   subject: string,
-  content: string[] | { text: string; html: string; headers: Record<string, string> },
+  content: { text: string; html: string; headers?: Record<string, string> },
   binding = emailBinding()
 ) {
   if (!binding) return 'unavailable'
@@ -47,12 +38,7 @@ export async function sendEmail(
       from: sender,
       to,
       subject,
-      ...(Array.isArray(content)
-        ? {
-            text: content.join('\n\n'),
-            html: content.map(line => `<p>${escapeHtml(line)}</p>`).join(''),
-          }
-        : content),
+      ...content,
     })
     return messageId ? 'sent' : 'unavailable'
   } catch (error) {

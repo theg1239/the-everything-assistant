@@ -19,7 +19,7 @@ export async function POST() {
 
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { id: true, email: true, name: true, mfaEnabled: true, mfaMethod: true },
+      select: { id: true, email: true, mfaEnabled: true, mfaMethod: true },
     })
     if (!user || !user.mfaEnabled || user.mfaMethod !== 'email' || !user.email) {
       return NextResponse.json({ error: 'Email verification is not enabled' }, { status: 400 })
@@ -27,7 +27,7 @@ export async function POST() {
 
     const issued = await sendMfaEmail(
       kv,
-      { id: user.id, name: user.name, email: user.email },
+      { id: user.id, email: user.email },
       'login'
     )
     if (issued === 'unavailable') {

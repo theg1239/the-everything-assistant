@@ -32,6 +32,8 @@ export function checkLetter(mail: Letter, facts: Facts) {
   const source = mail.subject + '\n' + mail.body
   const errors = checkDraft(source, facts)
   const text = fillFacts(source, facts)
+  // A letter is read hours after it is written, so "in 4 days 2 hr" is wrong by then.
+  if (/\{\w+_in\}/.test(source)) errors.push('use the date and time, not the time left')
   if (/<[a-z]|(?:```|~~~)sketch|https?:|www\.|\]\(|\b\S+@\S+|\b(?:vit|vellore)\b/i.test(text))
     errors.push('email must be plain Markdown without links or parts')
   if (text.split('\n')[0]!.length > 250) errors.push('shorten the subject')

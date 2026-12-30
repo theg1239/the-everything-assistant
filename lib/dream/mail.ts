@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { hexEquals } from '../code-hash'
-import { escapeHtml } from '../email/send'
+import { escapeHtml, layout, lead, linkButton, quietLink } from '../email/layout'
 import type { Letter } from './check'
 
 type Action = 'up' | 'down' | 'unsubscribe'
@@ -12,7 +12,7 @@ function render(node: Node, html: boolean): string {
   const text = html ? escapeHtml(node.value ?? '') : (node.value ?? '')
   switch (node.type) {
     case 'text':
-      return text
+      return html ? text.replaceAll('\n', '<br>') : text
     case 'inlineCode':
       return html ? '<code>' + text + '</code>' : text
     case 'code':
@@ -21,10 +21,12 @@ function render(node: Node, html: boolean): string {
       return html ? '<br>' : '\n'
     case 'heading':
       return html
-        ? '<h2 style="font-size:21px;line-height:1.35;margin:0 0 14px">' + children + '</h2>'
+        ? '<h2 style="font-size:17px;line-height:27px;font-weight:600;margin:24px 0 6px">' +
+            children +
+            '</h2>'
         : children + '\n\n'
     case 'paragraph':
-      return html ? '<p style="margin:0 0 18px">' + children + '</p>' : children + '\n\n'
+      return html ? '<p style="margin:0 0 16px">' + children + '</p>' : children + '\n\n'
     case 'emphasis':
       return html ? '<em>' + children + '</em>' : children
     case 'strong':
@@ -38,11 +40,13 @@ function render(node: Node, html: boolean): string {
     case 'list': {
       const tag = node.ordered ? 'ol' : 'ul'
       return html
-        ? '<' + tag + ' style="padding-left:24px">' + children + '</' + tag + '>'
+        ? '<' + tag + ' style="margin:0 0 16px;padding-left:22px">' + children + '</' + tag + '>'
         : children + '\n'
     }
     case 'listItem':
-      return html ? '<li>' + children + '</li>' : '- ' + children.trim() + '\n'
+      return html
+        ? '<li style="margin:0 0 6px">' + children + '</li>'
+        : '- ' + children.trim() + '\n'
     case 'thematicBreak':
       return html ? '<hr>' : '\n'
     default:
@@ -83,37 +87,27 @@ export function renderMail(
   const up = link('up'),
     down = link('down'),
     stop = link('unsubscribe')
-  const body = fromMarkdown(mail.body)
-  const text =
-    render(body, false).trim() +
-    '\n\nopen your hub: ' +
-    hub +
-    '\n\nhelpful: ' +
-    up +
-    '\nnot helpful: ' +
-    down +
-    '\nunsubscribe: ' +
-    stop
-  const html = `<!doctype html><html lang="en"><head>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
-<style>:root{color-scheme:light dark}a{color:inherit}
-@media(prefers-color-scheme:dark){body,.paper{background:#191a19!important;color:#f4f3ed!important}.small,.small a{color:#bbbdb8!important}.hub{color:#97d6bf!important}}
-</style></head><body style="margin:0;background:#fafaf7;color:#262824">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" class="paper" style="background:#fafaf7;padding:36px 24px">
-<!--[if mso]><table role="presentation" width="540"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:540px;text-align:left;font-family:Arial,sans-serif">
-<tr><td class="small" style="font-size:14px;line-height:22px;color:#626761;padding-bottom:30px">the everything assistant</td></tr>
-<tr><td style="font-size:18px;line-height:28px;overflow-wrap:anywhere">${render(body, true)}</td></tr>
-<tr><td style="padding:6px 0 36px"><a class="hub" href="${escapeHtml(hub)}" style="font-size:16px;color:#24654e;text-decoration:underline">open your hub &rarr;</a></td></tr>
-<tr><td class="small" style="border-top:1px solid #858883;padding-top:16px;font-size:14px;line-height:44px;color:#626761">useful?
-<a href="${escapeHtml(up)}" aria-label="helpful" style="display:inline-block;width:44px;text-align:center;font-size:18px;text-decoration:none">👍</a><a href="${escapeHtml(down)}" aria-label="not helpful" style="display:inline-block;width:44px;text-align:center;font-size:18px;text-decoration:none">👎</a>
-&nbsp; <a href="${escapeHtml(stop)}" style="color:#626761;text-decoration:underline">unsubscribe</a></td></tr></table>
-<!--[if mso]></td></tr></table><![endif]-->
-</td></tr></table></body></html>`
+  const letter = fromMarkdown(mail.body)
+  const [first, ...rest] = letter.children
+  const opens = first?.type === 'paragraph' && render(first, false).trim().length <= 140
+  const body = opens
+    ? lead(first.children.map(child => render(child, true)).join('')) +
+      render({ type: 'root', children: rest }, true)
+    : render(letter, true)
   return {
-    html,
-    text,
+    html: layout({
+      title: mail.subject,
+      body: body + linkButton(hub, 'open your hub'),
+      footer: `was this useful?${quietLink(up, 'yes')}${quietLink(down, 'no')}${quietLink(stop, 'unsubscribe')}<br>`,
+      base,
+    }),
+    text: `${render(letter, false).trim()}
+
+open your hub: ${hub}
+
+useful: ${up}
+not useful: ${down}
+unsubscribe: ${stop}`,
     headers: {
       'List-Unsubscribe': '<' + stop + '>',
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

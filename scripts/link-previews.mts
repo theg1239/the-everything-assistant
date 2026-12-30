@@ -1,10 +1,12 @@
 /**
- * Draws the pictures chat apps show under a link, from the app's own campus drawing.
+ * Draws the pictures chat apps show under a link, and the street at the foot of our emails,
+ * from the app's own campus drawing.
  * CHROME=/path/to/playwright-core node_modules/.bin/tsx scripts/link-previews.mts
  */
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { build } from 'vite'
+import { paper } from '../lib/email/layout'
 import { previews } from '../lib/link-preview'
 
 const entry = process.cwd() + '/link-previews.tsx'
@@ -40,9 +42,10 @@ const result = await build({
 const files = [result].flat().flatMap(built => ('output' in built ? built.output : []))
 const script = files.map(item => (item.type === 'chunk' ? item.code : '')).join('')
 const styles = files.map(item => (item.type === 'asset' ? String(item.source) : '')).join('')
-const colours = readFileSync('styles/globals.css', 'utf8').match(
-  /\.dark \{[^}]*--background[^}]*\}/
-)![0]
+const css = readFileSync('styles/globals.css', 'utf8')
+const colours = [/:root \{[^}]*--background[^}]*\}/, /\.dark \{[^}]*--background[^}]*\}/]
+  .map(theme => css.match(theme)![0])
+  .join('')
 
 const page = `<!doctype html><html class="dark"><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400&display=block" rel="stylesheet">
@@ -68,5 +71,37 @@ for (const [name, { stop, title }] of Object.entries(previews)) {
   )
   await tab.evaluate(() => document.fonts.ready)
   await tab.screenshot({ path: `public/previews/${name}.png` })
+}
+
+const street = await browser.newPage({
+  viewport: { width: 560, height: 300 },
+  deviceScaleFactor: 2,
+})
+await street.setContent(page, { waitUntil: 'networkidle' })
+for (const theme of ['light', 'dark'] as const) {
+  await street.evaluate(
+    ([theme, paper]) => {
+      document.documentElement.className = theme
+      ;(globalThis as any).draw('road', '')
+      const campus = [...document.querySelectorAll('svg')].at(-1)!
+      const [left, width, top] = [762, 1274, 18]
+      for (const shape of [...campus.children] as SVGGraphicsElement[]) {
+        const box = shape.getBBox()
+        const at = shape.transform.baseVal.consolidate()?.matrix
+        const from = (at?.e ?? 0) + box.x * (at?.a ?? 1)
+        const to = from + box.width * (at?.a ?? 1)
+        if (from < left || to > left + width || shape.querySelector('circle[r="2.2"]'))
+          shape.remove()
+      }
+      campus.setAttribute('viewBox', `${left} ${top} ${width} ${300 - top}`)
+      campus.style.cssText = `position:static;translate:none;display:block;width:560px;height:auto;--ground:${paper}`
+      document.body.replaceChildren(campus)
+      document.body.style.cssText = 'width:560px;height:auto;background:none'
+    },
+    [theme, paper[theme]]
+  )
+  await street
+    .locator('svg')
+    .screenshot({ path: `public/previews/street-${theme}.png`, omitBackground: true })
 }
 await browser.close()

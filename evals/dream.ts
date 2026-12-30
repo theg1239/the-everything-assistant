@@ -9,7 +9,7 @@ import { campusFacts } from '../lib/campus/facts'
 import { CAMPUS_PARTS, type CampusState, type Attendance } from '../lib/campus/types'
 import { COURSE_MAP } from '../lib/course-map'
 import { tryModel } from './try-model'
-import { escapeHtml } from '../lib/email/send'
+import { escapeHtml } from '../lib/email/layout'
 import { pageCall, scriptedModel } from './dream-model'
 
 type Student = {

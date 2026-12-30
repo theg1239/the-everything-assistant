@@ -140,7 +140,7 @@ export async function startMfa(input: StartMfa): Promise<Result<Pending>> {
       if (method === 'email') {
         const sent = await sendMfaEmail(
           kv,
-          { id: user.id, name: user.name, email: user.email },
+          { id: user.id, email: user.email },
           'setup'
         )
         if (sent === 'unavailable') return { ok: false, code: 'unavailable' }

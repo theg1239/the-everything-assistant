@@ -224,7 +224,7 @@ test('setup and login share the send quota and never send when the store fails',
   const { binding, sendMfaEmail } = await emailProvider(t)
   const send = t.mock.method(binding, 'send')
   const { kv, advance } = fakeStore()
-  const user = { id: USER, email: 'student@example.test', name: 'VIT <Student&>' }
+  const user = { id: USER, email: 'student@example.test' }
   for (let i = 0; i < EMAIL_CODE_SEND_LIMIT.max; i++) {
     assert.equal(typeof (await sendMfaEmail(kv, user, 'setup')), 'object')
     assert.equal(await sendMfaEmail(kv, user, 'login'), 'cooldown')
@@ -243,7 +243,9 @@ test('setup and login share the send quota and never send when the store fails',
     )
   )
   assert.equal(send.mock.callCount(), EMAIL_CODE_SEND_LIMIT.max)
-  assert.match(send.mock.calls[0]?.arguments[0]?.html ?? '', /&lt;student&amp;&gt;/)
+  const { html, text } = send.mock.calls[0]!.arguments[0]
+  const code = text.match(/\d{6}/)![0]
+  assert.ok(html.includes(`>${code}</p>`))
 })
 
 test('a failed resend keeps the delivered code, allows retry and counts toward the limit', async t => {
@@ -254,7 +256,7 @@ test('a failed resend keeps the delivered code, allows retry and counts toward t
     return {messageId:'ok'}
   })
   const { kv, advance } = fakeStore()
-  const send = () => sendMfaEmail(kv, { id: USER, email: 'a@example.test', name: null }, 'login')
+  const send = () => sendMfaEmail(kv, { id: USER, email: 'a@example.test' }, 'login')
   const first = await send()
   assert.ok(typeof first === 'object')
   advance(EMAIL_CODE_RESEND_COOLDOWN_MS)
@@ -276,7 +278,7 @@ test('a late provider failure cannot undo a newer delivery', async t => {
     return stalled.promise
   })
   const { kv, advance } = fakeStore()
-  const send = () => sendMfaEmail(kv, { id: USER, email: 'a@example.test', name: null }, 'login')
+  const send = () => sendMfaEmail(kv, { id: USER, email: 'a@example.test' }, 'login')
   const delayed = send()
   await started.promise
   advance(EMAIL_CODE_RESEND_COOLDOWN_MS)

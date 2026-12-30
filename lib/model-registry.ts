@@ -1,62 +1,22 @@
 export type ModelProvider = 'openai'
 
-export type ModelKey =
-  | 'chat'
-  | 'chatLite'
-  | 'chatAttachment'
-  | 'chatAutocomplete'
-  | 'embedding'
-  | 'knowledgeEmbedding'
-  | 'followUps'
-  | 'hubVtop'
-  | 'hubVtopFormatter'
-  | 'placementFormatter'
-  | 'vtopParser'
-  | 'chatTitle'
-  | 'thinkHarder'
-  | 'thinkHarderAdmin'
+const small = { provider: 'openai', modelId: 'gpt-6-luna', reasoningEffort: 'none' } as const
+const embedding = { provider: 'openai', modelId: 'text-embedding-3-large' } as const
 
-export type ModelConfig = {
-  provider: ModelProvider
-  modelId: string
-}
+export const modelRegistry = {
+  chat: { provider: 'openai', modelId: 'gpt-6.1-terra', reasoningEffort: 'none' },
+  thinkHarder: { provider: 'openai', modelId: 'gpt-6.2-sol', reasoningEffort: 'medium' },
+  decision: small,
+  chatTitle: small,
+  chatAutocomplete: small,
+  followUps: small,
+  placementFormatter: small,
+  hubVtop: small,
+  vtopParser: small,
+  embedding,
+  knowledgeEmbedding: embedding,
+} as const
 
-const registry: Record<ModelKey, ModelConfig> = {
-  chat: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  chatLite: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  chatAttachment: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  chatAutocomplete: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  embedding: { provider: 'openai', modelId: 'text-embedding-3-large' },
-  knowledgeEmbedding: { provider: 'openai', modelId: 'text-embedding-3-large' },
-  followUps: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  hubVtop: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  hubVtopFormatter: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  placementFormatter: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  vtopParser: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  chatTitle: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  thinkHarder: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  thinkHarderAdmin: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-}
-
-export const modelRegistry = registry
-
-export const modelIds: Record<ModelKey, string> = {
-  chat: registry.chat.modelId,
-  chatLite: registry.chatLite.modelId,
-  chatAttachment: registry.chatAttachment.modelId,
-  chatAutocomplete: registry.chatAutocomplete.modelId,
-  embedding: registry.embedding.modelId,
-  knowledgeEmbedding: registry.knowledgeEmbedding.modelId,
-  followUps: registry.followUps.modelId,
-  hubVtop: registry.hubVtop.modelId,
-  hubVtopFormatter: registry.hubVtopFormatter.modelId,
-  placementFormatter: registry.placementFormatter.modelId,
-  vtopParser: registry.vtopParser.modelId,
-  chatTitle: registry.chatTitle.modelId,
-  thinkHarder: registry.thinkHarder.modelId,
-  thinkHarderAdmin: registry.thinkHarderAdmin.modelId,
-}
-
-export function getModelConfig(key: ModelKey): ModelConfig {
-  return registry[key]
-}
+export type ModelKey = keyof typeof modelRegistry
+export type LanguageRole = Exclude<ModelKey, 'decision' | 'embedding' | 'knowledgeEmbedding'>
+export const getModelConfig = <K extends ModelKey>(key: K) => modelRegistry[key]

@@ -1,38 +1,20 @@
+import { hasVTOPCredentials } from '@/lib/vtop-credential-store'
 import { memoryService } from '@/lib/memory/memory-service'
+import { chatInstructions, memoryMessage } from '@/lib/prompts'
 
-/**
- * Memory block for the system prompt. Settings and memories are read in parallel
- * (one round-trip instead of two); the memories are discarded when memory is off.
- */
 export async function buildMemoryContext(userId: string) {
-  const [isEnabled, memories] = await Promise.all([
+  const [memoryEnabled, memories, { linked }] = await Promise.all([
     memoryService.isMemoryEnabled(userId),
     memoryService.getMemoriesForPrompt(userId, 100),
+    hasVTOPCredentials(userId).catch(() => ({ linked: undefined })),
   ])
-
-  if (!isEnabled) {
-    return { context: '', isEnabled }
+  const session = { guest: false, memoryEnabled, linked } as const
+  return {
+    memoryEnabled,
+    instructions: chatInstructions(session, new Date()),
+    notes: memoryMessage(
+      session,
+      memories.map(m => ({ ...m, updatedAt: m.updatedAt.toISOString() }))
+    ),
   }
-
-  let memoryContext = ''
-
-  if (memories.length > 0) {
-    memoryContext = `
-<memories>
-  <context>Saved information from previous conversations:</context>
-  <memory_list>
-${memories
-  .map(
-    m =>
-      `    <memory id="${m.id}">
-      <content>${m.content}</content>
-      <last_updated>${new Date(m.updatedAt).toLocaleDateString()}</last_updated>
-    </memory>`
-  )
-  .join('\n')}
-  </memory_list>
-</memories>`
-  }
-
-  return { context: memoryContext, isEnabled }
 }

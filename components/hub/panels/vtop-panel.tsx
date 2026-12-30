@@ -32,10 +32,7 @@ const COMMANDS: { id: HubVTOPCommand; label: string; description: string }[] = [
 
 interface VTOPPanelProps {
   linked: boolean
-  runCommand: (
-    command: HubVTOPCommand,
-    extras?: Record<string, unknown>
-  ) => Promise<PersonalHubSnapshot>
+  runCommand: (command: HubVTOPCommand) => Promise<PersonalHubSnapshot>
   onRequireLink?: () => void
   onLink?: () => void
   onResult: (snapshot: PersonalHubSnapshot) => void

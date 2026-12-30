@@ -9,23 +9,17 @@ import type {
   PersonalHubState,
   HubVTOPCommand,
   HubVTOPRefreshResult,
-  VTOPCredentialPayload,
 } from '@/types/hub'
+import type { Result } from '@/lib/action'
 import { Drawer } from 'vaul'
 import { useHubStore } from './hub-store'
 import { shallow } from 'zustand/shallow'
 
 export type HubActionHandlers = {
-  refreshState: () => Promise<PersonalHubState>
-  syncCore: () => Promise<PersonalHubState>
-  /** One proxy /sync call for several commands (see syncHubSnapshotsBatch). */
-  syncBatch: (commands: HubVTOPCommand[]) => Promise<HubSyncBatchResult>
-  refreshVTOP: (
-    command: HubVTOPCommand,
-    extras?: Record<string, unknown>,
-    credentials?: VTOPCredentialPayload
-  ) => Promise<HubVTOPRefreshResult>
-  runTool: (toolName: string, args?: Record<string, unknown>) => Promise<unknown>
+  refreshState: () => Promise<Result<PersonalHubState>>
+  syncBatch: (commands?: HubVTOPCommand[]) => Promise<Result<HubSyncBatchResult>>
+  refreshVTOP: (command: HubVTOPCommand) => Promise<HubVTOPRefreshResult>
+  runTool: (toolName: string, args?: Record<string, unknown>) => Promise<Result<unknown>>
 }
 
 interface HubProps {

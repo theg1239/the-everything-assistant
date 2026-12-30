@@ -195,8 +195,3 @@ export function useVTOPCredentialBootstrap(): void {
 export function hasVTOPCredentials(): boolean {
   return status?.linked === true
 }
-
-// The Hub still calls this export. Never put credentials in its action arguments.
-export function getFormattedVTOPCredentials(): null {
-  return null
-}

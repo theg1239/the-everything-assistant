@@ -38,13 +38,11 @@ import type {
   PersonalHubState,
   HubVTOPCommand,
   HubVTOPRefreshResult,
-  VTOPCredentialPayload,
 } from '@/types/hub'
 import type { HubActionHandlers } from './hub'
 import { listHubCapabilities, type HubCapability } from '@/lib/hub/capabilities'
 import {
   hasVTOPCredentials as clientHasVTOPCredentials,
-  getFormattedVTOPCredentials as clientGetFormattedVTOPCredentials,
 } from '@/lib/vtop-credentials'
 import { useHubStore, type HubPage, type DailyHydrationState } from './hub-store'
 import { shallow } from 'zustand/shallow'
@@ -256,17 +254,8 @@ export default function HubShell({
   }, [hubState.isLinked, setHubState])
 
   const runVtopCommand = useCallback(
-    async (command: HubVTOPCommand, extras?: Record<string, unknown>) => {
-      let credentials: VTOPCredentialPayload | undefined
-      try {
-        const formatted = clientGetFormattedVTOPCredentials()
-        if (formatted) {
-          credentials = formatted
-        }
-      } catch (error) {
-        console.warn('[hub] failed to read cached VTOP credentials', error)
-      }
-      const result = await actions.refreshVTOP(command, extras, credentials)
+    async (command: HubVTOPCommand) => {
+      const result = await actions.refreshVTOP(command)
       if (!result.ok) throw new HubVTOPCommandError(result)
       updateSnapshot(result.snapshot)
       return result.snapshot
@@ -275,8 +264,13 @@ export default function HubShell({
   )
 
   const toolExecutor = useCallback(
-    (toolName: string, args?: HubToolArgs) => {
-      return actions.runTool(toolName, args || {})
+    async (toolName: string, args?: HubToolArgs) => {
+      const result = await actions.runTool(toolName, args)
+      if (result.ok) return result.data
+      if (result.code === 'invalid') {
+        throw new Error(toolName === 'getMessMenu' ? 'Choose a valid date in YYYY-MM-DD format.' : 'Check your search fields.')
+      }
+      throw new Error(result.code === 'limited' ? 'Please wait before trying again.' : 'Unable to load results.')
     },
     [actions]
   )
@@ -285,7 +279,7 @@ export default function HubShell({
     setState({ syncing: true })
     await actions
       .refreshState()
-      .then(next => setHubState(next))
+      .then(result => { if (result.ok) setHubState(result.data) })
       .finally(() => setState({ syncing: false }))
   }, [actions, setHubState, setState])
 
@@ -334,8 +328,12 @@ export default function HubShell({
 
     setState({ syncing: true, syncCommand: null })
     await actions
-      .syncCore()
-      .then(nextState => setHubState(nextState))
+      .syncBatch()
+      .then(result => {
+        if (!result.ok) return toast.error('Unable to sync. Please try again later.')
+        if (result.data.requiresCredentials) return handleLinkIntent()
+        setHubState(result.data.state)
+      })
       .catch((error: unknown) => console.error('[hub] failed to run sync batch', error))
     setState({ syncCommand: null, syncing: false })
   }, [actions, linked, handleLinkIntent, setHubState, setState])
@@ -461,7 +459,7 @@ export default function HubShell({
         }
         return
       }
-      if (!options?.force && dailyBriefingTriggered && alreadySeen) {
+      if (!options?.force && dailyBriefingTriggered) {
         return
       }
       try {
@@ -493,16 +491,6 @@ export default function HubShell({
     setState({ dailyBriefingTriggered: false })
     launchDailyBriefing({ force: true })
   }, [launchDailyBriefing, setState])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const reference = nowTick ? new Date(nowTick) : new Date()
-    const todayKey = formatLocalDateKey(reference)
-    const lastSeen = window.localStorage.getItem(DAILY_BRIEFING_STORAGE_KEY)
-    if (lastSeen !== todayKey && dailyBriefingTriggered) {
-      setState({ dailyBriefingTriggered: false })
-    }
-  }, [nowTick, dailyBriefingTriggered, setState])
 
   useEffect(() => {
     if (!visible) return
@@ -591,7 +579,7 @@ export default function HubShell({
   }, [handleRefreshState, launchDailyBriefing, setState, visible])
 
   useEffect(() => {
-    if (!dailyBriefingActive || !linked || overlayMode !== 'briefing') return
+    if (dailyBriefingReady || !dailyBriefingActive || !linked || overlayMode !== 'briefing') return
     if (!hydrationQueue.length) {
       setState({ dailyBriefingReady: true })
       return
@@ -625,6 +613,7 @@ export default function HubShell({
   }, [
     dailyBriefingActive,
     linked,
+    dailyBriefingReady,
     overlayMode,
     hydrationQueue,
     actions,
@@ -709,7 +698,9 @@ export default function HubShell({
     const scheduledAt = target.toISOString()
     if (emailPlanRef.current === scheduledAt) return
     emailPlanRef.current = scheduledAt
-    void sendBriefing({ scheduledAt }).catch(() => toast.error('Failed to schedule briefing'))
+    void sendBriefing({ scheduledAt }).then(result => {
+      if (!result.ok && result.code !== 'conflict') toast.error('Failed to schedule briefing')
+    }).catch(() => toast.error('Failed to schedule briefing'))
   }, [
     dailyBriefingActive,
     overlayMode,
@@ -1501,7 +1492,9 @@ async function hydrateDailyBriefing(
   commands: HubVTOPCommand[]
 ): Promise<{ state: PersonalHubState | null; requiresCredentials: boolean }> {
   try {
-    const result = await actions.syncBatch(commands)
+    const response = await actions.syncBatch(commands)
+    if (!response.ok) return { state: null, requiresCredentials: false }
+    const result = response.data
     if (result.failed.length) {
       console.error('[hub/daily-briefing] some commands failed to sync', result.failed)
     }

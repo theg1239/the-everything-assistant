@@ -101,8 +101,3 @@ export const HUB_COMMANDS = [
   'course-allocation',
   'course-page-archive',
 ] as const satisfies HubVTOPCommand[]
-
-export type VTOPCredentialPayload = {
-  username: string
-  encryptedPassword: string
-}

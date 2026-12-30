@@ -4,6 +4,9 @@ import path from 'path'
 import Papa from 'papaparse'
 import * as z from 'zod'
 import { defaultProviderOptions, languageModel } from '@/lib/ai'
+import { saveTokenUsage } from '@/lib/db'
+import { getModelConfig } from '@/lib/model-registry'
+import { normalizeTokenUsage } from '@/lib/token-usage'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
 import { memoizeAsyncByKey, fetchAsset } from '@/lib/static-data'
 
@@ -260,6 +263,7 @@ export async function parsePlacementData(
   userId?: string
 ): Promise<ParsedPlacementData> {
   try {
+    if (!userId) throw new Error('Sign in to format placement data')
     await enforceUserRateLimit(userId)
     const result = await generateText({
       model: languageModel('placementFormatter'),
@@ -328,6 +332,12 @@ Your response should be a single block of HTML content for the 'formatted_conten
 `,
     })
 
+    await saveTokenUsage({
+      userId,
+      model: getModelConfig('placementFormatter').modelId,
+      ...normalizeTokenUsage(result.usage),
+      meta: { type: 'placement' },
+    })
     return result.output
   } catch (error) {
     console.error('Error parsing Placement data with AI SDK:', error)

@@ -58,7 +58,8 @@ export type Exam = {
 /** A lecture as the faculty listed it on the course page. */
 export type Lecture = {
   course: string
-  day: string
+  /** Plausible upload date only. A copied or bulk upload gives no timing information. */
+  day: string | null
   module: string | null
   topic: string
   materials: number

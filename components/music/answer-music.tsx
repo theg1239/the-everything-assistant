@@ -42,6 +42,7 @@ const songOf = (result: Record<string, unknown>) => songSchema.safeParse(result.
 
 async function apply(result: Record<string, unknown>) {
   const player = useMiniPlayerStore.getState()
+  const inRoom = useRoom.getState().status !== 'out'
   const song = songOf(result)
   switch (readString(result.action)) {
     case 'playSong':
@@ -49,19 +50,21 @@ async function apply(result: Record<string, unknown>) {
     case 'queueSong':
       return song && queueSong(song)
     case 'play':
-      await player.initializeLibrary()
+      if (!inRoom) await player.initializeLibrary()
       return controls.play(true)
     case 'pause':
       return controls.play(false)
     case 'next':
-      await player.initializeLibrary()
+      if (!inRoom) await player.initializeLibrary()
       return controls.next()
     case 'previous':
-      return useRoom.getState().status === 'out' ? player.previousTrack() : undefined
+      return inRoom ? undefined : player.previousTrack()
     case 'toggleShuffle':
+      if (inRoom) return
       player.toggleShuffle()
       return toast(player.isShuffled ? 'shuffle is off' : 'shuffle is on')
     case 'setLoopMode': {
+      if (inRoom) return
       const mode = readString(result.loopMode)
       if (!mode || !(mode in loops)) return
       player.setLoop(mode as Loop)

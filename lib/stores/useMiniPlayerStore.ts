@@ -27,6 +27,8 @@ const savedSchema = z
     currentId: z.string().nullable(),
     loop: z.enum(['none', 'all', 'current']),
     isShuffled: z.boolean(),
+    upNext: z.array(z.string()),
+    position: z.number().min(0),
   })
   .partial()
 
@@ -35,13 +37,14 @@ export interface MiniPlayerState extends Required<z.infer<typeof savedSchema>> {
   /** The player exists from the first time it is wanted, so nobody else downloads it. */
   active: boolean
   open: boolean
+  /** Bumped on each explicit play/track change, so replaying the same song restarts from 0:00. */
+  playCount: number
   /** Songs played before this one, newest last. */
   played: string[]
-  /** Songs asked for next, soonest first. They play before the list goes on. */
-  upNext: string[]
   setEnabled: (enabled: boolean) => void
   setOpen: (open: boolean) => void
   setIsPlaying: (playing: boolean) => void
+  setPosition: (position: number) => void
   toggleShuffle: () => void
   setLoop: (loop: Loop) => void
   initializeLibrary: () => Promise<void>
@@ -120,9 +123,27 @@ const goTo = (state: MiniPlayerState, id: string): Partial<MiniPlayerState> => (
   currentId: id,
   isPlaying: true,
   active: true,
-  played: state.currentId ? [...state.played, state.currentId].slice(-50) : state.played,
+  position: 0,
+  playCount: state.playCount + 1,
+  played:
+    state.currentId && state.currentId !== id
+      ? [...state.played, state.currentId].slice(-50)
+      : state.played,
   upNext: state.upNext.filter(next => next !== id),
 })
+
+export const savedPlayerState = (state: MiniPlayerState) => savedSchema.parse(state)
+
+export function restorePlayerState(state: MiniPlayerState | undefined) {
+  if (!state) return
+  const valid = new Set(state.tracks.map(track => track.id))
+  const upNext = state.upNext.filter(id => valid.has(id) && id !== state.currentId)
+  const hasCurrent = !!state.currentId && valid.has(state.currentId)
+  const position = hasCurrent ? Math.max(0, state.position) : 0
+  if (upNext.length !== state.upNext.length || position !== state.position)
+    useMiniPlayerStore.setState({ upNext, position })
+  if (hasCurrent && position > 0) usePlayhead.setState({ time: position, length: 0 })
+}
 
 export const useMiniPlayerStore = create<MiniPlayerState>()(
   persist(
@@ -135,14 +156,21 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
       isPlaying: false,
       active: false,
       open: false,
+      playCount: 0,
       loop: 'all',
       isShuffled: true,
       played: [],
       upNext: [],
+      position: 0,
       setEnabled: enabled =>
         set(enabled ? { enabled } : { enabled, isPlaying: false, active: false, open: false }),
       setOpen: open => set(state => ({ open, active: state.active || open })),
       setIsPlaying: isPlaying => set(state => ({ isPlaying, active: state.active || isPlaying })),
+      setPosition: position =>
+        set(state => {
+          const next = Number.isFinite(position) ? Math.max(0, Math.floor(position)) : 0
+          return next === state.position ? state : { position: next }
+        }),
       toggleShuffle: () => set(state => ({ isShuffled: !state.isShuffled })),
       setLoop: loop => set({ loop }),
       initializeLibrary: async () => {
@@ -156,7 +184,8 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
       },
       nextTrack: () =>
         set(state => {
-          const id = state.upNext[0] ?? step(state, 1)?.id
+          const queued = state.upNext.find(next => state.tracks.some(track => track.id === next))
+          const id = queued ?? step(state, 1)?.id
           return id ? goTo(state, id) : state
         }),
       previousTrack: () =>
@@ -172,7 +201,7 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
         const last = songList(state).at(-1)?.id === state.currentId
         if (state.upNext.length || state.loop === 'all') state.nextTrack()
         else if (state.loop === 'none') {
-          if (last && !state.isShuffled) set({ isPlaying: false })
+          if (last && !state.isShuffled) set({ isPlaying: false, position: 0 })
           else state.nextTrack()
         }
       },
@@ -195,15 +224,25 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
       },
       removeTrack: id =>
         set(state => {
-          const next = state.currentId === id ? step(state, 1) : undefined
+          const tracks = state.tracks.filter(track => track.id !== id)
+          const remaining = state.upNext.filter(next => next !== id)
+          const playlists = state.playlists.map(list => ({
+            ...list,
+            trackIds: list.trackIds.filter(item => item !== id),
+          }))
+          const played = state.played.filter(item => item !== id)
+          if (state.currentId !== id) return { tracks, upNext: remaining, playlists, played }
+          const queued = remaining.find(next => tracks.some(track => track.id === next))
+          const fallback = step(state, 1)
+          const nextId = queued ?? (fallback?.id === id ? null : (fallback?.id ?? null))
           return {
-            tracks: state.tracks.filter(track => track.id !== id),
-            upNext: state.upNext.filter(next => next !== id),
-            playlists: state.playlists.map(list => ({
-              ...list,
-              trackIds: list.trackIds.filter(item => item !== id),
-            })),
-            ...(state.currentId === id && { currentId: next?.id === id ? null : next?.id }),
+            tracks,
+            playlists,
+            played,
+            upNext: nextId ? remaining.filter(next => next !== nextId) : remaining,
+            currentId: nextId,
+            position: 0,
+            ...(nextId ? { playCount: state.playCount + 1 } : { isPlaying: false }),
           }
         }),
       playTrack: id =>
@@ -235,7 +274,8 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
     {
       name: 'mini-player-store',
       version: 1,
-      partialize: state => savedSchema.parse(state),
+      partialize: savedPlayerState,
+      onRehydrateStorage: () => restorePlayerState,
       /** Version 0 kept the current song by its place in the list, and two switches for repeat. */
       migrate: saved => {
         const parsed = savedSchema.safeParse(saved)

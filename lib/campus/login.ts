@@ -46,9 +46,9 @@ export async function whenFree<T>(work: () => Promise<T | 'busy'>, signal?: Abor
   }
 }
 
-export async function pauseLogin({ userId, claimedAt }: Login) {
+export async function pauseLogin({ userId, claimedAt, errors }: Login, reason: string | undefined) {
   await prisma.campusSync.updateMany({
     where: { userId, claimedAt },
-    data: { pausedAt: new Date() },
+    data: { pausedAt: new Date(), errors: { ...errors, login: reason ?? 'login_failed' } },
   })
 }

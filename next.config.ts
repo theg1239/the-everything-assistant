@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'no-referrer' },
         ],
       },
-      ...['/onboarding-artwork/:path*', '/icons/:path*', '/assets/:path*', '/og-image.jpg'].map(
+      ...['/onboarding-artwork/:path*', '/icons/:path*', '/assets/:path*', '/previews/:path*'].map(
         source => ({
           source,
           headers: [{ key: 'Cache-Control', value: STATIC_ASSET_CACHE_CONTROL }],
@@ -47,7 +47,11 @@ const nextConfig: NextConfig = {
         destination: '/onboarding-artwork/:name.webp',
         permanent: true,
       },
-      { source: '/og-image.png', destination: '/og-image.jpg', permanent: true },
+      ...['/og-image.png', '/og-image.jpg'].map(source => ({
+        source,
+        destination: '/previews/home.png',
+        permanent: true,
+      })),
       { source: '/assets/tea-icon.png', destination: '/icons/icon-512.png', permanent: true },
     ]
   },

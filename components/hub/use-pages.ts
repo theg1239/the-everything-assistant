@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { savePageMarks, rewritePage, removePage, undoPage } from '@/app/actions/hub-pages'
 import { renameKeptPage, restoreKeptPage } from '@/app/hub/actions'
+import { applyMarks, changedMarks, combineChanges, type MarkChanges } from '@/lib/dream/marks'
 import type { HubPage, PageMarks } from '@/lib/campus/types'
 
 type Undo = { type: 'rewrite' | 'remove' | 'rename'; page: HubPage }
@@ -15,7 +16,7 @@ export function usePages(initial: HubPage[]) {
   const [undo, setUndo] = useState<Undo>()
   const [error, setError] = useState('')
   const [unsaved, setUnsaved] = useState(false)
-  const dirty = useRef(new Map<string, PageMarks>())
+  const dirty = useRef(new Map<string, MarkChanges>())
   const saving = useRef(Promise.resolve())
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const editing = useRef(false)
@@ -24,15 +25,14 @@ export function usePages(initial: HubPage[]) {
   function flush() {
     clearTimeout(timer.current)
     saving.current = saving.current.then(async () => {
-      for (const [id, marks] of dirty.current) {
-        const finite = {
-          ...marks,
-          inputs: Object.fromEntries(
-            Object.entries(marks.inputs).filter(([, n]) => Number.isFinite(n))
-          ),
+      for (const id of [...dirty.current.keys()]) {
+        const changes = dirty.current.get(id)!
+        dirty.current.delete(id)
+        const result = await savePageMarks(id, changes).catch(() => null)
+        if (!result?.ok) {
+          const newer = dirty.current.get(id)
+          dirty.current.set(id, newer ? combineChanges(changes, newer) : changes)
         }
-        const result = await savePageMarks(id, finite).catch(() => null)
-        if (result?.ok && dirty.current.get(id) === marks) dirty.current.delete(id)
       }
       setUnsaved(dirty.current.size > 0)
     })
@@ -52,7 +52,10 @@ export function usePages(initial: HubPage[]) {
   }, [])
   function change(marks: PageMarks) {
     if (!page) return
-    dirty.current.set(page.id, marks)
+    dirty.current.set(
+      page.id,
+      combineChanges(dirty.current.get(page.id), changedMarks(page.marks, marks))
+    )
     setPages(ps => ps.map(p => (p.id === page.id ? { ...p, marks } : p)))
     clearTimeout(timer.current)
     timer.current = setTimeout(flush, 350)
@@ -146,8 +149,9 @@ export function usePages(initial: HubPage[]) {
           // The student may have answered questions since the rewrite.
           const marks = pages.find(p => p.id === old.id)?.marks
           if (marks && marks !== old.marks) {
-            put({ ...result.data, marks })
-            dirty.current.set(result.data.id, marks)
+            const changes = changedMarks(old.marks, marks)
+            put({ ...result.data, marks: applyMarks(result.data.marks, changes) })
+            dirty.current.set(result.data.id, changes)
             await flush()
           } else put(result.data)
         } else drop(old.key)

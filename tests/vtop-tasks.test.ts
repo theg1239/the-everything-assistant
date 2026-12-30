@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { createElement } from 'react'
+import { renderToReadableStream } from 'react-dom/server'
+import { ToolCallDisplay } from '../components/tool-call-display'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveOptions } from '../lib/vtop-resolve'
@@ -57,6 +60,49 @@ test('model inputs cannot authorize a write. impossible dates and incomplete dra
   assert.ok(formError(fields))
   assert.equal(fields[0]?.value, 'HT')
   assert.equal(requestInput.safeParse({ kind: 'leave', fromDate: '2027-02-30' }).success, false)
+})
+
+async function display(toolName: string, result: Record<string, unknown>) {
+  const card = {
+    taskId: 'abcdefghijklmnop',
+    revision: 1,
+    status: 'completed',
+    message: 'records ready',
+    ...result,
+  }
+  const element = createElement(ToolCallDisplay, {
+    toolCalls: [{ toolName, toolCallId: 'lookup', result: card }],
+  })
+  const stream = await renderToReadableStream(element)
+  await stream.allReady
+  return new Response(stream).text()
+}
+
+test('a lookup completed after linking shows the records in the original turn', async () => {
+  for (const [command, data] of [
+    ['attendance', 'machines · can miss 1 lab'],
+    ['marks', 'math · CAT1 42/50'],
+    ['grades', 'math · A'],
+  ] as const) {
+    const markup = await display('queryVTOP', { command, data, revision: 3 })
+    assert.ok(markup.includes(data))
+    assert.doesNotMatch(markup, /link account/)
+  }
+})
+
+test('unavailable forms show cancel and only temporary failures offer retry', async () => {
+  for (const command of ['leave', 'nightslip']) {
+    const error = {
+      status: 'error',
+      command,
+      errorKind: 'unsupported_command',
+      message: 'open vtop to complete it.',
+    }
+    const markup = await display('requestVTOP', error)
+    assert.match(markup, /aria-label="cancel"/)
+    assert.doesNotMatch(markup, /try again/)
+    assert.match(await display('requestVTOP', { ...error, errorKind: 'timeout' }), /try again/)
+  }
 })
 
 const url = process.env.VTOP_TEST_DATABASE_URL
@@ -116,6 +162,15 @@ test(
     await proxy.close()
     proxy = await startProxy(settings)
     process.env.VTOP_PROXY_URL = proxy.base
+    const fetch = globalThis.fetch
+    const visits: { command: string; flags: Record<string, unknown> }[] = []
+    t.mock.method(globalThis, 'fetch', (url: string, init?: RequestInit) => {
+      if (String(url).includes('/vtop?stream=1')) {
+        const { command, flags } = JSON.parse(String(init?.body))
+        visits.push({ command, flags })
+      }
+      return fetch(url, init)
+    })
     const saved: string[] = []
     const files = await changeTask(
       {
@@ -133,7 +188,33 @@ test(
     )
     assert.equal(files?.files?.length, 2, JSON.stringify(files))
     assert.equal(saved.length, 2)
+    assert.equal(visits.length, 1)
+    assert.equal(visits[0]?.flags.materials, '1,3')
     assert.equal(proxy.spawns(), 1)
+    const failed = await changeTask(
+      {
+        ...ctx,
+        saveFiles: async () => {
+          throw Error('storage unavailable')
+        },
+      },
+      files!.taskId,
+      files!.revision,
+      { action: 'resume' }
+    )
+    assert.match(failed!.message, /file couldn’t be saved/)
+    assert.deepEqual(visits.slice(1), [visits[0]])
+    const grades = await startTask(ctx, { command: 'grades' })
+    assert.equal(grades.status, 'completed')
+    const count = visits.length
+    assert.equal((await startTask(ctx, { command: 'grades' })).data, grades.data)
+    assert.equal(visits.length, count)
+    await startTask(ctx, { command: 'grades', fresh: true })
+    assert.equal(visits.length, count + 1)
+    await startTask(ctx, { command: 'grades', semester: 'previous' })
+    assert.equal(visits.length, count + 3)
+    await startTask(ctx, { command: 'grades', semester: 'previous' })
+    assert.equal(visits.length, count + 3)
     const start = await startTask(ctx, {
       kind: 'leave',
       place: 'home',
@@ -189,8 +270,15 @@ test(
       })
       assert.equal(task.status, 'form', JSON.stringify(task))
       const fields = Object.fromEntries(task.fields!.map(f => [f.name, f.value]))
-      const review = await changeTask(ctx, task.taskId, task.revision, { action: 'review', fields })
+      const reads: number = visits.length
+      let review = await changeTask(ctx, task.taskId, task.revision, { action: 'review', fields })
       assert.equal(review?.status, 'review', JSON.stringify(review))
+      if (kind === 'facility') {
+        const edit = await changeTask(ctx, task.taskId, review!.revision, { action: 'edit' })
+        review = await changeTask(ctx, task.taskId, edit!.revision, { action: 'review', fields })
+        assert.equal(review?.status, 'review')
+        assert.equal(visits.length, reads)
+      }
       const submitted = await changeTask(ctx, task.taskId, review!.revision, { action: 'submit' })
       assert.equal(submitted?.status, 'submitted', JSON.stringify(submitted))
     }

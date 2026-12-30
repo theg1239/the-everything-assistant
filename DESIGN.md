@@ -264,3 +264,4 @@ Every icon is drawn in `components/icons.tsx` on a 24 unit grid with a 1.5 line,
 - `Faces`: people as photos. The name shows on hover, focus or tap.
 - Music lives in the sidebar over the chat list, and in a sheet on phones. A song in an answer is a `SongCard`, which plays from there.
 - Toasts are one short line in the theme's own colours.
+- `linkPreview`: the picture, title and line a page shows when its link is sent. The pictures are the tutorial walk with a light title, drawn by `scripts/link-previews.mts`.

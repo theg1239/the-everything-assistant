@@ -3,6 +3,7 @@ import InteractiveAnswer from '../components/interactive-answer'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { registry } from '../lib/answers/registry'
 import { Ask } from '../components/answer-parts'
 import { parseAnswer } from '../lib/answers/parse'
 
@@ -72,4 +73,21 @@ test('Result moves just one matching card and never duplicates an automatic one'
   )
   assert.equal(transcript('start\n<Result tool="unknown" />'), 'getMessMenufindPastPapersstart')
   assert.equal(transcript('start'), 'getMessMenufindPastPapersstart')
+})
+
+test('a completed quiz shows the score before try again', () => {
+  const first = registry.Quiz.parse({
+    items: [
+      ['one?', ['a', 'b'], 0, 'a'],
+      ['two?', ['c', 'd'], 1, 'd'],
+    ],
+  })
+  assert.ok(first)
+  const quiz = {
+    items: first.data.items,
+    answers: { 'one?': 'a', 'two?': 'c' },
+    save: () => {},
+  }
+  const html = renderToStaticMarkup(first.render({ ...runtime, quiz }))
+  assert.match(html, /1\/2.*try again/)
 })

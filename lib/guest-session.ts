@@ -46,6 +46,9 @@ export function readStoredGuestSession(
   if (!data) return null
   const quota = quotaSchema.safeParse(data.quota).data
   const messages: unknown[] = Array.isArray(data.messages) ? data.messages : []
+  // Older clients saved public transcripts into the visitor's private conversation.
+  if (messages.some(m => isRecord(m) && isRecord(m.metadata) && m.metadata.sharedHistory === true))
+    return null
   return {
     chatId: typeof data.chatId === 'string' ? data.chatId : '',
     messages: messages.filter(

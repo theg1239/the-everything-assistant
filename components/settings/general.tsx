@@ -1,8 +1,47 @@
 import { Bones } from '@/components/ui/pending'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { useTheme } from 'next-themes'
 import { usePreferenceEditor } from '@/hooks/use-preferences'
 import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
 import { field, row, Toggle } from './controls'
+
+/** Saved when you leave the box, or when settings closes around it. */
+function Wish({
+  saved,
+  disabled,
+  save,
+}: {
+  saved: string
+  disabled: boolean
+  save: (wish: string) => void
+}) {
+  const draft = useRef(saved)
+  const sent = useRef(saved)
+  const flush = () => {
+    const wish = draft.current.trim()
+    if (wish === sent.current) return
+    sent.current = wish
+    save(wish)
+  }
+  const close = useEffectEvent(flush)
+  useEffect(() => () => close(), [])
+  return (
+    <label className="block py-3">
+      what do you want from your hub?
+      <textarea
+        className={field + ' mt-2 block w-full'}
+        rows={3}
+        maxLength={1200}
+        disabled={disabled}
+        defaultValue={saved}
+        onChange={e => {
+          draft.current = e.target.value
+        }}
+        onBlur={flush}
+      />
+    </label>
+  )
+}
 
 export default function Preferences() {
   const { theme, setTheme } = useTheme()
@@ -82,21 +121,11 @@ export default function Preferences() {
                   </label>
                 </>
               )}
-              <label className="block py-3">
-                what do you want from your hub?
-                <textarea
-                  key={daily?.wish}
-                  className={field + ' mt-2 block w-full'}
-                  rows={3}
-                  maxLength={1200}
-                  disabled={disabled}
-                  defaultValue={daily?.wish ?? ''}
-                  onBlur={e => {
-                    const wish = e.target.value.trim()
-                    if (wish !== (daily?.wish ?? '')) save({ dailyBriefing: { wish } })
-                  }}
-                />
-              </label>
+              <Wish
+                saved={daily?.wish ?? ''}
+                disabled={disabled}
+                save={wish => save({ dailyBriefing: { wish } })}
+              />
             </div>
           </section>
         </>

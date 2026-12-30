@@ -1,4 +1,7 @@
+import { cache } from 'react'
+import type { Metadata } from 'next'
 import { generateUUID } from '@/lib/utils'
+import { linkPreview } from '@/lib/link-preview'
 import { notFound } from 'next/navigation'
 import { getChatShareWithMessages } from '@/lib/db'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
@@ -8,9 +11,23 @@ interface SharePageProps {
   params: Promise<{ id: string }>
 }
 
+const getShared = cache(getChatShareWithMessages)
+
+/** Anyone with the link can read a shared chat, but it stays out of search results. */
+export async function generateMetadata({ params }: SharePageProps): Promise<Metadata> {
+  const shared = await getShared((await params).id)
+  return {
+    ...linkPreview('chat', {
+      title: shared?.share.title || shared?.chat.title || 'shared chat',
+      description: 'a chat from the everything assistant.',
+    }),
+    robots: { index: false },
+  }
+}
+
 export default async function SharePage({ params }: SharePageProps) {
   const { id } = await params
-  const shared = await getChatShareWithMessages(id)
+  const shared = await getShared(id)
 
   if (!shared) {
     notFound()
@@ -29,5 +46,13 @@ export default async function SharePage({ params }: SharePageProps) {
       createdAt: msg.created_at,
     }))
 
-  return <ChatInterface initialMessages={messages} chatId={generateUUID()} chatTitle={title} />
+  return (
+    <ChatInterface
+      key={id}
+      shareId={id}
+      initialMessages={messages}
+      chatId={generateUUID()}
+      chatTitle={title}
+    />
+  )
 }

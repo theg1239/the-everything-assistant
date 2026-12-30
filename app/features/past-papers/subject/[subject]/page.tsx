@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { linkPreview } from '@/lib/link-preview'
 import { PublicShell } from '@/components/public-shell'
 import { SUBJECTS } from '../../subjects'
 import { CoursePapersClient } from '../../course-papers-client'
@@ -19,18 +20,11 @@ export async function generateMetadata({ params }: SubjectPageProps): Promise<Me
   const title = `${data.name} past papers`
   const description = `FAT, CAT, and quiz past papers for ${data.fullName}.`
 
-  return {
+  return linkPreview('papers', {
     title,
     description,
-    openGraph: {
-      title,
-      description,
-      url: `https://www.everything-assistant.com/features/past-papers/subject/${subject}`,
-    },
-    alternates: {
-      canonical: `https://www.everything-assistant.com/features/past-papers/subject/${subject}`,
-    },
-  }
+    path: `/features/past-papers/subject/${subject}`,
+  })
 }
 
 export async function generateStaticParams() {

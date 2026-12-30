@@ -11,7 +11,7 @@ import { join, type RecordRow } from './records'
 function DocumentRow(props: React.ComponentProps<typeof PaperRow>) {
   const { addPdf, openByUrl } = usePdfDock()
   const url = pdfUrlForFrame(props.link)
-  const title = join(props.title, props.exam, props.year, props.slot)
+  const title = join(props.title, props.exam, props.year, props.slot, props.archive)
   return (
     <PaperRow
       {...props}

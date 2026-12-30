@@ -35,7 +35,7 @@ type Scene = {
 }
 
 const wide: Scene = {
-  size: [1440, 336],
+  size: [1440, 352],
   horizon: 268,
   far: [
     { of: auditorium, x: -330, y: 270, scale: 0.7 },
@@ -46,9 +46,9 @@ const wide: Scene = {
   tower: { x: 392, y: 270, scale: 0.235 },
   places: [
     { tool: 'past papers', of: library, x: 26, y: 288, scale: 0.8, span: [1, 19.6] },
-    { tool: 'mess menu', of: canteen, x: 276, y: 302, scale: 0.86, span: [19.6, 33.8] },
+    { tool: 'mess menu', of: canteen, x: 276, y: 296, scale: 0.86, span: [19.6, 33.8] },
     { tool: 'syllabi', of: sjt, x: 474, y: 284, scale: 0.84, span: [33.8, 54.6] },
-    { tool: 'faculty', of: smv, x: 798, y: 300, scale: 0.78, span: [54.6, 76.8] },
+    { tool: 'faculty', of: smv, x: 798, y: 296, scale: 0.78, span: [54.6, 76.8] },
     { tool: 'placements', of: mb, x: 1090, y: 288, scale: 0.68, span: [76.8, 94.8] },
   ],
   trees: [
@@ -84,7 +84,7 @@ const narrow: Scene = {
 const stand = ({ x, y, scale }: Omit<Spot, 'of'>, foot = 300) =>
   `translate(${x} ${+(y - foot * scale).toFixed(2)}) scale(${scale})`
 
-function Picture({ scene, active }: { scene: Scene; active?: Tool }) {
+function Picture({ scene, active, missing }: { scene: Scene; active?: Tool; missing?: Tool }) {
   const { size, horizon, places } = scene
   const edge = size[0] * 2
   return (
@@ -118,7 +118,11 @@ function Picture({ scene, active }: { scene: Scene; active?: Tool }) {
             style={{ '--i': i } as CSSProperties}
           >
             <g transform={stand(place)}>
-              <Drawing of={place.of} first={i * 2} />
+              {place.tool === missing ? (
+                <path className={styles.missing} d={place.of.mass} />
+              ) : (
+                <Drawing of={place.of} first={i * 2} />
+              )}
             </g>
           </g>
         ))}
@@ -133,9 +137,12 @@ function Picture({ scene, active }: { scene: Scene; active?: Tool }) {
 export function CampusScene({
   open,
   busy = false,
+  missing,
 }: {
   open?: (tool: Tool) => void
   busy?: boolean
+  /** A building that isn't there, only the outline of where it would stand. */
+  missing?: Tool
 }) {
   const [active, setActive] = useState<Tool>()
   const Wrapper = open ? 'nav' : 'div'
@@ -149,7 +156,7 @@ export function CampusScene({
     >
       {[wide, narrow].map(scene => (
         <div key={scene.size[0]} className={scene === wide ? styles.wide : styles.narrow}>
-          <Picture scene={scene} active={active} />
+          <Picture scene={scene} active={active} missing={missing} />
           {open &&
             scene.places.map(({ tool, span: [from, to] }) => (
               <button

@@ -7,10 +7,10 @@ import {
   type UIMessageStreamWriter,
 } from 'ai'
 import { languageModel, providerOptions } from '@/lib/ai'
-import { uiMessagesToLegacyMessages, type AppUIMessage } from '@/lib/ai-message-conversion'
+import { uiMessageToLegacyMessage, type AppUIMessage } from '@/lib/ai-message-conversion'
 import { auth } from '@/lib/auth'
 import { TURN_TIMEOUT_MS } from '@/lib/chat-errors'
-import { saveTokenUsage, updateChat } from '@/lib/db'
+import { getChatShareWithMessages, saveTokenUsage, updateChat } from '@/lib/db'
 import { closeMCPClients, fetchMCPTools } from '@/lib/mcp-server'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { createVITTools } from '@/lib/tools'
@@ -19,6 +19,7 @@ import { createBackgroundTasks } from './lib/background'
 import { generateChatTitle } from './lib/chat-title'
 import { warmVtop } from '@/lib/vtop-proxy'
 import { buildMemoryContext } from './lib/memory-context'
+import { dropUnreadableFiles } from './lib/linked-files'
 import { prepareFinalMessages } from './lib/message-prep'
 import { parseChatRequestPayload } from './lib/request'
 import { isRecord, toToolSet } from './lib/tool-helpers'
@@ -41,51 +42,62 @@ export async function POST(req: Request) {
     if (!session?.user?.id) return Response.json({ error: 'SESSION_EXPIRED' }, { status: 401 })
     const userId = session.user.id
     const payload = parseChatRequestPayload(await req.json().catch(() => null))
-    const history = uiMessagesToLegacyMessages(payload?.messages ?? [])
-    const last = history.at(-1)
-    const question = last?.role === 'user' ? last : undefined
+    const last = payload?.messages?.at(-1)
+    const question = last?.role === 'user' ? uiMessageToLegacyMessage(last) : undefined
     const { replaceFrom } = payload ?? {}
     if (
       !payload ||
       !question ||
       (payload.id && !/^[a-zA-Z0-9_-]{1,160}$/.test(payload.id)) ||
-      (!question.content.trim() && !question.attachments?.length)
+      !prepareFinalMessages([question]).length
     ) {
       return Response.json({ error: 'INVALID_REQUEST' }, { status: 400 })
     }
 
-    const messages = prepareFinalMessages(history)
-    if (question && messages.at(-1)?.role !== 'user')
-      return Response.json({ error: 'INVALID_REQUEST' }, { status: 400 })
     await enforceUserRateLimit(userId)
     const chatId = payload.id?.trim() || generateId()
+    const shareId = payload.messages?.[0]?.metadata?.shareId
+    const share = typeof shareId === 'string' ? await getChatShareWithMessages(shareId) : null
     const turn = await beginTurn(userId, chatId, question, replaceFrom)
+    const shared =
+      share?.messages.map(({ role, content, id, toolInvocations }) => ({
+        role,
+        content,
+        id,
+        toolInvocations,
+      })) ?? []
+    const readable = dropUnreadableFiles([...shared, ...turn.history])
     const controller = new AbortController()
     const stopWatching = watchStop(turn.id, controller)
     const abortSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(TURN_TIMEOUT_MS)])
-    const title =
-      turn.isNew && question
-        ? generateChatTitle(question.content, abortSignal)
-            .then(async value => {
-              if (value !== turn.title) await updateChat(chatId, value)
-              return value
-            })
-            .catch(() => turn.title)
-        : Promise.resolve(turn.title)
+    const title = turn.isNew
+      ? generateChatTitle(question.content, abortSignal)
+          .then(async value => {
+            if (value !== turn.title) await updateChat(chatId, value)
+            return value
+          })
+          .catch(() => turn.title)
+      : Promise.resolve(turn.title)
     background.track('title', title)
 
     const stream = createUIMessageStream<AppUIMessage>({
       onError: () => interrupted,
       execute({ writer }) {
         const run = async () => {
-          const metadata = { chatId, chatPath: turn.path, questionId: question?.id }
+          const metadata = {
+            chatId,
+            chatPath: turn.path,
+            questionId: question.id,
+            parentId: turn.history.at(-2)?.id,
+          }
           writer.write({ type: 'start', messageId: turn.id, messageMetadata: metadata })
           let text = ''
           let complete = false
           let invocations: unknown[] = []
           let mcp: Awaited<ReturnType<typeof fetchMCPTools>> | undefined
           try {
-            const memory = await buildMemoryContext(userId)
+            const [memory, history] = await Promise.all([buildMemoryContext(userId), readable])
+            const messages = prepareFinalMessages(history)
             if (
               memory.linked &&
               /\b(vtop|attendance|grades?|marks?|timetable|syllabus|slides?|modules?|assignments?|leave|night ?slip|cgpa|materials?)\b/i.test(

@@ -41,12 +41,12 @@ test(
       }
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
       await delay(65)
-      if (mode === 'bad') {
+      if (['bad', 'account_locked', 'captcha_failed'].includes(mode)) {
         line({
           type: 'entry',
           success: false,
           command: commands[0],
-          errorKind: 'invalid_credentials',
+          errorKind: mode === 'bad' ? 'invalid_credentials' : mode,
         })
         return void res.end()
       }
@@ -172,6 +172,20 @@ test(
     assert.equal((await queryCampus(userId, 'marks', true)).success, true)
     assert.equal((await readCampus(userId)).courses[0]?.marks[0]?.scored, 46)
     assert.deepEqual(calls.at(-1), ['marks'])
+
+    const { startTask } = await import('../lib/vtop-task')
+    for (const failure of ['captcha_failed', 'account_locked']) {
+      await link()
+      await wait(11)
+      mode = failure
+      const start: number = calls.length
+      for (const command of ['attendance', 'marks'] as const) {
+        const card = await startTask({ userId }, { command, fresh: true })
+        assert.equal(card.errorKind, failure)
+        assert.match(card.message, failure === 'account_locked' ? /unlock/ : /sign-in check failed/)
+      }
+      assert.equal(calls.length, start + 1)
+    }
   }
 )
 

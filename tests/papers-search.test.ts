@@ -90,4 +90,6 @@ test('a code typed beside a course name finds that course', () => {
     assert.ok(searchCourseCatalog(query).results.some(({ code }) => code === 'BCSE303L'), query)
   }
   assert.equal(searchCourseCatalog('operating systems BCSE303L').total, 1)
+  assert.match(searchCourseCatalog('data structres').results[0]!.name, /^data structures/i)
+  assert.equal(searchCourseCatalog('zzzznonexistent').total, 0)
 })

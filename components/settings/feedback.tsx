@@ -1,7 +1,7 @@
 'use client'
 
 import { Bones, Busy } from '@/components/ui/pending'
-import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { sendFeedback } from '@/app/actions/feedback'
 import { Entry, field, primary } from './controls'
 import { toast } from 'sonner'
@@ -15,6 +15,80 @@ import {
 
 type View = 'menu' | 'contribute' | 'feedback'
 
+/** What an entry is about: its first line of words, without the markdown. */
+const gist = (chunk: string) =>
+  chunk
+    .split('\n')
+    .map(line => line.replace(/[#*_`>|]|^\s*-+/g, ' ').trim())
+    .find(line => /[a-z]{3}/i.test(line)) ?? 'untitled'
+
+/** Find one entry, open it, change it. */
+function Entries({
+  chunks,
+  edits,
+  edit,
+}: {
+  chunks: KnowledgeChunk[]
+  edits: Record<string, string>
+  edit: (id: string, text: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState<string>()
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const found = words.length
+    ? chunks.filter(({ chunk }) => words.every(word => chunk.toLowerCase().includes(word)))
+    : chunks.filter(({ id, chunk }) => id in edits && edits[id]?.trim() !== chunk.trim())
+  return (
+    <div>
+      <label>
+        correct something it knows
+        <input
+          type="search"
+          className={field}
+          placeholder="hostel fees, library hours"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+        />
+      </label>
+      <ul className="mt-1">
+        {found.slice(0, 8).map(({ id, chunk }) => (
+          <li key={id}>
+            <button
+              type="button"
+              aria-expanded={open === id}
+              className="flex min-h-[2.75rem] w-full items-center gap-3 text-left transition-colors hover:text-primary aria-expanded:text-primary"
+              onClick={() => setOpen(open === id ? undefined : id)}
+            >
+              <span className="min-w-0 flex-1 truncate">{gist(chunk)}</span>
+              {edits[id] !== undefined && edits[id]?.trim() !== chunk.trim() && (
+                <span className="text-sm text-muted-foreground">edited</span>
+              )}
+            </button>
+            {open === id && (
+              <textarea
+                aria-label={'edit ' + gist(chunk)}
+                className={field + ' mb-2 block w-full'}
+                rows={8}
+                value={edits[id] ?? chunk.trim()}
+                onChange={e => edit(id, e.target.value)}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      {!!words.length && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {!found.length
+            ? 'nothing on that yet. add a suggestion below.'
+            : found.length > 8
+              ? found.length - 8 + ' more. add a word to narrow it down.'
+              : ''}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function FeedbackSection({ view, setView }: { view: View; setView: (page: View) => void }) {
   const fetchController = useRef<AbortController | null>(null)
   useEffect(() => () => fetchController.current?.abort(), [])
@@ -26,7 +100,7 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
   const [feedbackTitle, setFeedbackTitle] = useState('')
   const [feedbackBody, setFeedbackBody] = useState('')
   const [newChunks, setNewChunks] = useState<string[]>([])
-  const [allChunksText, setAllChunksText] = useState('')
+  const [edits, setEdits] = useState<Record<string, string>>({})
 
   const handleFetchAndSetView = async () => {
     if (knowledgeChunks.length || newChunks.length) return setView('contribute')
@@ -43,10 +117,6 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
       }
       const data = await readJson(response, knowledgeChunksResponseSchema)
       setKnowledgeChunks(data)
-      const combinedText = data
-        .map((chunk: KnowledgeChunk) => chunk.chunk.trim())
-        .join('\n\n---\n\n')
-      setAllChunksText(combinedText)
     } catch (err) {
       if (fetchController.current?.signal.aborted) return
       setError(errorMessage(err) ?? 'could not complete the request')
@@ -55,14 +125,12 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
     }
   }
 
-  const editedChunks = useMemo(() => {
-    const chunks = allChunksText.split(/\n\s*---\s*\n/).map(chunk => chunk.trim())
-    return knowledgeChunks.flatMap(({ id, chunk, metadata }, index) =>
-      chunks[index] !== undefined && chunks[index] !== chunk.trim()
-        ? [{ id, original: chunk, new: chunks[index], metadata }]
-        : []
-    )
-  }, [allChunksText, knowledgeChunks])
+  const editedChunks = knowledgeChunks.flatMap(({ id, chunk, metadata }) => {
+    const text = edits[id]?.trim()
+    return text !== undefined && text !== chunk.trim()
+      ? [{ id, original: chunk, new: text, metadata }]
+      : []
+  })
 
   const submit = async (input: FeedbackRequest) => {
     const result = await sendFeedback(input)
@@ -122,7 +190,7 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
       })
       setNewChunks([])
       setKnowledgeChunks([])
-      setAllChunksText('')
+      setEdits({})
       setView('menu')
     } catch (err) {
       setError(errorMessage(err) ?? 'could not complete the request')
@@ -195,15 +263,11 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
           {isLoading ? (
             <Bones of="knowledge" widths={[34, 92, 85, 61]} className="py-4" />
           ) : knowledgeChunks.length ? (
-            <label>
-              edit existing knowledge
-              <textarea
-                className={field}
-                rows={8}
-                value={allChunksText}
-                onChange={e => setAllChunksText(e.target.value)}
-              />
-            </label>
+            <Entries
+              chunks={knowledgeChunks}
+              edits={edits}
+              edit={(id, text) => setEdits(now => ({ ...now, [id]: text }))}
+            />
           ) : (
             <p>no existing entries</p>
           )}

@@ -15,6 +15,7 @@ import { getCourseByCode } from '../course-map'
 import type { keyDates } from '../data/academic-calendar'
 import { dreamPrompt } from '../prompts/dream'
 import { normalizeTokenUsage } from '../token-usage'
+import { publicCourses } from './catalogue'
 import { checkDraft, checkLetter, letter, preview, studyNote, type Letter } from './check'
 
 type Note = { id: string; content: string }
@@ -120,8 +121,14 @@ export async function writeDream(
   let lasting = false
   let conversationRead = false
   let clarified = false
+  const catalogue = request ? publicCourses(request.wish) : []
   const input = {
     ...evidence,
+    ...(catalogue.length && {
+      catalogue,
+      references:
+        'These are public course matches, not proof of enrolment. Use syllabus and papers with a matching code. If several codes match, name the example code you used. Distinguish listed files from content you could read. If extraction fails, point to the matching code in lookups.',
+    }),
     records:
       'notRead lists records nobody has read yet, so never call them empty. exams and marks that were read and have no facts are simply not published yet.',
     lectureDates:
@@ -138,13 +145,20 @@ export async function writeDream(
     return text
   }
   function reference(kind: 'web' | 'knowledge' | 'syllabus' | 'papers') {
+    const acceptsCatalogue = kind === 'papers' || kind === 'syllabus'
     return tool({
-      description: 'Look up public ' + kind + ' material by the exact code of an enrolled course.',
+      description:
+        'Look up public ' +
+        kind +
+        ' material by exact course code' +
+        (acceptsCatalogue ? ' from courses or catalogue.' : ' from courses.'),
       inputSchema: z.strictObject({ code: key }),
       execute: async ({ code }) => {
         const course = courses.find(course => course.code === code)
         const known = course && codeOf(course)
-        const entry = known && getCourseByCode(known)
+        const entry =
+          (known && getCourseByCode(known)) ||
+          (acceptsCatalogue && catalogue.find(c => c.code === code))
         return entry && typeof entry.name === 'string'
           ? lookup({ kind, ...entry })
           : 'unknown course'

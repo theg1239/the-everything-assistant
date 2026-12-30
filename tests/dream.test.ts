@@ -137,3 +137,32 @@ test('document lookups are bound to actual course records', async () => {
     { kind: 'document', source: 'lecture', course: 'BCSE303L', id: 'paging' },
   ])
 })
+
+test('a typed course name or code opens public sources without granting access to private files', async () => {
+  for (const wish of [
+    'my courses are Data Structures and Algorithms. make a study page.',
+    'use the syllabus and past papers for bcse202l',
+  ]) {
+    const reads: Lookup[] = []
+    const model = scriptedModel([
+      ['syllabus', { code: 'BCSE202L' }],
+      ['papers', { code: 'BCSE202L' }],
+      ['papers', { code: 'ZZZZ902Q' }],
+      ['read_document', { source: 'syllabus', course: 'BCSE202L', id: 'BCSE202L' }],
+      pageCall('try a binary search', 'new'),
+    ])
+    const result = await writeDream(
+      { ...evidence, courses: [], personal: null },
+      async q => reads.push(q),
+      {
+        model,
+        request: { key: 'new', wish, show: () => {} },
+      }
+    )
+    assert.ok(result.ok)
+    assert.deepEqual(reads, [
+      { kind: 'syllabus', code: 'BCSE202L', name: 'Data Structures and Algorithms' },
+      { kind: 'papers', code: 'BCSE202L', name: 'Data Structures and Algorithms' },
+    ])
+  }
+})

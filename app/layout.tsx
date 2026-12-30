@@ -26,15 +26,18 @@ import { SidebarWrapper } from '@/components/sidebar-wrapper'
 import { NewChatHotkey } from '@/components/new-chat-hotkey'
 import { ChatHistoryDialog } from '@/components/chat-history-dialog'
 import { getLatestBroadcast } from '@/lib/broadcast'
+import { linkPreview } from '@/lib/link-preview'
 
 export const metadata: Metadata = {
+  ...linkPreview('home', {
+    title: 'the everything assistant',
+    description: 'ask about VTOP, past papers, mess menus and anything else on campus.',
+  }),
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://www.everything-assistant.com'),
   title: {
     default: 'the everything assistant',
     template: '%s | the everything assistant',
   },
-  description:
-    'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
   manifest: '/manifest.webmanifest',
   authors: [{ name: 'The Everything Assistant', url: 'https://www.everything-assistant.com' }],
   creator: 'The Everything Assistant',
@@ -59,31 +62,6 @@ export const metadata: Metadata = {
     ],
     shortcut: '/icons/icon-32.png',
     apple: { url: '/icons/apple-icon-180.png', sizes: '180x180', type: 'image/png' },
-  },
-  openGraph: {
-    title: 'the everything assistant',
-    description:
-      'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
-    url: 'https://www.everything-assistant.com',
-    siteName: 'the everything assistant',
-    images: [
-      {
-        url: '/og-image.jpg',
-        width: 1200,
-        height: 630,
-        alt: 'the everything assistant',
-      },
-    ],
-    locale: 'en_US',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'the everything assistant',
-    description:
-      'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
-    images: ['/og-image.jpg'],
-    creator: '@everythingasst',
   },
   verification: {
     google: process.env.GOOGLE_SITE_VERIFICATION,
@@ -275,11 +253,6 @@ export default async function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="msapplication-TileColor" content="#070a13" />
         <meta name="msapplication-tap-highlight" content="no" />
-        <link rel="canonical" href="https://www.everything-assistant.com" />
-        <meta
-          name="viewport"
-          content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
-        />
         <style>{`
           :root {
             --vh: 1vh;

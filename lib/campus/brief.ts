@@ -1,7 +1,7 @@
 import { searchCourseCatalog } from '@/lib/course-map'
 import { keyDates } from '@/lib/data/academic-calendar'
 import { campusFacts } from './facts'
-import { CAMPUS_PARTS, type CampusState } from './types'
+import { CAMPUS_PARTS, type Attendance, type CampusState } from './types'
 import { dayMs, indiaDay, timeLabel } from './time'
 
 const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
@@ -28,6 +28,17 @@ function ranges(days: CampusState['daysOff']) {
 
 const at = (time: number | null) => (time === null ? undefined : timeLabel(time))
 const some = <T>(items: T[]) => (items.length ? items : undefined)
+
+export function attendanceAdvice(a: Attendance) {
+  const lab = a.hoursPerSession === 2
+  const unit = lab ? '2 hours per lab' : '1 hour per class'
+  const sessions = (n: number) =>
+    n + ' ' + (lab ? (n === 1 ? 'lab' : 'labs') : n === 1 ? 'class' : 'classes')
+  const limit = a.mustAttend
+    ? '. attend ' + sessions(a.mustAttend) + ' in a row to reach 75%'
+    : ' and stay at or above 75%'
+  return `${a.attended}/${a.total} hours (${a.percent}%), ${unit}. can miss ${sessions(a.canMiss)}${limit}`
+}
 
 /** What the assistant already knows, so a chat rarely needs to open VTOP. */
 export function campusBrief(state: CampusState, now: Date) {
@@ -60,7 +71,7 @@ export function campusBrief(state: CampusState, now: Date) {
       title: course.title,
       code: codeOf(course),
       faculty: course.faculty ?? undefined,
-      attendance: course.attendance ?? undefined,
+      attendance: course.attendance ? attendanceAdvice(course.attendance) : undefined,
       marks: some(course.marks.map(({ name, scored, max }) => `${name} ${scored ?? '-'}/${max}`)),
       topics: some(
         state.lectures

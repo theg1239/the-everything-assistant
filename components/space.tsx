@@ -4,6 +4,7 @@ import { ViewTransition, type ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import { Compose, Panel as PanelIcon, Search } from '@/components/icons'
 import { MusicMark } from '@/components/music/music-row'
+import { Tutorial } from '@/components/tutorial'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { cn } from '@/lib/utils'
 
@@ -18,6 +19,7 @@ export function Space({ children }: { children: ReactNode }) {
       className={cn('chat-floor', framed && 'framed', framed && isOpen && 'history-open')}
     >
       <div className="chat-panel">{children}</div>
+      {framed && <Tutorial />}
     </main>
   )
 }
@@ -36,10 +38,13 @@ export function Page({ children, ...props }: { children: ReactNode; 'data-study'
 export function PageBar({
   title,
   onNewChat,
+  busy = false,
   children,
 }: {
   title?: ReactNode
   onNewChat?: () => void
+  /** Holds the new chat button in place while it cannot be used. */
+  busy?: boolean
   children?: ReactNode
 }) {
   const { data: session } = useSession()
@@ -65,7 +70,7 @@ export function PageBar({
         </button>
       )}
       {onNewChat && (!signedIn || !isOpen) && (
-        <button className="new-chat" aria-label="new chat" onClick={onNewChat}>
+        <button className="new-chat" aria-label="new chat" disabled={busy} onClick={onNewChat}>
           <Compose size={18} />
         </button>
       )}

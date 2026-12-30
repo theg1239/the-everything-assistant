@@ -1,19 +1,12 @@
-import type { Metadata } from 'next'
+import { linkPreview } from '@/lib/link-preview'
 import { FeaturePage } from '@/components/public/feature-page'
 import { GpaPlanner } from '@/components/public/gpa-planner'
 
-export const metadata: Metadata = {
+export const metadata = linkPreview('grades', {
   title: 'grades',
-  description: 'Check semester grades, CAT and FAT marks, and CGPA history from VTOP.',
-  openGraph: {
-    title: 'grades | the everything assistant',
-    description: 'Check semester grades, CAT and FAT marks, and CGPA history from VTOP.',
-    url: 'https://www.everything-assistant.com/features/vtop/grades',
-  },
-  alternates: {
-    canonical: 'https://www.everything-assistant.com/features/vtop/grades',
-  },
-}
+  description: 'semester grades, CAT and FAT marks, and your CGPA.',
+  path: '/features/vtop/grades',
+})
 
 export default function GradesPage() {
   return (

@@ -536,8 +536,10 @@
   position: relative;
   border-radius: 1rem;
   border: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
+  background: hsl(var(--popover));
+  box-shadow: var(--shadow-lift);
 }
+.dark .home-composer {background: hsl(var(--card)); box-shadow: none}
 .home-composer:focus-within {border-color: hsl(var(--primary))}
 .home-composer :is(textarea, [aria-hidden="true"].absolute) {padding: .75rem 1rem}
 .home-composer textarea {field-sizing: content; min-height: 4.125rem; max-height: 12.5rem}
@@ -579,7 +581,8 @@
     margin-inline: auto;
     border-radius: 6.1875rem;
   }
-  .chat-bar .new-chat {order: 2}
+  .chat-bar h1 ~ button {margin-left: 0}
+  .chat-bar .new-chat:not(:first-child) {order: 2}
 }
 @media (min-width: 761px) {
   .chat-floor.framed {

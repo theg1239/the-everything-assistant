@@ -29,7 +29,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
       <header className="mx-auto flex w-full max-w-[76rem] items-center gap-1 px-5 py-3 sm:px-8">
         <Link
           href="/features"
-          className="-ml-2.5 mr-auto inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-2.5 text-[1.0625rem] font-light tracking-[-0.025em]"
+          className="-ml-2.5 mr-auto inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-2.5 text-[min(1.0625rem,4.7vw)] font-light tracking-[-0.025em]"
         >
           the everything assistant
         </Link>
@@ -42,7 +42,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
         </nav>
         <Link
           href="/"
-          className="ml-3 inline-flex min-h-11 items-center whitespace-nowrap rounded-xl bg-primary px-4 text-[.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90"
+          className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl bg-primary px-4 sm:ml-3 text-[.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90"
         >
           open chat
         </Link>

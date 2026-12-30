@@ -7,10 +7,10 @@ import { savePreferences } from '@/app/actions/preferences'
 import dynamic from 'next/dynamic'
 import {
   ArrowUp,
+  Campus,
   ChevronDown,
   Ellipsis,
   Plus,
-  Search,
   Undo,
   WindowIcon,
   X,
@@ -50,8 +50,13 @@ export function StudyHub({ initial }: { initial: Initial }) {
   const book = usePages(initial.state.pages)
   const { page, writing } = book
   const [layer, setLayer] = useState<Layer>()
-  const [wish, setWish] = useState('')
   const [create, setCreate] = useState(false)
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const draftKey = create || !page ? 'new' : page.key
+  const wish = drafts[draftKey] ?? ''
+  function setWish(text: string) {
+    setDrafts(current => ({ ...current, [draftKey]: text }))
+  }
   const [preference, setPreference] = useState(initial.wish)
   const [wishError, setWishError] = useState(false)
   const [title, setTitle] = useState('')
@@ -131,7 +136,9 @@ export function StudyHub({ initial }: { initial: Initial }) {
       create || !page
     )
     if (ok) {
-      setWish(current => (current.trim() === request ? '' : current))
+      setDrafts(current =>
+        current[draftKey]?.trim() === request ? { ...current, [draftKey]: '' } : current
+      )
       setCreate(false)
     }
   }
@@ -246,7 +253,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
           className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground focus-visible:!outline-none"
           placeholder={
             !page && unlinked
-              ? 'your course names or codes'
+              ? 'course names or codes'
               : create || !page
                 ? 'ask for a new page'
                 : 'change this page'
@@ -310,7 +317,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
           </button>
         )}
         <button aria-label="lookups" onClick={() => setLayer('lookups')}>
-          <Search size={18} />
+          <Campus size={18} />
         </button>
       </PageBar>
       {book.body ? (
@@ -394,7 +401,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
           <CampusScene busy={writing} open={tool => setLayer({ tool })} />
         </div>
       )}
-      {layer === 'pages' && (
+      {layer === 'pages' ? (
         <Sheet title="study hub" close={close}>
           <div className="divide-y divide-border">
             {book.pages.map(p => (
@@ -430,8 +437,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
             new page
           </button>
         </Sheet>
-      )}
-      {layer === 'wish' && (
+      ) : layer === 'wish' ? (
         <Sheet title="every morning" close={close}>
           <Toggle
             label="write a new page overnight"
@@ -464,7 +470,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
             </form>
           )}
         </Sheet>
-      )}
+      ) : null}
       {layer === 'rename' && page && (
         <Sheet title="page options" close={close}>
           <form

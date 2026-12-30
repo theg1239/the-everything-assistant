@@ -241,13 +241,16 @@ function MfaChallengeForm({ mfaStatus, onVerified, secondaryAction }: MfaChallen
       ) : (
         <form onSubmit={e => void handleVerifyCode(e)} className="grid gap-3">
           <input
+            key={label}
             type="text"
             aria-label={label}
             placeholder={label}
             value={code}
-            onChange={e => setCode(e.target.value)}
+            onChange={e =>
+              setCode(isBackupMode ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 6))
+            }
             className="min-h-[3.25rem] w-full rounded-[14px] bg-well px-4 text-center text-[1.125rem] tabular-nums tracking-[.12em] shadow-press placeholder:text-[1rem] placeholder:tracking-normal placeholder:text-muted-foreground"
-            maxLength={isBackupMode ? 20 : 6}
+            maxLength={isBackupMode ? 20 : undefined}
             inputMode={isBackupMode ? 'text' : 'numeric'}
             autoComplete="one-time-code"
             disabled={isLoading}

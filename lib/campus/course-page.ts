@@ -15,7 +15,7 @@ export async function lookup(
   const body = { ...login.credentials, command, flags, listing }
   const result = await callVtopProxy('/vtop', body, { signal })
   if (classifyVtopFailure(result) === 'auth_rejected') {
-    await pauseLogin(login)
+    await pauseLogin(login, result.errorKind)
     throw new LoginRejected()
   }
   if (!result.success && result.errorKind !== 'not_found') throw new Error('lookup unavailable')

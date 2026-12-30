@@ -18,5 +18,5 @@
 /assets/*
   Cache-Control: public,max-age=604800,stale-while-revalidate=2592000
 
-/og-image.jpg
+/previews/*
   Cache-Control: public,max-age=604800,stale-while-revalidate=2592000

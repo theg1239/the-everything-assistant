@@ -3,6 +3,7 @@
 import { answerStart, hasAnswerTag } from '@/lib/answers/detect'
 import { webUrl, imageUrl } from '@/lib/output-url'
 import dynamic from 'next/dynamic'
+import { Button } from '@/components/ui/button'
 import type { Segment } from './interactive-answer'
 import { ChatMarkdown } from './chat-markdown'
 import { SourceUrlPart } from './message-parts/source-url-part'
@@ -627,13 +628,12 @@ const PureMessageBubble = ({
       )}
 
       {!isUser && !isLoading && guestPersonalQuestion && onGuestSignInForQuestion && (
-        <button
-          type="button"
-          className="self-start min-h-11 text-sm underline underline-offset-4"
+        <Button
+          className="min-h-11 self-start rounded-xl"
           onClick={() => onGuestSignInForQuestion(guestPersonalQuestion)}
         >
           sign in to continue
-        </button>
+        </Button>
       )}
 
       {interrupted && !isLoading && (
@@ -655,6 +655,7 @@ const PureMessageBubble = ({
       {!isUser && !interrupted && !isLoading && chatId && (hasContent || hasVisibleToolCalls) && (
         <MessageActions
           messageId={message.id}
+          vote={typeof message.metadata?.vote === 'boolean' ? message.metadata.vote : undefined}
           chatId={chatId}
           content={message.content}
           onRegenerate={onRevise && (() => onRevise(message))}

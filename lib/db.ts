@@ -58,7 +58,9 @@ function readAttachments(value: Prisma.JsonValue): Attachment[] | undefined {
 function toToolInvocationsJson(toolInvocations: unknown): Prisma.InputJsonValue | undefined {
   if (!toolInvocations) return undefined
   try {
-    return sanitizeToolInvocations(Array.isArray(toolInvocations) ? toolInvocations : [toolInvocations])
+    return sanitizeToolInvocations(
+      Array.isArray(toolInvocations) ? toolInvocations : [toolInvocations]
+    )
   } catch (error) {
     console.error('Failed to serialize toolInvocations for DB:', error)
     return undefined
@@ -97,6 +99,7 @@ export interface Message {
   toolInvocations?: StoredToolInvocation[]
   attachments?: Attachment[]
   created_at: Date
+  vote?: boolean
 }
 
 export interface Vote {
@@ -128,9 +131,14 @@ export async function createUser(email: string, name: string, image?: string): P
   return { ...user, email: user.email ?? email }
 }
 
-export async function getChats(userId: string, limit = 15, offset = 0, archived = false): Promise<Chat[]> {
+export async function getChats(
+  userId: string,
+  limit = 15,
+  offset = 0,
+  archived = false
+): Promise<Chat[]> {
   return prisma.chat.findMany({
-    where: { userId, archived },
+    where: { userId, archived, path: { not: '' } },
     orderBy: [{ updated_at: 'desc' }, { id: 'desc' }],
     take: limit,
     skip: offset,
@@ -144,6 +152,7 @@ export async function getChat(id: string, userId: string): Promise<Chat | null> 
       where: {
         id,
         userId,
+        path: { not: '' },
       },
       select: {
         id: true,
@@ -162,27 +171,63 @@ export async function getChat(id: string, userId: string): Promise<Chat | null> 
 }
 
 export async function createChatShare(chatId: string, userId: string) {
-  const chat = await prisma.chat.findUnique({
-    where: { id: chatId, userId },
-    select: {
-      title: true,
-      shares: {
-        where: { userId, revoked: false },
-        orderBy: { createdAt: 'desc' },
-        take: 1,
-        select: { id: true, createdAt: true },
+  return prisma.$transaction(async tx => {
+    const chat = await tx.chat.findUnique({
+      where: { id: chatId, userId, path: { not: '' } },
+      select: {
+        title: true,
+        shares: {
+          where: { userId, revoked: false },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { id: true, createdAt: true },
+        },
+        messages: { orderBy: { created_at: 'desc' }, take: 1, select: { created_at: true } },
       },
-      messages: { orderBy: { created_at: 'desc' }, take: 1, select: { created_at: true } },
-    },
+    })
+    if (!chat) return null
+    // A link shows the chat as it was when shared, so new messages need a new link.
+    const [latest] = chat.shares
+    const [lastMessage] = chat.messages
+    if (latest && (!lastMessage || lastMessage.created_at <= latest.createdAt)) return latest
+    return tx.chatShare.create({
+      data: { chatId, userId, title: chat.title },
+      select: { id: true },
+    })
   })
-  if (!chat) return null
-  // A link shows the chat as it was when shared, so new messages need a new link.
-  const [latest] = chat.shares
-  const [lastMessage] = chat.messages
-  if (latest && (!lastMessage || lastMessage.created_at <= latest.createdAt)) return latest
-  return prisma.chatShare.create({
-    data: { chatId, userId, title: chat.title },
-    select: { id: true },
+}
+
+export async function stopSharing(chatId: string, userId: string) {
+  await prisma.chatShare.updateMany({
+    where: { chatId, userId, revoked: false },
+    data: { revoked: true },
+  })
+}
+
+// An archived chat keeps its route. A deleted chat has no route while Undo holds the row.
+export async function removeFromHistory(id: string, userId: string) {
+  return prisma.$transaction(async tx => {
+    const result = await tx.chat.updateMany({
+      where: { id, userId, archived: false },
+      data: { archived: true, path: '' },
+    })
+    if (!result.count) return false
+    await tx.chatShare.updateMany({
+      where: { chatId: id, userId, revoked: false },
+      data: { revoked: true },
+    })
+    return true
+  })
+}
+
+export async function finishDelete(id: string, userId: string) {
+  await prisma.chat.deleteMany({ where: { id, userId, archived: true, path: '' } })
+}
+
+/** Closing the tab during Undo leaves the row behind, so an hour later it goes too. */
+export async function purgeDeleted(now: Date) {
+  await prisma.chat.deleteMany({
+    where: { archived: true, path: '', updated_at: { lt: new Date(now.getTime() - 3_600_000) } },
   })
 }
 
@@ -193,7 +238,7 @@ export async function getChatShareWithMessages(
     // One query: the messages come with the chat (`relationJoins`), instead of a second
     // round trip after the share lookup. Same order as `getMessages`.
     const row = await prisma.chatShare.findFirst({
-      where: { id: shareId, revoked: false },
+      where: { id: shareId, revoked: false, chat: { path: { not: '' } } },
       include: {
         chat: {
           select: {
@@ -392,7 +437,8 @@ export async function getTokenUsageSummary() {
     _count: { _all: true },
   })
   return {
-    from: from.toISOString(), to: to.toISOString(),
+    from: from.toISOString(),
+    to: to.toISOString(),
     totalPromptTokens: _sum.inputTokens ?? 0,
     totalCompletionTokens: _sum.outputTokens ?? 0,
     totalTokens: _sum.totalTokens ?? 0,
@@ -403,7 +449,7 @@ export async function getTokenUsageSummary() {
 export async function restoreChat(id: string, userId: string) {
   const result = await prisma.chat.updateMany({
     where: { id, userId, archived: true },
-    data: { archived: false },
+    data: { archived: false, path: `/chat/${id}` },
   })
   return result.count > 0
 }
@@ -419,7 +465,7 @@ const messageSelect = {
 } as const
 
 /** DB row -> `Message` (raw tool-invocation JSON is sanitized and not carried along). */
-const toMessage = ({
+export const toMessage = ({
   tool_invocations,
   attachments,
   role,
@@ -468,11 +514,17 @@ export async function getMessagesPage(
       where: { chatId, ...olderThan },
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       take: limit + 1,
-      select: messageSelect,
+      select: { ...messageSelect, votes: { where: { chatId }, select: { is_upvoted: true } } },
     })
     const hasMore = rows.length > limit
     const page = hasMore ? rows.slice(0, limit) : rows
-    return { messages: page.reverse().map(toMessage), hasMore }
+    return {
+      messages: page.reverse().map(({ votes, ...row }) => ({
+        ...toMessage(row),
+        vote: votes[0]?.is_upvoted,
+      })),
+      hasMore,
+    }
   } catch (error) {
     console.error('Error getting messages page:', error)
     return { messages: [], hasMore: false }

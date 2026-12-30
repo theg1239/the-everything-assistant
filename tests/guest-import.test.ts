@@ -9,6 +9,7 @@ import {
   GUEST_STORAGE_KEY,
   attemptGuestSessionImport,
   consumePostSignInHandoff,
+  readStoredGuestSession,
   savePostSignInHandoff,
   writeStoredGuestSession,
   type StorageLike,
@@ -99,4 +100,24 @@ test('a pending question reaches the imported chat once', () => {
     pendingQuestion: 'show my grades',
   })
   assert.equal(consumePostSignInHandoff(storage, 'c1'), null)
+})
+
+test('an old shared preview never replaces a guest chat or imports on sign-in', async () => {
+  const storage = createMemoryStorage()
+  writeStoredGuestSession(storage, {
+    chatId: 'preview',
+    messages: [
+      {
+        id: 'a',
+        role: 'assistant',
+        metadata: { sharedHistory: true, shareId: 'quiz' },
+        parts: [{ type: 'text', text: 'quiz' }],
+      },
+    ],
+    draft: '',
+    pendingQuestion: null,
+    quota: null,
+  })
+  assert.equal(readStoredGuestSession(storage), null)
+  await attemptGuestSessionImport(storage, async () => assert.fail('imported a public chat'))
 })

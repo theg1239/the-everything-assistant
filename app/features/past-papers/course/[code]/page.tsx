@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { COURSE_MAP } from '@/lib/course-map'
+import { linkPreview } from '@/lib/link-preview'
 import { PublicShell } from '@/components/public-shell'
 import { CoursePapersClient } from '../../course-papers-client'
 
@@ -37,25 +38,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = `${course.code} ${course.name} past papers`
   const description = `FAT, CAT, and quiz past papers for ${course.code} ${course.name}.`
 
-  return {
+  return linkPreview('papers', {
     title,
     description,
-    openGraph: {
-      title,
-      description,
-      type: 'website',
-      url: `https://www.everything-assistant.com/features/past-papers/course/${code.toLowerCase()}`,
-      siteName: 'the everything assistant',
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title,
-      description,
-    },
-    alternates: {
-      canonical: `https://www.everything-assistant.com/features/past-papers/course/${code.toLowerCase()}`,
-    },
-  }
+    path: `/features/past-papers/course/${code.toLowerCase()}`,
+  })
 }
 
 export default async function CoursePage({ params }: PageProps) {

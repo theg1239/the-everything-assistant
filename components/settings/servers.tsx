@@ -8,6 +8,7 @@ import {
   updateMCPConfig,
   type MCPClientConfig,
 } from '@/lib/mcp-config'
+import { checkMCPServerUrl } from '@/lib/mcp-url-policy'
 import { Confirm, Entry, field, iconButton, primary, Sheet, Toggle } from './controls'
 
 export function MCPServers() {
@@ -36,12 +37,14 @@ export function MCPServers() {
     const data = new FormData(e.currentTarget)
     const name = String(data.get('name')).trim()
     if (!name) return void toast.error('enter a server name')
+    const url = String(data.get('url')).trim()
+    if (!checkMCPServerUrl(url).ok) return void toast.error('use a public https:// address')
     const values = Object.fromEntries(
       headers.map(([k, v]) => [k.trim(), v.trim()]).filter(([k, v]) => k && v)
     )
     const config = {
       name,
-      url: String(data.get('url')).trim(),
+      url,
       transportType: data.get('transport') === 'sse' ? ('sse' as const) : ('http' as const),
       headers: Object.keys(values).length ? values : undefined,
     }
@@ -92,7 +95,9 @@ export function MCPServers() {
           </details>
         </section>
       ))}
-      <Entry onClick={() => edit('new')}>add MCP server</Entry>
+      <button className={primary + ' mt-4'} onClick={() => edit('new')}>
+        add MCP server
+      </button>
       {editing && (
         <Sheet title={server ? 'edit server' : 'add MCP server'} close={() => setEditing(null)}>
           <form className="space-y-4 [&_label]:grid [&_label]:gap-1.5" onSubmit={submit}>

@@ -163,6 +163,17 @@
   fill: color-mix(in srgb, hsl(var(--tint-indigo)) 9%, var(--ground));
 }
 
+/* Where a building would stand, on the page for addresses that lead nowhere. */
+.missing {
+  fill: var(--ground);
+  stroke: hsl(var(--primary));
+  stroke-opacity: 1;
+  stroke-width: 1.75;
+  stroke-dasharray: 5 6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
 /* The rest of the campus is only an outline in the distance. */
 .skyline {
   --glow: 0.1;
@@ -233,7 +244,7 @@
     display: block;
   }
   .place {
-    font-size: 0.8125rem;
+    font-size: min(0.8125rem, 3.4vw);
   }
 }
 

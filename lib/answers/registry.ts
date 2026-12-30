@@ -1,3 +1,5 @@
+import { createElement, type ComponentType } from 'react'
+import * as views from '../../components/answer-parts'
 import { z } from 'zod'
 import { evaluate, figure } from './formula'
 
@@ -17,7 +19,45 @@ const question = z
   .tuple([text, options, z.int().nonnegative(), text])
   .refine(([, choices, answer]) => answer < choices.length)
 
+const schemas = {
+  Slider: z
+    .strictObject({
+      ...input,
+      min: number.default(0),
+      max: number.default(100),
+      step: number.positive().default(1),
+    })
+    .refine(p => p.min < p.max && p.min <= p.value && p.value <= p.max),
+  NumberField: z.strictObject(input),
+  Choice: z
+    .strictObject({ ...input, options })
+    .refine(p => Number.isInteger(p.value) && !!p.options[p.value]),
+  Value: z
+    .strictObject({
+      label,
+      value: z.union([text, number]).optional(),
+      formula: text.optional(),
+      unit: label.optional(),
+      warn: label.regex(/^(?:<=?|>=?|==|!=)\s*-?\d+(?:\.\d+)?$/).optional(),
+    })
+    .refine(p => (p.value === undefined) !== (p.formula === undefined)),
+  Columns: z.strictObject({}),
+  Chart: z.strictObject({
+    rows: z
+      .array(z.tuple([label, number]))
+      .min(1)
+      .max(24),
+  }),
+  Checklist: z.strictObject({ items: z.array(text).min(1).max(24) }),
+  Steps: pairs,
+  Schedule: pairs,
+  Quiz: z.strictObject({ items: z.array(question).min(1).max(12) }),
+  Ask: z.strictObject({ text: label }),
+  Result: z.strictObject({ tool: z.enum(['queryVTOP', 'findPastPapers', 'getMessMenu']) }),
+}
+
 function part<T extends object>(
+  View: ComponentType<views.Runtime & { data: NoInfer<T> }>,
   schema: z.ZodType<T>,
   description: string,
   plain: (data: NoInfer<T>, inputs: ReadonlyMap<string, number>) => string
@@ -26,7 +66,11 @@ function part<T extends object>(
     const parsed = schema.safeParse(raw)
     if (!parsed.success) return
     const data = parsed.data
-    return { data, plain: (inputs: ReadonlyMap<string, number>) => plain(data, inputs) }
+    return {
+      data,
+      render: (runtime: views.Runtime) => createElement(View, { ...runtime, data }),
+      plain: (inputs: ReadonlyMap<string, number>) => plain(data, inputs),
+    }
   }
   return { schema, description, parse }
 }
@@ -36,67 +80,51 @@ const rowsText = ({ items }: z.infer<typeof pairs>) => items.map(row => row.join
 
 export const registry = {
   Slider: part(
-    z
-      .strictObject({
-        ...input,
-        min: number.default(0),
-        max: number.default(100),
-        step: number.positive().default(1),
-      })
-      .refine(p => p.min < p.max && p.min <= p.value && p.value <= p.max),
+    views.Field,
+    schemas.Slider,
     'name="x" label="missed" min={0} max={6} value={1} />',
     inputText
   ),
-  NumberField: part(z.strictObject(input), 'name="n" label="total" value={37} />', inputText),
+  NumberField: part(
+    views.Field,
+    schemas.NumberField,
+    'name="n" label="total" value={37} />',
+    inputText
+  ),
   Choice: part(
-    z
-      .strictObject({ ...input, options })
-      .refine(p => Number.isInteger(p.value) && !!p.options[p.value]),
+    views.Choice,
+    schemas.Choice,
     'name="x" label="plan" options={["A","B"]} /> (index from 0)',
     p => `${p.label}: ${p.options.join(' / ')} (selected ${p.options[p.value]})`
   ),
   Value: part(
-    z
-      .strictObject({
-        label,
-        value: z.union([text, number]).optional(),
-        formula: text.optional(),
-        unit: label.optional(),
-        warn: label.regex(/^(?:<=?|>=?|==|!=)\s*-?\d+(?:\.\d+)?$/).optional(),
-      })
-      .refine(p => (p.value === undefined) !== (p.formula === undefined)),
+    views.Value,
+    schemas.Value,
     'label="attendance" formula="29/(37+x)*100" unit="%" warn="< 75" /> or value instead of formula',
     (p, inputs) => `${p.label}: ${figure(p.value ?? evaluate(p.formula!, inputs), p.unit)}`
   ),
-  Columns: part(z.strictObject({}), '>2 or 3 parts</Columns>', () => ''),
-  Chart: part(
-    z.strictObject({
-      rows: z
-        .array(z.tuple([label, number]))
-        .min(1)
-        .max(24),
-    }),
-    'rows={[["A",3],["B",5]]} />',
-    p => p.rows.map(row => row.join(': ')).join('\n')
+  Columns: part(views.Columns, schemas.Columns, '>2 or 3 parts</Columns>', () => ''),
+  Chart: part(views.Chart, schemas.Chart, 'rows={[["A",3],["B",5]]} />', p =>
+    p.rows.map(row => row.join(': ')).join('\n')
   ),
-  Checklist: part(
-    z.strictObject({ items: z.array(text).min(1).max(24) }),
-    'items={["task"]} />',
-    p => p.items.map(s => `[ ] ${s}`).join('\n')
+  Checklist: part(views.Checklist, schemas.Checklist, 'items={["task"]} />', p =>
+    p.items.map(s => `[ ] ${s}`).join('\n')
   ),
-  Steps: part(pairs, 'items={[["step","detail"]]} />', rowsText),
-  Schedule: part(pairs, 'items={[["time","task"]]} />', rowsText),
+  Steps: part(views.Steps, schemas.Steps, 'items={[["step","detail"]]} />', rowsText),
+  Schedule: part(views.Schedule, schemas.Schedule, 'items={[["time","task"]]} />', rowsText),
   Quiz: part(
-    z.strictObject({ items: z.array(question).min(1).max(12) }),
+    views.Quiz,
+    schemas.Quiz,
     'items={[["question",["A","B"],0,"reason"]]} /> (correct index from 0)',
     p =>
       p.items
         .map(([q, choices, i, why]) => `${q}\n${choices.join(' / ')}\n${choices[i]}: ${why}`)
         .join('\n')
   ),
-  Ask: part(z.strictObject({ text: label }), '>short follow-up</Ask>', p => p.text),
+  Ask: part(views.Ask, schemas.Ask, '>short follow-up</Ask>', p => p.text),
   Result: part(
-    z.strictObject({ tool: z.enum(['queryVTOP', 'findPastPapers', 'getMessMenu']) }),
+    views.Result,
+    schemas.Result,
     'tool="findPastPapers" /> places this turn’s card once (also queryVTOP, getMessMenu)',
     p =>
       ({ queryVTOP: 'academic records', findPastPapers: 'past papers', getMessMenu: 'menu' })[
@@ -105,5 +133,5 @@ export const registry = {
   ),
 }
 
-export type Tag = keyof typeof registry
-export type Attributes<K extends Tag> = z.infer<(typeof registry)[K]['schema']>
+export type Tag = keyof typeof schemas
+export type Attributes<K extends Tag> = z.infer<(typeof schemas)[K]>

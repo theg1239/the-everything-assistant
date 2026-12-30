@@ -192,7 +192,7 @@ export function useGuestSession({
     signIn(question: string | null = null) {
       pending.current = question
       persist()
-      router.push('/login')
+      router.push(quota?.remaining === 0 ? '/login?guest=used' : '/login')
     },
     resetGuestConversation() {
       chatId.current = crypto.randomUUID()

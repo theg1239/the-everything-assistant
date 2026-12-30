@@ -368,6 +368,13 @@ test('chat gives the whole sessions a student can miss or needs to attend at 75%
   assert.match(advice.Drawing!, /can miss 1 lab/)
   assert.match(advice.Statistics!, /can miss 0 classes/)
   assert.match(advice.Mechanics!, /can miss 0 labs.*attend 2 labs/)
+  const later = new Date(+now + 20 * 3_600_000)
+  assert.equal(brief!.outOfDate, undefined)
+  assert.deepEqual(campusBrief({ ...data, sync: { parts } } as CampusState, later)!.outOfDate, [
+    'attendance',
+    'da',
+    'messages',
+  ])
 })
 
 test('overall attendance adds the hours, and credits come with the cgpa', () => {

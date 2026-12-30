@@ -360,7 +360,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             .sort((a, b) => b.total - a.total)
           const filters = [examType?.toUpperCase(), year].filter(Boolean).join(' ')
           return {
-            success: courses.length > 0,
+            success: true,
+            ...(!courses.length && { found: false }),
             courses,
             papers: courses.flatMap(({ code }) =>
               byCourse.get(code)!.sort((a, b) => b.year.localeCompare(a.year))
@@ -380,10 +381,17 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       },
       toModelOutput: ({ output }) => {
         const groups = Map.groupBy(output.papers, paper => paper.courseCode)
-        const papers = [...groups.values()]
+        const examples = [...groups.values()]
           .slice(0, 5)
           .flatMap(group => group.slice(0, groups.size > 1 ? 5 : 20))
-        return { type: 'text', value: JSON.stringify({ ...output, papers }) }
+        const { papers, ...summary } = output
+        return {
+          type: 'text',
+          value: JSON.stringify({
+            ...summary,
+            [examples.length < papers.length ? 'someOfThePapers' : 'papers']: examples,
+          }),
+        }
       },
     }),
     searchCourseCatalog: tool({
@@ -763,7 +771,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
 
           debugLog('[getSyllabus] no match for query:', query)
           return {
-            success: false,
+            success: true,
+            found: false,
             query,
             message: `no syllabus listed for ${query}`,
             next: 'Try the exact course code from searchCourseCatalog or a different part of the title.',
@@ -975,7 +984,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           }
         }
         return {
-          success: false,
+          success: true,
+          found: false,
           message: `No information found for “${block}”. Try one of: ${Object.keys(info)
             .map(k => k.toUpperCase())
             .join(', ')}.`,

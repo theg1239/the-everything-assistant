@@ -97,7 +97,7 @@ export const descriptions = {
   },
   getSyllabus: {
     description:
-      'Find the public curriculum PDF for a course. Exclude exam papers and private lecture files. If several match, link the likely ones with their codes.',
+      'Find the syllabus PDF for any course, by title or code. Always use this for a syllabus, never VTOP as well. Exclude exam papers and private lecture files. If several match, link the likely ones with their codes.',
     query: 'Exact course code or part of the title or filename.',
   },
   getCampusInfo: {
@@ -119,7 +119,7 @@ export const descriptions = {
   },
   getVTOPFiles: {
     description:
-      'Get enrolled course materials, assignment question papers or a syllabus. Pass the course as spoken. Use module for a module number, topic for a specific title. The card handles choices and files. Never list options or private URLs.',
+      'Get lecture files or assignment question papers, only for a course they take or took. For any other course, say you can only open files for their own courses. Use it for a syllabus only when getSyllabus found none and the student takes the course. Pass the course as spoken. Use module for a module number, topic for a specific title. The card handles choices and files. Never list options or private URLs.',
   },
   requestVTOP: {
     description:

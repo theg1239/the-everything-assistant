@@ -9,6 +9,12 @@ export function timeLabel(time: number) {
   return `${hour % 12 || 12}:${String(time % 60).padStart(2, '0')} ${hour >= 12 ? 'pm' : 'am'}`
 }
 
+export function soonLabel(at: number, now = Date.now()) {
+  const clock = indiaClock(new Date(at))
+  const time = timeLabel(clock.getUTCHours() * 60 + clock.getUTCMinutes())
+  return indiaDay(new Date(at)) === indiaDay(new Date(now)) ? time : `${time} tomorrow`
+}
+
 export function mealAt(now: number) {
   const hour = indiaClock(new Date(now)).getUTCHours()
   return hour < 10 ? 'breakfast' : hour < 15 ? 'lunch' : hour < 18 ? 'snacks' : 'dinner'

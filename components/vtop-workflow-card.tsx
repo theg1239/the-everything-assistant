@@ -369,8 +369,9 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       )}
     </div>
   )
-  const retry = card.errorKind !== 'unsupported_command' &&
-    card.errorKind !== 'account_locked' &&
+  const retry = !['unsupported_command', 'account_locked', 'not_enrolled'].includes(
+    card.errorKind ?? ''
+  ) &&
     ['error', 'unknown', 'checking', 'working'].includes(card.status) &&
     !progress && (
       <button
@@ -461,7 +462,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       ) : card.status === 'link' ? (
         <Tray>
           <button type="button" className={primary + ' ml-auto'} onClick={() => open(true)}>
-            link account
+            link VTOP
           </button>
         </Tray>
       ) : (

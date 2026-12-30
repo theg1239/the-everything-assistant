@@ -49,7 +49,7 @@ function detail(result: Result | null, label: string) {
     case 'error':
       return 'lookup failed'
     case 'login':
-      return 'link your account to continue'
+      return 'link VTOP to continue'
     case 'workflow':
       return 'review the next step below'
     case 'papers':
@@ -162,6 +162,7 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
 }
 
 function foundNothing(tool: ToolCallInput) {
+  if (asRecord(tool.result)?.found === false) return true
   if (!tool.result || tool.state === 'error' || tool.state === 'output-error') return false
   const result = getArtifactConfig(
     tool.result,
@@ -204,13 +205,15 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
   }
   if (!calls.size) return null
   const quiet = [...calls.values()].filter(readQuietly)
+  const labelOf = (tool: ToolCallInput) => lookupLabel(tool.toolName ?? '', commandOf(tool))
   const read = new Set(
     quiet
       .filter(
         tool => tool.toolName !== 'queryVTOP' || asRecord(tool.result)?.status === 'completed'
       )
-      .map(tool => lookupLabel(tool.toolName ?? '', commandOf(tool)))
+      .map(labelOf)
   )
+  for (const tool of calls.values()) if (!quiet.includes(tool)) read.delete(labelOf(tool))
   const links = [...calls].filter(([, tool]) => asRecord(tool.result)?.status === 'link').slice(1)
   for (const [key] of links) calls.delete(key)
   return (

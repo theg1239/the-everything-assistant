@@ -51,7 +51,8 @@ function resolveCourse(course: string): Pick<PaperQuery, 'codes' | 'terms'> {
   }
   const { results } = searchCourseCatalog(course, 25)
   const titles = new Map(results.map(({ name }) => [name.toLowerCase(), name.trim()]))
-  return { codes: results.map(entry => entry.code), terms: [...titles.values()].slice(0, 3) }
+  const codes = results.map(entry => entry.code)
+  return { codes, terms: [...codes.slice(0, 5), ...[...titles.values()].slice(0, 3)] }
 }
 
 export async function searchPapers(course: string, examType?: string, year?: string, abortSignal?: AbortSignal) {

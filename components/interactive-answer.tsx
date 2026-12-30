@@ -34,10 +34,12 @@ export default function InteractiveAnswer({ id, segments, render, ask }: Props) 
   const inputs = new Map<string, number>()
   const tools = segments.flatMap(segment => segment.toolCalls ?? [])
   const placed = new Map<Block, ToolCall>()
+  const order = new Map<Block, number>()
   const claimed = new Set<string>()
 
   function place(block: Block) {
     if (block.kind !== 'part') return
+    order.set(block, order.size)
     const { data } = block
     if ('tool' in data) {
       const tool = tools.find(
@@ -72,7 +74,7 @@ export default function InteractiveAnswer({ id, segments, render, ask }: Props) 
       if (block.kind !== 'part') return <span key={i}>{block.text}</span>
       const tool = placed.get(block)
       if (block.tag === 'Result' && !tool) return null
-      const key = `${id}-${index}-${block.key}`
+      const key = `${id}-${order.get(block)}-${block.tag}`
       return (
         <PartBoundary key={key} fallback={block.plain(inputs)}>
           {block.render({

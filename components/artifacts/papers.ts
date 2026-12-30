@@ -38,7 +38,8 @@ const paper = z
         p.source,
         (p.semester || label.match(/\b(fall|winter|summer)\b/i)?.[0])
           ?.toLowerCase()
-          .replace(/ semester$/, '')
+          .replace(/ semester$/, ''),
+        label.match(/\b(?:chennai|bhopal|amaravati|ap)\b/i)?.[0]?.toLowerCase()
       ),
       link: webUrl(p.link || p.url || p.pdfUrl || p.downloadUrl || p.final_url),
     }

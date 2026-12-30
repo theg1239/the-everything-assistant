@@ -62,7 +62,7 @@ function turnMetadata(result: Record<string, unknown>, createdAt: StoredMessage[
 }
 
 export function fromStored(message: StoredMessage): AppUIMessage {
-  const parts: Part[] = message.content.trim() ? [{ type: 'text', text: message.content }] : []
+  const parts: Part[] = []
   let { metadata } = message
   const seen = new Set<string>()
   message.toolInvocations?.forEach((call, index) => {
@@ -79,6 +79,11 @@ export function fromStored(message: StoredMessage): AppUIMessage {
       errorText: call.error,
     } as Part)
   })
+  if (message.content.trim())
+    parts.push(...(parts.length ? [{ type: 'step-start' as const }] : []), {
+      type: 'text',
+      text: message.content,
+    })
   for (const { url, name, contentType } of message.attachments ?? [])
     parts.push({ type: 'file', url, mediaType: contentType, ...(name && { filename: name }) })
   return { id: message.id, role: message.role, metadata, parts }

@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import type { Paper, PaperQuery } from '../papers/search'
-import { labelHasExamType } from './exam-type'
+import { examsIn, labelHasExamType } from './exam-type'
 
 const SOURCE = 'ExamCooker'
 const API_ENDPOINT = 'https://examcooker.acmvit.in/api/papers'
@@ -280,7 +280,9 @@ function mapPaper(paper: ApiPaper, examType?: string): Paper | null {
   }
 
   const parsed = parseTitle(rawTitle)
+  const several = examsIn(rawTitle)
   const normalizedExam =
+    (several.length > 1 && several.join(' + ')) ||
     normalizeExamType(
       paper.examType || paper.exam || paper.paperType || parsed.examType || examType,
       rawTitle

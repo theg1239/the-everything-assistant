@@ -3,5 +3,14 @@ export type ExamType = (typeof EXAM_TYPES)[number]
 
 const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
 
+const titled = [
+  [/\bcat[-\s]?1\b/i, 'CAT-1'],
+  [/\bcat[-\s]?2\b/i, 'CAT-2'],
+  [/\bfat\b/i, 'FAT'],
+] as const
+
+export const examsIn = (title: string) =>
+  titled.flatMap(([pattern, name]) => (pattern.test(title) ? name : []))
+
 export const labelHasExamType = (label: string | undefined, examType: string): boolean =>
   Boolean(label) && compact(label ?? '').includes(compact(examType))

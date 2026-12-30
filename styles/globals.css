@@ -311,6 +311,13 @@
     text-underline-offset: 2px;
   }
 
+  .streamdown-content .katex-display {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: 0.25rem;
+  }
+
   .streamdown-content [data-streamdown="link"]:hover {
     opacity: 0.8;
   }
@@ -596,7 +603,6 @@
   background-color: hsl(var(--popover));
   box-shadow: var(--shadow-lift);
 }
-@media (max-width: 48rem) {.chat-latest {right: 50%; translate: 50% 0}}
 .chat-form {width: 100%}
 .home-composer {
   position: relative;
@@ -834,6 +840,7 @@
 .file-row[data-sent] .file-tile[data-image]:only-child {width: min(18rem, 100%); height: 13.5rem}
 .file-tile img {width: 100%; height: 100%; object-fit: cover; transition: opacity 200ms, scale 200ms}
 .file-tile[data-image]::after {content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .12); pointer-events: none}
+.file-row[data-sent] .file-tile[data-image]:only-child img {object-fit: contain}
 .file-tile a {display: block; height: 100%; border-radius: inherit}
 .file-tile a:focus-visible {outline: 2px solid hsl(var(--primary)); outline-offset: -2px}
 .file-paper {display: flex; height: 100%; flex-direction: column; justify-content: space-between; padding: .75rem .875rem; font-size: .875rem; line-height: 1.3}

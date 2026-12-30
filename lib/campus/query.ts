@@ -72,11 +72,10 @@ export async function queryCampus(
       meta: { fetchedAt: row.fetchedAt.toISOString() },
     }
   }
-  if (!force) {
-    const cached = await read()
-    if (cached) return cached
-  }
-  const code = await whenFree(() => readFirst(userId, part, signal), signal)
+  const code = await whenFree(
+    async () => (!force && (await read()) ? 'ok' : readFirst(userId, part, signal)),
+    signal
+  )
   if (code === 'ok' || !force) {
     const stored = await read(true)
     if (stored) return stored
@@ -96,7 +95,7 @@ export async function queryCampus(
             : 'vtop_unavailable',
     error:
       code === 'link'
-        ? 'link your account to continue'
+        ? 'link VTOP to continue'
         : code === 'busy'
           ? 'sync already in progress'
           : 'could not refresh this part',

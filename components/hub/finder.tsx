@@ -85,6 +85,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
   const missing =
     data &&
     (data.success === false ||
+      data.found === false ||
       asRecord(asRecord(data.data)?.statistics)?.['Total Offers'] === '0' ||
       [data.papers, data.faculty].some(list => list && !readArray(list).length))
   function find(query: string, how = by) {

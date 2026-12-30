@@ -204,6 +204,28 @@ test(
     )
     assert.match(failed!.message, /file couldn’t be saved/)
     assert.deepEqual(visits.slice(1), [visits[0]])
+    await prisma.vTOPSnapshot.create({
+      data: {
+        userId,
+        command: 'attendance',
+        fetchedAt: new Date(),
+        data: {
+          structured_data: {
+            tables: [
+              {
+                headers: ['Subject', 'Type', 'Classes Attended'],
+                rows: [['Database Systems', 'Theory', '8/9']],
+              },
+            ],
+          },
+        },
+      },
+    })
+    const quiet = proxy.spawns()
+    const other = await startTask(ctx, { kind: 'materials', course: 'BEEE312L ac machines' })
+    assert.equal(other.errorKind, 'not_enrolled')
+    assert.equal(proxy.spawns(), quiet)
+    await prisma.vTOPSnapshot.deleteMany({ where: { userId } })
     const grades = await startTask(ctx, { command: 'grades' })
     assert.equal(grades.status, 'completed')
     const count = visits.length

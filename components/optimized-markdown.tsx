@@ -60,7 +60,11 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
       components={{
         a: ({ children, href }) =>
           href ? (
-            <FileLink href={href} title={typeof children === 'string' ? children : undefined}>
+            <FileLink
+              href={href}
+              title={typeof children === 'string' ? children : undefined}
+              data-streamdown="link"
+            >
               {children}
             </FileLink>
           ) : (

@@ -16,6 +16,7 @@ interface LoginPageProps {
   searchParams: Promise<{
     callbackUrl?: string | string[]
     error?: string | string[]
+    guest?: string | string[]
   }>
 }
 
@@ -51,7 +52,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </Link>
       ))}
     >
-      <LoginForm callbackUrl={callbackUrl} error={firstParam(params.error)} />
+      <LoginForm
+        callbackUrl={callbackUrl}
+        error={firstParam(params.error)}
+        guestUsed={firstParam(params.guest) === 'used'}
+      />
     </FrontDoor>
   )
 }

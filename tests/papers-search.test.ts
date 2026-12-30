@@ -51,6 +51,22 @@ test('a course name finds papers for each matching course and drops other course
   )
 })
 
+test('a course name also finds papers the collections file under another spelling', async t => {
+  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [] }))
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const byCode = new URL(url).searchParams.get('subject') === 'BECE102L'
+    if (!byCode) return url.startsWith('https://shared.test/') ? shared() : examCooker()
+    return url.startsWith('https://shared.test/')
+      ? shared({ subject: 'Digital Systems Design [BECE102L]', file_url: 'https://example.test/1', exam: 'CAT-2' })
+      : examCooker({ title: 'CAT1+CAT2+FAT Digital Systems BECE102L', url: 'https://example.test/2' })
+  })
+  const { papers } = await searchPapers('digital system design', 'cat2')
+  assert.deepEqual(
+    papers.map(paper => paper.examType),
+    ['CAT-2', 'CAT-1 + CAT-2 + FAT']
+  )
+})
+
 test('failed sources are named, never mistaken for "no papers", and leak no error text', async t => {
   t.mock.method(Pool.prototype, 'query', async () => {
     throw new Error('private db error')

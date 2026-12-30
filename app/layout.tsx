@@ -302,7 +302,11 @@ export default async function RootLayout({
                 </SidebarProvider>
               </FlagsProvider>
             </QueryProvider>
-            <Toaster position="top-right" toastOptions={{ unstyled: true, className: 'toast' }} />
+            <Toaster
+              position="top-right"
+              mobileOffset={{ top: 64 }}
+              toastOptions={{ unstyled: true, className: 'toast' }}
+            />
             {isFullySignedIn && (
               <Suspense fallback={null}>
                 <LatestBroadcast />

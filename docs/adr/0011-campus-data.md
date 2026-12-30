@@ -9,6 +9,8 @@
 
 **Past papers** (`lib/papers`)
 
+- A title is looked up by the codes it matches as well as its words. The collections spell titles differently, so words alone missed most papers for some courses.
+- One file can hold several exams. It is listed under each of them.
 - All sources are searched at once. One that fails is named and the others still answer.
 - People often leave out the last letter of a code, so `BCSE302` finds `BCSE302L`.
 - Our own uploads are stored as `CAT-1`, callers send `cat1`. Labels are compared by letters and digits.

@@ -46,17 +46,17 @@ test('a stored message keeps its text, tool invocations (including errors), file
   const ui = fromStored(saved)
   assert.deepEqual(
     ui.parts.map(part => part.type),
-    ['text', 'tool-findPastPapers', 'tool-queryVTOP', 'tool-x', 'file', 'file']
+    ['tool-findPastPapers', 'tool-queryVTOP', 'tool-x', 'step-start', 'text', 'file', 'file']
   )
-  assert.equal((ui.parts[2] as { state?: string }).state, 'input-available')
-  assert.equal((ui.parts[3] as { state?: string }).state, 'output-error')
-  assert.deepEqual(ui.parts[4], {
+  assert.equal((ui.parts[1] as { state?: string }).state, 'input-available')
+  assert.equal((ui.parts[2] as { state?: string }).state, 'output-error')
+  assert.deepEqual(ui.parts[5], {
     type: 'file',
     url: 'https://x/a.png',
     mediaType: 'image/png',
     filename: 'a.png',
   })
-  assert.deepEqual(ui.parts[5], {
+  assert.deepEqual(ui.parts[6], {
     type: 'file',
     url: 'https://x/blob',
     mediaType: 'application/octet-stream',

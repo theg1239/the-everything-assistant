@@ -27,9 +27,10 @@ const secondary = `${doorButton} bg-popover text-foreground shadow-lift hover:bg
 interface LoginFormProps {
   callbackUrl?: string
   error?: string
+  guestUsed?: boolean
 }
 
-export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
+export function LoginForm({ callbackUrl = '/', error, guestUsed }: LoginFormProps) {
   const { guests, emailSignIn } = useFlags()
   const [signingIn, setSigningIn] = useState(false)
   const [withEmail, setWithEmail] = useState(false)
@@ -110,7 +111,7 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
           </button>
         )}
 
-        {guests && (
+        {guests && !guestUsed && (
           <Link href="/" inert={signingIn} className={secondary}>
             try without an account
           </Link>

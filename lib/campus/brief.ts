@@ -2,6 +2,7 @@ import { searchCourseCatalog } from '@/lib/course-map'
 import { keyDates } from '@/lib/data/academic-calendar'
 import { campusFacts } from './facts'
 import { CAMPUS_PARTS, type Attendance, type CampusState } from './types'
+import { outdated } from './pace'
 import { dayMs, indiaDay, timeLabel } from './time'
 
 const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
@@ -56,6 +57,7 @@ export function campusBrief(state: CampusState, now: Date) {
     parts[part].syncedAt ? (items.length ? items : 'none listed') : undefined
   return {
     readAt: Object.fromEntries(read.map(part => [part, parts[part].syncedAt])),
+    outOfDate: some(read.filter(part => outdated(part, new Date(parts[part].syncedAt!), +now))),
     notRead: some(CAMPUS_PARTS.filter(part => !parts[part].syncedAt)),
     today: facts.get('today_classes'),
     nextClass: facts.has('next_class')

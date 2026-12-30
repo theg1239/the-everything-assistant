@@ -45,6 +45,7 @@ const longDay = (day: string) =>
     month: 'long',
     year: 'numeric',
   }).format(Date.parse(day))
+const dayAfter = (day: string) => new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10)
 const span = ({ name, from, to }: { name: string; from: string; to: string }) =>
   `${name} ${from === to ? longDay(from) : `${longDay(from)} to ${longDay(to)}`}`
 
@@ -56,11 +57,14 @@ export function termNow(today: string) {
   const dates = [...keyDates, ...daysOff].sort((a, b) => a.from.localeCompare(b.from))
   const current = dates.filter(({ from, to }) => from <= today && today <= to)
   const next = dates.filter(({ from }) => from > today)
+  const resting = current.find(({ name }) => /vacation|holidays/.test(name))
   return [
     `current semester: ${term.name}, which began ${longDay(term.from)}.`,
     before &&
       `before it: ${before.name}, which began ${longDay(before.from)} and ended ${before.ended}.`,
     current.length && `right now: ${current.map(span).join(', ')}.`,
+    resting &&
+      `no timetable classes meet until ${longDay(dayAfter(resting.to))}, so days before then are free.`,
     next.length && `coming up: ${next.map(span).join(', ')}.`,
   ]
     .filter(Boolean)

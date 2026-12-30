@@ -57,6 +57,7 @@ import {
   createChatInputStore,
   syncChatDraft,
 } from '@/lib/stores/chat-input-store'
+import { soonLabel } from '@/lib/campus/time'
 import { readPreHydrationValue } from '@/lib/hydration-safe'
 import { CHAT_HISTORY_PAGE_SIZE, chatHistoryPageResponseSchema } from '@/lib/chat-history'
 
@@ -784,7 +785,7 @@ function PureChatInterfaceComponent({
         }
       } catch (err) {
         sendingDraft.current = null
-        if (!inputStore.getState().input) setInput(trimmed)
+        if (!replyId.current && !inputStore.getState().input) setInput(trimmed)
         console.error('Error submitting message:', err)
         if (isGuest) {
           guest.handleGuestError(err)
@@ -968,7 +969,10 @@ function PureChatInterfaceComponent({
     </button>
   ) : guestLimitReached ? (
     <div className="mx-auto max-w-3xl px-4 py-3 text-center">
-      <p className="pb-3 text-sm text-muted-foreground">that’s all the messages for today</p>
+      <p className="pb-3 text-sm text-muted-foreground">
+        that’s all the messages for today. sign in to keep this chat going
+        {guest.quota?.resetAt ? `, or come back after ${soonLabel(guest.quota.resetAt)}` : ''}.
+      </p>
       <Button className="min-h-11 w-full rounded-xl" onClick={() => guest.signIn()}>
         sign in to continue
       </Button>
@@ -1045,6 +1049,7 @@ function PureChatInterfaceComponent({
             ['link', 'working'].includes(String(value.status)) &&
             output.status !== value.status
           const dropPrompt = (message: AppUIMessage) =>
+            output.status !== 'cancelled' &&
             messageTools(message).some(
               call => call.toolCallId === toolCallId && replacesPrompt(call.result)
             )

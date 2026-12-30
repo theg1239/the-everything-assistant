@@ -19,9 +19,11 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
   const [exam, setExam] = useState('')
   const [year, setYear] = useState('')
   const [page, setPage] = useState(0)
-  const exams = [...new Set(items.map(p => p.exam).filter(Boolean))].sort()
+  const exams = [...new Set(items.flatMap(p => p.exam.split(' + ')).filter(Boolean))].sort()
   const years = [...new Set(items.map(p => p.year).filter(Boolean))].sort().reverse()
-  const matches = items.filter(p => (!exam || p.exam === exam) && (!year || p.year === year))
+  const matches = items.filter(
+    p => (!exam || p.exam.split(' + ').includes(exam)) && (!year || p.year === year)
+  )
   const start = page * 3
   const count = matches.length
   return (

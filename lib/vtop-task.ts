@@ -5,8 +5,9 @@ import { prisma } from './prisma'
 import { pauseLogin, whenFree, withCampusLogin, type Login } from './campus/login'
 import { queryCampus } from './campus/query'
 import { readCampus } from './campus/store'
+import { normalizeCourseCode } from './course-map'
 import { listVTOPSnapshots } from './vtop-snapshots'
-import { attendanceAdvice, overallAttendance } from './campus/brief'
+import { attendanceAdvice, codeOf, overallAttendance } from './campus/brief'
 import { campusPart, normalizePart, timetableSections } from './campus/normalize'
 import { dayMs } from './campus/time'
 import { intent, taskCard, type Intent, type TaskCard, type StudentAction } from './vtop-contract'
@@ -57,10 +58,11 @@ const failures: Record<string, string> = {
   account_locked: 'vtop locked your account. unlock it on the portal before linking again.',
   invalid_credentials: 'vtop rejected your login. update it to continue.',
   login_failed: 'vtop didn’t accept your login. check it on the portal, then link again.',
-  missing_credentials: 'link your account to continue',
+  missing_credentials: 'link VTOP to continue',
   busy: 'another check is running. try again in a moment.',
   rate_limited: 'vtop is busy. try again in a few minutes.',
   timeout: 'vtop took too long. try again.',
+  not_enrolled: 'that course isn’t on your timetable this semester.',
   not_found: 'nothing has been uploaded here yet.',
   cli_unavailable: 'the portal client is unavailable. try again later.',
   unsupported_command: 'this form is unavailable here. open vtop to complete it.',
@@ -118,6 +120,15 @@ function records(command: string, result: VtopProxyResult): View {
     data,
     structured_data: result.structured_data,
   }
+}
+
+async function notTheirs(userId: string, input: Intent) {
+  if (!('kind' in input) || !('course' in input) || input.semester) return false
+  const typed = input.course?.match(/\b[a-z]{3,5}\s?\d{3,4}[a-z]?\b/i)?.[0]
+  if (!typed) return false
+  const { courses } = await readCampus(userId)
+  const code = normalizeCourseCode(typed)
+  return courses.length > 0 && !courses.some(course => codeOf(course)?.startsWith(code))
 }
 
 async function resolveRead(ctx: Context, state: State, run: Run, change?: string): Promise<View> {
@@ -409,6 +420,7 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
         : failure(result.errorKind)
     }
   }
+  if (!event && (await notTheirs(ctx.userId, input))) return failure('not_enrolled')
   const visit = async (login: Login): Promise<View> => {
     if (state.account && state.account !== login.credentials.username)
       return { status: 'cancelled', message: 'account changed. start a new request.' }
@@ -518,6 +530,7 @@ export async function changeTask(ctx: Context, id: string, revision: number, eve
   if (card.status === 'checking' && Date.now() - row.updatedAt.getTime() < 150000) return card
   card.revision++
   const stopping = card.status === 'working'
+  const unlinked = card.status === 'link'
   card.status = event.action === 'cancel' ? 'cancelled' : state.attempted ? 'checking' : 'working'
   card.message =
     card.status === 'checking'
@@ -525,7 +538,9 @@ export async function changeTask(ctx: Context, id: string, revision: number, eve
       : card.status === 'cancelled'
         ? stopping
           ? 'stopped'
-          : 'cancelled'
+          : unlinked
+            ? 'VTOP isn’t linked. you can link it in settings.'
+            : 'cancelled'
         : 'opening vtop'
   const claim = await prisma.vtopTask.updateMany({
     where: { id, userId: ctx.userId, revision },

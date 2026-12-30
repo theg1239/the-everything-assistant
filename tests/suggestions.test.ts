@@ -86,5 +86,12 @@ test('follow-ups drop lines no student would send', () => {
     ),
     ['quiz me on deadlocks', 'get the syllabus']
   )
+  assert.deepEqual(
+    followUpLines(
+      String.raw`compare the \(x^9\) term with \(1/9!\)
+work through \(\frac{a}{b}\) step by step`
+    ),
+    ['compare the x^9 term with 1/9!']
+  )
   for (const nothing of ['', 'none', 'None.']) assert.deepEqual(followUpLines(nothing), [])
 })

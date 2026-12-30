@@ -110,6 +110,7 @@ export default defineConfig(({ mode }) => ({
       NEXTAUTH_URL: bindings.secret(),
       NEXTAUTH_SECRET: bindings.secret(),
       OPENAI_API_KEY: bindings.secret(),
+      ANTHROPIC_API_KEY: bindings.secret(),
       PARALLEL_API_KEY: bindings.secret(),
       VTOP_CREDENTIALS_KEY: bindings.secret(),
       ...optionalBindings,

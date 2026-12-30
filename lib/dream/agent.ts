@@ -66,6 +66,14 @@ List in unsupported only claims about this student that the evidence contradicts
 Independently recompute every worked answer, including quiz indices, formulas and sketch outputs. Count answersChecked. List wrong or unverifiable answers in wrongAnswers. Reject graded solutions or work that can be submitted, including in sketches, in gradedSolutions. A different worked example is fine. List guesses about feelings, habits, reasons or previous conversations as inventedCloseness.
 Approve by zero-based index only new, non-duplicate study preferences and goals directly supported by the student's dated questions or explicitly selected options. Reject all sensitive or ambiguous information including health, financial, social, login, identifiers or other people's information. Require absolute, accurate dates. Approve retirement ids only when newer questions clearly supersede an old memory. lasting is true only if the direct rewrite request explicitly asks for an ongoing preference.`
 
+const oneToolAtATime = ({
+  openai,
+  anthropic,
+}: ReturnType<typeof providerOptions>): Parameters<typeof generateText>[0]['providerOptions'] =>
+  anthropic
+    ? { anthropic: { ...anthropic, disableParallelToolUse: true } }
+    : { openai: { ...openai, parallelToolCalls: false } }
+
 export async function writeDream(
   evidence: Evidence,
   read: Reader,
@@ -77,7 +85,7 @@ export async function writeDream(
   } = {}
 ) {
   const { request, trace } = options
-  const model = options.model ?? languageModel('thinkHarder')
+  const model = options.model ?? languageModel('hubWriter')
   const deadline = AbortSignal.timeout(request ? 90000 : 240000)
   const abortSignal = options.signal ? AbortSignal.any([deadline, options.signal]) : deadline
   const facts = new Map(evidence.facts.map(f => [f.name, f]))
@@ -269,7 +277,7 @@ export async function writeDream(
           abortSignal,
           maxRetries: 0,
           maxOutputTokens: 1800,
-          providerOptions: { openai: { store: false, reasoningEffort: 'low' } },
+          providerOptions: providerOptions('hubWriter', 'low'),
           output: Output.object({ schema: review }),
           prompt: JSON.stringify({
             evidence: input,
@@ -336,13 +344,7 @@ export async function writeDream(
     abortSignal,
     maxRetries: 0,
     maxOutputTokens: 6500,
-    providerOptions: {
-      openai: {
-        ...providerOptions('thinkHarder').openai,
-        parallelToolCalls: false,
-        reasoningEffort: request ? 'low' : 'medium',
-      },
-    },
+    providerOptions: oneToolAtATime(providerOptions('hubWriter', request ? 'low' : undefined)),
     stopWhen: () =>
       !!finished ||
       usage.steps >= (request ? 12 : 14) ||

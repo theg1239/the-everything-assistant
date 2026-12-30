@@ -1,9 +1,10 @@
 import { generateText } from 'ai'
 import { parseAnswer, type Block } from '../../lib/answers/parse'
 import { chatInstructions } from '../../lib/prompts'
-import { modelRegistry } from '../../lib/model-registry'
+import { languageModel, providerOptions } from '../../lib/ai'
+import { tryModel } from '../try-model'
 
-// pnpm exec tsx evals/real/answers.mts --live
+// pnpm exec tsx evals/real/answers.mts --live [provider:model:effort]
 const cases: [string, string][] = [
   [
     'I attended 29 out of 37. Let me slide from 0 to 6 missed classes and see my new percentage.',
@@ -54,17 +55,14 @@ function grade(text: string, want: string) {
 }
 
 if (process.argv.includes('--live')) {
-  const { createOpenAI } = await import('@ai-sdk/openai')
-  const model = createOpenAI()(modelRegistry.chat.modelId)
+  tryModel('chat', process.argv[process.argv.indexOf('--live') + 1])
   for (const [q, want] of cases) {
     const { text } = await generateText({
-      model,
+      model: languageModel('chat'),
       instructions: chatInstructions({ guest: true }, new Date()),
       prompt: q,
-      providerOptions: {
-        openai: { store: false, reasoningEffort: modelRegistry.chat.reasoningEffort },
-      },
-      maxOutputTokens: 1800,
+      providerOptions: providerOptions('chat'),
+      maxOutputTokens: 4000,
     })
     const { tags, ok } = grade(text, want)
     if (!ok) process.exitCode = 1

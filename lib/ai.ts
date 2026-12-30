@@ -1,10 +1,17 @@
 import { wrapLanguageModel, type LanguageModelMiddleware } from 'ai'
 import { auth } from './auth'
 import { modelUploadUrl, uploadPath } from './upload-access'
+import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
-import { modelRegistry, type LanguageRole } from './model-registry'
+import {
+  DECISION_MODEL,
+  modelRegistry,
+  type LanguageRole,
+  type ModelConfig,
+} from './model-registry'
 
 export const openai = createOpenAI()
+const anthropic = createAnthropic()
 
 // Grant access at the provider boundary so neither stored messages nor shares contain bearer URLs.
 const grantUploads: LanguageModelMiddleware = {
@@ -28,18 +35,33 @@ const grantUploads: LanguageModelMiddleware = {
   },
 }
 
-export const languageModel = (role: LanguageRole) =>
-  wrapLanguageModel({ model: openai(modelRegistry[role].modelId), middleware: grantUploads })
-export const decisionModel = () => openai.decisionModel(modelRegistry.decision.modelId)
+export const languageModel = (role: LanguageRole) => {
+  const { provider, modelId } = modelRegistry[role]
+  const model = provider === 'anthropic' ? anthropic(modelId) : openai(modelId)
+  return wrapLanguageModel({ model, middleware: grantUploads })
+}
+export const decisionModel = () => openai.decisionModel(DECISION_MODEL)
 
-export function providerOptions(role: LanguageRole) {
-  return {
-    openai: {
-      store: false,
-      reasoningEffort: modelRegistry[role].reasoningEffort,
-      promptCacheKey: `tea:${role}`,
-    },
+type Options = {
+  openai?: { store: false; reasoningEffort: ModelConfig['effort']; promptCacheKey: string }
+  anthropic?: {
+    effort: Exclude<ModelConfig['effort'], 'none'>
+    cacheControl: { type: 'ephemeral' }
+    fallbacks: 'default'
   }
 }
 
-export const defaultProviderOptions = providerOptions('chat')
+export function providerOptions(role: LanguageRole, effort = modelRegistry[role].effort): Options {
+  if (modelRegistry[role].provider === 'anthropic')
+    return {
+      anthropic: {
+        effort: effort === 'none' ? 'low' : effort,
+        cacheControl: { type: 'ephemeral' },
+        // A safety filter may stop a harmless question. Another Claude then answers it.
+        fallbacks: 'default',
+      },
+    }
+  return {
+    openai: { store: false, reasoningEffort: effort, promptCacheKey: `tea:${role}` },
+  }
+}

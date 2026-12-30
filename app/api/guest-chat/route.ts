@@ -12,13 +12,13 @@ import {
 } from 'ai'
 import * as z from 'zod'
 import { cookies } from 'next/headers'
-import { defaultProviderOptions, languageModel, openai } from '@/lib/ai'
+import { languageModel, openai, providerOptions } from '@/lib/ai'
 import { parseChatRequestPayload } from '@/app/api/chat/lib/request'
 import { toToolSet } from '@/app/api/chat/lib/tool-helpers'
 import { uiMessagesToLegacyMessages } from '@/lib/ai-message-conversion'
 import { chatInstructions } from '@/lib/prompts'
 import { createBackgroundTasks } from '@/app/api/chat/lib/background'
-import { getModelConfig } from '@/lib/model-registry'
+import { modelRegistry } from '@/lib/model-registry'
 import { createVITTools } from '@/lib/tools'
 import { saveTokenUsage } from '@/lib/db'
 import { normalizeTokenUsage } from '@/lib/token-usage'
@@ -172,7 +172,7 @@ export async function POST(req: Request) {
     const usageContext = {
       userId: guestUserId,
       chatId: guestChatId,
-      model: getModelConfig('chat').modelId,
+      model: modelRegistry.guestChat.modelId,
     }
 
     const allTools = toToolSet(
@@ -193,7 +193,7 @@ export async function POST(req: Request) {
 
     let finalStepUsageSaved: Promise<boolean> = Promise.resolve(false)
     const result = streamText({
-      model: languageModel('chat'),
+      model: languageModel('guestChat'),
       instructions: chatInstructions({ guest: true, web: search.allowed }, new Date()),
       messages,
       tools,
@@ -202,8 +202,7 @@ export async function POST(req: Request) {
       stopWhen: isStepCount(5),
       providerOptions: {
         openai: {
-          ...defaultProviderOptions.openai,
-          store: false,
+          ...providerOptions('guestChat').openai,
           maxToolCalls: 1,
         },
       },

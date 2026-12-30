@@ -2,7 +2,7 @@ import { generateText, tool, isStepCount } from 'ai'
 import * as z from 'zod'
 import { readFileSync } from 'node:fs'
 const R = new URL('../../', import.meta.url).pathname
-const { languageModel, defaultProviderOptions } = await import(R+'lib/ai.ts')
+const { languageModel, providerOptions } = await import(R+'lib/ai.ts')
 const { chatInstructions } = await import(R+'lib/prompts.ts')
 // Read the description from the route so the check follows the shipped wording.
 const src=readFileSync(R+'app/api/guest-chat/route.ts','utf8')
@@ -13,7 +13,7 @@ const cases:[string,boolean][]=[
 let ok=0,n=0
 await Promise.all(cases.flatMap(c=>[c,c]).map(async([q,want])=>{
  const r=await generateText({model:languageModel('chat'),instructions:chatInstructions({guest:true},new Date()),messages:[{role:'user',content:q}],
-  tools:{askToSignIn:tool({description:desc,inputSchema:z.object({}),execute:async()=>({question:q})})},stopWhen:isStepCount(3),providerOptions:defaultProviderOptions,maxOutputTokens:900})
+  tools:{askToSignIn:tool({description:desc,inputSchema:z.object({}),execute:async()=>({question:q})})},stopWhen:isStepCount(3),providerOptions:providerOptions('guestChat'),maxOutputTokens:900})
  const got=r.steps.some((s)=>s.toolCalls.some((t)=>t.toolName==='askToSignIn'));n++;if(got===want&&r.text.trim())ok++
  console.log(got===want&&r.text.trim()?'ok ':'BAD',got,'|',q,'|',r.text.replace(/\s+/g,' ').slice(0,130))
 }))

@@ -8,7 +8,7 @@ import { registry } from '../lib/answers/registry'
 import { campusFacts } from '../lib/campus/facts'
 import { CAMPUS_PARTS, type CampusState, type Attendance } from '../lib/campus/types'
 import { COURSE_MAP } from '../lib/course-map'
-import { modelRegistry } from '../lib/model-registry'
+import { tryModel } from './try-model'
 import { escapeHtml } from '../lib/email/send'
 import { pageCall, scriptedModel } from './dream-model'
 
@@ -294,6 +294,12 @@ function similarity(a: string, b: string) {
 
 async function main() {
   const real = process.argv.includes('--real')
+  const { modelId } = tryModel('hubWriter', process.env.MODEL)
+  // Claude Opus costs twice what GPT-6.2 Sol does. Cached input is the same.
+  const rates =
+    modelId === 'claude-opus-5-6'
+      ? { input: 5, cached: 0.2, output: 20 }
+      : { input: 2, cached: 0.2, output: 10 }
   if (real && !process.env.OPENAI_API_KEY) throw new Error('set OPENAI_API_KEY for --real')
   const out = resolve(
     process.argv.find(s => s.startsWith('--out='))?.slice(6) ?? 'evals/private/dream-' + Date.now()
@@ -358,9 +364,9 @@ async function main() {
           const u = result.usage
           Object.assign(metrics, u, {
             costUSD:
-              ((u.inputTokens - u.cachedInputTokens) * 2 +
-                u.cachedInputTokens * 0.2 +
-                u.outputTokens * 10) /
+              ((u.inputTokens - u.cachedInputTokens) * rates.input +
+                u.cachedInputTokens * rates.cached +
+                u.outputTokens * rates.output) /
               1e6,
           })
           save(stem + '.json', result)
@@ -458,7 +464,7 @@ async function main() {
     forms,
     shapes,
     meanSimilarity: { peers: mean('peers'), yesterday: mean('yesterday'), paired: mean('paired') },
-    model: real ? modelRegistry.thinkHarder.modelId : 'mock',
+    model: real ? modelId : 'mock',
     runs: reports.length,
     failures: reports.filter(r => !r.success).length,
     checked: totals('answersChecked'),
@@ -468,7 +474,7 @@ async function main() {
     invented: totals('invented'),
     checksFailed: totals('checksFailed'),
     estimatedUSD: totals('costUSD'),
-    ratesPerMillion: { input: 2, cached: 0.2, output: 10 },
+    ratesPerMillion: rates,
   }
   save('report.json', { summary, reports })
   const comparison = reports

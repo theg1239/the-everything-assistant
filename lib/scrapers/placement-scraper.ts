@@ -6,7 +6,7 @@ import Papa from 'papaparse'
 import * as z from 'zod'
 import { languageModel, providerOptions } from '@/lib/ai'
 import { saveTokenUsage } from '@/lib/db'
-import { getModelConfig } from '@/lib/model-registry'
+import { modelRegistry } from '@/lib/model-registry'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
 import { memoizeAsyncByKey, fetchAsset } from '@/lib/static-data'
@@ -277,7 +277,7 @@ export async function parsePlacementData(
 
     await saveTokenUsage({
       userId,
-      model: getModelConfig('placementFormatter').modelId,
+      model: modelRegistry.placementFormatter.modelId,
       ...normalizeTokenUsage(result.usage),
       meta: { type: 'placement' },
     })

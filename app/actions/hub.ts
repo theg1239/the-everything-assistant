@@ -20,7 +20,7 @@ import { normalizeTokenUsage } from '@/lib/token-usage'
 import { upsertVTOPSnapshot } from '@/lib/vtop-snapshots'
 import { isRecord, toJsonValue } from '@/lib/json'
 import { requiresVtopCredentials } from '@/lib/vtop-errors'
-import { getModelConfig } from '@/lib/model-registry'
+import { modelRegistry } from '@/lib/model-registry'
 import {
   type HubVTOPCommand,
   type HubVTOPRefreshResult,
@@ -54,11 +54,8 @@ async function formatAndPersistVTOPResult(
 ): Promise<VTOPFormattedResult> {
   let object: VTOPFormattedResult | null = parseHubCommandResult(command, raw)
   let usage: LanguageModelUsage | null = null
-  let modelConfig: ReturnType<typeof getModelConfig> | null = null
 
   if (!object) {
-    modelConfig = getModelConfig('hubVtop')
-
     await enforceUserRateLimit(userId)
     const response = await generateText({
       model: languageModel('hubVtop'),
@@ -83,7 +80,7 @@ async function formatAndPersistVTOPResult(
       ? saveTokenUsage({
           userId,
           chatId: null,
-          model: modelConfig?.modelId ?? getModelConfig('hubVtop').modelId,
+          model: modelRegistry.hubVtop.modelId,
           stepIndex: null,
           inputTokens: usageTotals.inputTokens,
           outputTokens: usageTotals.outputTokens,

@@ -29,6 +29,7 @@
     "lint": "oxlint --deny-warnings"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "4.0.129",
     "@ai-sdk/mcp": "^2.0.121",
     "@ai-sdk/openai": "^4.0.143",
     "@ai-sdk/react": "4.0.214",

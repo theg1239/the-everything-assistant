@@ -1,4 +1,3 @@
-import { modelRegistry } from '../lib/model-registry'
 import { isStepCount, jsonSchema, streamText, tool, type ModelMessage, type ToolSet } from 'ai'
 import { names, offered, promptFor, specification } from './baseline'
 import { development, grade, resultFor, type Call, type Case } from './cases'
@@ -8,8 +7,8 @@ import { Budget, meter, type Model } from './transport'
 const args = process.argv.slice(2)
 const mock = args.includes('--mock')
 const model: Model = args.includes('--luna')
-  ? modelRegistry.decision.modelId
-  : modelRegistry.chat.modelId
+  ? 'gpt-6-luna'
+  : 'gpt-6.1-terra'
 const budget = new Budget()
 const repeats = mock ? 2 : 3
 const concurrency = 6

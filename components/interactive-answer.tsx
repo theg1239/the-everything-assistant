@@ -88,7 +88,7 @@ export default function InteractiveAnswer({ id, segments, render, ask }: Props) 
       )
     }
     return (
-      <div key={index} className="flex min-w-0 flex-col gap-3 break-words">
+      <div key={index} className="interactive-answer flex min-w-0 flex-col gap-3 break-words">
         {blocks.map(show)}
       </div>
     )

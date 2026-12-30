@@ -13,8 +13,9 @@ export type Runtime = {
 }
 
 type Props<K extends Tag> = Runtime & { data: Attributes<K> }
-const panel = 'min-w-0 rounded-xl border bg-card p-4 text-card-foreground [overflow-wrap:anywhere]'
-const button = 'min-h-11 rounded-lg border px-3 text-left hover:bg-muted [overflow-wrap:anywhere]'
+const panel = 'answer-part block min-w-0 border-t pt-4 pb-2 [overflow-wrap:anywhere]'
+const button =
+  'min-h-11 rounded-xl px-2 text-left text-sm font-medium text-primary hover:bg-secondary [overflow-wrap:anywhere]'
 
 export function Field({ data, inputs, change }: Props<'Slider' | 'NumberField'>) {
   const value = inputs.get(data.name)!
@@ -23,10 +24,12 @@ export function Field({ data, inputs, change }: Props<'Slider' | 'NumberField'>)
     <label className={panel}>
       <span className="flex justify-between gap-2">
         {data.label}
-        {range && <strong>{value}</strong>}
+        {range && (
+          <strong className="text-xl font-medium tabular-nums text-primary">{value}</strong>
+        )}
       </span>
       <input
-        className="mt-1 min-h-11 w-full rounded-lg bg-background px-2 accent-primary"
+        className={`mt-1 min-h-11 w-full accent-primary ${range ? 'cursor-pointer bg-transparent' : 'rounded-[10px] bg-well px-3 shadow-press'}`}
         type={range ? 'range' : 'number'}
         min={range ? data.min : undefined}
         max={range ? data.max : undefined}
@@ -35,6 +38,15 @@ export function Field({ data, inputs, change }: Props<'Slider' | 'NumberField'>)
         aria-label={data.label}
         onChange={e => change(data.name, e.currentTarget.valueAsNumber)}
       />
+      {range && (
+        <span
+          aria-hidden="true"
+          className="flex justify-between text-[.8125rem] tabular-nums text-muted-foreground"
+        >
+          <span>{data.min}</span>
+          <span>{data.max}</span>
+        </span>
+      )}
     </label>
   )
 }
@@ -44,8 +56,12 @@ export function Choice({ id, data, inputs, change }: Props<'Choice'>) {
     <fieldset className={panel}>
       <legend>{data.label}</legend>
       {data.options.map((option, i) => (
-        <label key={i} className="flex min-h-11 items-center gap-2">
+        <label
+          key={i}
+          className="flex min-h-14 cursor-pointer items-center gap-3 border-b py-2 last:border-0"
+        >
           <input
+            className="size-5 shrink-0 accent-primary"
             type="radio"
             name={id}
             checked={inputs.get(data.name) === i}
@@ -65,9 +81,12 @@ export function Value({ data, inputs }: Props<'Value'>) {
   return (
     <div className={panel}>
       <div className="text-sm text-muted-foreground">{data.label}</div>
-      <output aria-label={data.label} className="text-xl font-semibold tabular-nums">
+      <output
+        aria-label={data.label}
+        className="text-[2.75rem] font-semibold leading-tight tracking-[-.045em] tabular-nums"
+      >
         {warning ? (
-          <span className="text-destructive">
+          <span className="text-warning">
             <span className="sr-only">warning </span>!{' '}
           </span>
         ) : null}
@@ -78,7 +97,11 @@ export function Value({ data, inputs }: Props<'Value'>) {
 }
 
 export function Columns({ children }: Runtime) {
-  return <div className="grid min-w-0 gap-3 sm:grid-flow-col sm:auto-cols-fr">{children}</div>
+  return (
+    <div className="answer-columns grid min-w-0 gap-6 border-t pt-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
+      {children}
+    </div>
+  )
 }
 
 export function Chart({ data }: Props<'Chart'>) {
@@ -86,13 +109,13 @@ export function Chart({ data }: Props<'Chart'>) {
   return (
     <ul className={panel}>
       {data.rows.map(([label, value], i) => (
-        <li className="py-1" key={i}>
+        <li className="py-2 text-sm tabular-nums" key={i}>
           <div className="flex justify-between gap-2">
             <span>{label}</span>
             {value}
           </div>
           <div
-            className="h-2 rounded bg-primary"
+            className="mt-2 h-2 rounded-full bg-primary"
             style={{ width: `${(100 * Math.abs(value)) / scale}%` }}
           />
         </li>
@@ -122,7 +145,7 @@ export function Schedule({ data }: Props<'Schedule'>) {
   return (
     <dl className={panel}>
       {data.items.map(([time, item], i) => (
-        <div key={i} className="flex gap-4 py-1">
+        <div key={i} className="flex flex-wrap gap-x-4 border-b py-3 last:border-0">
           <dt className="font-medium tabular-nums">{time}</dt>
           <dd>{item}</dd>
         </div>
@@ -144,8 +167,12 @@ export function Checklist({ data, id }: Props<'Checklist'>) {
   return (
     <div className={panel}>
       {data.items.map((item, i) => (
-        <label key={i} className="flex min-h-11 items-center gap-2">
+        <label
+          key={i}
+          className="flex min-h-14 cursor-pointer items-center gap-3 border-b py-2 last:border-0"
+        >
           <input
+            className="size-5 shrink-0 accent-primary"
             type="checkbox"
             checked={checks[i] === '1'}
             onChange={e => {
@@ -174,19 +201,22 @@ export function Quiz({ data }: Props<'Quiz'>) {
   const [question, choices, answer, why] = data.items[index]!
   return (
     <section className={panel}>
-      <h3 className="font-medium">
+      <h3 className="text-[1.0625rem] font-semibold leading-snug">
         {index + 1}. {question}
       </h3>
       <div className="my-2 grid gap-2">
         {choices.map((choice, i) => (
           <button
             type="button"
-            className={button}
+            className={`flex min-h-[52px] items-center gap-3 border-b py-1 text-left text-[.9375rem] ${picked === undefined ? 'hover:text-primary' : i === answer ? 'text-primary' : picked === i ? 'text-warning' : ''}`}
             key={i}
             disabled={picked !== undefined}
             aria-pressed={picked === i}
             onClick={() => pick(i)}
           >
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-sm">
+              {String.fromCharCode(65 + i)}
+            </span>
             {choice}
           </button>
         ))}
@@ -218,7 +248,9 @@ export function Ask({ data, ask }: Props<'Ask'>) {
   if (!ask) return null
   return (
     <button
-      className={button + ' whitespace-pre-wrap'}
+      className={
+        button + ' self-start whitespace-pre-wrap rounded-full border px-4 text-foreground'
+      }
       type="button"
       onClick={() => ask(data.text)}
     >

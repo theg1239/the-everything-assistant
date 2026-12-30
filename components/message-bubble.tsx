@@ -2,23 +2,22 @@
 
 import { answerStart, hasAnswerTag } from '@/lib/answers/detect'
 import { webUrl, imageUrl } from '@/lib/output-url'
-import { motion } from 'framer-motion'
-import { cn } from '@/lib/utils'
 import dynamic from 'next/dynamic'
 import type { Segment } from './interactive-answer'
 import { ChatMarkdown } from './chat-markdown'
 import { SourceUrlPart } from './message-parts/source-url-part'
 import { MusicPlayerToolHandler } from './music-player-tool-handler'
 import { MessageActions } from './message-actions'
-import { SelectionMenu } from './selection-menu'
-import { lazy, Suspense, memo, useMemo, useState, useEffect, useId, useRef, type ComponentProps } from 'react'
+import { lazy, Suspense, memo, useMemo, useState, useId, type ComponentProps } from 'react'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
-import { ChevronDown, FileIcon, Loader2 } from 'lucide-react'
+import { BookOpen, FileIcon, Pencil, RotateCcw } from 'lucide-react'
 import { generateId, isToolUIPart } from 'ai'
 import type { Attachment } from '@/types/attachment'
 
 const InteractiveAnswer = lazy(() => import('./interactive-answer'))
-const ToolCallDisplay = dynamic(() => import('./tool-call-display').then(mod => mod.ToolCallDisplay))
+const ToolCallDisplay = dynamic(() =>
+  import('./tool-call-display').then(mod => mod.ToolCallDisplay)
+)
 
 export type NormalizedToolInvocation = {
   toolCallId: string
@@ -128,107 +127,23 @@ interface MessageBubbleProps {
   onLoginClick?: () => void
   onPlacementSearch?: (company: string) => void
   maximizedItem?: MaximizedItem | null
-  setMaximizedItem?: (item: MaximizedItem | null) => void
   onAsk?: (text: string) => void
-  onQuote?: (text: string) => void
+  onRevise?: (message: LegacyMessage, text?: string) => void
 }
 
-const ReasoningPanel = memo(function ReasoningPanel({
-  text,
-  isStreaming,
-  defaultOpen = true,
-  stepIndex,
-}: {
-  text: string
-  isStreaming: boolean
-  defaultOpen?: boolean
-  stepIndex?: number
-}) {
-  const [isOpen, setIsOpen] = useState(defaultOpen)
-  const [duration, setDuration] = useState(0)
-  const [startTime, setStartTime] = useState<number | null>(null)
-  const [manuallyToggled, setManuallyToggled] = useState(false)
-  const panelId = useId()
-  const markdownId = useId()
-
-  useEffect(() => {
-    if (isStreaming) {
-      if (startTime === null) setStartTime(Date.now())
-    } else if (startTime !== null) {
-      setDuration(Math.max(1, Math.round((Date.now() - startTime) / 1000)))
-      setStartTime(null)
-    }
-  }, [isStreaming, startTime])
-
-  useEffect(() => {
-    if (!manuallyToggled && !isStreaming && isOpen && duration > 0) {
-      const timer = setTimeout(() => setIsOpen(false), 1000)
-      return () => clearTimeout(timer)
-    }
-    return undefined
-  }, [isStreaming, isOpen, duration, manuallyToggled])
-
-  if (!text) return null
-
-  const stepLabel = stepIndex !== undefined ? `Step ${stepIndex + 1}` : null
-  
-  let statusText = ''
-  if (isStreaming) {
-    statusText = 'Thinking…'
-  } else if (duration > 0) {
-    statusText = `Thought for ${duration}s`
-  } else {
-    statusText = 'Thoughts'
-  }
-
+function ReasoningPanel({ text, isStreaming }: { text: string; isStreaming: boolean }) {
+  const id = useId()
   return (
-    <div className="my-2">
-      <button
-        className="flex items-center gap-2 text-xs text-muted-foreground/70 hover:text-foreground transition-colors select-none group w-full text-left"
-        onClick={() => {
-          setIsOpen(prev => !prev)
-          setManuallyToggled(true)
-        }}
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-        type="button"
-      >
-        <div className="relative flex items-center justify-center w-3 h-3 shrink-0">
-          {isStreaming ? (
-            <Loader2 className="w-3 h-3 animate-spin text-primary/60" />
-          ) : (
-            <div className="w-1.5 h-1.5 rounded-full bg-primary/20 group-hover:bg-primary/40 transition-colors" />
-          )}
-        </div>
-        <span className="font-medium flex items-center gap-2">
-          {stepLabel && <span className="text-primary/70 font-semibold">{stepLabel}</span>}
-          <span className={cn(stepLabel ? "text-muted-foreground/60" : "")}>{statusText}</span>
-        </span>
-        <ChevronDown
-          className={cn(
-            'h-3 w-3 text-muted-foreground/50 transition-transform duration-200 ml-auto',
-            isOpen ? 'rotate-180' : ''
-          )}
-        />
-      </button>
-      <div
-        id={panelId}
-        className={cn(
-          'transition-[max-height,opacity] duration-300 ease-out',
-          isOpen
-            ? 'max-h-[70vh] opacity-100 overflow-y-auto'
-            : 'max-h-0 opacity-0 overflow-hidden'
-        )}
-      >
-        <div className="pl-4 border-l-2 border-primary/10 mt-1 ml-[5px] hover:border-primary/20 transition-colors">
-          <div className="text-muted-foreground text-sm leading-relaxed py-1">
-            <ChatMarkdown id={markdownId} content={text} isAnimating={isStreaming} />
-          </div>
-        </div>
+    <details className="text-sm text-muted-foreground">
+      <summary className="min-h-11 cursor-pointer py-3">
+        {isStreaming ? 'thinking…' : 'thoughts'}
+      </summary>
+      <div className="ml-5">
+        <ChatMarkdown id={id} content={text} />
       </div>
-    </div>
+    </details>
   )
-})
+}
 
 const PureMessageBubble = ({
   message,
@@ -241,10 +156,14 @@ const PureMessageBubble = ({
   onPlacementSearch,
   maximizedItem,
   onAsk,
-  onQuote,
+  onRevise,
 }: MessageBubbleProps) => {
   const isUser = message.role === 'user'
-  const contentRef = useRef<HTMLDivElement>(null)
+  const [editing, setEditing] = useState(false)
+  const status = message.metadata?.status
+  const interrupted = message.metadata?.retryable === true
+  const placeholder =
+    interrupted && ['reply interrupted. try again.', 'stopped.'].includes(message.content.trim())
 
   const toolInvocations = useMemo(
     () => normalizeToolInvocations(message),
@@ -254,7 +173,10 @@ const PureMessageBubble = ({
   const visibleToolCalls = useMemo(() => {
     const filtered =
       toolInvocations?.filter(
-        t => t.toolName !== 'knowledgeBase' && t.toolName !== 'saveMemory' && t.toolName !== 'askToSignIn'
+        t =>
+          t.toolName !== 'knowledgeBase' &&
+          t.toolName !== 'saveMemory' &&
+          t.toolName !== 'askToSignIn'
       ) || []
 
     return filtered
@@ -417,7 +339,7 @@ const PureMessageBubble = ({
         continue
       }
 
-      // Handle source-url citation parts — collect them to render as chips
+      // Handle source-url citation parts collect them to render as chips
       // after the surrounding text via the shared SourceUrlPart component.
       if (part.type === 'source-url') {
         const url = part.url
@@ -436,10 +358,15 @@ const PureMessageBubble = ({
         const raw: Record<string, unknown> = part
         const legacyToolName = typeof raw.toolName === 'string' ? raw.toolName : undefined
         const toolCallId = part.toolCallId || legacyToolName
-        
+
         // Skip hidden tools
         const toolName = legacyToolName || deriveToolNameFromType(partType, 'tool')
-        if (toolName === 'knowledgeBase' || toolName === 'saveMemory' || toolName === 'musicPlayer' || toolName === 'askToSignIn') {
+        if (
+          toolName === 'knowledgeBase' ||
+          toolName === 'saveMemory' ||
+          toolName === 'musicPlayer' ||
+          toolName === 'askToSignIn'
+        ) {
           continue
         }
 
@@ -448,9 +375,10 @@ const PureMessageBubble = ({
         if (toolCallId) seenToolCallIds.add(toolCallId)
 
         // Find the matching normalized tool invocation
-        const normalizedTool = visibleToolCalls.find(t => 
-          t.toolCallId === toolCallId || 
-          (t.toolName === toolName && !seenToolCallIds.has(t.toolCallId))
+        const normalizedTool = visibleToolCalls.find(
+          t =>
+            t.toolCallId === toolCallId ||
+            (t.toolName === toolName && !seenToolCallIds.has(t.toolCallId))
         )
 
         if (normalizedTool) {
@@ -484,208 +412,253 @@ const PureMessageBubble = ({
     }
 
     return segments
-  }, [message.parts, message.content, reasoningText, visibleToolCalls, hasContent, hasVisibleToolCalls])
+  }, [
+    message.parts,
+    message.content,
+    reasoningText,
+    visibleToolCalls,
+    hasContent,
+    hasVisibleToolCalls,
+  ])
 
   const signInRequest = toolInvocations?.find(t => t.toolName === 'askToSignIn')?.result
-  const guestPersonalQuestion = isRecord(signInRequest) ? readString(signInRequest.question) : undefined
+  const guestPersonalQuestion = isRecord(signInRequest)
+    ? readString(signInRequest.question)
+    : undefined
 
-  if (!isUser && !hasContent) {
+  if (!isUser && !hasContent && !guestPersonalQuestion && !interrupted) {
     if (!hasVisibleToolCalls && !hasKnowledgeBaseInProgress && !reasoningText) {
       return null
     }
   }
 
   return (
-    <motion.div
-      initial={isLoading && isUser ? { y: 5, opacity: 0 } : false}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
-      className="w-full mx-auto max-w-3xl px-4 group/message"
-      data-role={message.role}
-    >
-      <div
-        className={cn(
-          'flex gap-4 w-full min-w-0 group-data-[role=user]/message:ml-auto group-data-[role=user]/message:max-w-[85%] sm:group-data-[role=user]/message:max-w-2xl group-data-[role=user]/message:w-fit'
-        )}
-      >
-        <div ref={contentRef} className="flex flex-col gap-4 w-full min-w-0 relative">
-          {onQuote && <SelectionMenu containerRef={contentRef} onQuote={onQuote} />}
+    <div className="flex min-w-0 flex-col gap-2" data-role={message.role}>
+      {/* Render ordered segments for assistant messages */}
+      {!isUser &&
+        (() => {
+          const render = (segment: Segment, idx: number) => {
+            if (segment.type === 'reasoning' && segment.reasoningText) {
+              return (
+                <ReasoningPanel
+                  key={`reasoning-${idx}`}
+                  text={segment.reasoningText}
+                  isStreaming={!!isLoading}
+                />
+              )
+            }
 
-          {/* Render ordered segments for assistant messages */}
-          {!isUser && (() => {
-            // Only show step number if there are multiple reasoning segments
-            const totalReasoningSegments = orderedSegments.filter(s => s.type === 'reasoning').length
-            const render = (segment: Segment, idx: number) => {
-              if (segment.type === 'reasoning' && segment.reasoningText) {
-                const currentStepIndex = orderedSegments
-                  .slice(0, idx)
-                  .filter(s => s.type === 'reasoning' && s.reasoningText).length
-                return (
-                  <ReasoningPanel 
-                    key={`reasoning-${idx}`}
-                    text={segment.reasoningText} 
-                    isStreaming={Boolean(isLoading)} 
-                    stepIndex={totalReasoningSegments > 1 ? currentStepIndex : undefined}
-                  />
-                )
-              }
-              
-              if (segment.type === 'tools' && segment.toolCalls && segment.toolCalls.length > 0) {
-                return (
-                  <ToolCallDisplay
-                    key={`tools-${idx}-${segment.toolCalls[0]?.toolCallId || idx}`}
-                    toolCalls={segment.toolCalls}
-                    onLoginClick={onLoginClick}
-                    onPlacementSearch={onPlacementSearch}
-                    maximizedItem={maximizedItem}
-                  />
-                )
-              }
-              
-              if (segment.type === 'text' && segment.content) {
-                return (
-                  <div key={`text-${idx}`} className="flex flex-col gap-4 min-w-0 break-words">
-                    <ChatMarkdown
-                      id={`${message.id}-${idx}`} 
-                      content={segment.content} 
-                      isAnimating={isLoading && message.role === 'assistant'}
-                    />
-                  </div>
-                )
-              }
+            if (segment.type === 'tools' && segment.toolCalls && segment.toolCalls.length > 0) {
+              return (
+                <ToolCallDisplay
+                  key={`tools-${idx}-${segment.toolCalls[0]?.toolCallId || idx}`}
+                  toolCalls={segment.toolCalls}
+                  onLoginClick={onLoginClick}
+                  onPlacementSearch={onPlacementSearch}
+                  maximizedItem={maximizedItem}
+                />
+              )
+            }
 
-              if (segment.type === 'sources' && segment.sources && segment.sources.length > 0) {
-                return (
-                  <div
-                    key={`sources-${idx}`}
-                    className="flex flex-wrap gap-1.5 pt-1"
-                    aria-label="sources"
-                  >
+            if (segment.type === 'text' && segment.content && !placeholder) {
+              return (
+                <div key={`text-${idx}`} className="flex flex-col gap-4 min-w-0 break-words">
+                  <ChatMarkdown
+                    id={`${message.id}-${idx}`}
+                    content={segment.content}
+                    isAnimating={isLoading && message.role === 'assistant'}
+                  />
+                </div>
+              )
+            }
+
+            if (segment.type === 'sources' && segment.sources && segment.sources.length > 0) {
+              return (
+                <details key={`sources-${idx}`} className="text-sm text-muted-foreground">
+                  <summary className="flex min-h-11 cursor-pointer items-center gap-2">
+                    <BookOpen size={16} />
+                    {segment.sources.length} {segment.sources.length === 1 ? 'source' : 'sources'}
+                  </summary>
+                  <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
                     {segment.sources.map(source => (
-                      <SourceUrlPart
-                        key={source.url}
-                        url={source.url}
-                        title={source.title}
-                      />
+                      <SourceUrlPart key={source.url} url={source.url} title={source.title} />
                     ))}
                   </div>
-                )
-              }
-
-              return null
+                </details>
+              )
             }
-            if (orderedSegments.some(s => s.content && hasAnswerTag(s.content))) {
-              const prefix = orderedSegments.map((segment, index) =>
-                render(segment.content
+
+            return null
+          }
+          if (orderedSegments.some(s => s.content && hasAnswerTag(s.content))) {
+            const prefix = orderedSegments.map((segment, index) =>
+              render(
+                segment.content
                   ? { ...segment, content: segment.content.split(answerStart, 1)[0] }
-                  : segment, index)
+                  : segment,
+                index
               )
+            )
+            return (
+              <Suspense fallback={prefix}>
+                <InteractiveAnswer
+                  id={message.id}
+                  segments={orderedSegments}
+                  render={render}
+                  ask={message.metadata?.sharedHistory ? undefined : onAsk}
+                />
+              </Suspense>
+            )
+          }
+          return orderedSegments.map(render)
+        })()}
+
+      {/* Handle music player tool commands */}
+      {!message.metadata?.sharedHistory && <MusicPlayerToolHandler toolInvocations={toolInvocations} />}
+
+      {isUser &&
+        (editing && onRevise ? (
+          <form
+            className="rounded-[18px] bg-secondary p-3"
+            onSubmit={event => {
+              event.preventDefault()
+              const text = String(new FormData(event.currentTarget).get('question') ?? '').trim()
+              if (text) {
+                setEditing(false)
+                onRevise(message, text)
+              }
+            }}
+            onKeyDown={event => {
+              if (event.key === 'Escape') setEditing(false)
+            }}
+          >
+            <textarea
+              className="w-full resize-y rounded-[10px] bg-well p-3 shadow-press"
+              name="question"
+              aria-label="edit question"
+              required
+              autoFocus
+              defaultValue={message.content}
+            />
+            <div className="flex flex-wrap items-center justify-end gap-3 text-sm">
+              <span className="mr-auto text-muted-foreground">replaces later replies</span>
+              <button type="button" className="min-h-11" onClick={() => setEditing(false)}>
+                cancel
+              </button>
+              <button className="min-h-11 rounded-[10px] bg-primary px-4 text-primary-foreground">
+                send
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex min-h-[44px] min-w-0 items-center justify-end gap-1">
+            {onRevise && (
+              <button
+                className="chat-icon chat-edit"
+                aria-label="edit question"
+                onClick={() => setEditing(true)}
+              >
+                <Pencil size={16} />
+              </button>
+            )}
+            <p className="max-w-[86%] whitespace-pre-wrap rounded-[18px] rounded-br-[6px] bg-secondary px-[15px] py-2.5 text-[.9375rem] leading-normal [overflow-wrap:anywhere]">
+              {message.content}
+            </p>
+          </div>
+        ))}
+
+      {attachments.length > 0 && (
+        <div className="flex flex-wrap gap-2 mt-2">
+          {attachments.map(att => {
+            if (!webUrl(att.url)) return null
+            const isImage = att.contentType?.startsWith('image/') && imageUrl(att.url)
+            const isPdf = att.contentType === 'application/pdf'
+            const fileName = att.name || att.url.split('/').pop() || 'file'
+            const fileType = isPdf ? 'PDF' : isImage ? 'Image' : 'File'
+
+            if (isImage) {
               return (
-                <Suspense fallback={prefix}>
-                  <InteractiveAnswer
-                    id={message.id}
-                    segments={orderedSegments}
-                    render={render}
-                    ask={message.metadata?.sharedHistory ? undefined : onAsk}
-                  />
-                </Suspense>
+                <a
+                  key={att.url}
+                  href={att.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group relative w-32 overflow-hidden rounded-xl border border-border/40 bg-muted/30 hover:border-primary/50 transition-all"
+                >
+                  <div className="h-24 w-full bg-background/40 flex items-center justify-center overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={att.url}
+                      alt={fileName}
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                    />
+                  </div>
+                </a>
               )
             }
-            return orderedSegments.map(render)
-          })()}
 
-          {/* Handle music player tool commands */}
-          <MusicPlayerToolHandler toolInvocations={toolInvocations} />
+            // PDF and other files - horizontal card style
+            return (
+              <a
+                key={att.url}
+                href={att.url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-border/40 bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all max-w-[280px]"
+              >
+                <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-secondary flex items-center justify-center">
+                  <FileIcon className="h-4 w-4 text-foreground" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-foreground truncate" title={fileName}>
+                    {fileName}
+                  </div>
+                  <div className="text-xs text-muted-foreground">{fileType}</div>
+                </div>
+              </a>
+            )
+          })}
+        </div>
+      )}
 
-          {/* User message content */}
-          {isUser && (
-            <div
-              className={cn('flex flex-col gap-4 min-w-0 break-words', {
-                'bg-primary text-primary-foreground px-3.5 py-2.5 rounded-xl': true,
-              })}
+      {!isUser && !isLoading && guestPersonalQuestion && onGuestSignInForQuestion && (
+        <button
+          type="button"
+          className="self-start min-h-11 text-sm underline underline-offset-4"
+          onClick={() => onGuestSignInForQuestion(guestPersonalQuestion)}
+        >
+          sign in to continue
+        </button>
+      )}
+
+      {interrupted && !isLoading && (
+        <div role="status" className="flex min-h-11 flex-wrap items-center justify-between text-sm">
+          <span className={status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}>
+            {status === 'stopped' ? 'stopped' : 'reply interrupted'}
+          </span>
+          {onRevise && (
+            <button
+              className="flex min-h-11 items-center gap-2 text-primary"
+              onClick={() => onRevise(message)}
             >
-              <p className="text-base leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                {message.content}
-              </p>
-            </div>
-          )}
-
-          {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-2">
-              {attachments.map(att => {
-                if (!webUrl(att.url)) return null
-                const isImage = att.contentType?.startsWith('image/') && imageUrl(att.url)
-                const isPdf = att.contentType === 'application/pdf'
-                const fileName = att.name || att.url.split('/').pop() || 'file'
-                const fileType = isPdf ? 'PDF' : isImage ? 'Image' : 'File'
-                
-                if (isImage) {
-                  return (
-                    <a
-                      key={att.url}
-                      href={att.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="group relative w-32 overflow-hidden rounded-xl border border-border/40 bg-muted/30 hover:border-primary/50 transition-all"
-                    >
-                      <div className="h-24 w-full bg-background/40 flex items-center justify-center overflow-hidden">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={att.url}
-                          alt={fileName}
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                        />
-                      </div>
-                    </a>
-                  )
-                }
-                
-                // PDF and other files - horizontal card style
-                return (
-                  <a
-                    key={att.url}
-                    href={att.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-border/40 bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all max-w-[280px]"
-                  >
-                    <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-red-500/90 flex items-center justify-center">
-                      <FileIcon className="h-4 w-4 text-white" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium text-foreground truncate" title={fileName}>
-                        {fileName}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {fileType}
-                      </div>
-                    </div>
-                  </a>
-                )
-              })}
-            </div>
-          )}
-
-          {!isUser && !isLoading && guestPersonalQuestion && onGuestSignInForQuestion && (
-            <button type="button" className="self-start min-h-11 text-sm underline underline-offset-4"
-              onClick={() => onGuestSignInForQuestion(guestPersonalQuestion)}>
-              sign in and ask again
+              <RotateCcw size={16} />
+              retry
             </button>
           )}
-
-          {!isUser && !isLoading && chatId && (hasContent || hasVisibleToolCalls) && (
-            <MessageActions
-              messageId={message.id}
-              chatId={chatId}
-              content={message.content}
-              onCreateCanvas={onCreateCanvas}
-              isGuest={isGuest}
-            />
-          )}
         </div>
-      </div>
-    </motion.div>
+      )}
+      {!isUser && !interrupted && !isLoading && chatId && (hasContent || hasVisibleToolCalls) && (
+        <MessageActions
+          messageId={message.id}
+          chatId={chatId}
+          content={message.content}
+          onRegenerate={onRevise && (() => onRevise(message))}
+          onCreateCanvas={onCreateCanvas}
+          isGuest={isGuest}
+        />
+      )}
+    </div>
   )
 }
 

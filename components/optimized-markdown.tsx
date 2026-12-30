@@ -54,7 +54,21 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
       isAnimating={isAnimating}
       mode={isAnimating ? 'streaming' : 'static'}
       plugins={plugins}
-      urlTransform={(url, key) => key === 'href' ? webUrl(url) : key === 'src' ? imageUrl(url) : undefined}
+      urlTransform={(url, key) =>
+        key === 'href' ? webUrl(url) : key === 'src' ? imageUrl(url) : undefined
+      }
+      components={{
+        table: ({ children }) => (
+          <div
+            role="region"
+            aria-label="table"
+            tabIndex={0}
+            className="max-w-full overflow-x-auto rounded-xl"
+          >
+            <table>{children}</table>
+          </div>
+        ),
+      }}
       controls={{
         table: true,
         code: true,

@@ -37,7 +37,7 @@ function loadStaticClients() {
     console.warn('[oauth] MCP_OAUTH_STATIC_CLIENTS must be a JSON array')
     return []
   } catch (error) {
-    console.error('[oauth] Failed to parse MCP_OAUTH_STATIC_CLIENTS:', error.message)
+    console.error('[oauth] Failed to parse MCP_OAUTH_STATIC_CLIENTS')
     return []
   }
 }
@@ -88,10 +88,10 @@ function setupMcpOAuth(app) {
           application_type: 'native',
         }
         await provider.clientsStore.registerClient(client)
-        console.log('[oauth] Registered default client', defaultClientId)
+        console.log('[oauth] Registered default client')
       }
     } catch (error) {
-      console.error('[oauth] Failed to ensure default client:', error)
+      console.error('[oauth] Failed to ensure default client')
     }
   })()
 
@@ -114,7 +114,7 @@ function setupMcpOAuth(app) {
       const result = await provider.handleConsentSubmission(req.body || {})
       res.status(200).send(renderSuccessRedirectPage(result.redirectUrl))
     } catch (error) {
-      console.error('[oauth] consent error:', error)
+      console.error('[oauth] consent error')
       if (error.redirectUrl) {
         res.redirect(302, error.redirectUrl)
         return
@@ -168,7 +168,7 @@ function setupMcpOAuth(app) {
       if (!existing) {
         const problem = checkRedirectUri(redirectUri, redirectAllowlist)
         if (problem) {
-          console.warn('[oauth] refused auto-registration:', problem)
+          console.warn('[oauth] refused auto-registration')
           return next()
         }
         const clientName = params.client_name || params.application_name
@@ -182,10 +182,10 @@ function setupMcpOAuth(app) {
           application_type: 'native',
         }
         await provider.clientsStore.registerClient(client)
-        console.log('[oauth] Auto-registered client during /authorize:', clientId)
+        console.log('[oauth] Auto-registered client during /authorize')
       }
     } catch (error) {
-      console.error('[oauth] Failed auto-registering client:', error)
+      console.error('[oauth] Failed auto-registering client')
     }
     next()
   }

@@ -9,10 +9,16 @@ import { writeDream } from './agent'
 
 export const marksSchema = z
   .strictObject({
+    answers: z.record(z.string().max(500), z.string().max(500)).default({}),
     ticks: z.record(z.string().max(500), z.boolean()),
     inputs: z.record(z.string().max(64), z.number().min(-1e12).max(1e12)),
   })
-  .refine(m => Object.keys(m.ticks).length <= 128 && Object.keys(m.inputs).length <= 128)
+  .refine(
+    m =>
+      Object.keys(m.ticks).length <= 128 &&
+      Object.keys(m.inputs).length <= 128 &&
+      Object.keys(m.answers).length <= 64
+  )
 
 export function pageView(row: Row): HubPage {
   return {
@@ -21,7 +27,7 @@ export function pageView(row: Row): HubPage {
     title: row.title,
     body: row.body,
     writtenBy: row.writtenBy === 'dream' ? 'dream' : 'student',
-    marks: marksSchema.catch({ ticks: {}, inputs: {} }).parse(row.marks),
+    marks: marksSchema.catch({ ticks: {}, inputs: {}, answers: {} }).parse(row.marks),
     createdAt: row.createdAt.toISOString(),
   }
 }
@@ -43,7 +49,7 @@ export async function rewrite(
   const key = existing ?? crypto.randomUUID()
   const [state, settings] = await Promise.all([readCampus(userId), getPreferences(userId)])
   const original = state.pages.find(p => p.key === key)
-  if (existing && !original) return null
+  if (existing && existing !== 'today' && !original) return null
   if (original) state.pages = [original, ...state.pages.filter(p => p !== original)]
   const evidence = await context(userId, state, new Date(), settings?.dailyBriefing?.wish ?? '')
   const result = await writeDream(evidence, reader(userId, evidence.day), {
@@ -66,7 +72,7 @@ export async function rewrite(
 }
 
 function pageViewMarks(row: Row | null) {
-  return row ? pageView(row).marks : { ticks: {}, inputs: {} }
+  return row ? pageView(row).marks : { ticks: {}, inputs: {}, answers: {} }
 }
 
 export async function undoMemory(userId: string, id: string) {

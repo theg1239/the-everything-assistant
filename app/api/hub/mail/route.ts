@@ -1,4 +1,5 @@
 import { readLink } from '@/lib/dream/mail'
+import { recordHubOpen } from '@/lib/dream/activity'
 import { mergePreferences } from '@/lib/preferences'
 import { prisma } from '@/lib/prisma'
 
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     await mergePreferences(dream.userId, { dailyBriefing: { emailEnabled: false } })
     return new Response('daily emails are off', { headers })
   }
+  await recordHubOpen(dream.userId)
   await prisma.dream.update({ where: { id: link.id }, data: { feedback: link.action } })
   return new Response('thanks for letting us know', { headers })
 }

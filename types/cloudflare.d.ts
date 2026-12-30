@@ -1,5 +1,14 @@
 declare module 'cloudflare:workers' {
-  export const exports: { AccessState: import('../lib/access-state').AccessStore }
+  export abstract class WorkflowEntrypoint {
+    abstract run(
+      event: { payload: import('../lib/dream/schedule').Night },
+      step: import('../lib/dream/night').Steps
+    ): Promise<void>
+  }
+  export const exports: {
+    AccessState: import('../lib/access-state').AccessStore
+    Overnight: { createBatch(batch: import('../lib/dream/schedule').Batch): Promise<unknown> }
+  }
   export class DurableObject {
     protected ctx: {
       storage: {
@@ -25,9 +34,7 @@ declare module 'cloudflare:workers' {
     EMAIL?: import('../lib/email/send').EmailBinding
     UPLOADS: {
       put(key: string, body: Blob, options: UploadMetadata): Promise<unknown>
-      get(
-        key: string
-      ): Promise<{
+      get(key: string): Promise<{
         body: ReadableStream
         httpMetadata?: Partial<UploadMetadata['httpMetadata']>
       } | null>

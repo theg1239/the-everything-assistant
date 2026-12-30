@@ -1,9 +1,11 @@
 import handler from 'vinext/server/app-router-entry'
 import type { env } from 'cloudflare:workers'
 import { securityHeaders, contentSecurityPolicy } from '../lib/security-headers'
-import { runBriefingBatch } from '../lib/hub/scheduled-briefing'
+import { exports as workerExports } from 'cloudflare:workers'
+import { startDue } from '../lib/dream/schedule'
 import { lifetime, RequestLifetime } from './lifetime'
 
+export { Overnight } from './dream'
 export { AccessState } from './access-state'
 
 type Context = {
@@ -12,12 +14,11 @@ type Context = {
 }
 
 export default {
-  async scheduled(_event: unknown, bindings: typeof env) {
-    if (!bindings.EMAIL || !process.env.EMAIL_DAILY_LIMIT) return
+  async scheduled() {
     const scope = new RequestLifetime()
     await lifetime.run(scope, async () => {
       try {
-        await runBriefingBatch(new Date())
+        await startDue(new Date(), workerExports.Overnight)
       } finally {
         await scope.finish()
       }

@@ -5,7 +5,7 @@ import { escapeHtml } from '../email/send'
 import type { Letter } from './check'
 
 type Action = 'up' | 'down' | 'unsubscribe'
-type Node = { type: string; value?: string; children?: Node[]; ordered?: boolean }
+type Node = { type: string; value?: string; children?: Node[]; ordered?: boolean | null }
 
 function render(node: Node, html: boolean): string {
   const children = node.children?.map(child => render(child, html)).join('') ?? ''
@@ -79,7 +79,7 @@ export function renderMail(
     url.search = new URLSearchParams({ id, action, token: sign(id, action, secret) }).toString()
     return url.href
   }
-  const hub = new URL('/?hub=briefing', base).href
+  const hub = new URL('/hub', base).href
   const up = link('up'),
     down = link('down'),
     stop = link('unsubscribe')

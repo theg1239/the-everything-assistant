@@ -637,6 +637,11 @@
   }
 }
 
+.fixed:has(+ .space-sheet) {
+  backdrop-filter: none;
+  background-color: rgb(0 0 0 / .47);
+}
+
 .chat-floor {
   height: var(--app-height, 100dvh);
   overflow: hidden;

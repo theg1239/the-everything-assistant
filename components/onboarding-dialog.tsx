@@ -1,45 +1,52 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
+import { CampusWalk, type Stop } from '@/components/campus-walk'
+import { X } from '@/components/icons'
 import { CHAT_COMPOSER_INPUT_ID } from '@/lib/stores/chat-input-store'
-import { cn } from '@/lib/utils'
 
-interface OnboardingDialogProps {
-  isOpen: boolean
-  onClose: () => void
-}
-
-interface OnboardingStep {
-  id: string
-  title: string
-  description: string
-  examples?: string[]
-}
-
-const ONBOARDING_STEPS: readonly OnboardingStep[] = [
+const steps = [
   {
-    id: 'ask',
-    title: 'ask about campus',
-    description:
-      'search past papers, check the mess menu, and look up attendance, marks, timetables, and grades from one chat.',
-    examples: ['find BCSE302L past papers', 'what is on the mess menu today', 'show my attendance'],
+    title: 'welcome to the everything assistant',
+    text: 'one place to ask about anything on campus.',
+    stop: 'tower',
+    examples: ['what can you do?', 'how do CAT and FAT exams work?', 'where is SJT?'],
   },
   {
-    id: 'vtop',
-    title: 'link vtop',
-    description: 'your VTOP password is encrypted on the server. unlink it in settings.',
+    title: 'vtop made simple',
+    text: 'marks, attendance, timetable and course files, just by asking.',
+    stop: 'block',
+    examples: ['check my attendance', 'what classes do i have tomorrow?', 'show my marks'],
   },
   {
-    id: 'hub',
-    title: 'open the hub',
-    description:
-      'use the hub to see your next class, attendance projections, mess menu, and past papers directly.',
+    title: 'past papers at your fingertips',
+    text: 'search every paper by course, exam or year and read it next to the chat.',
+    stop: 'library',
+    examples: ['cat1 papers for database systems', 'calculus fat papers', 'BCSE302L past papers'],
   },
-]
+  {
+    title: 'campus life made easy',
+    text: 'mess menus, holidays, exam dates and faculty.',
+    stop: 'mess',
+    examples: ['what’s for dinner tonight?', 'is there a holiday next week?', 'when is CAT 2?'],
+  },
+  {
+    title: 'secure and private',
+    text: 'your VTOP password is encrypted, and you can unlink it whenever you like.',
+    stop: 'gate',
+    examples: ['how is my password stored?', 'how do i unlink VTOP?'],
+  },
+  {
+    title: 'a hub that studies with you',
+    text: 'it writes pages for your courses, with practice you can work through.',
+    stop: 'room',
+    examples: ['help me plan revision for CAT 1', 'explain normalisation with an example'],
+  },
+  { title: 'ready to get started?', text: 'ask your first question.', stop: 'road', examples: [] },
+] as const satisfies { title: string; text: string; stop: Stop; examples: readonly string[] }[]
 
-function fillComposerDraft(text: string) {
+function fillComposer(text: string) {
   const textarea = document.getElementById(CHAT_COMPOSER_INPUT_ID)
   if (!(textarea instanceof HTMLTextAreaElement)) return
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
@@ -48,144 +55,112 @@ function fillComposerDraft(text: string) {
   textarea.focus()
 }
 
-export function OnboardingDialog({ isOpen, onClose }: OnboardingDialogProps) {
-  const [currentStep, setCurrentStep] = useState(0)
+export function OnboardingDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  return (
+    <Dialog.Root open={isOpen} onOpenChange={open => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="shade fixed inset-0 z-50 bg-black/60" />
+        <Tour close={onClose} />
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
 
-  const totalSteps = ONBOARDING_STEPS.length
-  const step = ONBOARDING_STEPS[currentStep] ?? ONBOARDING_STEPS[0]!
-  const isFirst = currentStep === 0
-  const isLast = currentStep === totalSteps - 1
-
-  useEffect(() => {
-    if (isOpen) {
-      setCurrentStep(0)
-    }
-  }, [isOpen])
-
-  const completeAndClose = useCallback(() => {
+function Tour({ close }: { close: () => void }) {
+  const [{ at, way }, move] = useState({ at: 0, way: 1 })
+  const touch = useRef(0)
+  const step = steps[at]!
+  const last = at === steps.length - 1
+  const go = (to: number) => {
+    if (to >= 0 && to < steps.length && to !== at) move({ at: to, way: Math.sign(to - at) })
+  }
+  const finish = (question?: string) => {
     localStorage.setItem('onboarding-completed', 'true')
     window.dispatchEvent(new CustomEvent('onboardingCompleted'))
-    onClose()
-  }, [onClose])
-
-  const nextStep = useCallback(() => {
-    setCurrentStep(prev => (prev < totalSteps - 1 ? prev + 1 : prev))
-  }, [totalSteps])
-
-  const prevStep = useCallback(() => {
-    setCurrentStep(prev => (prev > 0 ? prev - 1 : prev))
-  }, [])
-
-  useEffect(() => {
-    if (!isOpen) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        nextStep()
-      } else if (event.key === 'ArrowLeft') {
-        event.preventDefault()
-        prevStep()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, nextStep, prevStep])
-
-  const handleSelectExample = (example: string) => {
-    completeAndClose()
-    window.setTimeout(() => fillComposerDraft(example), 50)
+    close()
+    if (question) setTimeout(() => fillComposer(question), 50)
   }
-
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'ArrowRight') go(at + 1)
+    if (event.key === 'ArrowLeft') go(at - 1)
+  }
   return (
-    <Dialog open={isOpen} onOpenChange={open => !open && completeAndClose()} modal={true}>
-      <DialogContent className="space-sheet max-h-[85dvh] w-[calc(100vw-32px)] max-w-[480px] overflow-y-auto rounded-[24px] border-0 bg-popover p-6 text-foreground shadow-float [&>button]:size-11">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between pr-8">
-            <span className="text-[.8125rem] text-muted-foreground tabular-nums">
-              {currentStep + 1} / {totalSteps}
-            </span>
-          </div>
-
-          <div className="space-y-2">
-            <DialogTitle className="text-[1.375rem] font-semibold leading-[1.25] tracking-[-0.02em] text-foreground">
+    <Dialog.Content
+      className="tour fixed inset-0 z-50 text-foreground outline-none sm:m-auto sm:h-[min(540px,88dvh)] sm:w-[min(640px,94vw)]"
+      data-way={way > 0 ? 'on' : 'back'}
+      onKeyDown={onKeyDown}
+      onOpenAutoFocus={event => {
+        event.preventDefault()
+        ;(event.currentTarget as HTMLElement).focus()
+      }}
+      onEscapeKeyDown={() => finish()}
+      onPointerDownOutside={() => finish()}
+      onTouchStart={event => {
+        touch.current = event.touches[0]?.clientX ?? 0
+      }}
+      onTouchEnd={event => {
+        const moved = (event.changedTouches[0]?.clientX ?? 0) - touch.current
+        if (Math.abs(moved) > 50) go(at - Math.sign(moved))
+      }}
+    >
+      <div className="flex h-full flex-col overflow-hidden bg-background sm:rounded-[28px] sm:bg-popover sm:shadow-float dark:sm:bg-background">
+        <div className="relative min-h-0 flex-1 sm:h-[44%] sm:flex-none">
+          <CampusWalk at={step.stop} />
+          <button
+            type="button"
+            aria-label="close tutorial"
+            onClick={() => finish()}
+            className="absolute right-3 top-[max(12px,env(safe-area-inset-top))] grid size-11 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:text-foreground"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <div className="flex h-[372px] max-h-[62%] flex-col px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-7 sm:h-auto sm:max-h-none sm:min-h-0 sm:flex-1 sm:px-9 sm:pb-4 sm:pt-6">
+          <div key={at} className="tour-step min-h-0 flex-1 overflow-y-auto">
+            <Dialog.Title className="text-[1.625rem] font-light leading-tight tracking-[-.025em] text-balance">
               {step.title}
-            </DialogTitle>
-            <DialogDescription className="text-[.9375rem] leading-[1.45] text-muted-foreground">
-              {step.description}
-            </DialogDescription>
-          </div>
-
-          {step.examples && (
-            <div className="divide-y divide-border border-t border-border">
+            </Dialog.Title>
+            <Dialog.Description className="mt-2 text-muted-foreground text-pretty">
+              {step.text}
+            </Dialog.Description>
+            <div className="mt-5 flex flex-wrap gap-2">
               {step.examples.map(example => (
                 <button
                   key={example}
                   type="button"
-                  onClick={() => handleSelectExample(example)}
-                  className="w-full min-h-[44px] py-2.5 flex items-center justify-between gap-3 text-left text-[.9375rem] text-foreground hover:bg-secondary/50 transition-colors duration-150"
+                  onClick={() => finish(example)}
+                  className="min-h-10 rounded-full border px-4 max-sm:[&:nth-child(n+3)]:hidden text-sm text-muted-foreground transition-colors duration-150 hover:border-primary/60 hover:text-foreground"
                 >
-                  <span>{example}</span>
+                  {example}
                 </button>
               ))}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
-            <div className="flex items-center" role="tablist" aria-label="Tutorial steps">
-              {ONBOARDING_STEPS.map((item, index) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={index === currentStep}
-                  aria-label={`Step ${index + 1} of ${totalSteps}: ${item.title}`}
-                  onClick={() => setCurrentStep(index)}
-                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <span
-                    className={cn(
-                      'block h-2 rounded-full transition-colors duration-150',
-                      index === currentStep
-                        ? 'w-5 bg-primary'
-                        : 'w-2 bg-border hover:bg-muted-foreground/60'
-                    )}
-                  />
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {!isFirst && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={prevStep}
-                  className="min-h-[44px] px-4 rounded-[10px] border-border text-[.9375rem]"
-                >
-                  back
-                </Button>
-              )}
-              {isLast ? (
-                <Button
-                  type="button"
-                  onClick={completeAndClose}
-                  className="min-h-[44px] px-5 rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/90 text-[.9375rem] font-medium"
-                >
-                  done
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={nextStep}
-                  className="min-h-[44px] px-5 rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/90 text-[.9375rem] font-medium"
-                >
-                  next
-                </Button>
-              )}
             </div>
           </div>
+          <div className="flex flex-col items-center gap-1 pt-2 sm:flex-row sm:justify-between sm:pt-3">
+            <div className="flex sm:-ml-2">
+              {steps.map((item, i) => (
+                <button
+                  key={item.title}
+                  type="button"
+                  aria-label={`step ${i + 1}, ${item.title}`}
+                  aria-current={i === at ? 'step' : undefined}
+                  onClick={() => go(i)}
+                  className="tour-dot grid h-11 w-6 place-items-center"
+                >
+                  <span />
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => (last ? finish() : go(at + 1))}
+              className="min-h-[52px] w-full rounded-2xl bg-primary px-5 font-medium sm:min-h-11 sm:w-auto sm:rounded-xl sm:text-sm text-primary-foreground"
+            >
+              {last ? 'get started' : 'next'}
+            </button>
+          </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </Dialog.Content>
   )
 }

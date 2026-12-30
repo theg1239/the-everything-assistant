@@ -3,6 +3,8 @@ import * as Switch from '@radix-ui/react-switch'
 import { X } from '@/components/icons'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { approach } from '@/lib/motion'
+import { Busy } from '@/components/ui/pending'
 
 export const row =
   'flex w-full min-h-[56px] items-center gap-3 py-2 text-left font-medium max-[760px]:min-h-[60px]'
@@ -111,10 +113,13 @@ export function Entry({
 
 export function Sheet({
   title,
+  art,
   children,
   close,
 }: {
   title: string
+  /** A drawing that stands on the line under the title. */
+  art?: ReactNode
   children: ReactNode
   close: () => void
 }) {
@@ -128,18 +133,37 @@ export function Sheet({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[66] bg-black/[.47]" />
+        <Dialog.Overlay className="shade fixed inset-0 z-[66] bg-black/50" />
         <Dialog.Content
+          ref={approach}
           aria-describedby={undefined}
           onCloseAutoFocus={e => {
             e.preventDefault()
             if (opener.current instanceof HTMLElement) opener.current.focus()
           }}
-          className="fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[480px] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
+          className="fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[480px] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 [--ground:hsl(var(--popover))] dark:bg-card dark:[--ground:hsl(var(--card))] pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
         >
-          <div className="flex items-center justify-between gap-2">
-            <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
-            <Dialog.Close className={iconButton} aria-label="close">
+          <div
+            className={
+              art
+                ? '-mx-5 flex items-end gap-3 border-b border-primary/40 pl-5 pr-[68px]'
+                : 'flex items-center justify-between gap-2'
+            }
+          >
+            <Dialog.Title
+              className={
+                art
+                  ? 'flex-1 pb-3 text-[1.75rem] font-light leading-tight tracking-[-.03em]'
+                  : 'text-xl font-semibold'
+              }
+            >
+              {title}
+            </Dialog.Title>
+            {art}
+            <Dialog.Close
+              className={iconButton + (art ? ' absolute right-3 top-3' : '')}
+              aria-label="close"
+            >
               <X size={18} />
             </Dialog.Close>
           </div>
@@ -189,7 +213,7 @@ export function Confirm({
         </button>
       ) : (
         <Entry onClick={() => setOpen(true)} disabled={busy} danger={danger}>
-          {busy ? 'working…' : label}
+          <Busy on={busy}>{label}</Busy>
         </Entry>
       )}
       {open && (

@@ -136,7 +136,7 @@ function ReasoningPanel({ text, isStreaming }: { text: string; isStreaming: bool
   return (
     <details className="text-sm text-muted-foreground">
       <summary className="min-h-11 cursor-pointer py-3">
-        {isStreaming ? 'thinking…' : 'thoughts'}
+        {isStreaming ? <span className="shimmer">thinking</span> : 'thoughts'}
       </summary>
       <div className="ml-5">
         <ChatMarkdown id={id} content={text} />

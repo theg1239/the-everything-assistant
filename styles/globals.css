@@ -355,32 +355,6 @@
     margin: 1.5rem 0;
   }
 
-  /* Scira-inspired utility animations */
-  @keyframes revealLine {
-    0% {
-      transform: scaleX(0);
-      transform-origin: left;
-      opacity: 0.25;
-    }
-    60% {
-      opacity: 1;
-    }
-    100% {
-      transform: scaleX(1);
-      transform-origin: left;
-      opacity: 1;
-    }
-  }
-
-  @keyframes shimmer {
-    0% {
-      background-position: -200% center;
-    }
-    100% {
-      background-position: 200% center;
-    }
-  }
-
   .line-clamp-2 {
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -588,10 +562,26 @@
   background: hsl(var(--background));
 }
 .chat-panel {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+}
+.space-page {
   display: flex;
   height: 100%;
   flex-direction: column;
   min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.home-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 28px;
+  overflow: hidden auto;
+  padding: 24px 8px 12dvh;
 }
 .chat-bar, .chat-notch {
   display: flex;
@@ -714,12 +704,13 @@
   .chat-bar .new-chat {order: 2}
 }
 @media (min-width: 761px) {
-  .chat-floor:has(.chat-notch) {
+  .chat-floor.framed {
     background-color: hsl(var(--sidebar));
     padding: 14px 0 0 12px;
   }
-  .chat-floor.history-open {padding-left: 264px}
-  .chat-panel:has(.chat-notch) {
+  .chat-floor {transition: padding var(--glide)}
+  .chat-floor.framed.history-open {padding-left: 264px}
+  .framed .chat-panel {
     border: solid hsl(var(--edge));
     border-width: 1px 0 0 1px;
     border-radius: 22px 0 0 0;
@@ -755,7 +746,7 @@
   .chat-form textarea {min-height: 48px}
 }
 @media (min-width: 1000px) {
-  body:has([data-paper-reader], iframe[title="PDF Preview"]) .chat-floor {padding-right: min(38vw, 600px)}
+  body:has(dialog[data-paper-reader][open], section[data-paper-reader], iframe[title="PDF Preview"]) .chat-floor {padding-right: min(38vw, 600px)}
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.chat-floor,.space-composer,.chat-history,.space-sheet) * {
@@ -765,22 +756,218 @@
   }
 }
 
+/* The sidebar lies on the floor beside the panel. */
+.space-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 264px;
+  translate: -100% 0;
+  opacity: 0;
+  transition: translate var(--glide), opacity var(--glide);
+}
+.space-sidebar[data-open] {translate: 0 0; opacity: 1}
+@media (max-width: 760px) {.space-sidebar {display: none}}
+.drawer {
+  position: fixed;
+  z-index: 50;
+  inset: 0 auto 0 0;
+  width: min(325px, 88vw);
+  overflow: hidden;
+  border-radius: 0 24px 24px 0;
+  background: hsl(var(--sidebar));
+  box-shadow: var(--shadow-float);
+  touch-action: pan-y;
+}
+.drawer-shade {position: fixed; z-index: 40; inset: 0; background: rgb(0 0 0 / .5)}
+.chat-history {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 14px max(12px, env(safe-area-inset-bottom));
+  background: hsl(var(--sidebar));
+  font-size: .875rem;
+}
+.chat-history :focus-visible {outline-offset: -2px}
 .history-action {
   display: flex;
   width: 100%;
+  flex: none;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
+  min-height: 42px;
   padding-inline: 10px;
   border-radius: 12px;
   text-align: left;
   font-size: .875rem;
+  transition: background-color 140ms, color 140ms;
+}
+.history-action svg {flex: none; color: hsl(var(--muted-foreground)); transition: color 140ms}
+.history-action[aria-current] {background: hsl(var(--workspace)); color: hsl(var(--primary))}
+:is(.history-action[aria-current], .text-destructive) svg {color: currentColor}
+.history-list {
+  position: relative;
+  flex: 1;
+  min-height: 44px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  margin-bottom: 6px;
+  mask-image: linear-gradient(to top, transparent, #000 28px);
+  padding-bottom: 24px;
+}
+.history-list h2 {
+  padding: 20px 10px 6px;
+  color: hsl(var(--foreground) / .9);
+  font-size: .75rem;
   font-weight: 500;
 }
-.history-action:hover {background: hsl(var(--secondary))}
-.history-action svg {flex: none}
-.chat-history {overflow-y: auto; padding-bottom: max(14px,env(safe-area-inset-bottom))}
-.chat-history :focus-visible {outline-offset: -2px}
+.history-list section:first-of-type h2 {padding-top: 14px}
+.history-row {position: relative; border-radius: 12px; color: hsl(var(--muted-foreground)); transition: color 140ms}
+.history-title {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  overflow: hidden;
+  padding-inline: 10px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-title[aria-current] {color: hsl(var(--primary))}
+.history-options {position: absolute; inset: 0 0 0 auto; min-height: 0 !important; min-width: 38px !important}
+.history-mark {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 38px;
+  border-radius: 12px;
+  background: hsl(var(--workspace));
+  opacity: 0;
+}
+.history-mark[data-on] {opacity: 1}
+.history-mark[data-on=moving] {transition: transform 260ms cubic-bezier(.2,.8,.25,1)}
+@media (hover: hover) and (pointer: fine) {
+  .history-action:not([aria-current]):hover {background: hsl(var(--secondary) / .6)}
+  .history-action:hover svg {color: currentColor}
+  .history-row:hover {color: hsl(var(--foreground))}
+  :is(.history-row:hover, .history-row:focus-within) .history-title {padding-right: 40px}
+}
+@media (pointer: coarse) {
+  .history-action, .history-title, .history-mark {min-height: 46px}
+  .history-title {padding-right: 46px}
+}
+
+/* Waiting. Nothing here shows for the first moment, so quick answers never flash. */
+.bones {display: grid; gap: 14px; animation: appear 240ms ease-out 160ms backwards}
+.bone {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: hsl(var(--secondary));
+  animation: breathe 1.1s ease-in-out infinite alternate;
+}
+.history-list .bones {gap: 26px}
+.bones-chat .bone:nth-child(2) {justify-self: end; height: 44px; margin-bottom: 18px; border-radius: 16px}
+.bones-page {gap: 18px}
+.bones-page .bone:nth-child(-n + 3) {height: 34px; border-radius: 10px}
+.bones-page .bone:nth-child(3) {margin-bottom: 26px}
+.busy {display: inline-grid; place-items: center}
+.busy > * {grid-area: 1 / 1; transition: opacity 140ms, scale 140ms}
+.busy > span {display: inline-flex; align-items: center; gap: 10px}
+.busy > svg {opacity: 0; scale: .7}
+.busy[data-on] > * {transition-delay: 120ms}
+.busy[data-on] > span {opacity: 0}
+.busy[data-on] > svg {opacity: 1; scale: 1; animation: spin .8s linear infinite}
+.bones-code {gap: 18px}
+.bones-code .bone:nth-child(n + 3) {height: 48px; border-radius: 10px}
+.uploading {position: absolute; inset: 0; display: grid; align-items: end; padding: 6px; background: rgb(0 0 0 / .45)}
+.uploading span {
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(#fff, #fff) 0 / 40% 100% no-repeat rgb(255 255 255 / .3);
+  animation: upload 1.1s ease-in-out infinite;
+}
+@keyframes upload {from {background-position: -70% 0} to {background-position: 170% 0}}
+@keyframes spin {to {rotate: 360deg}}
+@keyframes breathe {to {opacity: .45}}
+@keyframes appear {from {opacity: 0}}
+
+.thinking {display: inline-flex; align-items: center; gap: 10px}
+.thinking path {stroke: hsl(var(--primary)); stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round}
+.thinking path + path {
+  fill: hsl(var(--primary));
+  fill-opacity: .1;
+  stroke-width: .8;
+  animation: room 1.6s ease-in-out infinite;
+}
+.thinking path:nth-child(3) {animation-delay: .4s}
+.thinking path:nth-child(4) {animation-delay: .8s}
+.thinking path:nth-child(5) {animation-delay: 1.2s}
+@keyframes room {0%, 60%, 100% {fill-opacity: .1} 25% {fill-opacity: 1}}
+.shimmer {
+  background: linear-gradient(100deg, hsl(var(--muted-foreground) / .62) 38%, hsl(var(--foreground)) 50%, hsl(var(--muted-foreground) / .62) 62%) 100% 0 / 260% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.9s linear infinite;
+}
+@keyframes shimmer {to {background-position: -60% 0}}
+
+/* Things arrive from where they belong. */
+:root {--glide: 260ms cubic-bezier(.2,.8,.25,1); interpolate-size: allow-keywords}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {background: none; color: hsl(var(--muted-foreground))}
+  .chat-floor, .space-sidebar {transition: none !important}
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {animation: none !important}
+}
+.tour-dot span {width: 7px; height: 7px; border-radius: 9px; background: hsl(var(--muted-foreground) / .4); transition: width 240ms cubic-bezier(.2,.8,.25,1), background-color 240ms}
+.tour-dot[aria-current] span {width: 20px; background: hsl(var(--primary))}
+@media (prefers-reduced-motion: no-preference) {
+  .tour {animation: tour-in 420ms cubic-bezier(.2,.8,.25,1)}
+  .tour-step {animation: step-on 340ms cubic-bezier(.2,.8,.25,1)}
+  .tour[data-way=back] .tour-step {animation-name: step-back}
+  .rise {animation: rise 420ms cubic-bezier(.2,.8,.25,1) backwards}
+  .drawer[data-state=open] {animation: drawer-in 320ms cubic-bezier(.32,.72,0,1)}
+  .drawer[data-state=closed] {animation: drawer-out 200ms cubic-bezier(.32,.72,0,1) forwards}
+  .drawer-shade[data-state=open] {animation: appear 240ms ease-out}
+  .drawer-shade[data-state=closed] {animation: appear 200ms ease-out reverse forwards}
+  .shade[data-state=open] {animation: appear 200ms ease-out}
+  @media (max-width: 760px) {.settings-page:not([hidden]) {animation: rise-far 300ms cubic-bezier(.32,.72,0,1)}}
+  .settings-rail {transition: scale 300ms cubic-bezier(.32,.72,0,1), opacity 300ms; transform-origin: 50% 0}
+  .settings-rail[data-behind] {scale: .94; opacity: .7}
+  .history-new {animation: rise 320ms cubic-bezier(.2,.8,.25,1)}
+  .chat-turn[data-live] .chat-question {
+    transform-origin: 100% 100%;
+    animation: sent 320ms cubic-bezier(.2,.8,.25,1);
+  }
+  .chat-turn[data-live] :is(.artifact, .thinking) {animation: rise 280ms cubic-bezier(.2,.8,.25,1)}
+  .chat-latest {animation: rise 200ms cubic-bezier(.2,.8,.25,1)}
+  .chat-send svg {animation: swap 200ms cubic-bezier(.2,.8,.25,1)}
+  :where(button, a.chat-icon):not(:disabled):active {scale: .97}
+  :where(.history-action, .history-title, [data-row]):active {scale: .985 !important}
+  :where(button) {transition: scale 140ms ease-out}
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: block-size 220ms cubic-bezier(.2,.8,.25,1), opacity 180ms, content-visibility 220ms allow-discrete;
+  }
+  details[open]::details-content {block-size: auto; opacity: 1}
+  ::view-transition-old(.page-out) {animation: appear 90ms ease-out reverse forwards}
+  ::view-transition-new(.page-in) {animation: page-in 260ms cubic-bezier(.2,.8,.25,1) 40ms backwards}
+}
+::view-transition {pointer-events: none}
+[data-theming]::view-transition-old(root) {animation: none}
+[data-theming]::view-transition-new(root) {animation: none; mix-blend-mode: normal}
+@keyframes rise {from {opacity: 0; translate: 0 12px}}
+@keyframes tour-in {from {opacity: 0; scale: .96; translate: 0 18px}}
+@keyframes step-on {from {opacity: 0; translate: 28px 0}}
+@keyframes step-back {from {opacity: 0; translate: -28px 0}}
+@keyframes rise-far {from {translate: 0 60px; opacity: 0}}
+@keyframes sent {from {opacity: 0; translate: 0 28px; scale: .96}}
+@keyframes swap {from {opacity: 0; scale: .5}}
+@keyframes page-in {from {opacity: 0; transform: translateY(14px)}}
+@keyframes drawer-in {from {translate: -100% 0}}
+@keyframes drawer-out {to {translate: -100% 0}}
 
 .answer-columns > .answer-part {border-top: 0; padding-top: 0}
 .answer-columns output {font-size: 2.125rem}

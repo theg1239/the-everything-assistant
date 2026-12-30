@@ -1,5 +1,6 @@
 'use client'
 
+import { Bones } from '@/components/ui/pending'
 import * as React from 'react'
 import { Command as CommandPrimitive } from 'cmdk'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
@@ -115,9 +116,7 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
 
             <CommandPrimitive.List className="max-h-[60vh] overflow-y-auto p-2">
               {loading && (
-                <div className="flex items-center justify-center px-4 py-8 text-sm text-muted-foreground">
-                  loading chats…
-                </div>
+                <Bones of="chats" widths={[52, 71, 44, 63]} className="gap-7 px-3 py-5" />
               )}
 
               <CommandPrimitive.Empty className="px-4 py-8 text-center text-sm text-muted-foreground">

@@ -1,3 +1,4 @@
+import { Bones, Busy } from '@/components/ui/pending'
 import { useState, type FormEvent } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Plus, Trash } from '@/components/icons'
@@ -99,7 +100,7 @@ export default function Memories({
         </button>
       </div>
       {list.isPending ? (
-        <p role="status">loading memories…</p>
+        <Bones of="memories" widths={[76, 34, 88, 41, 67, 30]} className="py-4" />
       ) : list.isError ? (
         <button onClick={() => list.refetch()}>could not load memories. retry</button>
       ) : !matches?.length ? (
@@ -167,7 +168,7 @@ export default function Memories({
               </select>
             </label>
             <button className={primary} disabled={busy}>
-              {busy ? 'saving…' : 'save'}
+              <Busy on={busy}>save</Busy>
             </button>
           </form>
         </Sheet>

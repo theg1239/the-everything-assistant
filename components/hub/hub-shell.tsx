@@ -10,14 +10,21 @@ import { CAMPUS_PARTS } from '@/lib/campus/types'
 import { setHubWish } from '@/app/actions/hub-pages'
 import { noteVisit } from '@/app/hub/actions'
 import { Entry, field, iconButton, primary, Sheet } from '../settings/controls'
+import { Page, PageBar } from '../space'
+import { Bones, Busy, Thinking } from '../ui/pending'
+import { Facade } from '../buildings'
+import { Street } from './street'
+import type { Tool } from './lookups'
 import { VTOPCredentialsDialog } from '../vtop-credentials-dialog'
 import { LearnedLine } from './learned'
 import { age, factSource, useCampus, type Initial } from './use-campus'
 import { usePages } from './use-pages'
 
 const StudyDocument = dynamic(() => import('./document').then(mod => mod.StudyDocument))
-const Lookups = dynamic(() => import('./lookups'))
-const width = 'mx-auto w-full max-w-[688px] px-6'
+const Lookups = dynamic(() => import('./lookups'), {
+  loading: () => <Bones of="lookups" widths={[42, 78, 60]} />,
+})
+const width = 'mx-auto w-full max-w-[720px] px-6'
 const quiet = 'min-h-11 text-[.8125rem] text-muted-foreground hover:text-foreground'
 const heading =
   'text-[clamp(2.125rem,1.65rem+2vw,3rem)] font-light leading-[1.2] tracking-[-.03em] text-balance'
@@ -25,7 +32,8 @@ const firstWish = 'write my first study page using my courses and what is availa
 const topicsWish =
   'add a short practice example from the available course topics. upload dates do not tell you when a topic was taught. keep the rest of this page and its controls.'
 
-type Layer = 'wish' | 'pages' | 'lookups' | 'sync' | 'link' | 'rename' | { fact: string }
+type Layer =
+  'wish' | 'pages' | 'lookups' | 'sync' | 'link' | 'rename' | { fact: string } | { tool: Tool }
 export function StudyHub({ initial }: { initial: Initial }) {
   const router = useRouter()
   const { state, facts, now, busy, error, sync, reload, ready } = useCampus(initial)
@@ -134,20 +142,16 @@ export function StudyHub({ initial }: { initial: Initial }) {
     setWishError(!result?.ok)
     if (result?.ok) close()
   }
-  const source = typeof layer === 'object' ? factSource(layer.fact) : undefined
-  const live = typeof layer === 'object' ? facts.get(layer.fact) : undefined
-  const linkButton = (
-    <button
-      className="min-h-11 shrink-0 text-sm font-medium text-primary"
-      onClick={() => setLayer('link')}
-    >
-      link VTOP
-    </button>
-  )
+  const fact = typeof layer === 'object' && 'fact' in layer ? layer.fact : undefined
+  const tool = typeof layer === 'object' && 'tool' in layer ? layer.tool : undefined
+  const source = fact ? factSource(fact) : undefined
+  const live = fact ? facts.get(fact) : undefined
   const composer = (
     <div
       className={
-        book.body ? width + ' shrink-0 pb-[max(12px,env(safe-area-inset-bottom))]' : 'my-6'
+        book.body
+          ? width + ' shrink-0 pb-[max(16px,env(safe-area-inset-bottom))]'
+          : 'rise w-full max-w-[640px]'
       }
     >
       {(book.error || book.unsaved) && (
@@ -174,8 +178,8 @@ export function StudyHub({ initial }: { initial: Initial }) {
           </button>
         )}
         {writing ? (
-          <span className={quiet + ' flex items-center'} role="status">
-            writing…
+          <span className="flex min-h-11 items-center">
+            <Thinking>writing</Thinking>
           </span>
         ) : (
           book.undo && (
@@ -195,7 +199,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
         )}
       </div>
       <form
-        className="flex items-center gap-1 rounded-[30px] bg-white p-2 shadow-lift focus-within:ring-2 focus-within:ring-primary dark:bg-card"
+        className="flex items-center gap-1 rounded-[20px] border bg-white p-2 shadow-lift transition-colors duration-150 focus-within:border-primary dark:bg-card"
         onSubmit={e => {
           e.preventDefault()
           void submit()
@@ -236,141 +240,131 @@ export function StudyHub({ initial }: { initial: Initial }) {
           type="submit"
           aria-label={create || !page ? 'write page' : 'update page'}
           disabled={!wish.trim() || writing}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
+          className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
         >
           <ArrowUp size={20} />
         </button>
       </form>
     </div>
   )
+  const name = page?.key === 'today' ? 'today' : (page?.title ?? 'study hub')
   return (
-    <main
-      id="main-content"
-      data-study
-      className="fixed inset-0 z-[61] flex h-dvh flex-col bg-background text-foreground tabular-nums [overflow-wrap:anywhere]"
-      style={{ height: 'var(--app-height,100dvh)' }}
-    >
-      <nav
-        aria-label="study hub"
-        className={width + ' flex min-h-[64px] shrink-0 items-center gap-1'}
-      >
-        <button
-          aria-haspopup="dialog"
-          aria-label={'pages, ' + (page?.key === 'today' ? 'today' : (page?.title ?? 'study hub'))}
-          className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl pr-2 text-sm text-muted-foreground"
-          onClick={() => setLayer('pages')}
-        >
-          <span className="truncate">
-            {page?.key === 'today' ? 'today' : (page?.title ?? 'study hub')}
-          </span>
-          <ChevronDown size={15} className="shrink-0 text-muted-foreground" />
-        </button>
-        {page && page.key !== 'today' && (
-          <button
-            className={iconButton}
-            aria-label="page options"
-            onClick={() => {
-              setTitle(page.title)
-              setLayer('rename')
-            }}
-          >
-            <Ellipsis size={18} />
-          </button>
-        )}
-        <div className="ml-auto flex">
-          <button className={iconButton} aria-label="lookups" onClick={() => setLayer('lookups')}>
-            <Search size={18} />
-          </button>
-          <button
-            className={iconButton + ' -mr-2'}
-            aria-label="close hub"
-            onClick={() => router.push('/')}
-          >
-            <X size={19} />
-          </button>
-        </div>
-      </nav>
-      <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className={width + ' pb-16 pt-8 md:pt-20'}>
-          {book.body ? (
-            <div inert={writing}>
-              <StudyDocument
-                key={page?.key ?? 'first'}
-                body={book.body}
-                marks={book.marks}
-                change={book.change}
-                facts={facts}
-                ask={ask}
-                inspect={fact => setLayer({ fact })}
-                streaming={!!book.draft}
-              />
-            </div>
-          ) : (
-            <div className="space-y-4 pt-[8dvh]">
-              <h1 className={heading}>
-                {writing
-                  ? 'writing your first page…'
-                  : unlinked
-                    ? 'what are you studying?'
-                    : 'what would you like to study?'}
-              </h1>
-              {!writing && (
-                <p className="max-w-[32em] leading-relaxed">
-                  {unlinked
-                    ? 'enter your courses for practice based on the syllabus and available past papers.'
-                    : 'ask for a page about a topic, a course or an exam.'}
-                </p>
-              )}
-            </div>
-          )}
-          {!book.body && composer}
-          {!page && !writing && state.linked && !paused && !overnight && (
-            <div className="mt-6">
+    <Page data-study>
+      <PageBar
+        title={
+          <div className="flex min-w-0 flex-1 items-center">
+            <button
+              aria-haspopup="dialog"
+              aria-label={'pages, ' + name}
+              className="min-w-0 !shrink gap-1.5 !px-2 font-semibold tracking-tight !text-foreground"
+              onClick={() => setLayer('pages')}
+            >
+              <span className="truncate">{name}</span>
+              <ChevronDown size={15} className="shrink-0 text-muted-foreground" />
+            </button>
+            {page && page.key !== 'today' && (
               <button
-                type="button"
-                className={primary}
-                aria-describedby="overnight-use"
-                disabled={enabling}
-                onClick={enableOvernight}
-              >
-                {enabling ? 'turning on…' : 'write my page overnight'}
-              </button>
-              <p id="overnight-use" className="mt-2 text-sm text-muted-foreground">
-                uses your chats, memories and vtop records.
-              </p>
-              {enableFailed && <p role="alert">could not turn on overnight writing. try again.</p>}
-            </div>
-          )}
-          {unlinked && (
-            <div className="mt-6 flex items-baseline gap-x-3 text-sm text-muted-foreground">
-              {linkButton}
-              <p className="max-w-[30em]">
-                to include your timetable, marks, deadlines and lecture topics.
-              </p>
-            </div>
-          )}
-          {page &&
-            !writing &&
-            !enriched &&
-            state.lectures.some(
-              l =>
-                !initial.state.lectures.some(
-                  prior => l.topic === prior.topic && l.course === prior.course
-                )
-            ) && (
-              <button
-                className={quiet + ' mt-4 text-primary'}
-                onClick={async () => {
-                  if (await book.write(topicsWish, false)) setEnriched(true)
+                aria-label="page options"
+                onClick={() => {
+                  setTitle(page.title)
+                  setLayer('rename')
                 }}
               >
-                add practice from course topics
+                <Ellipsis size={18} />
               </button>
             )}
-          {page?.writtenBy === 'dream' && <LearnedLine notes={state.learned} />}
+          </div>
+        }
+      >
+        <button aria-label="lookups" onClick={() => setLayer('lookups')}>
+          <Search size={18} />
+        </button>
+      </PageBar>
+      {book.body ? (
+        <>
+          <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className={width + ' pb-16 pt-8 md:pt-14'}>
+              <div inert={writing} key={page?.key ?? 'first'} className={book.draft ? '' : 'rise'}>
+                <StudyDocument
+                  body={book.body}
+                  marks={book.marks}
+                  change={book.change}
+                  facts={facts}
+                  ask={ask}
+                  inspect={fact => setLayer({ fact })}
+                  streaming={!!book.draft}
+                />
+              </div>
+              {page &&
+                !writing &&
+                !enriched &&
+                state.lectures.some(
+                  l =>
+                    !initial.state.lectures.some(
+                      prior => l.topic === prior.topic && l.course === prior.course
+                    )
+                ) && (
+                  <button
+                    className={quiet + ' mt-4 text-primary'}
+                    onClick={async () => {
+                      if (await book.write(topicsWish, false)) setEnriched(true)
+                    }}
+                  >
+                    add practice from course topics
+                  </button>
+                )}
+              {page?.writtenBy === 'dream' && <LearnedLine notes={state.learned} />}
+            </div>
+          </div>
+          {composer}
+        </>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">
+          <div className="flex flex-1 flex-col items-center justify-center gap-7 px-5 py-8 md:pb-4">
+            <h1 className={heading + ' rise text-center'}>
+              {writing
+                ? 'writing your page'
+                : unlinked
+                  ? 'what are you studying?'
+                  : 'what would you like to study?'}
+            </h1>
+            {!writing && composer}
+            {unlinked && !writing && (
+              <p className="rise text-center text-sm text-muted-foreground">
+                or{' '}
+                <button
+                  className="min-h-11 font-medium text-primary"
+                  onClick={() => setLayer('link')}
+                >
+                  link VTOP
+                </button>{' '}
+                for your courses and marks
+              </p>
+            )}
+            {!writing && state.linked && !paused && !overnight && (
+              <div className="rise text-center">
+                <button
+                  type="button"
+                  className={primary}
+                  aria-describedby="overnight-use"
+                  aria-busy={enabling}
+                  disabled={enabling}
+                  onClick={enableOvernight}
+                >
+                  <Busy on={enabling}>write my page overnight</Busy>
+                </button>
+                <p id="overnight-use" className="mt-2 text-sm text-muted-foreground">
+                  uses your chats, memories and VTOP records.
+                </p>
+                {enableFailed && (
+                  <p role="alert">could not turn on overnight writing. try again.</p>
+                )}
+              </div>
+            )}
+          </div>
+          <Street busy={writing} open={tool => setLayer({ tool })} />
         </div>
-      </div>
-      {book.body && composer}
+      )}
       {layer === 'pages' && (
         <Sheet title="study hub" close={close}>
           <div className="divide-y divide-border">
@@ -484,11 +478,11 @@ export function StudyHub({ initial }: { initial: Initial }) {
             })}
           </dl>
           <button className={primary} disabled={paused || busy} onClick={() => sync(true)}>
-            {busy ? 'syncing…' : 'refresh'}
+            <Busy on={busy}>refresh</Busy>
           </button>
         </Sheet>
       )}
-      {typeof layer === 'object' && (
+      {fact && (
         <Sheet title={live?.about || 'live value'} close={close}>
           <p>{live?.value ?? 'unavailable'}</p>
           <p className="text-sm text-muted-foreground">
@@ -498,9 +492,15 @@ export function StudyHub({ initial }: { initial: Initial }) {
           </p>
         </Sheet>
       )}
-      {layer === 'lookups' && (
-        <Sheet title="lookups" close={close}>
-          <Lookups linked={state.linked && !paused} link={() => setLayer('link')} ask={ask} />
+      {(layer === 'lookups' || tool) && (
+        <Sheet title={tool ?? 'lookups'} close={close} art={tool && <Facade name={tool} />}>
+          <Lookups
+            start={tool}
+            courses={state.courses.map(course => course.title)}
+            linked={state.linked && !paused}
+            link={() => setLayer('link')}
+            ask={ask}
+          />
         </Sheet>
       )}
       <VTOPCredentialsDialog
@@ -511,6 +511,6 @@ export function StudyHub({ initial }: { initial: Initial }) {
           void reload()
         }}
       />
-    </main>
+    </Page>
   )
 }

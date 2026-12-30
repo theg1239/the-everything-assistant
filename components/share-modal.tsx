@@ -1,5 +1,6 @@
 'use client'
 
+import { Bones } from '@/components/ui/pending'
 import { useEffect, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Chain, Share, X } from '@/components/icons'
@@ -124,7 +125,7 @@ export function ShareModal({ chatId, onOpenChange, title }: ShareModalProps) {
               </div>
             </>
           ) : (
-            <p role="status">preparing…</p>
+            <Bones of="link" widths={[92, 58]} className="py-4" />
           )}
         </Dialog.Content>
       </Dialog.Portal>

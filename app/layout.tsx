@@ -5,7 +5,8 @@ import '@/styles/globals.css'
 import { ThemeProvider } from '@/providers/theme-provider'
 import { SessionProvider } from '@/providers/session-provider'
 import { SidebarProvider } from '@/contexts/sidebar-context'
-import { SIDEBAR_OPEN_COOKIE } from '@/contexts/sidebar-cookie'
+import { CHATS_PAGE_SIZE, SIDEBAR_OPEN_COOKIE } from '@/contexts/sidebar-cookie'
+import { listChats } from '@/lib/chat-summaries'
 import QueryProvider from '@/providers/query-provider'
 import { MFAGate } from '@/components/mfa-gate'
 import { Toaster } from 'sonner'
@@ -33,9 +34,7 @@ const geistSans = Geist({
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_BASE_URL || 'https://www.everything-assistant.com'
-  ),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://www.everything-assistant.com'),
   title: {
     default: 'the everything assistant',
     template: '%s | the everything assistant',
@@ -140,6 +139,11 @@ export default async function RootLayout({
   const isFullySignedIn = Boolean(session && (!session.mfa.required || session.mfa.verified))
   const sidebarCookie = cookieStore.get(SIDEBAR_OPEN_COOKIE)?.value
   const initialSidebarOpen = sidebarCookie === undefined ? undefined : sidebarCookie === 'true'
+  // An open sidebar arrives filled in. A closed one fetches its list when the browser is idle.
+  const initialChats =
+    initialSidebarOpen && isFullySignedIn && session?.user?.id
+      ? await listChats(session.user.id, { limit: CHATS_PAGE_SIZE }).catch(() => undefined)
+      : undefined
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -278,9 +282,7 @@ export default async function RootLayout({
           }
         `}</style>
       </head>
-      <body
-        className={`${geistSans.variable} font-sans bg-background text-foreground`}
-      >
+      <body className={`${geistSans.variable} font-sans bg-background text-foreground`}>
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-md focus:bg-primary focus:text-primary-foreground"
@@ -296,17 +298,14 @@ export default async function RootLayout({
             disableTransitionOnChange
           >
             {/* Clean neutral surface (Scira-inspired); animated backgrounds opt-in via settings. */}
-            <div
-              aria-hidden
-              className="fixed inset-0 w-full h-full z-[-10] bg-background"
-            />
+            <div aria-hidden className="fixed inset-0 w-full h-full z-[-10] bg-background" />
             <NewChatHotkey />
             <ChatHistoryDialog />
             <MobileViewportFix />
             <ScrollToTop />
             {process.env.NODE_ENV === 'development' && <PerformanceMonitor />}
             <QueryProvider>
-              <SidebarProvider initialOpen={initialSidebarOpen}>
+              <SidebarProvider initialOpen={initialSidebarOpen} initialChats={initialChats}>
                 <MFAGate>
                   <PdfDockProvider>
                     <SidebarWrapper />

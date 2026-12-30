@@ -33,3 +33,7 @@ export function extractTitleFromContent(content: string): string {
 export function generateUUID(): string {
   return crypto.randomUUID()
 }
+
+/** College accounts carry a registration number after the name. */
+export const plainName = (name?: string | null) =>
+  name?.replace(/\s+\d{2}[a-z]{3}\d{4}$/i, '') ?? ''

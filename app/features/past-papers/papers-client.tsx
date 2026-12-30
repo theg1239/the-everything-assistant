@@ -1,5 +1,6 @@
 'use client'
 
+import { Bones } from '@/components/ui/pending'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { X } from '@/components/icons'
@@ -253,9 +254,11 @@ export function PastPapersClient() {
 
       <div aria-live="polite">
         {state.status === 'loading' && (
-          <p aria-busy="true" className="text-[0.9375rem] text-muted-foreground">
-            searching…
-          </p>
+          <Bones
+            of="papers"
+            widths={[42, 88, 81, 74, 85]}
+            className="gap-7 rounded-[20px] bg-popover p-6"
+          />
         )}
 
         {state.status === 'ambiguous' && (

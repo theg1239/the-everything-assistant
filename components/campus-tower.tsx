@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import styles from './campus-tower.module.css'
 
@@ -101,9 +102,9 @@ function bay({ column, row, cap }: (typeof BAYS)[number]) {
   }
   return {
     mass: shape(...fold(top, half), [x + half, GROUND], [x - half, GROUND]),
-    glass: [-1, 1].map(side =>
-      box(side < 0 ? x - half + 2 : x + inner, head, half - inner - 2, GROUND - head)
-    ).join(''),
+    glass: [-1, 1]
+      .map(side => box(side < 0 ? x - half + 2 : x + inner, head, half - inner - 2, GROUND - head))
+      .join(''),
     cap: shape(...fold(top, half), ...fold(head, half).reverse()),
     facets: facets.join('') + line([x, rise(top, 0.035)], [x, GROUND]),
     windows: windows.join(''),
@@ -115,15 +116,38 @@ const bays = BAYS.map(bay)
 
 /** Lit rooms, as [side, column, row, which window of the pair]. */
 const LIT: [side: 1 | -1, column: number, row: number, pane: 0 | 1][] = [
-  [1, 1, 0, 0], [1, 1, 0, 1], [1, 4, 2, 1], [1, 0, 3, 0], [1, 8, 4, 0], [1, 8, 4, 1],
-  [1, 5, 5, 1], [1, -3, 4, 0], [1, 9, 6, 0], [1, 1, 6, 1], [-1, 4, 0, 0], [-1, 0, 1, 1],
-  [-1, 5, 2, 0], [-1, 5, 2, 1], [-1, 1, 4, 0], [-1, 9, 4, 1], [-1, -3, 2, 1], [-1, 4, 5, 0],
-  [-1, 0, 6, 0], [-1, 0, 6, 1], [-1, 8, 6, 1], [-1, 6, 1, 1],
+  [1, 1, 0, 0],
+  [1, 1, 0, 1],
+  [1, 4, 2, 1],
+  [1, 0, 3, 0],
+  [1, 8, 4, 0],
+  [1, 8, 4, 1],
+  [1, 5, 5, 1],
+  [1, -3, 4, 0],
+  [1, 9, 6, 0],
+  [1, 1, 6, 1],
+  [-1, 4, 0, 0],
+  [-1, 0, 1, 1],
+  [-1, 5, 2, 0],
+  [-1, 5, 2, 1],
+  [-1, 1, 4, 0],
+  [-1, 9, 4, 1],
+  [-1, -3, 2, 1],
+  [-1, 4, 5, 0],
+  [-1, 0, 6, 0],
+  [-1, 0, 6, 1],
+  [-1, 8, 6, 1],
+  [-1, 6, 1, 1],
 ]
-const lit = (side: 1 | -1) =>
-  LIT.filter(room => room[0] === side)
-    .map(([, column, row, pane]) => windowPair(column, row)[pane])
-    .join('')
+/** Each lit room is its own drawing, so the lights can go on and off through the night. */
+const Lit = ({ side }: { side: 1 | -1 }) =>
+  LIT.map(([at, column, row, pane], i) =>
+    at === side ? (
+      <path key={i} className={styles.lit} d={windowPair(column, row)[pane]} style={order(i)} />
+    ) : null
+  )
+
+const order = (n: number) => ({ '--n': n }) as CSSProperties
 
 const joints = Array.from({ length: 9 }, (_, i) => 290 + i * 47)
 const mast = Array.from({ length: 6 }, (_, i) => 45 + i * 25)
@@ -135,7 +159,7 @@ function Wing() {
         <g key={row}>
           <path className={styles.mass} d={part.mass} />
           <path d={part.bands + part.corner} />
-          <path className={styles.window} d={part.windows} />
+          <path className={styles.window} d={part.windows} style={order(ROWS - row)} />
         </g>
       ))}
       {bays.map((part, i) => (
@@ -143,7 +167,7 @@ function Wing() {
           <path className={styles.mass} d={part.mass} />
           <path className={styles.glass} d={part.glass} />
           <path d={part.facets} />
-          <path className={styles.window} d={part.windows} />
+          <path className={styles.window} d={part.windows} style={order(4 + i)} />
           <path className={styles.mass} d={part.cap} />
         </g>
       ))}
@@ -151,23 +175,38 @@ function Wing() {
   )
 }
 
-export function CampusTower({ className }: { className?: string }) {
+/** The tower alone, for drawings that bring their own sky and ground. */
+export function Tower() {
   return (
-    <svg className={cn(styles.tower, className)} viewBox="-1640 0 3280 900" aria-hidden="true">
+    <>
       <path
-        className={styles.hills}
-        d="M-4600 560L-3900 430L-3300 520L-2700 350L-2250 470L-1850 380L-1560 455L-1330 400L-900 560M900 560L1290 430L1520 480L1900 340L2300 470L2800 380L3400 500L4000 410L4600 540"
+        className={styles.mass}
+        d={
+          box(-958, 42, 34, 160) +
+          box(-924, 36, 140, 170) +
+          box(392, 82, 40, 130) +
+          box(432, 76, 134, 130)
+        }
       />
-      <path className={styles.mass} d={box(-958, 42, 34, 160) + box(-924, 36, 140, 170) + box(392, 82, 40, 130) + box(432, 76, 134, 130)} />
-      <path className={styles.window} d={box(-900, 62, 26, 18) + box(-838, 62, 26, 18) + box(454, 100, 24, 16) + box(516, 100, 24, 16)} />
+      <path
+        className={styles.window}
+        d={
+          box(-900, 62, 26, 18) +
+          box(-838, 62, 26, 18) +
+          box(454, 100, 24, 16) +
+          box(516, 100, 24, 16)
+        }
+      />
       <path d={`M-766 200V28M-726 200V28${mast.map(y => `M-766 ${y}h40l-40 25`).join('')}`} />
       <path className={styles.mass} d="M-240 200V150H-112L-76 132H76L112 150H240V200Z" />
       <Wing />
       <g transform="scale(-1 1)">
         <Wing />
       </g>
-      <path className={styles.lit} d={lit(1)} />
-      <path className={styles.lit} d={lit(-1)} transform="scale(-1 1)" />
+      <Lit side={1} />
+      <g transform="scale(-1 1)">
+        <Lit side={-1} />
+      </g>
 
       <path className={styles.mass} d="M-132 716V246L0 150L132 246V716Z" />
       <path className={styles.glass} d="M-114 702V254L0 171L114 254V702Z" />
@@ -180,6 +219,18 @@ export function CampusTower({ className }: { className?: string }) {
       <path className={styles.lit} d="M-104 900V832H104V900Z" />
       <path className={styles.mass} d="M-134 822L0 716L134 822Z" />
       <path d="M-104 811L0 730L104 811ZM-52 832V900M0 832V900M52 832V900" />
+    </>
+  )
+}
+
+export function CampusTower({ className }: { className?: string }) {
+  return (
+    <svg className={cn(styles.tower, className)} viewBox="-1640 0 3280 900" aria-hidden="true">
+      <path
+        className={styles.hills}
+        d="M-4600 560L-3900 430L-3300 520L-2700 350L-2250 470L-1850 380L-1560 455L-1330 400L-900 560M900 560L1290 430L1520 480L1900 340L2300 470L2800 380L3400 500L4000 410L4600 540"
+      />
+      <Tower />
       <path d="M-4600 899H4600" />
     </svg>
   )

@@ -1,3 +1,4 @@
+import { Bones } from '@/components/ui/pending'
 import { useTheme } from 'next-themes'
 import { usePreferenceEditor } from '@/hooks/use-preferences'
 import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
@@ -28,7 +29,7 @@ export default function Preferences() {
       {error ? (
         <p role="alert">could not load preferences</p>
       ) : !preferences ? (
-        <p role="status">loading preferences…</p>
+        <Bones of="preferences" widths={[30, 62, 54, 58]} className="gap-8 py-4" />
       ) : (
         <>
           <section>

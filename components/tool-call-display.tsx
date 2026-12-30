@@ -4,6 +4,7 @@ import { memo, useMemo } from 'react'
 import { Checklist } from '@/components/icons'
 import { isVtopTool } from '@/lib/sanitize-tools'
 import { asRecord, readString } from './narrow'
+import { Thinking } from './ui/pending'
 import { SourceUrlPart } from './message-parts/source-url-part'
 import { ArtifactDisplay, type ArtifactDisplayProps } from './artifact-display'
 import { getArtifactConfig, lookupLabel, type Result } from './artifacts/results'
@@ -96,8 +97,8 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
       : verb + ' ' + label
   if (isVtopTool(name) && raw && asRecord(raw)?.status === 'working' && !asRecord(raw)?.taskId)
     return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {readString(asRecord(raw)?.message)}
+      <p className="text-sm">
+        <Thinking>{readString(asRecord(raw)?.message)}</Thinking>
       </p>
     )
   if (result?.type === 'workflow') return <ArtifactDisplay result={result} />
@@ -115,8 +116,14 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
         className="group/trace text-sm text-muted-foreground"
       >
         <summary className="flex min-h-11 w-fit cursor-pointer list-none hover:text-foreground items-center gap-2 [&::-webkit-details-marker]:hidden">
-          <Checklist size={17} className="shrink-0" aria-hidden />
-          <span role="status">{summary}</span>
+          {pending ? (
+            <Thinking>{summary}</Thinking>
+          ) : (
+            <>
+              <Checklist size={17} className="shrink-0" aria-hidden />
+              <span role="status">{summary}</span>
+            </>
+          )}
         </summary>
         <div className="pb-2 pl-5">
           {name === 'web_search' && result?.type === 'general'

@@ -29,13 +29,5 @@ export default async function SharePage({ params }: SharePageProps) {
       createdAt: msg.created_at,
     }))
 
-  return (
-    <main id="main-content" className="flex min-h-screen flex-col bg-transparent">
-      <div className="flex flex-1 overflow-hidden">
-        <div className="relative flex flex-1 flex-col overflow-hidden">
-          <ChatInterface initialMessages={messages} chatId={generateUUID()} chatTitle={title} />
-        </div>
-      </div>
-    </main>
-  )
+  return <ChatInterface initialMessages={messages} chatId={generateUUID()} chatTitle={title} />
 }

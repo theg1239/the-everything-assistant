@@ -1,10 +1,12 @@
 'use client'
 
+import { approach } from '@/lib/motion'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useRef, useState } from 'react'
 import { signOut, useSession } from 'next-auth/react'
 import { useTheme } from 'next-themes'
 import { Archive, ArrowLeft, Bookmark, Cap, Plug, Shield, Sliders, X } from '@/components/icons'
+import { plainName } from '@/lib/utils'
 import { isRecord } from '@/lib/json'
 import { useMFA } from '@/contexts/mfa-context'
 import { useMemorySettings } from '@/hooks/use-memories'
@@ -111,6 +113,7 @@ function Settings({
   const rail = useRef<HTMLElement>(null)
   const index = phone && !page
   const canBack = !!parent[active] || (phone && !!page)
+  const waiting = <span aria-hidden className="bones bone !block w-14" />
   const nav = [
     ['preferences', Sliders, theme],
     [
@@ -123,9 +126,9 @@ function Settings({
             (memories.hasNextPage ? '+' : '') +
             ' saved' +
             (memory.enabled ? '' : ' (off)')
-          : 'loading…',
+          : waiting,
     ],
-    ['vtop', Cap, link ? (link.linked ? 'linked' : 'not linked') : 'checking…'],
+    ['vtop', Cap, link ? (link.linked ? 'linked' : 'not linked') : waiting],
     ['account', Shield, 'two-step sign-in ' + (user?.mfaRequired ? 'on' : 'off')],
     [
       'data',
@@ -134,7 +137,7 @@ function Settings({
         ? 'unavailable'
         : archives.data
           ? archives.data.length + (archives.hasNextPage ? '+' : '') + ' archived'
-          : 'loading…',
+          : waiting,
     ],
     ['advanced', Plug, 'MCP servers'],
   ] as const
@@ -173,7 +176,7 @@ function Settings({
     }
     await logout(true)
   }
-  const name = user?.name || user?.email?.split('@')[0] || ''
+  const name = plainName(user?.name) || user?.email?.split('@')[0] || ''
   const closeButton = (
     <Dialog.Close aria-label="close settings" className={iconButton}>
       <X size={18} />
@@ -187,8 +190,9 @@ function Settings({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[61] bg-sidebar" />
+        <Dialog.Overlay className="shade fixed inset-0 z-[61] bg-sidebar" />
         <Dialog.Content
+          ref={approach}
           aria-describedby={undefined}
           onOpenAutoFocus={e => {
             e.preventDefault()
@@ -211,8 +215,9 @@ function Settings({
           <aside
             ref={rail}
             inert={phone && !!page}
+            data-behind={(phone && !!page) || undefined}
             className={
-              'flex min-w-0 flex-col px-[20px] pb-[max(18px,env(safe-area-inset-bottom))] pt-4 min-[761px]:w-[min(368px,39vw)] min-[761px]:px-0 min-[761px]:pl-[17px] min-[761px]:pt-7 ' +
+              'settings-rail flex min-w-0 flex-col px-[20px] pb-[max(18px,env(safe-area-inset-bottom))] pt-4 min-[761px]:w-[min(368px,39vw)] min-[761px]:px-0 min-[761px]:pl-[17px] min-[761px]:pt-7 ' +
               (phone && page
                 ? 'w-full overflow-hidden bg-sidebar !px-[28px]'
                 : 'w-full overflow-y-auto')
@@ -283,7 +288,7 @@ function Settings({
           </aside>
           <section
             hidden={index}
-            className="relative z-10 flex min-w-0 flex-1 flex-col rounded-[28px] bg-popover shadow-float dark:bg-card max-[760px]:absolute max-[760px]:inset-0 max-[760px]:top-[min(140px,19dvh)] max-[760px]:rounded-b-none [@container(max-width:19rem)]:!top-0 [@media(max-height:480px)]:!top-0 [&[hidden]]:hidden"
+            className="settings-page relative z-10 flex min-w-0 flex-1 flex-col rounded-[28px] bg-popover shadow-float dark:bg-card max-[760px]:absolute max-[760px]:inset-0 max-[760px]:top-[min(140px,19dvh)] max-[760px]:rounded-b-none [@container(max-width:19rem)]:!top-0 [@media(max-height:480px)]:!top-0 [&[hidden]]:hidden"
           >
             <div className="flex shrink-0 items-center gap-1 px-2 py-[12px] min-[761px]:gap-3 min-[761px]:pl-9 min-[761px]:pr-6 min-[761px]:pt-6">
               {canBack && (
@@ -300,7 +305,7 @@ function Settings({
               ref={scroll}
               className="min-h-0 overflow-y-auto overscroll-contain px-[20px] pb-[max(32px,env(safe-area-inset-bottom))] pt-2 min-[761px]:px-9"
             >
-              <div key={active}>
+              <div key={active} className="rise">
                 {!index && active === 'preferences' && <Preferences />}
                 {active === 'memories' && <Memories memory={memory} list={memories} />}
                 {active === 'vtop' && <Vtop />}

@@ -249,7 +249,11 @@ export async function runHubToolAction(
     { role: 'user', schema: hubTool, limit: limitHub },
     { toolName, args },
     async ({ id }, input) => {
-      const execute = getToolExecutor(createVITTools(id), input.toolName)
+      const execute = getToolExecutor(
+        // Signed-in placement answers are summarised by a model, which this view never shows.
+        createVITTools(input.toolName === 'getPlacementInfo' ? '' : id),
+        input.toolName
+      )
       if (!execute) return { ok: false, code: 'invalid' }
       if (input.toolName === 'getMessMenu') {
         const date = z.iso

@@ -1,5 +1,6 @@
 'use client'
 
+import { Bones } from '@/components/ui/pending'
 import { lazy, Suspense } from 'react'
 import { useHydrationSafeField } from '@/lib/hydration-safe'
 import { GeneralCard } from './artifacts/general-card'
@@ -49,7 +50,7 @@ function CompanySearch({ onSearch }: { onSearch: (company: string) => void }) {
   )
 }
 
-function Content({ result, onLoginClick, onPlacementSearch }: ArtifactDisplayProps) {
+export function ArtifactContent({ result, onLoginClick, onPlacementSearch }: ArtifactDisplayProps) {
   switch (result.type) {
     case 'papers':
       return <PaperList data={result.data} />
@@ -124,18 +125,12 @@ export function ArtifactDisplay(props: ArtifactDisplayProps) {
   return (
     <div
       className={
-        'mt-2 min-w-0 bg-popover text-popover-foreground shadow-lift tabular-nums [overflow-wrap:anywhere] ' +
+        'artifact mt-2 min-w-0 bg-popover text-popover-foreground shadow-lift tabular-nums [overflow-wrap:anywhere] ' +
         (result.type === 'workflow' ? 'max-w-[30rem] rounded-[26px]' : 'rounded-[20px]')
       }
     >
-      <Suspense
-        fallback={
-          <p role="status" className="p-4 text-sm">
-            loading result
-          </p>
-        }
-      >
-        {!filesOnly && <Content {...props} />}
+      <Suspense fallback={<Bones of="result" widths={[46, 88, 74]} className="p-5" />}>
+        {!filesOnly && <ArtifactContent {...props} />}
         {downloads && <Downloads data={downloads} />}
       </Suspense>
     </div>

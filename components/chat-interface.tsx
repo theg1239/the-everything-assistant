@@ -15,16 +15,19 @@ import { useStore } from 'zustand'
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport } from 'ai'
 import { useRouter } from 'next/navigation'
-import { useSession, signIn } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
-import { ChevronDown, Compose, Download, Panel, Search, Share, Sliders } from '@/components/icons'
+import { ChevronDown, Download, Share, Sliders } from '@/components/icons'
 import { SelectionMenu } from './selection-menu'
 import { Button } from '@/components/ui/button'
 import { SuggestedQuestions } from '@/components/suggested-questions'
-import { ChatHeader } from '@/components/chat-header'
+import { Greeting } from '@/components/greeting'
+import { Page, PageBar } from '@/components/space'
+import { glide } from '@/lib/motion'
+import { signInWithGoogle } from '@/lib/google-sign-in'
 import { PdfDockButton } from '@/components/pdf-dock'
 import { MultimodalInput } from '@/components/multimodal-input'
-import { cn, extractTitleFromContent, generateUUID } from '@/lib/utils'
+import { extractTitleFromContent, generateUUID } from '@/lib/utils'
 import { classifyChatError } from '@/lib/chat-errors'
 import type { AppUIMessage } from '@/lib/ai-message-conversion'
 import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
@@ -37,7 +40,6 @@ import { readJson } from '@/lib/http'
 import { usePreferences } from '@/hooks/use-preferences'
 import { chatTitleResponseSchema } from '@/types/api/chats'
 
-import { useSidebar } from '@/contexts/sidebar-context'
 import { GuestSuggestions } from '@/components/guest-welcome'
 import { GuestTurnstile } from '@/components/guest-turnstile'
 import { useVTOPCredentialBootstrap } from '@/lib/vtop-credentials'
@@ -350,7 +352,6 @@ function PureChatInterfaceComponent({
   const thinkHarder = useChatStore(state => state.thinkHarder)
   const setThinkHarder = useChatStore(state => state.setThinkHarder)
   const resetChatStore = useChatStore(state => state.reset)
-  const { isOpen: sidebarOpen, toggle: toggleSidebar } = useSidebar()
   const [linkOpen, setLinkOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
@@ -834,6 +835,13 @@ function PureChatInterfaceComponent({
       .catch(() => toast.error('Could not delete the upload'))
   }, [])
 
+  // The first question carries the composer from the middle of the page to the foot of the chat.
+  const composerFrom = useRef<DOMRect | null>(null)
+  useLayoutEffect(() => {
+    glide(document.querySelector('.chat-form .space-composer'), composerFrom.current, 380)
+    composerFrom.current = null
+  }, [showFullChat])
+
   const submitQuestion = useCallback(
     async (suggestion?: string) => {
       const trimmed = suggestion ?? inputStore.getState().input.trim()
@@ -874,6 +882,8 @@ function PureChatInterfaceComponent({
       setLastUserMessage(trimmed)
 
       if (!showFullChat) {
+        composerFrom.current =
+          document.querySelector('.home-composer')?.getBoundingClientRect() ?? null
         setShowFullChat(true)
         setIsFirstMessageInNewChat(true)
       }
@@ -951,7 +961,10 @@ function PureChatInterfaceComponent({
   }
 
   useEffect(() => {
-    const reset = () => newChat()
+    const reset = (event: Event) => {
+      event.preventDefault()
+      newChat()
+    }
     window.addEventListener('startChat', reset)
     return () => window.removeEventListener('startChat', reset)
   })
@@ -965,7 +978,7 @@ function PureChatInterfaceComponent({
 
   const handleLoginClick = useCallback(() => {
     if (isGuest) {
-      signIn('google', { callbackUrl: '/' })
+      void signInWithGoogle('/')
       return
     }
     setLinkOpen(true)
@@ -1157,40 +1170,18 @@ function PureChatInterfaceComponent({
         {!isGuest && onboardingMounted && (
           <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />
         )}
-        {!showFullChat ? (
-          <div
-            className={cn(
-              'flex flex-col h-[100dvh] bg-transparent text-foreground relative overflow-hidden transition-[padding] duration-200 ease-in-out',
-              sidebarOpen && 'md:pl-[280px] md:pr-10'
-            )}
-            style={{ height: 'var(--app-height, 100dvh)', overflowX: 'hidden' }}
-          >
-            <div className="relative z-10 flex flex-col h-full">
-              <header
-                className="flex-shrink-0 sticky top-0 z-40"
-                style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
-              >
-                <div className="flex w-full h-14 items-center px-4 gap-2">
-                  {!sidebarOpen && !isGuest && (
-                    <button
-                      className="chat-icon min-[761px]:hidden"
-                      aria-label="open sidebar"
-                      onClick={toggleSidebar}
-                    >
-                      <Panel size={18} />
-                    </button>
-                  )}
-                  {signInButton}
-                </div>
-              </header>
+        <Page>
+          {!showFullChat ? (
+            <>
+              <PageBar>{signInButton}</PageBar>
               {importNotice}
-              <div className="flex-1 flex flex-col items-center justify-center px-2 sm:px-4 space-y-6 sm:space-y-8 overflow-y-auto overflow-fix py-6">
+              <div className="home-stage">
                 {isGuest ? (
-                  <h1 className="text-center text-3xl sm:text-4xl font-light tracking-tight">
+                  <h1 className="rise text-center text-3xl font-light tracking-tight sm:text-4xl">
                     the everything assistant
                   </h1>
                 ) : (
-                  <ChatHeader />
+                  <Greeting name={session?.user?.name} />
                 )}
                 <div className="w-full max-w-3xl">{composer}</div>
 
@@ -1200,50 +1191,16 @@ function PureChatInterfaceComponent({
                   !guestLimitReached &&
                   !isLoading && <GuestSuggestions onQuestionClick={submitQuestion} />
                 ) : (
-                  <SuggestedQuestions
-                    isFirstMessage={true}
-                    onQuestionClick={submitQuestion}
-                    sidebarOpen={sidebarOpen}
-                  />
+                  <SuggestedQuestions onQuestionClick={submitQuestion} />
                 )}
               </div>
-            </div>
-          </div>
-        ) : (
-          <div className={cn('chat-floor', sidebarOpen && !isGuest && 'history-open')}>
-            <div className="chat-panel">
-              <div className="chat-bar" role="banner">
-                {!isGuest && (
-                  <button
-                    aria-label={sidebarOpen ? 'close sidebar' : 'open sidebar'}
-                    onClick={toggleSidebar}
-                  >
-                    <Panel size={19} />
-                  </button>
-                )}
-                {!sidebarOpen && !isGuest && (
-                  <button
-                    className="desktop-control"
-                    aria-label="search chats"
-                    onClick={() => {
-                      toggleSidebar()
-                      window.dispatchEvent(new Event('focusChatSearch'))
-                    }}
-                  >
-                    <Search size={18} />
-                  </button>
-                )}
-                {(!sidebarOpen || isGuest) && (
-                  <button
-                    className="new-chat"
-                    aria-label="new chat"
-                    disabled={isGuest && isLoading}
-                    onClick={newChat}
-                  >
-                    <Compose size={18} />
-                  </button>
-                )}
-                <h1 title={currentChatTitle}>{isGuest ? 'guest chat' : currentChatTitle}</h1>
+            </>
+          ) : (
+            <>
+              <PageBar
+                title={isGuest ? 'guest chat' : currentChatTitle}
+                onNewChat={isGuest && isLoading ? undefined : newChat}
+              >
                 {!isGuest && <PdfDockButton />}
                 {canInstall && !isInstalled && (
                   <button aria-label="install app" onClick={handleInstallClick}>
@@ -1275,7 +1232,7 @@ function PureChatInterfaceComponent({
                     </button>
                   </div>
                 )}
-              </div>
+              </PageBar>
               <div className="chat-scroll" role="region" aria-label="conversation" tabIndex={0}>
                 <div
                   className="chat-thread"
@@ -1310,9 +1267,9 @@ function PureChatInterfaceComponent({
                     firstEditableId={messages[0]?.id}
                     working={
                       resumeId
-                        ? 'resuming reply'
+                        ? 'catching up'
                         : isLoading && !hasStreamingText
-                          ? 'working'
+                          ? 'thinking'
                           : undefined
                     }
                     hasEarlier={hasMoreEarlier}
@@ -1333,9 +1290,9 @@ function PureChatInterfaceComponent({
                 )}
                 {composer}
               </div>
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </Page>
       </VTOPProvider>
       {shareOpen && (
         <ShareModal

@@ -1,5 +1,6 @@
 'use client'
 
+import { Bones } from '@/components/ui/pending'
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -108,9 +109,11 @@ export function CoursePapersClient({
 
       <div aria-live="polite">
         {loading && (
-          <p aria-busy="true" className="text-[0.9375rem] text-muted-foreground">
-            searching…
-          </p>
+          <Bones
+            of="papers"
+            widths={[42, 88, 81, 74, 85]}
+            className="gap-7 rounded-[20px] bg-popover p-6"
+          />
         )}
 
         {error && !loading && (

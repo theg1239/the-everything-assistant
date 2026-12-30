@@ -1,51 +1,22 @@
-'use client'
-
-import { motion } from 'framer-motion'
-import { Button } from '@/components/ui/button'
-import { getRandomQuestions } from '@/lib/question-generator'
-import { useEffect, useState } from 'react'
-
-interface SuggestedQuestionsProps {
-  isFirstMessage: boolean
-  onQuestionClick?: (question: string) => void
-  sidebarOpen?: boolean
-}
+import { questionsForNow } from '@/lib/question-generator'
 
 export function SuggestedQuestions({
-  isFirstMessage,
   onQuestionClick,
-  sidebarOpen = false,
-}: SuggestedQuestionsProps) {
-  const [questions, setQuestions] = useState<string[]>([])
-
-  useEffect(() => {
-    setQuestions(getRandomQuestions(6, isFirstMessage))
-  }, [isFirstMessage])
-
+}: {
+  onQuestionClick: (question: string) => void
+}) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, delay: 0.4, ease: 'easeOut' }}
-      className="flex flex-wrap gap-2 justify-center w-full max-w-2xl mx-auto px-4"
-    >
-      {questions.map((question, index) => (
-        <motion.div
+    <div className="mx-auto flex w-full max-w-2xl flex-wrap justify-center gap-2 px-4">
+      {questionsForNow().map((question, i) => (
+        <button
           key={question}
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, delay: 0.1 * index }}
+          className="rise max-md:[&:nth-child(n+5)]:hidden min-h-9 rounded-full border px-4 text-sm text-muted-foreground transition-colors duration-150 hover:border-muted-foreground/50 hover:bg-secondary hover:text-foreground max-md:min-h-11"
+          style={{ animationDelay: 60 + i * 35 + 'ms' }}
+          onClick={() => onQuestionClick(question)}
         >
-          <Button
-            variant="outline"
-            size="sm"
-            className="text-sm font-normal text-muted-foreground bg-background border-border hover:bg-muted hover:text-foreground transition-colors rounded-full px-4 py-2 h-auto"
-            onClick={() => onQuestionClick?.(question)}
-          >
-            {question}
-          </Button>
-        </motion.div>
+          {question}
+        </button>
       ))}
-    </motion.div>
+    </div>
   )
 }

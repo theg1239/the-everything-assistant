@@ -32,6 +32,34 @@
   stroke-opacity: 0.9;
 }
 
+/* Somebody turns in, somebody else sits down to work. */
+@media (prefers-reduced-motion: no-preference) {
+  .tower .lit {
+    animation: night 11s ease-in-out calc(var(--n, 0) * -2.3s) infinite;
+  }
+  .tower .window {
+    transition: fill-opacity 600ms ease-out;
+  }
+}
+
+/* Signing in turns the lights on, floor by floor. */
+main:has([data-signing-in]) + .tower .window {
+  fill-opacity: 0.6;
+  transition-delay: calc(var(--n, 0) * 130ms);
+}
+
+@keyframes night {
+  0%,
+  38%,
+  100% {
+    fill-opacity: 0.75;
+  }
+  52%,
+  80% {
+    fill-opacity: 0.1;
+  }
+}
+
 .tower .hills {
   stroke-opacity: 0.28;
 }

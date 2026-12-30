@@ -1,24 +1,35 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useOptimistic,
+  useRef,
+  useState,
+} from 'react'
+import { useTheme } from 'next-themes'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { updateHistory } from './sidebar-actions'
 import dynamic from 'next/dynamic'
 import { useRouter, usePathname } from 'next/navigation'
-import { signOut, useSession } from 'next-auth/react'
-import { clearLegacyVTOPClientState } from '@/lib/vtop-credentials'
+import { useSession } from 'next-auth/react'
+import { CHATS_PAGE_SIZE } from '@/contexts/sidebar-cookie'
+import { Bones } from './ui/pending'
+import { cn, plainName } from '@/lib/utils'
 import {
   Archive,
   Compose,
   Ellipsis,
   Grid,
-  Panel,
+  Moon,
   Pencil,
   Search,
-  SignOut,
   Sliders,
+  Sun,
   Trash,
   X,
 } from '@/components/icons'
@@ -33,10 +44,10 @@ import {
   type ChatSummary as Chat,
 } from '@/types/api/chats'
 import { useChatPrefetch } from '@/hooks/use-chat-prefetch'
+import { revealTheme } from '@/lib/motion'
 
 interface SidebarProps {
   isOpen: boolean
-  onToggle: () => void
 }
 
 /** Settings is rarely opened: load its (large) chunk on demand, never during SSR. */
@@ -44,8 +55,6 @@ const SettingsDialog = dynamic(
   () => import('@/components/settings-dialog').then(mod => mod.SettingsDialog),
   { ssr: false }
 )
-
-const CHATS_PAGE_SIZE = 15
 
 /** Fetches one page of the chat list; null on network/HTTP failure. */
 async function fetchChatPage(offset: number, signal: AbortSignal): Promise<Chat[] | null> {
@@ -69,20 +78,74 @@ function scheduleIdle(callback: () => void, timeout: number): () => void {
   return () => window.clearTimeout(id)
 }
 
-function groupDate(date: string) {
-  const day = new Date(date)
-  const today = new Date()
-  if (day.toDateString() === today.toDateString()) return 'today'
-  today.setDate(today.getDate() - 1)
-  if (day.toDateString() === today.toDateString()) return 'yesterday'
-  return day.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const campusDay = (time: number) => Math.floor((time + 5.5 * 3_600_000) / 86_400_000)
+
+/** Chats gather under a few headings, on campus time so the server names the same ones. */
+function groupOf(iso: string, now: number) {
+  const time = Date.parse(iso)
+  const days = campusDay(now) - campusDay(time)
+  if (days < 1) return 'today'
+  if (days === 1) return 'yesterday'
+  if (days <= 7) return 'last week'
+  if (days <= 30) return 'last month'
+  const date = new Date(time)
+  const sameYear = date.getUTCFullYear() === new Date(now).getUTCFullYear()
+  return date
+    .toLocaleDateString('en-IN', {
+      month: 'long',
+      year: sameYear ? undefined : 'numeric',
+      timeZone: 'Asia/Kolkata',
+    })
+    .toLowerCase()
 }
 
-export function Sidebar({ isOpen, onToggle }: SidebarProps) {
+/** Lets a finger pull the drawer shut. */
+function drawerDrag(close: () => void) {
+  let from: Touch | undefined
+  let at = 0
+  let sideways = false
+  const settle = (node: HTMLElement, offset: string) => {
+    node.style.transition = 'translate 200ms cubic-bezier(.32,.72,0,1)'
+    node.style.translate = offset
+  }
+  return {
+    onTouchStart(event: React.TouchEvent<HTMLElement>) {
+      from = event.nativeEvent.touches[0]
+      at = event.timeStamp
+      sideways = false
+      event.currentTarget.style.transition = 'none'
+    },
+    onTouchMove(event: React.TouchEvent<HTMLElement>) {
+      const touch = event.touches[0]
+      if (!from || !touch) return
+      const x = touch.clientX - from.clientX
+      if (!sideways) {
+        if (Math.abs(touch.clientY - from.clientY) > 10) from = undefined
+        if (Math.abs(x) < 10) return
+        sideways = true
+      }
+      event.currentTarget.style.translate = Math.min(0, x) + 'px'
+    },
+    onTouchEnd(event: React.TouchEvent<HTMLElement>) {
+      const touch = event.changedTouches[0]
+      if (!from || !touch || !sideways) return
+      const x = touch.clientX - from.clientX
+      const speed = x / Math.max(1, event.timeStamp - at)
+      if (x < -90 || speed < -0.4) close()
+      else settle(event.currentTarget, '0px')
+    },
+  }
+}
+
+export function Sidebar({ isOpen }: SidebarProps) {
   const { chats, setChats, chatsLoaded, setChatsLoaded, setIsOpen } = useSidebar()
   const router = useRouter()
   const pathname = usePathname()
   const { data: session } = useSession()
+  const { resolvedTheme, setTheme } = useTheme()
+  const [drag] = useState(() => drawerDrag(() => setIsOpen(false)))
+  // The row lights up on the click, before its page arrives.
+  const [current, aim] = useOptimistic(pathname)
   const { prefetchOnHover, prefetchOnFocus } = useChatPrefetch()
   const phone = useMediaQuery('(max-width: 760px)')
   const [loading, setLoading] = useState(!chatsLoaded)
@@ -269,10 +332,11 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
     return () => clearTimeout(timer)
   }, [term, hasMore, loading, loadingMore, failed, fetchChats])
 
+  const now = Date.now()
   const groups = new Map<string, Chat[]>()
   for (const chat of chats) {
     if (!chat.title.toLocaleLowerCase().includes(term)) continue
-    const group = groupDate(chat.updatedAt)
+    const group = groupOf(chat.updatedAt, now)
     if (!groups.has(group)) groups.set(group, [])
     groups.get(group)!.push(chat)
   }
@@ -280,6 +344,25 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
   const closeDrawer = () => {
     if (phone) setIsOpen(false)
   }
+  const go = (path: string) => {
+    closeDrawer()
+    startTransition(() => {
+      aim(path)
+      router.push(path)
+    })
+  }
+
+  // One highlight slides between the rows.
+  const list = useRef<HTMLDivElement>(null)
+  const mark = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    if (!mark.current) return
+    const row = list.current?.querySelector<HTMLElement>('[aria-current]')?.parentElement
+    const { style, dataset } = mark.current
+    if (!row) return void delete dataset.on
+    style.transform = `translateY(${row.offsetTop}px)`
+    dataset.on = dataset.on ? 'moving' : 'placed'
+  })
 
   const finishDelete = async (chat: Chat) => {
     const result = await deleteOwnedChat(chat.id).catch(() => null)
@@ -326,25 +409,24 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
   }
 
   const history = (
-    <nav
-      aria-label="chat history"
-      className="chat-history flex h-full flex-col gap-2 bg-sidebar p-[14px] text-sm"
-    >
-      <div className="flex items-center justify-between pl-2.5">
-        <span className="font-normal tracking-tight">the everything assistant</span>
-        <button className="chat-icon" aria-label="collapse sidebar" onClick={onToggle}>
-          <Panel size={17} />
-        </button>
+    <nav aria-label="chat history" className="chat-history">
+      <div className="flex min-h-11 items-center justify-between pl-2.5">
+        <span className="tracking-tight">the everything assistant</span>
+        {phone && (
+          <Dialog.Close className="chat-icon" aria-label="close sidebar">
+            <X size={18} />
+          </Dialog.Close>
+        )}
       </div>
-      <label className="flex min-h-11 items-center gap-2 rounded-[10px] bg-well px-3 shadow-press focus-within:ring-2 focus-within:ring-primary">
-        <Search className="shrink-0" size={16} />
+      <label className="mb-1 flex min-h-10 items-center gap-3 rounded-xl bg-well px-2.5 text-muted-foreground shadow-press transition-colors duration-150 focus-within:text-foreground focus-within:ring-2 focus-within:ring-primary max-md:min-h-11">
+        <Search className="shrink-0" size={18} />
         <input
           ref={search}
           aria-label="search chats"
           type="search"
           value={query}
           onChange={event => setQuery(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-base placeholder:text-muted-foreground md:text-sm"
+          className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-sm"
           placeholder="search chats"
         />
       </label>
@@ -352,24 +434,23 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
         className="history-action"
         onClick={() => {
           closeDrawer()
-          window.dispatchEvent(new Event('startChat'))
+          if (window.dispatchEvent(new Event('startChat', { cancelable: true }))) go('/')
         }}
       >
-        <Compose size={17} />
+        <Compose size={18} />
         new chat
       </button>
       <button
         className="history-action"
-        onClick={() => {
-          closeDrawer()
-          router.push('/hub')
-        }}
+        aria-current={current === '/hub' ? 'page' : undefined}
+        onClick={() => go('/hub')}
       >
-        <Grid size={17} />
+        <Grid size={18} />
         study hub
       </button>
       <div
-        className="min-h-11 flex-1 overflow-y-auto overscroll-contain"
+        ref={list}
+        className="history-list"
         onScroll={event => {
           const node = event.currentTarget
           if (
@@ -381,11 +462,10 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
             void fetchChats()
         }}
       >
+        <span ref={mark} aria-hidden className="history-mark" />
         {[...groups].map(([day, entries]) => (
           <section key={day}>
-            <h2 className="px-2.5 pb-1 pt-4 text-[.8125rem] font-medium text-muted-foreground">
-              {day}
-            </h2>
+            <h2>{day}</h2>
             {entries.map(chat =>
               renaming === chat.id ? (
                 <form
@@ -427,19 +507,19 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
                 </form>
               ) : (
                 <div
-                  className="history-row flex items-center rounded-xl hover:bg-card has-[[aria-current]]:bg-workspace has-[[aria-current]]:text-primary"
+                  className={cn(
+                    'history-row',
+                    now - Date.parse(chat.createdAt) < 8000 && 'history-new'
+                  )}
                   key={chat.id}
                 >
                   <button
-                    className="min-h-11 min-w-0 flex-1 truncate pl-2.5 text-left"
+                    className="history-title"
                     title={chat.title}
-                    aria-current={pathname === chat.path ? 'page' : undefined}
+                    aria-current={current === chat.path ? 'page' : undefined}
                     onMouseEnter={() => prefetchOnHover(chat.id)}
                     onFocus={() => prefetchOnFocus(chat.id)}
-                    onClick={() => {
-                      closeDrawer()
-                      router.push('/chat/' + encodeURIComponent(chat.id))
-                    }}
+                    onClick={() => go('/chat/' + encodeURIComponent(chat.id))}
                   >
                     {chat.title}
                   </button>
@@ -495,16 +575,17 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
             retry
           </button>
         ) : loading || loadingMore ? (
-          <p role="status" className="p-3">
-            loading…
-          </p>
+          <Bones of="chats" widths={[64, 82, 48, 71, 57]} className="px-2.5 pt-4" />
         ) : hasMore ? (
-          <button className="history-action" onClick={() => void fetchChats()}>
+          <button
+            className="history-action text-muted-foreground"
+            onClick={() => void fetchChats()}
+          >
             show more
           </button>
         ) : (
           !groups.size && (
-            <p role="status" className="p-3">
+            <p role="status" className="px-2.5 pt-4 text-muted-foreground">
               {term ? 'no matching chats' : 'no chats yet'}
             </p>
           )
@@ -538,55 +619,41 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
           </button>
         </div>
       )}
-      <button className="history-action" aria-label="open settings" onClick={() => openSettings()}>
-        <Sliders size={17} />
+      <button className="history-action" onClick={() => openSettings()}>
+        <Sliders size={18} />
         settings
       </button>
-      <div className="flex items-center gap-2 border-t pl-2.5 pt-2">
-        <p className="min-w-0 flex-1 truncate font-medium">{session?.user?.name}</p>
+      <div className="mt-1 flex items-center gap-2 border-t pl-2.5 pt-1.5">
+        <span className="min-w-0 flex-1 truncate">{plainName(session?.user?.name)}</span>
         <button
           className="chat-icon"
-          aria-label="sign out"
-          onClick={() => {
-            clearLegacyVTOPClientState()
-            void signOut()
-          }}
+          aria-label="switch theme"
+          onClick={event =>
+            revealTheme(event, () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark'))
+          }
         >
-          <SignOut size={17} />
+          <Sun size={18} className="hidden dark:block" />
+          <Moon size={18} className="dark:hidden" />
         </button>
       </div>
     </nav>
   )
-  if (pathname === '/hub') return null
   return (
     <>
       {phone ? (
         <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
           <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/[.47]" />
-            <Dialog.Content
-              aria-describedby={undefined}
-              className="fixed inset-y-0 left-0 z-50 w-[min(325px,90vw)] overflow-hidden rounded-r-[24px] shadow-float"
-            >
+            <Dialog.Overlay className="drawer-shade" />
+            <Dialog.Content aria-describedby={undefined} className="drawer" {...drag}>
               <Dialog.Title className="sr-only">chat history</Dialog.Title>
               {history}
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
-      ) : isOpen ? (
-        <aside className="fixed inset-y-0 left-0 z-40 w-[264px] max-[760px]:hidden">
+      ) : (
+        <aside className="space-sidebar" data-open={isOpen || undefined} inert={!isOpen}>
           {history}
         </aside>
-      ) : (
-        pathname === '/' && (
-          <button
-            className="chat-icon fixed left-3 top-1.5 z-40 max-[760px]:hidden"
-            aria-label="open sidebar"
-            onClick={onToggle}
-          >
-            <Panel size={18} />
-          </button>
-        )
       )}
       {settingsMounted && (
         <SettingsDialog

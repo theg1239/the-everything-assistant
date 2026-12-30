@@ -1,5 +1,6 @@
 'use client'
 
+import { Bones, Busy } from '@/components/ui/pending'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { sendFeedback } from '@/app/actions/feedback'
 import { Entry, field, primary } from './controls'
@@ -192,7 +193,7 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
       ) : (
         <>
           {isLoading ? (
-            <p role="status">loading knowledge…</p>
+            <Bones of="knowledge" widths={[34, 92, 85, 61]} className="py-4" />
           ) : knowledgeChunks.length ? (
             <label>
               edit existing knowledge
@@ -248,7 +249,7 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
             : !editedChunks.length && !newChunks.some(c => c.trim()))
         }
       >
-        {isSubmitting ? 'sending…' : report ? 'submit feedback' : 'submit contribution'}
+        <Busy on={isSubmitting}>{report ? 'submit feedback' : 'submit contribution'}</Busy>
       </button>
     </div>
   )

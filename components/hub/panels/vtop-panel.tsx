@@ -1,3 +1,4 @@
+import { Thinking } from '@/components/ui/pending'
 import { Entry, primary } from '@/components/settings/controls'
 import type { HubVTOPCommand, PersonalHubSnapshot } from '@/types/hub'
 import { timestamp } from '../schedule'
@@ -39,7 +40,7 @@ export default function VTOPPanel({ linked, busy, onLink, run, snapshots, show }
         ))}
       </div>
       <h2 className="mb-2 mt-6 text-lg font-semibold">
-        {busy ? 'refreshing…' : 'refresh from VTOP'}
+        {busy ? <Thinking>refreshing from VTOP</Thinking> : 'refresh from VTOP'}
       </h2>
       <div className="divide-y divide-border">
         {commands.map(({ command: key, title }) => (

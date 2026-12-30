@@ -88,6 +88,13 @@ export const Grid = /* @__PURE__ */ draw({
   line: box(4, 4, 7, 7, 2) + box(4, 13, 7, 7, 2) + box(13, 13, 7, 7, 2),
   solid: box(12.5, 3.5, 8, 8, 2.4),
 })
+export const Sun = /* @__PURE__ */ draw({
+  lit: circle(12, 12, 4),
+  line: 'M12 3v1.8M12 19.2V21M3 12h1.8M19.2 12H21M5.6 5.6l1.3 1.3M17.1 17.1l1.3 1.3M5.6 18.4l1.3-1.3M17.1 6.9l1.3-1.3',
+})
+export const Moon = /* @__PURE__ */ draw({
+  lit: 'M20 14.2A8.3 8.3 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z',
+})
 export const Panel = /* @__PURE__ */ draw({
   lit: 'M9.5 4.5H7A3.5 3.5 0 0 0 3.5 8v8A3.5 3.5 0 0 0 7 19.5h2.5z',
   line: 'M9.5 4.5H17A3.5 3.5 0 0 1 20.5 8v8a3.5 3.5 0 0 1-3.5 3.5H9.5',

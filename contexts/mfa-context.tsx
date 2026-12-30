@@ -3,7 +3,8 @@
 import React, { createContext, useContext, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useSession } from 'next-auth/react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
+import { safeReturnPath } from '@/lib/safe-return-path'
 import { readJson } from '@/lib/http'
 import { mfaStatusResponseSchema, type MfaStatusResponse } from '@/types/api/mfa'
 
@@ -73,8 +74,7 @@ const MfaStepUpDialog = dynamic(
  * nothing here is trusted for access control; it only decides what to render.
  */
 export function MFAProvider({ children }: { children: React.ReactNode }) {
-  const { data: session, update } = useSession()
-  const router = useRouter()
+  const { data: session } = useSession()
   const pathname = usePathname()
   const [stepUpOpen, setStepUpOpen] = useState(false)
   const pendingStepUps = useRef<Array<(verified: boolean) => void>>([])
@@ -84,12 +84,11 @@ export function MFAProvider({ children }: { children: React.ReactNode }) {
     Boolean(session?.user) && (!requiresMFA || session?.user?.mfaVerified === true)
 
   const completeVerification = async () => {
-    await update()
-    if (pathname === '/login') {
-      router.replace('/')
-    } else {
-      router.refresh()
-    }
+    // One clean load. Refreshing in place would show the page behind the challenge first.
+    const next = new URLSearchParams(window.location.search).get('callbackUrl')
+    if (pathname === '/login') window.location.replace(safeReturnPath(next ?? undefined))
+    else window.location.reload()
+    await new Promise(() => {})
   }
 
   const settleStepUp = (verified: boolean) => {

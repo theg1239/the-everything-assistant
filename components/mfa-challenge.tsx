@@ -1,5 +1,6 @@
 'use client'
 
+import { Bones, Busy } from '@/components/ui/pending'
 import { arrayBufferToBase64url, base64urlToArrayBuffer } from '@/lib/webauthn-browser'
 import { useState, useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { signOut, useSession } from 'next-auth/react'
@@ -197,7 +198,6 @@ function MfaChallengeCard({
 
       const data = await readApiMessage(verifyResponse)
       if (verifyResponse.ok) {
-        toast.success('Authentication successful!')
         await onVerified()
       } else {
         toast.error(data.error || 'Authentication failed')
@@ -231,7 +231,6 @@ function MfaChallengeCard({
 
       const data = await readApiMessage(response)
       if (response.ok) {
-        toast.success('MFA verification successful!')
         if (data.message?.includes('remaining')) toast.info(data.message)
         await onVerified()
       } else {
@@ -290,7 +289,7 @@ function MfaChallengeCard({
               className={primaryBtnClass}
               disabled={isLoading}
             >
-              {isLoading ? 'authenticating…' : 'authenticate with security key'}
+              <Busy on={isLoading}>use security key</Busy>
             </button>
             <div className="flex justify-center">
               <button
@@ -320,7 +319,7 @@ function MfaChallengeCard({
               />
             </label>
             <button type="submit" className={primaryBtnClass} disabled={isLoading || !code.trim()}>
-              {isLoading ? 'verifying…' : 'verify'}
+              <Busy on={isLoading}>verify</Busy>
             </button>
 
             <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
@@ -331,7 +330,7 @@ function MfaChallengeCard({
                   className={subtleBtnClass}
                   disabled={isLoading || isSendingEmail}
                 >
-                  {isSendingEmail ? 'sending…' : 'resend code'}
+                  <Busy on={isSendingEmail}>resend code</Busy>
                 </button>
               )}
               <button
@@ -506,9 +505,7 @@ export function MfaStepUpDialog({
           secondaryAction={{ label: 'cancel', onClick: onCancel }}
         />
       ) : (
-        <p role="status" className="text-muted-foreground">
-          loading…
-        </p>
+        <Bones of="verification" widths={[74, 100, 100]} className="bones-code" />
       )}
     </Sheet>
   )

@@ -209,7 +209,7 @@ export function useGuestSession({
     signIn(question: string | null = null) {
       pending.current = question
       persist()
-      window.location.assign('/login')
+      router.push('/login')
     },
     resetGuestConversation() {
       chatId.current = crypto.randomUUID()

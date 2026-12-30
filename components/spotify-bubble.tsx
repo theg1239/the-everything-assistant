@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useSession } from 'next-auth/react'
+import { usePathname } from 'next/navigation'
 
 import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -27,12 +28,13 @@ const prefetchSpotifyPlayer = () => {
 
 export default function SpotifyBubble() {
   const { data: session } = useSession()
+  const onHub = usePathname() === '/hub'
   const isAuthenticated = Boolean(session?.user)
-  const enabled = useMiniPlayerStore((s) => s.enabled)
-  const isPlaying = useMiniPlayerStore((s) => s.isPlaying)
-  const tracksLength = useMiniPlayerStore((s) => s.tracks.length)
-  const currentIndex = useMiniPlayerStore((s) => s.currentIndex)
-  const setIsPlaying = useMiniPlayerStore((s) => s.setIsPlaying)
+  const enabled = useMiniPlayerStore(s => s.enabled)
+  const isPlaying = useMiniPlayerStore(s => s.isPlaying)
+  const tracksLength = useMiniPlayerStore(s => s.tracks.length)
+  const currentIndex = useMiniPlayerStore(s => s.currentIndex)
+  const setIsPlaying = useMiniPlayerStore(s => s.setIsPlaying)
   const currentTrack = useMiniPlayerStore(selectCurrentTrack)
 
   const isMobile = useMediaQuery('(max-width: 640px)')
@@ -68,8 +70,8 @@ export default function SpotifyBubble() {
     }
   }, [tracksLength, currentIndex, setIsPlaying])
 
-  // Return null if not signed in or if the mini player is disabled
-  if (!isAuthenticated || !enabled) return null
+  // An idle bubble would sit on top of the hub's street.
+  if (!isAuthenticated || !enabled || (onHub && !playerMounted)) return null
 
   const hasTrack = Boolean(currentTrack)
   const bubbleButton = renderBubbleButton({
@@ -81,7 +83,7 @@ export default function SpotifyBubble() {
       setHasInteracted(true)
       // Single click cycles: collapsed -> minimized -> collapsed
       // To get to expanded, use the expand button in minimized view
-      setViewState((v) => (v === 'collapsed' ? 'minimized' : v === 'minimized' ? 'collapsed' : v))
+      setViewState(v => (v === 'collapsed' ? 'minimized' : v === 'minimized' ? 'collapsed' : v))
     },
   })
 

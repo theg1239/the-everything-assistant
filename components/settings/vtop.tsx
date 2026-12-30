@@ -1,3 +1,4 @@
+import { Bones, Busy } from '@/components/ui/pending'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Eye, EyeClosed } from '@/components/icons'
@@ -86,7 +87,7 @@ function LinkForm({ done }: { done: () => void }) {
         </p>
       )}
       <button className={primary} disabled={busy}>
-        {busy ? 'linking…' : 'link VTOP'}
+        <Busy on={busy}>link VTOP</Busy>
       </button>
     </form>
   )
@@ -115,7 +116,8 @@ export function Vtop() {
   })
   if (check.isError)
     return <Entry onClick={() => check.refetch()}>could not check VTOP. retry</Entry>
-  if (!link || check.isPending) return <p role="status">checking VTOP…</p>
+  if (!link || check.isPending)
+    return <Bones of="VTOP link" widths={[38, 22, 54]} className="py-4" />
   if (!link.linked) return <LinkForm done={() => void check.refetch()} />
   return (
     <div className="divide-y divide-border">

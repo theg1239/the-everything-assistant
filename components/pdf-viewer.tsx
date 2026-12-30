@@ -1,5 +1,6 @@
 'use client'
 
+import { Bones } from '@/components/ui/pending'
 import { pdfUrlForFrame, openWebUrl } from '@/lib/output-url'
 import React, { useEffect, useState, useRef } from 'react'
 import { Expand, Shrink, X } from '@/components/icons'
@@ -127,12 +128,11 @@ export default function PdfViewer(_: PdfViewerProps) {
 
         <div className="relative flex-1 min-h-0">
           {isLoading && (
-            <div className="absolute inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-10">
-              <div className="flex flex-col items-center gap-3">
-                <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" />
-                <p className="text-sm text-muted-foreground">Loading PDF...</p>
-              </div>
-            </div>
+            <Bones
+              of="paper"
+              widths={[48, 92, 86, 90, 62, 88, 94, 71]}
+              className="absolute inset-0 z-10 content-start bg-background p-10"
+            />
           )}
           {embedUrl ? (
             <iframe

@@ -1,5 +1,6 @@
 'use client'
 
+import { Bones } from '@/components/ui/pending'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { Fingerprint, Mail, Phone } from '@/components/icons'
@@ -117,7 +118,7 @@ export function MfaSettings() {
         {error} Retry
       </Button>
     ) : (
-      <p>loading verification settings…</p>
+      <Bones of="verification settings" widths={[52, 86, 64]} className="py-4" />
     )
   }
 

@@ -40,11 +40,8 @@ const PureAttachmentPreview = ({
         </div>
 
         {isUploading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/70">
-            <div className="flex flex-col items-center gap-1">
-              <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              <span className="text-[10px] text-white/90">uploading</span>
-            </div>
+          <div role="status" aria-label="uploading" className="uploading">
+            <span />
           </div>
         )}
 

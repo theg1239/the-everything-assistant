@@ -1,3 +1,4 @@
+import { Bones } from '@/components/ui/pending'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Retry, Trash } from '@/components/icons'
@@ -92,7 +93,8 @@ export default function DataSettings({
         </Confirm>
       </div>
     )
-  if (list.isPending) return <p role="status">loading archived chats…</p>
+  if (list.isPending)
+    return <Bones of="archived chats" widths={[58, 24, 71, 24, 49, 24]} className="py-4" />
   if (list.isError)
     return <button onClick={() => list.refetch()}>could not load archived chats. retry</button>
   if (!list.data.length) return <p>no archived chats</p>

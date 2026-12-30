@@ -1,4 +1,4 @@
-import { getChats } from '@/lib/db'
+import { listChats } from '@/lib/chat-summaries'
 import { pagination } from '@/lib/pagination'
 import { auth } from '@/lib/auth'
 
@@ -13,18 +13,13 @@ export async function GET(request: Request) {
     const page = pagination(15).safeParse(Object.fromEntries(searchParams))
     if (!page.success) return new Response('Invalid pagination', { status: 400 })
     const { limit, offset } = page.data
-    const chats = await getChats(session.user.id, limit, offset, searchParams.get('archived') === 'true')
+    const chats = await listChats(session.user.id, {
+      limit,
+      offset,
+      archived: searchParams.get('archived') === 'true',
+    })
 
-    return Response.json(
-      chats.map(chat => ({
-        id: chat.id,
-        title: chat.title,
-        path: chat.path,
-        createdAt: chat.created_at,
-        updatedAt: chat.updated_at,
-      })),
-      { headers: { 'Cache-Control': 'no-store' } }
-    )
+    return Response.json(chats, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('Error fetching chats:', error)
     return new Response('Internal Server Error', { status: 500 })

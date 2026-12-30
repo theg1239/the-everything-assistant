@@ -1,5 +1,6 @@
+import { Busy, Thinking } from '@/components/ui/pending'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronUp, Spinner } from '@/components/icons'
+import { ChevronUp } from '@/components/icons'
 import { MessageBubble, type MaximizedItem } from '@/components/message-bubble'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
 import { FollowUpSuggestions } from '@/components/follow-up-suggestions'
@@ -160,12 +161,10 @@ export const VirtualizedMessages = memo(
               disabled={loadingEarlier}
               className="min-h-11 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
             >
-              {loadingEarlier ? (
-                <Spinner className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <ChevronUp className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              show earlier messages
+              <Busy on={loadingEarlier}>
+                <ChevronUp size={14} />
+                show earlier messages
+              </Busy>
             </Button>
           </div>
         )}
@@ -174,13 +173,14 @@ export const VirtualizedMessages = memo(
             key={turn.key}
             className="chat-turn"
             data-latest={index === turns.length - 1 || undefined}
+            data-live={(isLoading && index === turns.length - 1) || undefined}
           >
             {turn.rows}
             {index === turns.length - 1 && (
               <>
                 {working && (
-                  <p role="status" className="py-3 text-sm text-muted-foreground">
-                    {working}…
+                  <p className="py-3 text-sm">
+                    <Thinking>{working}</Thinking>
                   </p>
                 )}
                 {!isGuest &&

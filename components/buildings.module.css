@@ -1,0 +1,273 @@
+.street {
+  --ground: hsl(var(--workspace));
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: clamp(8px, 1.6vw, 32px);
+  width: 100%;
+  margin-top: auto;
+  padding: 24px max(clamp(20px, 3vw, 56px), (100% - 1400px) / 2)
+    max(18px, env(safe-area-inset-bottom));
+  overflow-x: clip;
+}
+
+.plot {
+  position: relative;
+  flex: var(--w) 1 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  text-align: center;
+  animation: raise 520ms cubic-bezier(0.2, 0.8, 0.25, 1) calc(var(--i) * 55ms) backwards;
+}
+
+.plot::after {
+  position: absolute;
+  inset: auto -100vw 44px;
+  border-top: 1px solid hsl(var(--primary) / 0.4);
+  content: '';
+  pointer-events: none;
+}
+
+.plot svg {
+  width: 100%;
+  height: auto;
+  transition: translate 260ms cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+.plot span {
+  display: block;
+  min-height: 44px;
+  padding-top: 13px;
+  transition: color 160ms;
+}
+
+.plot:focus-visible {
+  outline-offset: 4px;
+}
+
+.room {
+  fill: hsl(var(--primary));
+  fill-opacity: var(--glow, 0.55);
+  stroke-opacity: 0.55;
+  transition: fill-opacity 320ms ease-out calc(var(--n) * 12ms);
+}
+
+.plot .room,
+.facade .room {
+  animation: switch-on 500ms ease-out calc(700ms + var(--n) * 90ms) backwards;
+}
+
+.steam path {
+  stroke-opacity: 0;
+  animation: steam 5s ease-in-out infinite;
+}
+
+.steam path + path {
+  animation-delay: 1.9s;
+}
+
+.street[data-busy] .room {
+  animation: at-work 1.8s ease-in-out calc(var(--n) * 130ms) infinite alternate;
+}
+
+.street[data-busy] span {
+  opacity: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .plot:hover {
+    color: hsl(var(--foreground));
+  }
+  .plot:hover svg {
+    translate: 0 -5px;
+  }
+  .plot:hover {
+    --glow: 0.95;
+  }
+}
+
+@media (max-width: 760px) {
+  .street {
+    --ground: hsl(var(--background));
+    gap: 14px;
+    overflow-x: auto;
+    padding-inline: 20px;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 20px;
+    scrollbar-width: none;
+  }
+  .plot {
+    flex: none;
+    width: calc(var(--w) * 0.5px);
+    scroll-snap-align: start;
+  }
+  .plot::after {
+    inset-inline: -20px;
+  }
+}
+
+@keyframes raise {
+  from {
+    opacity: 0;
+    translate: 0 26px;
+  }
+}
+
+@keyframes switch-on {
+  from {
+    fill-opacity: 0.04;
+  }
+}
+
+@keyframes at-work {
+  from {
+    fill-opacity: 0.08;
+  }
+  to {
+    fill-opacity: 0.95;
+  }
+}
+
+@keyframes steam {
+  0% {
+    stroke-opacity: 0;
+    translate: 0 8px;
+  }
+  40% {
+    stroke-opacity: 0.6;
+  }
+  100% {
+    stroke-opacity: 0;
+    translate: 0 -12px;
+  }
+}
+
+.facade {
+  --glow: 0.9;
+  flex: none;
+  width: auto;
+  height: 92px;
+}
+
+.facade .room {
+  animation-delay: calc(160ms + var(--n) * 55ms);
+}
+
+/* The tutorial walks down the same campus, from dusk to sunrise. */
+@property --sky {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+.walk {
+  --drop: 0px;
+  --sky: color-mix(in srgb, hsl(var(--primary)) var(--dusk), hsl(var(--sidebar)));
+  --ground: var(--sky);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  background: var(--sky);
+  transition: --sky 1100ms ease-out;
+}
+
+.moon {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 150px;
+  height: 150px;
+  margin-left: -75px;
+  border-radius: 50%;
+  background: hsl(var(--primary));
+  translate: var(--mx) var(--my);
+  scale: var(--ms);
+  transition:
+    translate 1100ms cubic-bezier(0.5, 0, 0.15, 1),
+    scale 1100ms cubic-bezier(0.5, 0, 0.15, 1);
+}
+
+.stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: var(--stars);
+  transition: opacity 900ms;
+}
+
+.stars path {
+  stroke: hsl(var(--primary));
+  stroke-linecap: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.far,
+.near {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  max-width: none;
+  overflow: visible;
+  transition: translate 1000ms cubic-bezier(0.5, 0, 0.15, 1);
+}
+
+.near {
+  height: 86%;
+}
+
+.far {
+  height: 60%;
+}
+
+@media (max-width: 639px) {
+  .walk {
+    --drop: 84px;
+  }
+  .near {
+    height: 260px;
+  }
+  .far {
+    height: 190px;
+  }
+}
+
+.far path {
+  fill: color-mix(in srgb, hsl(var(--primary)) 9%, var(--sky));
+  stroke-opacity: 0.25;
+}
+
+.stop {
+  --glow: 0.08;
+}
+
+.stop .room {
+  transition: fill-opacity 420ms ease-out;
+}
+
+.stop[data-on] {
+  --glow: 0.95;
+}
+
+.stop[data-on] .room {
+  transition-delay: calc(620ms + var(--n) * 55ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walk,
+  .moon,
+  .stars,
+  .far,
+  .near,
+  .room {
+    transition: none !important;
+  }
+  .plot,
+  .room,
+  .steam path {
+    animation: none !important;
+  }
+}

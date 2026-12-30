@@ -28,18 +28,12 @@ export default async function ChatPage({ params }: ChatPageProps) {
     redirect('/')
   }
   return (
-    <main id="main-content" className="flex min-h-screen flex-col bg-transparent">
-      <div className="flex flex-1 overflow-hidden">
-        <div className="relative flex flex-1 flex-col overflow-hidden">
-          <ChatInterface
-            initialMessages={history.messages.map(toClientMessage)}
-            hasEarlierMessages={history.hasMore}
-            chatId={id}
-            key={id}
-            chatTitle={chat.title}
-          />
-        </div>
-      </div>
-    </main>
+    <ChatInterface
+      initialMessages={history.messages.map(toClientMessage)}
+      hasEarlierMessages={history.hasMore}
+      chatId={id}
+      key={id}
+      chatTitle={chat.title}
+    />
   )
 }

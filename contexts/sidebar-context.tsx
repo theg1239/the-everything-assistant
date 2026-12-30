@@ -35,15 +35,17 @@ const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 export function SidebarProvider({
   children,
   initialOpen,
+  initialChats,
 }: {
   children: React.ReactNode
   initialOpen?: boolean
+  initialChats?: Chat[]
 }) {
   const [isOpen, setIsOpenState] = useState(initialOpen ?? false)
   const [pdfOpen, setPdfOpen] = useState(false)
   const [isInitialized, setIsInitialized] = useState(false)
-  const [chats, setChats] = useState<Chat[]>([])
-  const [chatsLoaded, setChatsLoaded] = useState(false)
+  const [chats, setChats] = useState<Chat[]>(initialChats ?? [])
+  const [chatsLoaded, setChatsLoaded] = useState(!!initialChats)
 
   useEffect(() => {
     if (initialOpen === undefined && localStorage.getItem(SIDEBAR_OPEN_COOKIE) === 'true') {

@@ -16,8 +16,6 @@ const vtopRequestSchema = z.object({
   extras: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
 })
 
-export const maxDuration = 30
-
 export async function POST(req: Request) {
   const session = await auth()
   if (!session?.user?.id) {

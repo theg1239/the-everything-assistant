@@ -8,7 +8,6 @@ import {
   type SystemModelMessage,
   type ToolSet,
 } from 'ai'
-import { checkBotId } from 'botid/server'
 import { cookies } from 'next/headers'
 import { defaultProviderOptions, languageModel } from '@/lib/ai'
 import { parseChatRequestPayload } from '@/app/api/chat/lib/request'
@@ -94,15 +93,6 @@ export async function POST(req: Request) {
   // Usage rows are written after the response (the SDK awaits onStepEnd/onEnd in-stream).
   const background = createBackgroundTasks()
   try {
-    // Reading the body is local work; start it so it overlaps the BotID verification.
-    const bodyPromise: Promise<unknown> = req.json().catch(() => null)
-    if (process.env.DISABLE_BOTID !== 'true' && process.env.NODE_ENV !== 'development') {
-      const verification = await checkBotId()
-      if (verification.isBot) {
-        return jsonResponse({ error: 'Access denied' }, 403)
-      }
-    }
-
     const secret = process.env.NEXTAUTH_SECRET
     const quotaStore = getGuestQuotaStore()
     if (!secret || !quotaStore) {
@@ -110,7 +100,7 @@ export async function POST(req: Request) {
       return jsonResponse({ error: 'UNAVAILABLE', message: 'guest mode is unavailable.' }, 503)
     }
 
-    const rawPayload = await bodyPromise
+    const rawPayload = await req.json().catch(() => null)
     // Client `system` messages are already stripped by the parser.
     const payload = parseChatRequestPayload(rawPayload)
 

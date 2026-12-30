@@ -31,7 +31,6 @@ import { SidebarWrapper } from '@/components/sidebar-wrapper'
 import { NewChatHotkey } from '@/components/new-chat-hotkey'
 import { DataStreamProvider } from '@/components/data-stream-provider'
 import { ChatHistoryDialog } from '@/components/chat-history-dialog'
-import { BotIdClient } from 'botid/client'
 import { getLatestBroadcast } from '@/lib/broadcast'
 import type { LatestBroadcastResponse } from '@/types/api/broadcast'
 
@@ -40,34 +39,6 @@ const geistSans = Geist({
   display: 'swap',
   variable: '--font-sans',
 })
-
-const protectedRoutes = [
-  {
-    path: '/api/auth/signin/google',
-    method: 'POST',
-  },
-  {
-    path: '/api/auth/callback/google',
-    method: 'POST',
-  },
-  {
-    path: '/api/auth/session',
-    method: 'POST',
-  },
-  {
-    path: '/api/auth/mfa-verify',
-    method: 'POST',
-  },
-  {
-    // Guest chat calls checkBotId(); without this entry every guest is treated as a bot.
-    path: '/api/guest-chat',
-    method: 'POST',
-  },
-  {
-    path: '/login',
-    method: 'GET',
-  },
-]
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -277,7 +248,6 @@ export default async function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {process.env.DISABLE_BOTID !== 'true' && <BotIdClient protect={protectedRoutes} />}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

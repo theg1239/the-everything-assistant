@@ -5,7 +5,7 @@
   "packageManager": "pnpm@10.34.5",
   "scripts": {
     "dev": "next dev --turbo",
-    "build": "next build && tsx scripts/sync-rag-vercel.ts",
+    "build": "next build",
     "start": "next start",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -21,11 +21,7 @@
     "test:performance:benchmark": "tsx scripts/test-performance.ts benchmark",
     "test:performance:stress": "tsx scripts/test-performance.ts stress",
     "test:performance:report": "tsx scripts/test-performance.ts report",
-    "test:performance:seed": "tsx scripts/test-performance.ts seed",
-    "preview": "opennextjs-cloudflare build && tsx scripts/minify-handler.ts && opennextjs-cloudflare preview",
-    "deploy": "npx prisma generate && opennextjs-cloudflare build && tsx scripts/minify-handler.ts && opennextjs-cloudflare deploy -- --minify",
-    "upload": "opennextjs-cloudflare build && tsx scripts/minify-handler.ts && opennextjs-cloudflare upload -- --minify",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "test:performance:seed": "tsx scripts/test-performance.ts seed"
   },
   "dependencies": {
     "@ai-sdk/mcp": "^2.0.88",
@@ -37,7 +33,6 @@
     "@langchain/textsplitters": "^1.0.2",
     "@next-auth/prisma-adapter": "^1.0.7",
     "@octokit/rest": "^22.0.1",
-    "@opennextjs/cloudflare": "^1.20.15",
     "@parallel-web/ai-sdk-tools": "^1.0.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
@@ -63,10 +58,8 @@
     "@tanstack/react-query": "^5.105.1",
     "@tanstack/react-query-devtools": "^5.105.1",
     "@upstash/redis": "^1.40.0",
-    "@vercel/ai-sdk-openai-websocket-fetch": "^1.0.0",
     "ai": "7.0.159",
     "bcryptjs": "^3.0.3",
-    "botid": "^1.5.12",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -113,6 +106,7 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
     "@types/crypto-js": "^4.2.2",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.6",
@@ -123,14 +117,18 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-rsc": "~0.5.41",
     "babel-plugin-react-compiler": "^1.0.0",
-    "esbuild": "^0.28.2",
+    "cf": "1.4.0",
     "prettier": "^3.9.10",
     "prisma": "^7.10.1",
+    "react-server-dom-webpack": "19.3.1",
     "tailwindcss": "^3.4.19",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "wrangler": "^4.156.1"
+    "vinext": "1.4.9",
+    "vite": "^8.4.6"
   },
   "pnpm": {
     "overrides": {

@@ -56,7 +56,6 @@ jobs:
             next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
             next-${{ runner.os }}-
 
-      # Not `pnpm build`: that also runs scripts/sync-rag-vercel.ts, which talks to OpenAI/the DB.
       - name: Build
         run: pnpm exec next build
 

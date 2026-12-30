@@ -1,16 +1,9 @@
 import { createOpenAI } from '@ai-sdk/openai'
 import type { ProviderOptions } from '@ai-sdk/provider-utils'
-import { createWebSocketFetch } from '@vercel/ai-sdk-openai-websocket-fetch'
 import { modelIds, type ModelKey } from './model-registry'
 
-/**
- * The app's single OpenAI provider (reads `OPENAI_API_KEY`). Requests go over
- * OpenAI's WebSocket transport, which keeps a warm connection between calls.
- *
- * Use it with the AI SDK primitives directly:
- *   streamText({ model: languageModel('chat'), providerOptions: defaultProviderOptions, ... })
- */
-export const openai = createOpenAI({ fetch: createWebSocketFetch() })
+// Use HTTP streaming so no WebSocket belongs to a previous Worker request.
+export const openai = createOpenAI()
 
 /** Language model for a registry role, e.g. `languageModel('chatTitle')`. */
 export const languageModel = (key: ModelKey) => openai(modelIds[key])

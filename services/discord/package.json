@@ -20,18 +20,18 @@
   "license": "ISC",
   "dependencies": {
     "cors": "^2.8.6",
-    "discord.js": "^14.28.0",
-    "dotenv": "^18.0.9",
+    "discord.js": "^14.28.1",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.2",
-    "helmet": "^8.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.6",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   }
 }

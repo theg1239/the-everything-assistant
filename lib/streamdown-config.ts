@@ -60,7 +60,15 @@ let mermaidPluginPromise: Promise<DiagramPlugin> | null = null
 
 const loadMermaidPlugin = (): Promise<DiagramPlugin> => {
   mermaidPluginPromise ??= import('@streamdown/mermaid').then(mod => {
-    const plugin: DiagramPlugin = mod.mermaid
+    const plugin: DiagramPlugin = mod.createMermaidPlugin({
+      config: {
+        layout: 'dagre',
+        look: 'classic',
+        theme: 'default',
+        flowchart: { minNodeWidth: 0, wrappingWidth: 200 },
+        state: { minNodeWidth: 0, wrappingWidth: 200 },
+      },
+    })
     return plugin
   })
   return mermaidPluginPromise

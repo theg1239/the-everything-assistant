@@ -1,0 +1,71 @@
+{
+  "semester": "winter 2026-27",
+  "read": "2026-10-31",
+  "lists": [
+    {
+      "id": "scope-25",
+      "school": "scope",
+      "intake": "2025 or later"
+    },
+    {
+      "id": "scope",
+      "school": "scope",
+      "intake": "2024 or earlier"
+    },
+    {
+      "id": "score-25",
+      "school": "score",
+      "intake": "2025 or later"
+    },
+    {
+      "id": "score",
+      "school": "score",
+      "intake": "2024 or earlier"
+    },
+    {
+      "id": "sense-25",
+      "school": "sense",
+      "intake": "2025 or later"
+    },
+    {
+      "id": "select-25",
+      "school": "select",
+      "intake": "2025 or later"
+    },
+    {
+      "id": "smec-25",
+      "school": "smec",
+      "intake": "2025 or later"
+    },
+    {
+      "id": "smec",
+      "school": "smec",
+      "intake": "2024 or earlier"
+    },
+    {
+      "id": "sce-25",
+      "school": "sce",
+      "intake": "2025 or later"
+    },
+    {
+      "id": "shine-25",
+      "school": "shine",
+      "intake": "2025 or later"
+    },
+    {
+      "id": "shine",
+      "school": "shine",
+      "intake": "2024 or earlier"
+    },
+    {
+      "id": "mtech-scope",
+      "school": "scope",
+      "intake": "integrated m.tech"
+    },
+    {
+      "id": "mtech-score",
+      "school": "score",
+      "intake": "integrated m.tech"
+    }
+  ]
+}

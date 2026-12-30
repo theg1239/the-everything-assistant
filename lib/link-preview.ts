@@ -9,6 +9,7 @@ export const previews = {
   attendance: { stop: 'block', title: 'attendance' },
   grades: { stop: 'gate', title: 'grades' },
   timetable: { stop: 'room', title: 'timetable' },
+  planner: { stop: 'room', title: 'course planner' },
   calendar: { stop: 'road', title: 'calendar' },
   chat: { stop: 'block', title: 'shared chat' },
   listen: { stop: 'room', title: 'listen together' },

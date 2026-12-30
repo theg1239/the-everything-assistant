@@ -1,0 +1,269 @@
+.planner {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+  gap: 1rem;
+  overflow: hidden auto;
+  padding: .5rem 1rem 2rem;
+}
+.plan-courses {display: grid; align-content: start; gap: .75rem; min-width: 0}
+.plan-week {display: flex; flex-direction: column; min-width: 0}
+.plan-sides {display: flex}
+.plan-sides > * {flex: 1}
+.plan-sides button {flex: 1; min-height: 2.75rem}
+.planner[data-side=courses] .plan-week, .planner[data-side=week] .plan-courses {display: none}
+.plan-visit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  padding: .25rem 1rem;
+  border-radius: 1rem;
+  background-color: hsl(var(--card));
+}
+.plan-visit span {flex: 1 1 14rem; padding-block: .625rem}
+.plan-visit button {min-height: 2.75rem}
+
+.plan-field {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding-inline: .875rem;
+  border-radius: .75rem;
+  background-color: hsl(var(--well));
+  box-shadow: var(--shadow-press);
+  font-size: .9375rem;
+}
+select.plan-field, .plan-hours select {
+  appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%238b93a7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .75rem center;
+}
+.plan-field::placeholder {color: hsl(var(--muted-foreground))}
+.plan-field::-webkit-search-cancel-button {display: none}
+@media (pointer: coarse) {.plan-field {font-size: 1rem}}
+.plan-quiet {min-height: 2.75rem; color: hsl(var(--primary)); font-size: .9375rem}
+
+.plan-results {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + .375rem);
+  left: 0;
+  right: 0;
+  max-height: min(22rem, 50dvh);
+  overflow-y: auto;
+  padding: .375rem;
+  border-radius: 1rem;
+  background-color: hsl(var(--popover));
+  box-shadow: var(--shadow-float);
+}
+.plan-results[data-in-place] {position: static; max-height: none; margin-top: .5rem; padding: 0; background: none; box-shadow: none}
+.plan-results[data-in-place] button {padding-inline: .875rem}
+.plan-results button {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  border-radius: .625rem;
+  text-align: left;
+  font-size: .9375rem;
+  line-height: 1.35;
+}
+.plan-results button:is(:hover,:focus-visible):not(:disabled) {background-color: hsl(var(--foreground) / .07)}
+.plan-results button:disabled {opacity: .55}
+
+.plan-course {position: relative; border-radius: 1rem; transition: background-color 150ms}
+.plan-course[data-open] {background-color: hsl(var(--card))}
+.plan-course::before {
+  position: absolute;
+  top: .875rem;
+  left: .875rem;
+  width: .625rem;
+  height: .625rem;
+  border-radius: .1875rem;
+  background-color: var(--tint);
+  filter: saturate(1.6);
+  content: '';
+}
+.dark .plan-course::before {--tint-l: .7; --tint-c: .1}
+.light .plan-course::before {--tint-l: .6; --tint-c: .1}
+.plan-head {
+  display: grid;
+  flex: 1;
+  gap: .125rem;
+  min-width: 0;
+  min-height: 3.5rem;
+  align-content: center;
+  padding: .5rem 0 .5rem 2.125rem;
+  border-radius: 1rem;
+  text-align: left;
+  line-height: 1.35;
+}
+.plan-course:not([data-open]):hover {background-color: hsl(var(--card) / .6)}
+.plan-remove {
+  display: grid;
+  flex: none;
+  width: 2.75rem;
+  place-items: center;
+  border-radius: 1rem;
+  color: hsl(var(--muted-foreground));
+}
+.plan-remove:hover {color: hsl(var(--foreground))}
+.plan-choices {display: grid; gap: 1rem; padding: .25rem .875rem 1rem}
+.plan-choices legend {margin-bottom: .375rem; color: hsl(var(--muted-foreground)); font-size: .8125rem}
+.plan-faculty {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: calc(100% + 1rem);
+  min-height: 2.5rem;
+  margin-inline: -.5rem;
+  padding-inline: .5rem;
+  border-radius: .625rem;
+  text-align: left;
+  font-size: .9375rem;
+  line-height: 1.3;
+}
+.plan-faculty:hover {background-color: hsl(var(--foreground) / .06)}
+.plan-faculty[aria-pressed=true] {font-weight: 500}
+.plan-place {
+  display: grid;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  place-items: center;
+  border-radius: 50%;
+  color: hsl(var(--primary-foreground));
+  background-color: hsl(var(--primary));
+  font-size: .75rem;
+  line-height: 1;
+}
+.plan-place:empty {background-color: hsl(var(--foreground) / .1)}
+.plan-times {flex: none; max-width: 45%; color: hsl(var(--muted-foreground)); font-size: .8125rem; text-align: right}
+.plan-chip {
+  min-height: 2.5rem;
+  padding-inline: .75rem;
+  border-radius: .75rem;
+  color: hsl(var(--muted-foreground));
+  background-color: hsl(var(--well));
+  font-size: .875rem;
+}
+.plan-chip:hover {color: hsl(var(--foreground))}
+.plan-chip[aria-pressed=true] {color: hsl(var(--foreground)); background-color: hsl(var(--primary) / .24)}
+.plan-chip[data-closed] {opacity: .5; text-decoration: line-through}
+
+.plan-bar {display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; min-height: 2.75rem; margin-bottom: .75rem}
+.plan-said {flex: 1 1 14rem; color: hsl(var(--muted-foreground))}
+.plan-steps, .plan-send, .plan-hours {display: flex; align-items: center}
+.plan-steps {border-radius: .875rem; background-color: hsl(var(--card))}
+.plan-steps p {min-width: 5.5rem; text-align: center}
+.plan-bar button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: .875rem;
+  color: hsl(var(--muted-foreground));
+}
+.plan-bar button:hover {color: hsl(var(--foreground)); background-color: hsl(var(--secondary))}
+.plan-hours {gap: .25rem}
+.plan-hours select {
+  min-height: 2.75rem;
+  padding: 0 1.625rem 0 .5rem;
+  background-position: right .5rem center;
+  border-radius: .75rem;
+  color: hsl(var(--muted-foreground));
+  background-color: transparent;
+  cursor: pointer;
+}
+.plan-hours select:hover {color: hsl(var(--foreground))}
+.plan-send {margin-left: auto}
+
+/* One family of colours around the app's violet, even in weight. */
+[data-tint] {--tint: oklch(var(--tint-l) var(--tint-c) var(--tint-h)); --tint-l: .86; --tint-c: .055}
+.dark [data-tint] {--tint-l: .37; --tint-c: .075}
+[data-tint='0'] {--tint-h: 296}
+[data-tint='1'] {--tint-h: 245}
+[data-tint='2'] {--tint-h: 345}
+[data-tint='3'] {--tint-h: 205}
+[data-tint='4'] {--tint-h: 320}
+[data-tint='5'] {--tint-h: 270}
+[data-tint='6'] {--tint-h: 10}
+[data-tint='7'] {--tint-h: 225}
+
+.week-grid {
+  --hour: clamp(3.5rem, calc((var(--app-height, 100dvh) - 10.5rem) / var(--hours)), 5rem);
+  display: grid;
+  grid-template-columns: 2.5rem repeat(5, minmax(0, 1fr));
+  gap: 0 .375rem;
+}
+.week-day {
+  min-height: 2.25rem;
+  margin-bottom: .25rem;
+  border-radius: .625rem;
+  color: hsl(var(--muted-foreground));
+  font-size: .875rem;
+  text-align: center;
+}
+button.week-day:hover {color: hsl(var(--foreground)); background-color: hsl(var(--secondary))}
+.week-day[aria-pressed=true] {opacity: .6; text-decoration: line-through}
+.week-hours, .week-column {display: grid; grid-template-rows: repeat(var(--hours), var(--hour))}
+.week-hours span {color: hsl(var(--muted-foreground)); font-size: .75rem; line-height: 1; white-space: nowrap}
+.week-column {
+  position: relative;
+  border-radius: .875rem;
+  background: repeating-linear-gradient(hsl(var(--well) / .6) 0 calc(var(--hour) - 1px), hsl(var(--border) / .35) 0 var(--hour));
+}
+.week-column[data-off] {opacity: .4}
+.week-class, .week-try {position: absolute; inset-inline: 3px; border-radius: .625rem}
+.week-class {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: .3125rem .5rem;
+  background-color: var(--tint);
+  font-size: .8125rem;
+  line-height: 1.25;
+  text-align: left;
+  transition: background-color 150ms, filter 150ms;
+}
+.week-class strong {display: -webkit-box; overflow: hidden; font-weight: 500; -webkit-box-orient: vertical; -webkit-line-clamp: 2}
+.week-class span {overflow: hidden; opacity: .8; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap}
+/* A narrow week has room for the initials only. */
+.week-class strong[aria-hidden] {display: none}
+@media (max-width: 1023px) {
+  .week-class strong {display: none}
+  .week-class strong[aria-hidden] {display: block}
+}
+.week-class[data-lab] strong::after {content: ' lab'}
+.week-class[data-faded] {background-color: color-mix(in oklab, var(--tint) 40%, hsl(var(--well)))}
+.week-class[data-faded] > * {opacity: .75}
+.week-class:is(:hover,:focus-visible) {filter: brightness(1.12)}
+.week-try {border: 1.5px dashed hsl(var(--primary)); pointer-events: none}
+
+@media (max-width: 1023px) {
+  .week-grid {grid-template-columns: 2.25rem repeat(5, minmax(0, 1fr)); gap: 0 .1875rem}
+  .week-hours span {font-size: .6875rem}
+  .week-class {inset-inline: 2px; padding: .25rem .3125rem; font-size: .75rem}
+  .week-class span {font-size: .625rem}
+  .week-class[data-lab] strong::after {content: none}
+}
+@media (min-width: 1024px) {
+  .planner {
+    grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
+    gap: 0 1.5rem;
+    padding: .5rem 1.75rem 0;
+    overflow: hidden;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+  }
+  .plan-visit {grid-column: 1 / -1; margin-bottom: 1rem}
+  .plan-sides {display: none}
+  .planner[data-side] :is(.plan-week,.plan-courses) {display: grid; grid-row: 2; overflow: hidden auto; padding: .25rem .25rem 2rem}
+  .planner[data-side] .plan-week {display: flex}
+}

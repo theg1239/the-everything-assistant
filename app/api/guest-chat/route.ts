@@ -50,6 +50,7 @@ const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'lookupCourseCode',
   'getFacultyInfo',
   'getSyllabus',
+  'planTimetable',
   'getCampusInfo',
   'findPastPapers',
 ])

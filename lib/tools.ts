@@ -12,7 +12,10 @@ import {
   normalizeCourseCode,
   searchCourseCatalog,
 } from './course-map'
-import { getCourseData, School } from './ffcs-tool'
+import { getCourseData, loadOffered, School } from './ffcs-tool'
+import { courseLists, listedSemester } from './planner/offered'
+import { planFromRequest } from './planner/request'
+import { weekdays } from './planner/slots'
 import { createKnowledgeTools } from './knowledge-tools'
 import { createMemoryTool } from './memory/memory-tools'
 import { submitFeedback } from './feedback'
@@ -147,7 +150,7 @@ type VITToolsOptions = {
   musicPlayerState?: MusicPlayerToolState | null
 }
 
-const SCHOOL_VALUES: School[] = [
+const SCHOOL_VALUES = [
   'smec',
   'score',
   'scope',
@@ -156,7 +159,8 @@ const SCHOOL_VALUES: School[] = [
   'scheme',
   'select',
   'sense',
-]
+  'shine',
+] as const satisfies School[]
 
 const toSchool = (value: string): School | null => {
   const normalized = value.toLowerCase()
@@ -493,7 +497,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       description: descriptions.getCourseInfo.description,
       inputSchema: z.object({
         school: z
-          .enum(['smec', 'score', 'scope', 'sbst', 'sce', 'scheme', 'select', 'sense'])
+          .enum(SCHOOL_VALUES)
           .describe(descriptions.getCourseInfo.school),
         courseQuery: z.string().trim().min(1).describe(descriptions.getCourseInfo.courseQuery),
         slot: z.string().optional().describe(descriptions.getCourseInfo.slot),
@@ -524,9 +528,14 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             return {
               success: true,
               message:
-                `No courses found matching "${courseQuery}"` +
+                `No ${listedSemester} sections matching "${courseQuery}"` +
                 (slot ? ` in slot ${slot}` : '') +
-                ` for ${school.toUpperCase()} school.`,
+                ` in the ${school.toUpperCase()} lists, which cover students who joined: ${
+                  courseLists
+                    .filter(list => list.school === school)
+                    .map(list => list.intake)
+                    .join('; ') || 'none yet'
+                }.`,
               results: [],
             }
           }
@@ -538,11 +547,12 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             venue: course.VENUE,
             slot: course.SLOT,
             type: course.TYPE,
+            joined: course.INTAKE,
           }))
 
           return {
             success: true,
-            message: `Found ${results.length} matching course(s).`,
+            message: `Found ${results.length} matching ${listedSemester} section(s).`,
             results,
           }
         } catch (error) {
@@ -553,6 +563,34 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           }
         }
       },
+    }),
+
+    planTimetable: tool({
+      description: descriptions.planTimetable.description,
+      inputSchema: z.object({
+        courses: z
+          .array(
+            z.object({
+              course: z.string().trim().min(2).max(100).describe(descriptions.planTimetable.course),
+              faculty: z
+                .array(z.string().trim().min(2).max(80))
+                .max(6)
+                .optional()
+                .describe(descriptions.planTimetable.faculty),
+            })
+          )
+          .min(1)
+          .max(12),
+        school: z.enum(SCHOOL_VALUES).optional().describe(descriptions.planTimetable.school),
+        intake: z
+          .enum(['2025 or later', '2024 or earlier', 'integrated m.tech'])
+          .optional()
+          .describe(descriptions.planTimetable.intake),
+        from: z.number().int().min(8).max(19).optional().describe(descriptions.planTimetable.from),
+        until: z.number().int().min(9).max(20).optional().describe(descriptions.planTimetable.until),
+        daysOff: z.array(z.enum(weekdays)).max(4).optional(),
+      }),
+      execute: request => planFromRequest(request, loadOffered),
     }),
 
     getFacultyInfo: tool({
@@ -572,7 +610,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           .describe(descriptions.getFacultyInfo.facultyName),
         includeCourses: z.boolean().optional().describe(descriptions.getFacultyInfo.includeCourses),
         school: z
-          .enum(['smec', 'score', 'scope', 'sbst', 'sce', 'scheme', 'select', 'sense'])
+          .enum(SCHOOL_VALUES)
           .optional()
           .describe(descriptions.getFacultyInfo.school),
         courseQuery: z
@@ -1009,6 +1047,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     musicPlayer: limitedLookup(tools.musicPlayer),
     getSyllabus: limitedLookup(tools.getSyllabus),
     getCourseInfo: limitedLookup(tools.getCourseInfo),
+    planTimetable: limitedLookup(tools.planTimetable),
     getFacultyInfo: limitedLookup(tools.getFacultyInfo),
     getPlacementInfo: limitedLookup(tools.getPlacementInfo),
   }

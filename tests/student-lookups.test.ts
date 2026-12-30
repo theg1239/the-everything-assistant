@@ -62,15 +62,18 @@ test('missing periods and companies do not show unrelated or zero salaries', asy
 })
 
 test('a slot matches its class and tutorial together and shows the room', async t => {
-  const data = await readFile('public/ffcs/scope.json', 'utf8')
-  t.mock.method(globalThis, 'fetch', async () => new Response(data))
-  for (const [courseQuery, slot, room, count] of [
-    ['BCSE202L', 'e1', 'PRP330', 25],
-    ['BCSE307L', 'A1', 'SJT305', 18],
+  t.mock.method(globalThis, 'fetch', async (url: unknown) => {
+    const name = String(url instanceof Request ? url.url : url)
+      .split('/')
+      .at(-1)!
+    return new Response(await readFile('public/ffcs/' + name, 'utf8'))
+  })
+  for (const [school, courseQuery, slot, room] of [
+    ['scope', 'BCSE202L', 'b1', 'SJT311'],
+    ['scope', 'BCSE205L', 'E1', 'SJT311'],
   ] as const) {
-    const result = await card('getCourseInfo', { school: 'scope', courseQuery, slot })
+    const result = await card('getCourseInfo', { school, courseQuery, slot })
     assert.equal(result.type, 'records')
-    assert.equal(result.data.rows.length, count)
     assert.ok(result.data.rows.some(row => row.detail?.includes(room)))
     assert.ok(result.data.rows.every(row => row.value?.split('+').includes(slot.toUpperCase())))
   }

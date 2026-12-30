@@ -130,6 +130,28 @@ function vtop(r: UnknownRecord, command: string) {
   }
 }
 
+const plannedWeek = z.object({
+  semester: z.string(),
+  fits: z.number(),
+  more: z.boolean(),
+  problem: z.string().optional(),
+  notListed: z.array(z.string()),
+  planner: z.string().startsWith('/planner#'),
+  timetable: z
+    .array(
+      z.object({
+        code: z.string(),
+        title: z.string(),
+        faculty: z.string(),
+        slot: z.string(),
+        room: z.string(),
+        lab: z.object({ slot: z.string(), room: z.string() }).optional(),
+      })
+    )
+    .default([]),
+})
+export type PlannedWeek = z.infer<typeof plannedWeek>
+
 const tools = {
   findPastPapers: ['past papers', findPapers],
   queryVTOP: ['VTOP', vtop],
@@ -182,6 +204,13 @@ const tools = {
   gravitasEventRegistration: ['event registration', events],
   getPlacementInfo: ['placements', placement],
   ffcs_planner: ['course planner', () => ({ type: 'planner', data: null }) as const],
+  planTimetable: [
+    'timetable',
+    r => {
+      const plan = plannedWeek.safeParse(r)
+      return plan.success ? ({ type: 'planner', data: plan.data } as const) : fallback(r)
+    },
+  ],
   generateImage: [
     'images',
     r =>

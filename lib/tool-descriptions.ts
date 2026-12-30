@@ -1,4 +1,4 @@
-const school = 'School acronym: smec mechanical, score IT, scope CS, sbst biosciences, sce civil, scheme chemical, select electrical, sense electronics.'
+const school = 'School acronym: smec mechanical, score IT, scope CS, sbst biosciences, sce civil, scheme chemical, select electrical, sense electronics, shine healthcare.'
 const courseQuery = 'Part of an official course title or code.'
 const issue = 'Creates a potentially public GitHub issue with a submitter reference. Submit only on request. Omit contact details. Share the returned issue URL.'
 
@@ -52,8 +52,17 @@ export const descriptions = {
     code: 'Full course code, e.g. BCSE302L.',
   },
   getCourseInfo: {
-    description: 'Find public FFCS offerings by school, course and optional slot. Use personal records for a student’s timetable. Report listed faculty and slots without assuming current enrollment.',
+    description: 'Find this semester’s FFCS sections by school, course and optional slot. For a whole timetable use planTimetable. `joined` says which students a section is for. Use personal records for a student’s timetable. Report listed faculty and slots without assuming current enrollment.',
     school, courseQuery, slot: 'Exact slot, e.g. A1 or L1+L2.',
+  },
+  planTimetable: {
+    description: 'Build clash-free timetables for FFCS course registration from this semester’s sections. Not for the timetable a student already has. Pass only the courses, faculty and hours they gave and never ask for the school or intake first. The card shows the first timetable and opens the planner with every other one, so add a sentence at most. Say what `problem` or `notListed` reports.',
+    course: 'Course code or official title. Expand nicknames.',
+    faculty: 'Faculty they want, favourite first.',
+    school: 'Only if they said it.',
+    intake: 'By the year they joined, only if they said it.',
+    from: 'Earliest class as an hour, e.g. 9.',
+    until: 'Latest finish as an hour, e.g. 17.',
   },
   getFacultyInfo: {
     description: 'Find staff contacts or profiles with at least one filter. For course slots use FFCS offerings. Names match in any order. If several match, show them. similarNames are other people, so mention one only if the student probably misspelled it.',

@@ -14,6 +14,7 @@ const featurePages = [
   { url: '/features/vtop/calendar', changeFrequency: 'weekly' as const, priority: 0.8 },
 
   { url: '/features/past-papers', changeFrequency: 'daily' as const, priority: 0.9 },
+  { url: '/planner', changeFrequency: 'weekly' as const, priority: 0.9 },
 
   { url: '/features/mess-menu', changeFrequency: 'daily' as const, priority: 0.8 },
 ]

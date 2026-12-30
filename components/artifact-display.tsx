@@ -10,7 +10,7 @@ import type { Result } from './artifacts/results'
 const Workflow = lazy(() =>
   import('./vtop-workflow-card').then(m => ({ default: m.VTOPWorkflowCard }))
 )
-const Planner = lazy(() => import('./artifacts/ffcs-artifact'))
+const PlannedWeek = lazy(() => import('./artifacts/planned-week'))
 const Downloads = lazy(() => import('./artifacts/downloads'))
 const Attendance = lazy(() =>
   import('./artifacts/attendance').then(m => ({ default: m.Attendance }))
@@ -61,7 +61,7 @@ export function ArtifactContent({ result, onLoginClick, onPlacementSearch }: Art
     case 'workflow':
       return <Workflow data={result.data} />
     case 'planner':
-      return <Planner />
+      return <PlannedWeek plan={result.data} />
     case 'placements':
       return (
         <>

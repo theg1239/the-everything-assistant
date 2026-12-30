@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
+import { safeReturnPath } from '@/lib/safe-return-path'
 import { LoginForm } from '@/components/login-form'
 
 export const metadata: Metadata = {
@@ -19,22 +20,9 @@ function firstParam(value?: string | string[]): string | undefined {
   return Array.isArray(value) ? value[0] : value
 }
 
-/** Keeps return paths strictly on this origin and out of a /login redirect loop. */
-function safeCallbackUrl(raw?: string): string {
-  if (!raw) return '/'
-  const trimmed = raw.trim()
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || /[\\\r\n\0]/.test(trimmed)) {
-    return '/'
-  }
-  if (trimmed === '/login' || trimmed.startsWith('/login?') || trimmed.startsWith('/login/')) {
-    return '/'
-  }
-  return trimmed
-}
-
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const [session, params] = await Promise.all([auth(), searchParams])
-  const callbackUrl = safeCallbackUrl(firstParam(params.callbackUrl))
+  const callbackUrl = safeReturnPath(firstParam(params.callbackUrl))
 
   if (session?.user) {
     redirect(callbackUrl)

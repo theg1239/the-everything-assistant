@@ -289,6 +289,7 @@ export function PastPapersClient() {
 
         {state.status === 'results' && (
           <PaperCard
+            pageSize={12}
             key={state.courseCode}
             title={state.courseTitle}
             courseCode={state.courseCode}

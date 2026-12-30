@@ -143,6 +143,7 @@ export function CoursePapersClient({
 
         {!loading && !error && papers.length > 0 && (
           <PaperCard
+            pageSize={12}
             title={courseName.toLowerCase()}
             courseCode={courseCode}
             papers={papers}

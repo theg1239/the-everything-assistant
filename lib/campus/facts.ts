@@ -35,6 +35,11 @@ function shortId(id: string) {
   return (hash >>> 0).toString(36)
 }
 
+function itemName(course: string, name: string, id: string) {
+  const readable = slug(name)
+  return id === course + '/' + name && readable && readable.length <= 10 ? readable : shortId(id)
+}
+
 export function campusFacts(state: CampusState, now: Date): Fact[] {
   const facts: Fact[] = []
   const names = new Set<string>()
@@ -57,7 +62,10 @@ export function campusFacts(state: CampusState, now: Date): Fact[] {
     if (time !== null) return duration(days * 1440 + time - minute)
     return days === 0 ? 'today' : duration(days * 1440)
   }
-  const classes = state.classes.filter(c => c.weekday === weekday).sort((a, b) => a.start - b.start)
+  const holidays = new Set(state.daysOff.map(item => Date.parse(item.day) / dayMs))
+  const classes = holidays.has(today)
+    ? []
+    : state.classes.filter(c => c.weekday === weekday).sort((a, b) => a.start - b.start)
   if (state.classes.length || state.sync.parts.timetable.syncedAt) {
     add('today_count', classes.length, 'number of classes today')
     add(
@@ -87,7 +95,8 @@ export function campusFacts(state: CampusState, now: Date): Fact[] {
   let next
   let wait = Infinity
   for (const slot of state.classes) {
-    const delta = ((slot.weekday - weekday + 7) * 1440 + slot.start - minute) % (7 * 1440)
+    let delta = ((slot.weekday - weekday + 7) * 1440 + slot.start - minute) % (7 * 1440)
+    while (holidays.has(today + Math.floor((minute + delta) / 1440))) delta += 7 * 1440
     if (delta < wait) {
       next = slot
       wait = delta
@@ -120,7 +129,7 @@ export function campusFacts(state: CampusState, now: Date): Fact[] {
   }
   for (const d of state.deadlines) {
     if (d.done) continue
-    const prefix = 'da_' + slug(d.course).slice(0, 10) + '_' + shortId(d.id)
+    const prefix = 'da_' + slug(d.course).slice(0, 10) + '_' + itemName(d.course, d.title, d.id)
     const about = d.course + ' ' + d.title
     add(prefix + '_title', d.title, about + ' title')
     add(
@@ -131,13 +140,20 @@ export function campusFacts(state: CampusState, now: Date): Fact[] {
     add(prefix + '_in', until(d.day, d.time), 'time until ' + about + ' is due')
   }
   for (const exam of state.exams) {
-    const prefix = 'exam_' + slug(exam.course).slice(0, 10) + '_' + shortId(exam.id)
+    const prefix =
+      'exam_' + slug(exam.course).slice(0, 10) + '_' + itemName(exam.course, exam.kind, exam.id)
     const about = exam.title + ' ' + exam.kind
     add(prefix + '_day', label(exam.day), about + ' day')
     add(prefix + '_time', exam.time === null ? null : timeLabel(exam.time), about + ' start')
     add(prefix + '_venue', exam.venue, about + ' venue')
     add(prefix + '_seat', exam.seat, about + ' seat')
     add(prefix + '_in', until(exam.day, exam.time), 'time until ' + about)
+  }
+  const dayOff = state.daysOff.find(item => Date.parse(item.day) / dayMs >= today)
+  if (dayOff) {
+    add('next_day_off', label(dayOff.day), 'next day off')
+    add('next_day_off_name', dayOff.name, 'occasion for the next day off')
+    add('next_day_off_in', until(dayOff.day, null), 'time until the next day off')
   }
   add('library_dues', state.dues, 'library dues in rupees')
   add('cgpa', state.cgpa, 'cumulative grade point average')

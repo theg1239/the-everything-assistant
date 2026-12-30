@@ -5,8 +5,8 @@ import * as z from 'zod'
 import { runAction, type Result } from '@/lib/action'
 import { createVITTools } from '@/lib/tools'
 import { getUserVTOPCredentialStatus } from '@/lib/server-vtop-credentials'
-import { campusPart } from '@/lib/campus/normalize'
-import { syncCampus, syncSnapshots } from '@/lib/campus/sync'
+import { campusPart, snapshotCommand } from '@/lib/campus/normalize'
+import { proxyParts, syncCampus, syncSnapshots } from '@/lib/campus/sync'
 import { CAMPUS_PARTS } from '@/lib/campus/types'
 import { readHubSnapshots } from '@/lib/hub/snapshots'
 import { getHubCapability } from '@/lib/hub/capabilities'
@@ -111,7 +111,7 @@ async function executeVTOPCommand(
   if (part) {
     const code = await syncCampus(userId, { parts: [part], force: true })
     if (code === 'ok') {
-      const { snapshots } = await readHubSnapshots(userId, [part])
+      const { snapshots } = await readHubSnapshots(userId, [snapshotCommand(part)])
       const saved = snapshots[0]
       if (saved) return { ok: true, formatted: vtopResultSchema.parse(saved) }
     }
@@ -188,7 +188,7 @@ export async function syncHubSnapshotsBatch(
 ): Promise<Result<HubSyncBatchResult>> {
   const schema = z.array(z.enum(HUB_COMMANDS)).min(1).max(HUB_COMMANDS.length).optional()
   return runAction({ role: 'user', schema, limit: limitHub }, requested, async ({ id }, values) => {
-    const commands = [...new Set(values ?? CAMPUS_PARTS)].filter(isBatchSyncCommand)
+    const commands = [...new Set(values ?? proxyParts(CAMPUS_PARTS))].filter(isBatchSyncCommand)
     if (!commands.length) return { ok: false, code: 'invalid' }
     const updated: HubVTOPCommand[] = []
     const code = await syncSnapshots(
@@ -197,7 +197,7 @@ export async function syncHubSnapshotsBatch(
       {
         force: true,
         onPart(part, status) {
-          if (!status.error) updated.push(part)
+          if (!status.error) updated.push(...proxyParts([part]))
         },
       },
       async (command, result) => {

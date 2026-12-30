@@ -5,15 +5,15 @@ import { callVtopSync } from '@/lib/vtop-proxy'
 import { listVTOPSnapshots } from '@/lib/vtop-snapshots'
 import { classifyVtopFailure } from '@/lib/vtop-errors'
 import type { HubVTOPCommand } from '@/types/hub'
-import { campusPart, normalizePart } from './normalize'
-import { withCampusLogin, pauseLogin } from './login'
+import { campusPart, normalizePart, snapshotCommand } from './normalize'
+import { withCampusLogin, pauseLogin, type Login } from './login'
 import { historyMs, partStatus } from './store'
 import { campusChanges } from './changes'
 import { campusSnapshot } from './snapshot'
 import { CAMPUS_PARTS, type CampusPart, type PartStatus } from './types'
 
 export type SyncOptions = {
-  /** Defaults to every part whose data is older than its own limit. */
+  /** Defaults to stale batch commands. Course pages run separately through refreshLectures. */
   parts?: readonly CampusPart[]
   /** Refresh even when the stored data is still fresh. */
   force?: boolean
@@ -23,8 +23,17 @@ export type SyncOptions = {
 
 type Outcome = 'ok' | 'link' | 'busy' | 'unavailable'
 
+function proxyCommand(part: CampusPart): HubVTOPCommand | null {
+  const command = snapshotCommand(part)
+  return command === 'lectures' ? null : command
+}
+
+export function proxyParts(parts: readonly CampusPart[]): HubVTOPCommand[] {
+  return parts.flatMap(part => proxyCommand(part) ?? [])
+}
+
 export function syncCampus(userId: string, options: SyncOptions = {}): Promise<Outcome> {
-  return syncSnapshots(userId, options.parts ?? CAMPUS_PARTS, options)
+  return syncSnapshots(userId, proxyParts(options.parts ?? CAMPUS_PARTS), options)
 }
 
 type Extra = (command: HubVTOPCommand, result: unknown) => Promise<void>
@@ -39,11 +48,11 @@ export async function syncSnapshots(
   try {
     return await withCampusLogin<Outcome>(userId, async login => {
       const saved = await listVTOPSnapshots(userId, [...commands])
-      const previous = new Map(saved.map(row => [row.command, row]))
+      const previous = new Map(saved.map(row => [campusPart(row.command) ?? row.command, row]))
       const pending = new Set(
         commands.filter(command => {
           const part = campusPart(command)
-          const row = previous.get(command)
+          const row = previous.get(part ?? command)
           return (
             !part ||
             options.force ||
@@ -62,71 +71,74 @@ export async function syncSnapshots(
         for (const part of parts) errors[part] = error
         await prisma.campusSync.update({ where: { userId, claimedAt }, data: { errors } })
         for (const part of parts) {
-          pending.delete(part)
+          pending.delete(proxyCommand(part)!)
           options.onPart?.(part, partStatus(part, previous.get(part)?.fetchedAt, error, Date.now()))
         }
       }
 
+      const extras = new Map<HubVTOPCommand, unknown>()
+      let complete = false
       try {
         const response = await callVtopSync(login.credentials, [...pending], options)
-        for await (const entry of streamEntries(response)) {
-          if (
-            classifyVtopFailure(entry) === 'auth_rejected' ||
-            classifyVtopFailure(entry.result) === 'auth_rejected'
-          ) {
+        for await (const entries of streamBatches(response)) {
+          const batch = new Map<CampusPart, Record<string, unknown>>()
+          let rejected = false
+          for (const entry of entries) {
+            if (
+              classifyVtopFailure(entry) === 'auth_rejected' ||
+              classifyVtopFailure(entry.result) === 'auth_rejected'
+            ) {
+              rejected = true
+              break
+            }
+            if (!response.ok || entry.type === 'error') break
+            if (entry.type === 'done') {
+              complete = true
+              break
+            }
+            const command = commands.find(c => c === entry.command)
+            if (entry.type !== 'entry' || !command || !pending.has(command)) continue
+            const part = campusPart(command)
+            if (part) batch.set(part, entry)
+            else if (entry.success === true) extras.set(command, entry.result)
+          }
+          if (batch.size) {
+            const at = new Date()
+            const snapshots = []
+            const changes = []
+            for (const [part, entry] of batch) {
+              const value = entry.success === true && campusSnapshot(part, entry.result, at)
+              if (!value) {
+                errors[part] =
+                  entry.success === true
+                    ? 'could not read this result'
+                    : 'could not refresh this part'
+                continue
+              }
+              const row = previous.get(part)
+              changes.push(
+                ...campusChanges(
+                  row ? normalizePart(part, row.data, row.fetchedAt) : null,
+                  value.parsed
+                )
+              )
+              snapshots.push(value.snapshot)
+              delete errors[part]
+            }
+            if (!(await commitBatch(login, at, snapshots, changes))) return 'busy'
+            stored += snapshots.length
+            for (const part of batch.keys()) {
+              pending.delete(proxyCommand(part)!)
+              const synced = errors[part] ? previous.get(part)?.fetchedAt : at
+              options.onPart?.(part, partStatus(part, synced, errors[part], +at))
+            }
+          }
+          if (rejected) {
             await pauseLogin(login)
             pending.clear()
             return 'link'
           }
-          if (!response.ok || entry.type === 'error') return 'unavailable'
-          if (entry.type === 'done') break
-          const command = commands.find(c => c === entry.command)
-          if (entry.type !== 'entry' || !command || !pending.has(command)) continue
-          const part = campusPart(command)
-          if (!part) {
-            pending.delete(command)
-            if (entry.success === true && extra) {
-              await extra(command, entry.result)
-              stored++
-            }
-            continue
-          }
-          const at = new Date()
-          const value = entry.success === true && campusSnapshot(part, entry.result, at)
-          if (!value) {
-            await fail(
-              [part],
-              entry.success === true ? 'could not read this result' : 'could not refresh this part'
-            )
-            continue
-          }
-          const row = previous.get(part)
-          const changes = campusChanges(
-            row ? normalizePart(part, row.data, row.fetchedAt) : null,
-            value.parsed
-          )
-          delete errors[part]
-          // The claim, saved value and its changes commit in one round trip. A late
-          // response after a re-link or lease takeover has no owner and writes nothing.
-          const saved = await prisma.$queryRaw<{ id: string }[]>`
-            WITH owner AS (
-              UPDATE campus_syncs SET errors=${JSON.stringify(errors)}::jsonb, "updatedAt"=${at}
-              WHERE "userId"=${userId} AND "claimedAt"=${claimedAt} AND "pausedAt" IS NULL
-              RETURNING "userId"
-            ), snapshot AS (
-              INSERT INTO vtop_snapshots (id,"userId",command,data,"fetchedAt")
-              SELECT gen_random_uuid()::STRING,"userId",${part},${JSON.stringify(value.snapshot)}::jsonb,${at} FROM owner
-              ON CONFLICT ("userId",command) DO UPDATE SET data=excluded.data, "fetchedAt"=excluded."fetchedAt"
-              RETURNING id
-            ), changes AS (
-              INSERT INTO campus_changes (id,"userId",kind,course,text,at)
-              SELECT gen_random_uuid()::STRING,"userId",item->>'kind',item->>'course',item->>'text',${at}
-              FROM owner CROSS JOIN jsonb_array_elements(${JSON.stringify(changes)}::jsonb) AS items(item) RETURNING id
-            ) SELECT id FROM snapshot`
-          if (!saved.length) return 'busy'
-          pending.delete(command)
-          stored++
-          options.onPart?.(part, partStatus(part, at, null, +at))
+          if (complete || !response.ok) break
         }
       } finally {
         await fail(
@@ -134,10 +146,20 @@ export async function syncSnapshots(
           'sync interrupted'
         )
       }
+      if (extra) {
+        for (const [command, result] of extras) {
+          try {
+            await extra(command, result)
+            stored++
+          } catch {
+            // A failed optional lookup stays out of the hub's updated list.
+          }
+        }
+      }
       await prisma.campusChange.deleteMany({
         where: { userId, at: { lt: new Date(Date.now() - historyMs) } },
       })
-      return stored ? 'ok' : 'unavailable'
+      return complete && stored ? 'ok' : 'unavailable'
     })
   } catch (error) {
     console.warn('[campus] sync unavailable', error instanceof Error ? error.name : 'unknown')
@@ -145,7 +167,35 @@ export async function syncSnapshots(
   }
 }
 
-async function* streamEntries(response: Response) {
+// Flush all complete lines from this network read together. Never wait for the next
+// chunk. The owning lease fences both writes against a re-link or a takeover.
+async function commitBatch(
+  { userId, claimedAt, errors }: Login,
+  at: Date,
+  snapshots: NonNullable<ReturnType<typeof campusSnapshot>>['snapshot'][],
+  changes: ReturnType<typeof campusChanges>
+) {
+  const saved = await prisma.$queryRaw<{ userId: string }[]>`
+    WITH owner AS (
+      UPDATE campus_syncs SET errors=${JSON.stringify(errors)}::jsonb, "updatedAt"=${at}
+      WHERE "userId"=${userId} AND "claimedAt"=${claimedAt} AND "pausedAt" IS NULL
+      RETURNING "userId"
+    ), snapshots AS (
+      INSERT INTO vtop_snapshots (id,"userId",command,data,"fetchedAt")
+      SELECT gen_random_uuid()::STRING,"userId",item->>'command',item,${at}
+      FROM owner CROSS JOIN jsonb_array_elements(${JSON.stringify(snapshots)}::jsonb) AS items(item)
+      ON CONFLICT ("userId",command) DO UPDATE SET data=excluded.data, "fetchedAt"=excluded."fetchedAt"
+      RETURNING id
+    ), changes AS (
+      INSERT INTO campus_changes (id,"userId",kind,course,text,at)
+      SELECT gen_random_uuid()::STRING,"userId",item->>'kind',item->>'course',item->>'text',${at}
+      FROM owner CROSS JOIN jsonb_array_elements(${JSON.stringify(changes)}::jsonb) AS items(item)
+      RETURNING id
+    ) SELECT "userId" FROM owner`
+  return saved.length === 1
+}
+
+async function* streamBatches(response: Response) {
   if (!response.body) return
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
@@ -156,11 +206,17 @@ async function* streamEntries(response: Response) {
       buffer += decoder.decode(value, { stream: !done })
       const lines = buffer.split('\n')
       buffer = done ? '' : lines.pop()!
+      const entries = []
       for (const line of lines) {
         if (!line.trim()) continue
-        const entry: unknown = JSON.parse(line, omitVtopCredentials)
-        if (isRecord(entry)) yield entry
+        try {
+          const entry: unknown = JSON.parse(line, omitVtopCredentials)
+          if (isRecord(entry)) entries.push(entry)
+        } catch {
+          // A malformed line leaves its part pending. Other complete lines remain usable.
+        }
       }
+      if (entries.length) yield entries
       if (done) break
     }
   } finally {

@@ -801,3 +801,20 @@
     scroll-behavior: auto !important;
   }
 }
+
+.history-action {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: .875rem;
+  font-weight: 500;
+}
+.history-action:hover {background: hsl(var(--secondary))}
+.history-action svg {flex: none}
+.chat-history {overflow-y: auto; padding-bottom: max(14px,env(safe-area-inset-bottom))}
+.chat-history :focus-visible {outline-offset: -2px}

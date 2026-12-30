@@ -10,7 +10,6 @@ import { useSession, signIn } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
 import { Download, SquarePen, ChevronDown, Share, LogIn, PanelLeft, Search, SlidersHorizontal } from 'lucide-react'
 import { SelectionMenu } from './selection-menu'
-import { HamburgerButton } from '@/components/hamburger-button'
 import { Button } from '@/components/ui/button'
 import { SuggestedQuestions } from '@/components/suggested-questions'
 import { ChatHeader } from '@/components/chat-header'
@@ -781,14 +780,8 @@ function PureChatInterfaceComponent({
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const [optimisticChatId, setOptimisticChatId] = useState<string | undefined>(chatId)
-  const persistedChatId = chatId ?? optimisticChatId
-  // Last known chat id (initially a fresh one), used once neither the prop nor the optimistic id
-  // is set — e.g. after "new chat" clears the optimistic id.
-  const [fallbackChatId, setFallbackChatId] = useState<string>(() => chatId ?? generateUUID())
-  if (persistedChatId && persistedChatId !== fallbackChatId) setFallbackChatId(persistedChatId)
-  const resolvedChatId = persistedChatId ?? fallbackChatId
-  const currentChatIdRef = useRef<string | undefined>(chatId)
+  const [resolvedChatId, setResolvedChatId] = useState(() => chatId ?? generateUUID())
+  const [persisted, setPersisted] = useState(initialMessages.length > 0)
   const guestRef = useRef<ReturnType<typeof useGuestSession> | null>(null)
   const guestTurn = useRef({ prompt: '', start: 0 })
   // Latest committed transcript, for callbacks (useChat's onFinish, composer autocomplete).
@@ -878,9 +871,7 @@ function PureChatInterfaceComponent({
       const title = readString(detail?.title)
       if (!title) return
       const detailChatId = readString(detail?.chatId)
-      const targetChatId = detailChatId || currentChatIdRef.current || resolvedChatId
-      if (!targetChatId) return
-      if (detailChatId && detailChatId !== currentChatIdRef.current) return
+      if (detailChatId && detailChatId !== resolvedChatId) return
       setCurrentChatTitle(title)
     }
     window.addEventListener('chatTitleUpdated', handleTitleUpdate)
@@ -943,9 +934,6 @@ function PureChatInterfaceComponent({
   }
 
   useEffect(() => {
-    currentChatIdRef.current = resolvedChatId
-  }, [resolvedChatId])
-  useEffect(() => {
     setIsFirstMessageInNewChat(initialMessages.length === 0)
   }, [initialMessages])
 
@@ -954,7 +942,7 @@ function PureChatInterfaceComponent({
     [initialMessages]
   )
 
-  const draftKey = `chat-draft:${session?.user?.id}:${chatId ?? 'new'}`
+  const draftKey = `chat-draft:${session?.user?.id}:${initialMessages.length ? resolvedChatId : 'new'}`
   const pendingQuestion = useRef('')
   const queuedStop = useRef(false)
   const replyId = useRef<string | null>(null)
@@ -988,10 +976,9 @@ function PureChatInterfaceComponent({
             if (response.ok && id) {
               replyId.current = id
               if (queuedStop.current) void requestStop(id)
-              if (!currentChatIdRef.current && window.location.pathname === '/') {
+              if (window.location.pathname === '/') {
                 const path = '/chat/' + encodeURIComponent(resolvedChatId)
-                currentChatIdRef.current = resolvedChatId
-                setOptimisticChatId(resolvedChatId)
+                setPersisted(true)
                 window.history.pushState(null, '', path)
                 const title = extractTitleFromContent(pendingQuestion.current)
                 setCurrentChatTitle(title)
@@ -1405,13 +1392,11 @@ function PureChatInterfaceComponent({
 
   const newChat = () => {
     if (isGuest) guest.resetGuestConversation()
-    else if (chatId) return router.push('/')
+    else if (window.location.pathname !== '/') return router.push('/')
     else {
-      window.history.pushState(null, '', '/')
       setUiMessages([])
-      setOptimisticChatId(undefined)
-      currentChatIdRef.current = undefined
-      setFallbackChatId(generateUUID())
+      setPersisted(false)
+      setResolvedChatId(generateUUID())
     }
     resetChatStore()
     setInput('')
@@ -1663,7 +1648,7 @@ function PureChatInterfaceComponent({
             >
               <div className="flex w-full h-14 items-center px-4 gap-2">
                 {!sidebarOpen && !isGuest && (
-                  <HamburgerButton onClick={toggleSidebar} className="md:hidden" />
+                  <button className="chat-icon min-[761px]:hidden" aria-label="open sidebar" onClick={toggleSidebar}><PanelLeft size={18} /></button>
                 )}
                 {signInButton}
               </div>
@@ -1722,7 +1707,7 @@ function PureChatInterfaceComponent({
                       <path d="M0 .5C26 .5 18 40 48 40V0H0Z" fill="hsl(var(--sidebar))" />
                       <path d="M0 .5C26 .5 18 40 48 40" stroke="hsl(var(--edge))" fill="none" />
                     </svg>
-                    <button aria-label="share chat" onClick={() => setShareOpen(true)} disabled={!persistedChatId || isLoading}><Share size={18} /></button>
+                    <button aria-label="share chat" onClick={() => setShareOpen(true)} disabled={!persisted || isLoading}><Share size={18} /></button>
                     <button aria-label="open settings" className="desktop-control" onClick={() => window.dispatchEvent(new Event('openChatSettings'))}><SlidersHorizontal size={18} /></button>
                   </div>
                 )}
@@ -1734,7 +1719,7 @@ function PureChatInterfaceComponent({
                   {!isGuest && <RateLimitErrorDisplay />}
                 <VirtualizedMessages
                   messages={transcriptMessages}
-                  chatId={persistedChatId ?? resolvedChatId}
+                  chatId={resolvedChatId}
                   isLoading={isLoading}
                   isGuest={isGuest}
                   onGuestSignInForQuestion={isGuest && !guestLimitReached ? guest.signIn : undefined}

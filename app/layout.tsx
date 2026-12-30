@@ -113,6 +113,19 @@ export const viewport = {
   ],
 }
 
+/** A page from before a release can ask for a script that is gone. Load the new page, once. */
+const reloadWhenStale = `(() => {
+  const fresh = () => {
+    try {
+      if (!navigator.onLine || Date.now() - (sessionStorage.reloadedAt || 0) < 60000) return
+      sessionStorage.reloadedAt = Date.now()
+      location.reload()
+    } catch {}
+  }
+  addEventListener('vite:preloadError', fresh)
+  addEventListener('error', e => e.target.tagName === 'SCRIPT' && e.target.src.includes('/_next/static/') && fresh(), true)
+})()`
+
 async function LatestBroadcast() {
   try {
     const latest = await getLatestBroadcast()
@@ -150,6 +163,7 @@ export default async function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: reloadWhenStale }} />
         <script
           nonce={nonce}
           type="application/ld+json"

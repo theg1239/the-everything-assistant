@@ -24,7 +24,7 @@
     "test:performance:seed": "tsx scripts/test-performance.ts seed",
     "build:worker": "prisma generate && cf build --mode preview && next typegen",
     "preview": "pnpm build:worker && vite preview",
-    "deploy:worker": "prisma generate && cf build --mode production && next typegen && cf deploy --mode production --prebuilt --no-provision",
+    "deploy:worker": "prisma generate && cf build --mode production && next typegen && node scripts/keep-assets.mjs && cf deploy --mode production --prebuilt --no-provision",
     "cf-typegen": "cf workers types --mode preview",
     "lint": "oxlint --deny-warnings"
   },

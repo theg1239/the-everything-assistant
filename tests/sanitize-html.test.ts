@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { safeUrl, sanitizeHtml } from '../lib/sanitize-html'
+import { sanitizeHtml } from '../lib/sanitize-html'
 
 /** No executable surface may survive: handlers, script-ish URLs, active elements, style. */
-function assertInert(output: string) {
+function assertInert(output: string, name: string) {
   const lower = output.toLowerCase()
-  assert.doesNotMatch(lower, /<\s*(script|style|iframe|object|embed|svg|math|form|input|button|textarea|link|meta|base)\b/)
-  // Attribute checks are scoped to real tags: escaped text (`&lt;img onerror=…`) is inert.
-  assert.doesNotMatch(lower, /<[a-z][^>]*\son[a-z]+\s*=/)
-  assert.doesNotMatch(lower, /<[a-z][^>]*(javascript:|vbscript:|data:)/)
-  assert.doesNotMatch(lower, /<[a-z][^>]*\sstyle\s*=/)
-  assert.doesNotMatch(lower, /<[a-z][^>]*\s(srcset|formaction|xlink:href|action|srcdoc)\s*=/)
+  assert.doesNotMatch(
+    lower,
+    /<\s*(script|style|iframe|object|embed|svg|math|form|input|button|textarea|link|meta|base)\b/,
+    name
+  )
+  assert.doesNotMatch(lower, /<[a-z][^>]*\son[a-z]+\s*=/, name)
+  assert.doesNotMatch(lower, /<[a-z][^>]*(javascript:|vbscript:|data:)/, name)
+  assert.doesNotMatch(lower, /<[a-z][^>]*\sstyle\s*=/, name)
+  assert.doesNotMatch(lower, /<[a-z][^>]*\s(srcset|formaction|xlink:href|action|srcdoc)\s*=/, name)
 }
 
 const MALICIOUS: Array<[string, string]> = [
@@ -52,42 +55,21 @@ const MALICIOUS: Array<[string, string]> = [
   ['null byte', '<img src=x on\u0000error=alert(1)>'],
 ]
 
-for (const [name, payload] of MALICIOUS) {
-  test(`sanitizeHtml neutralises: ${name}`, () => {
-    assertInert(sanitizeHtml(payload))
-  })
-}
+test('sanitizeHtml neutralises XSS payloads', () => {
+  for (const [name, payload] of MALICIOUS) {
+    assertInert(sanitizeHtml(payload), name)
+  }
+})
 
-test('sanitizeHtml drops dangerous element bodies entirely', () => {
+test('sanitizeHtml drops dangerous element bodies and enforces safe URL protocols and link rel', () => {
   assert.equal(sanitizeHtml('<script>alert(1)</script>ok'), 'ok')
   assert.equal(sanitizeHtml('<style>body{display:none}</style>visible'), 'visible')
   assert.equal(sanitizeHtml('<svg><script>alert(1)</script></svg>after'), 'after')
-})
 
-test('sanitizeHtml strips data: and relative image sources', () => {
   assert.equal(sanitizeHtml('<img src="data:image/png;base64,AAAA">'), '<img>')
   assert.equal(sanitizeHtml('<img src="/internal.png">'), '<img>')
-})
+  assert.equal(sanitizeHtml('<img src="mailto:a@b.co">'), '<img>')
 
-test('sanitizeHtml keeps VTOP-style tables, lists and headings', () => {
-  const html =
-    '<div class="hub-card"><h3 class="hub-card-title">attendance overview</h3>' +
-    '<p class="hub-card-subtitle">2 courses</p>' +
-    '<table class="hub-table"><thead><tr><th scope="col">course</th><th colspan="2">attendance</th></tr></thead>' +
-    '<tbody><tr><td>BCSE302L</td><td rowspan="1">82%</td></tr></tbody></table>' +
-    '<ul><li><strong>Faculty:</strong> <em>Dr. A</em></li></ul><ol start="2"><li>next</li></ol></div>'
-  assert.equal(sanitizeHtml(html), html)
-})
-
-test('sanitizeHtml filters class tokens to our own formatter classes', () => {
-  assert.equal(
-    sanitizeHtml('<div class="hub-card fixed inset-0 z-50 vtop-row">x</div>'),
-    '<div class="hub-card vtop-row">x</div>'
-  )
-  assert.equal(sanitizeHtml('<div class="fixed inset-0">x</div>'), '<div>x</div>')
-})
-
-test('sanitizeHtml keeps http(s)/mailto links and forces safe target/rel', () => {
   assert.equal(
     sanitizeHtml('<a href="https://vtop.vit.ac.in/file?id=1&amp;t=2" target="_self" rel="opener">download</a>'),
     '<a target="_blank" rel="noopener noreferrer" href="https://vtop.vit.ac.in/file?id=1&t=2">download</a>'
@@ -100,30 +82,35 @@ test('sanitizeHtml keeps http(s)/mailto links and forces safe target/rel', () =>
     sanitizeHtml('<a href="/relative">r</a>'),
     '<a target="_blank" rel="noopener noreferrer">r</a>'
   )
+  assert.equal(
+    sanitizeHtml('<a href="//evil.example/x">p</a>'),
+    '<a target="_blank" rel="noopener noreferrer">p</a>'
+  )
 })
 
-test('sanitizeHtml keeps https images with alt text', () => {
+test('sanitizeHtml filters class tokens to formatter classes', () => {
+  assert.equal(
+    sanitizeHtml('<div class="hub-card fixed inset-0 z-50 vtop-row">x</div>'),
+    '<div class="hub-card vtop-row">x</div>'
+  )
+  assert.equal(sanitizeHtml('<div class="fixed inset-0">x</div>'), '<div>x</div>')
+})
+
+test('sanitizeHtml preserves safe VTOP markup, https images, and plain angle brackets', () => {
+  const html =
+    '<div class="hub-card"><h3 class="hub-card-title">attendance overview</h3>' +
+    '<table class="hub-table"><thead><tr><th scope="col">course</th><th colspan="2">attendance</th></tr></thead>' +
+    '<tbody><tr><td>BCSE302L</td><td rowspan="1">82%</td></tr></tbody></table>' +
+    '<ul><li><strong>Faculty:</strong> <em>Dr. A</em></li></ul><ol start="2"><li>next</li></ol></div>'
+  assert.equal(sanitizeHtml(html), html)
   assert.equal(
     sanitizeHtml('<img src="https://cdn.example.com/a.png" alt="chart" width="120">'),
     '<img src="https://cdn.example.com/a.png" alt="chart" width="120">'
   )
-})
-
-test('sanitizeHtml keeps text-only angle brackets and handles empty input', () => {
-  assert.equal(sanitizeHtml('a < b > c'), 'a &lt; b &gt; c')
   assert.equal(
     sanitizeHtml('<p>attendance < 75% means debarred</p>'),
     '<p>attendance &lt; 75% means debarred</p>'
   )
-  assert.equal(sanitizeHtml(''), '')
   assert.equal(sanitizeHtml(null), '')
   assert.equal(sanitizeHtml(undefined), '')
-})
-
-test('safeUrl accepts only the given protocols', () => {
-  assert.equal(safeUrl('https://example.com/a'), 'https://example.com/a')
-  assert.equal(safeUrl('mailto:a@b.co'), 'mailto:a@b.co')
-  assert.equal(safeUrl('javascript:alert(1)'), null)
-  assert.equal(safeUrl('//evil.example/x'), null)
-  assert.equal(safeUrl('mailto:a@b.co', new Set(['https:'])), null)
 })

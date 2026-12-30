@@ -90,7 +90,3 @@ export function sanitizeToolInvocations(toolInvocations: readonly unknown[]): Js
     return sanitizedTool
   })
 }
-
-export function sanitizeSingleToolInvocation(toolInvocation: unknown): JsonValue | undefined {
-  return sanitizeToolInvocations([toolInvocation])[0]
-}

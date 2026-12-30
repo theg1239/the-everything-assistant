@@ -40,8 +40,8 @@ export class AccessState extends DurableObject implements AccessClient {
     return this.#subject.resetChat()
   }
 
-  consumeWindow(limit: RateLimit) {
-    return this.#subject.consumeWindow(limit)
+  consumeWindow(limit: RateLimit, amount = 1) {
+    return this.#subject.consumeWindow(limit, amount)
   }
 
   resetWindow() {

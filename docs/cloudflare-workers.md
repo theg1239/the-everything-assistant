@@ -17,7 +17,7 @@ The root app uses [vinext](https://developers.cloudflare.com/workers/framework-g
 Use `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG_KEY` at build time. Keep the uppercase prefix. Preserve the existing authentication secret and VTOP key material across releases.
 
 - `ASSETS` serves public files, including datasets used by server tools.
-- `UPLOADS` stores public chat files in the existing `the-everything-assistant` R2 bucket. The Worker returns URLs under `cdn.everything-assistant.com` by default. Only Node development uses S3 credentials.
+- `UPLOADS` requires a private `the-everything-assistant-private-uploads` R2 bucket. Keep public access disabled. Use `R2_PRIVATE_UPLOAD_BUCKET` for Node development. The app serves files to their owner and grants the model five minutes of read access. Existing public files require separate migration.
 - `NEXT_INC_CACHE_R2_BUCKET` reserves `the-everything-assistant-next-cache` for future shared caching. Leave it out of `WORKER_OPTIONAL_BINDINGS` until a cache adapter needs it. The base port uses no shared route cache.
 
 ## Sign-in and VTOP

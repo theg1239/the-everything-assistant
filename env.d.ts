@@ -22,7 +22,6 @@ declare namespace NodeJS {
     R2_ENDPOINT?: string
     R2_ACCESS_KEY_ID?: string
     R2_SECRET_ACCESS_KEY?: string
-    R2_UPLOAD_BUCKET?: string
-    R2_PUBLIC_BASE_URL?: string
+    R2_PRIVATE_UPLOAD_BUCKET?: string
   }
 }

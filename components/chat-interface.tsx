@@ -1864,6 +1864,11 @@ function PureChatInterfaceComponent({
 
   const handleRemoveAttachment = useCallback((url: string) => {
     setAttachments(prev => prev.filter(att => att.url !== url))
+    const file = new URL(url, location.origin)
+    if (file.origin !== location.origin || file.pathname !== '/api/files/upload') return
+    void fetch(file, { method: 'DELETE' }).then(response => {
+      if (!response.ok) toast.error('Could not delete the upload')
+    }).catch(() => toast.error('Could not delete the upload'))
   }, [])
 
   const handleFormSubmit = useCallback(

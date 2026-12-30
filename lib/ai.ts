@@ -1,12 +1,43 @@
+import { wrapLanguageModel } from 'ai'
+import { modelUploadUrl, uploadPath } from './upload-access'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { ProviderOptions } from '@ai-sdk/provider-utils'
 import { modelIds, type ModelKey } from './model-registry'
 
 // Use HTTP streaming so no WebSocket belongs to a previous Worker request.
-export const openai = createOpenAI()
+const provider = createOpenAI()
+
+// Grant access at the provider boundary so neither stored messages nor shares contain bearer URLs.
+export const openai = Object.assign(
+  (modelId: string) =>
+    wrapLanguageModel({
+      model: provider(modelId),
+      middleware: {
+        async transformParams({ params }) {
+          let userId: string | undefined
+          for (const message of params.prompt) {
+            if (message.role !== 'user') continue
+            for (const part of message.content) {
+              if (
+                part.type !== 'file' ||
+                part.data.type !== 'url' ||
+                part.data.url.pathname !== uploadPath
+              )
+                continue
+              userId ??= (await (await import('./auth')).auth())?.user.id
+              if (!userId) throw new Error('Sign in to attach files')
+              part.data = { type: 'url', url: modelUploadUrl(part.data.url, userId) }
+            }
+          }
+          return params
+        },
+      },
+    }),
+  provider
+)
 
 /** Language model for a registry role, e.g. `languageModel('chatTitle')`. */
-export const languageModel = (key: ModelKey) => openai(modelIds[key])
+export const languageModel = (key: ModelKey) => provider(modelIds[key])
 
 export type EmbeddingModelKey = Extract<ModelKey, 'embedding' | 'knowledgeEmbedding'>
 
@@ -34,5 +65,6 @@ export const defaultProviderOptions = {
  */
 export const DEFAULT_DECISION_MODEL_ID = 'gpt-6-luna'
 
-export const decisionModel = (modelId: string = process.env.DECISION_MODEL_ID || DEFAULT_DECISION_MODEL_ID) =>
-  openai.decisionModel(modelId)
+export const decisionModel = (
+  modelId: string = process.env.DECISION_MODEL_ID || DEFAULT_DECISION_MODEL_ID
+) => openai.decisionModel(modelId)

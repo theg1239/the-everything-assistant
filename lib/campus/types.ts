@@ -87,41 +87,38 @@ export type SyncStatus = {
   parts: Record<CampusPart, PartStatus>
 }
 
-/** One line of the brief. `facts` are ids from the evidence the dream was given. */
-export type BriefItem = {
-  id: string
-  title: string
-  detail: string | null
-  facts: string[]
-  action: BriefAction | null
+/**
+ * A named live value, such as `os_percent`. Pages and emails refer to facts as `{os_percent}` and
+ * formulas use the same names, so text a model wrote last night stays right after today's sync.
+ */
+export type Fact = {
+  /** Lowercase letters, digits and underscores. Stable for as long as the thing it names exists. */
+  name: string
+  value: number | string
+  /** What it is, for the writer. */
+  about: string
 }
 
-export type BriefAction =
-  | { kind: 'ask'; label: string; prompt: string }
-  | { kind: 'open'; label: string; course: string }
-  | { kind: 'papers'; label: string; course: string }
+/** What the student left on a page: ticked items by their text, control values by name. */
+export type PageMarks = { ticks: Record<string, boolean>; inputs: Record<string, number> }
 
-export type Brief = {
-  day: string
-  headline: string
-  items: BriefItem[]
-  /** Memories the dream added or retired, so the student can undo them. */
-  learned: { memoryId: string; text: string; retired: boolean }[]
-  /** `rules` when the model was unavailable or failed its checks. */
-  writtenBy: 'dream' | 'rules'
+/**
+ * A hub page is a document a model wrote: Markdown, answer parts, `{facts}` and sketches. There is
+ * no layout around it that decides what it may talk about.
+ */
+export type HubPage = {
+  id: string
+  /** `today`, or a stable id for a page the student keeps. */
+  key: string
+  title: string
+  body: string
+  writtenBy: 'dream' | 'student'
+  marks: PageMarks
   createdAt: string
-  feedback: 'up' | 'down' | null
 }
 
-export type StudyTask = {
-  id: string
-  title: string
-  course: string | null
-  day: string | null
-  minutes: number | null
-  source: 'dream' | 'student'
-  done: boolean
-}
+/** Memories the last dream added or retired, so the student can undo them. */
+export type Learned = { memoryId: string; text: string; retired: boolean }
 
 export type CampusState = {
   linked: boolean
@@ -131,8 +128,9 @@ export type CampusState = {
   deadlines: Deadline[]
   exams: Exam[]
   changes: CampusChange[]
-  tasks: StudyTask[]
-  brief: Brief | null
+  /** The current version of each page, today first. */
+  pages: HubPage[]
+  learned: Learned[]
 }
 
 /** Lines streamed by `POST /api/campus/sync`, newline-delimited JSON. */

@@ -76,7 +76,7 @@ model User {
   campusSync            CampusSync?
   campusChanges         CampusChange[]
   dreams                Dream[]
-  studyTasks            StudyTask[]
+  hubPages              HubPage[]
   shares                ChatShare[]
 
   @@index([email])
@@ -401,12 +401,13 @@ model CampusChange {
 model Dream {
   id        String    @id @default(cuid())
   userId    String
-  /// IST calendar day the brief is for.
+  /// IST calendar day the run is for.
   day       String
   status    String    @default("running")
-  /// The evidence the brief was checked against, kept so a run can be replayed and graded.
-  facts     Json?
-  brief     Json?
+  /// Everything the agent was given and every step it took, so a run can be replayed and graded.
+  trace     Json?
+  /// `{ subject, body }`, or null when the day was not worth an email.
+  email     Json?
   feedback  String?
   usage     Json?
   sentAt    DateTime?
@@ -419,21 +420,25 @@ model Dream {
   @@map("dreams")
 }
 
-model StudyTask {
+/// One written version of a hub page. Rewriting adds a row, so any version can be brought back.
+model HubPage {
   id        String    @id @default(cuid())
   userId    String
+  /// `today`, or a stable id for a page the student keeps.
+  key       String
   title     String
-  course    String?
-  day       String?
-  minutes   Int?
-  source    String    @default("student")
+  body      String
+  writtenBy String
+  /// What the student asked for, when they did.
+  wish      String?
   dreamId   String?
-  doneAt    DateTime?
+  /// Ticks and control values the student left on it.
+  marks     Json      @default("{}")
+  retiredAt DateTime?
   createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, doneAt, day])
-  @@map("study_tasks")
+  @@index([userId, key, createdAt(sort: Desc)])
+  @@map("hub_pages")
 }

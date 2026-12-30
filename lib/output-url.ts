@@ -44,6 +44,8 @@ export function pdfUrlForFrame(value: unknown) {
   const href = webUrl(value)
   if (!href) return
   const url = new URL(href)
+  if (typeof window !== 'undefined' && url.origin === window.location.origin &&
+    url.pathname === '/api/files/upload' && /^\?id=[\w-]{21}$/.test(url.search)) return href
   if (
     !documentOrigins.some(
       source => source === url.origin || (source.endsWith('/') && href.startsWith(source))

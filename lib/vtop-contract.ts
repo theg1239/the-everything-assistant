@@ -49,8 +49,8 @@ export const requestInput = z.object({
   type: words.optional(),
   fromDate: z.iso.date().optional(),
   toDate: z.iso.date().optional(),
-  fromTime: z.iso.time({ precision: 0 }).optional(),
-  toTime: z.iso.time({ precision: 0 }).optional(),
+  fromTime: z.iso.time({ precision: -1 }).optional(),
+  toTime: z.iso.time({ precision: -1 }).optional(),
 })
 const taskId = z.string().regex(/^[\w-]{16}$/)
 export const continueInput = z.object({ taskId, answer: words.optional() })
@@ -60,7 +60,10 @@ export type Intent = z.infer<typeof intent>
 export const studentAction = z.discriminatedUnion('action', [
   z.object({ action: z.literal('select'), ids: z.array(words).min(1).max(500) }),
   z.object({ action: z.literal('change'), field: words }),
-  z.object({ action: z.literal('review'), fields: z.record(words, z.string().trim().max(500)) }),
+  z.object({
+    action: z.enum(['review', 'update']),
+    fields: z.record(words, z.string().trim().max(500)),
+  }),
   z.object({ action: z.enum(['submit', 'cancel', 'resume', 'edit']) }),
 ])
 export const taskAction = z.object({
@@ -105,6 +108,7 @@ export const taskCard = z.object({
     .optional(),
   files: z.array(vtopFileSchema).optional(),
   data: z.string().optional(),
+  structured_data: z.json().optional(),
   errorKind: z.string().optional(),
 })
 export type TaskCard = z.infer<typeof taskCard>

@@ -132,7 +132,8 @@ export const VirtualizedMessages = memo(
           maximizedItem={maximizedItem}
           onAsk={isLoading || chatId?.startsWith('share-') ? undefined : onSuggestionClick}
           onRevise={
-            !message.metadata?.sharedHistory && editableFrom >= 0 &&
+            !message.metadata?.sharedHistory &&
+            editableFrom >= 0 &&
             hiddenCount + idx >= editableFrom &&
             (message.role === 'user' || messages[hiddenCount + idx - 1]?.role === 'user')
               ? onRevise
@@ -193,11 +194,8 @@ export const VirtualizedMessages = memo(
                         lastAssistantMessage={lastAssistantMessage}
                         lastUserMessage={lastUserMessage}
                         conversationHistory={conversationHistory}
-                        isVisible={showFollowUpSuggestions}
                         onSuggestionClick={onSuggestionClick}
                         onDismiss={onDismissSuggestions}
-                        isMobile={false}
-                        inline={true}
                       />
                     </div>
                   )}

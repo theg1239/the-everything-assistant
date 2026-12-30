@@ -2,13 +2,7 @@
 
 import type React from 'react'
 import { useRef, useEffect, useCallback, memo, useState } from 'react'
-import {
-  ArrowUpIcon,
-  Square,
-  PaperclipIcon,
-  XIcon,
-  BrainIcon,
-} from 'lucide-react'
+import { ArrowUpIcon, Square, PaperclipIcon, XIcon, BrainIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -127,7 +121,9 @@ const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
     const [pdfLib, html2canvas, docxPreview] = await Promise.all([
       import('pdf-lib') as Promise<PdfLibModule>,
       import('html2canvas') as Promise<Html2CanvasModule>,
-      (isDocx ? import('docx-preview') : Promise.resolve(null)) as Promise<DocxPreviewModule | null>,
+      (isDocx
+        ? import('docx-preview')
+        : Promise.resolve(null)) as Promise<DocxPreviewModule | null>,
     ])
 
     const { PDFDocument, StandardFonts, rgb } = pdfLib
@@ -157,11 +153,17 @@ const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
         await new Promise(resolve => setTimeout(resolve, 300))
 
         // Try to find individual pages first
-        let pageNodes = Array.from(container.querySelectorAll<HTMLElement>('.docx-render section.docx'))
-        
+        let pageNodes = Array.from(
+          container.querySelectorAll<HTMLElement>('.docx-render section.docx')
+        )
+
         // If no section pages, try wrapper articles or the main wrapper
         if (!pageNodes.length) {
-          pageNodes = Array.from(container.querySelectorAll<HTMLElement>('.docx-wrapper > article, .docx-wrapper section'))
+          pageNodes = Array.from(
+            container.querySelectorAll<HTMLElement>(
+              '.docx-wrapper > article, .docx-wrapper section'
+            )
+          )
         }
 
         // Fallback: render the entire container as one page
@@ -180,7 +182,7 @@ const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
           for (const pageNode of pageNodes) {
             pageNode.style.display = 'block'
             pageNode.style.visibility = 'visible'
-            
+
             const canvas = await html2canvas.default(pageNode, {
               scale: 2,
               backgroundColor: '#ffffff',
@@ -211,10 +213,11 @@ const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
 
     // Fallback: text-based conversion (DOC or if rendering failed)
     const decoder = new TextDecoder('utf-8', { fatal: false })
-    const textContent = decoder
-      .decode(new Uint8Array(buffer))
-      .replace(/[^\x09\x0A\x0D\x20-\x7E]+/g, ' ')
-      .trim() || 'Converted document — formatting may be reduced.'
+    const textContent =
+      decoder
+        .decode(new Uint8Array(buffer))
+        .replace(/[^\x09\x0A\x0D\x20-\x7E]+/g, ' ')
+        .trim() || 'converted document. formatting may differ.'
 
     const pdf = await PDFDocument.create()
     const font = await pdf.embedFont(StandardFonts.Helvetica)
@@ -521,16 +524,15 @@ const PureMultimodalInput = ({
 
       const eligible = pastedFiles.filter(file => {
         const type = (file.type || '').toLowerCase()
-        return (
-          type.startsWith('image/') ||
-          type === 'application/pdf' ||
-          isDocLikeFile(file)
-        )
+        return type.startsWith('image/') || type === 'application/pdf' || isDocLikeFile(file)
       })
 
       if (!eligible.length) return
 
-      const availableSlots = Math.max(0, maxAttachments - attachments.length - uploadingAttachments.length)
+      const availableSlots = Math.max(
+        0,
+        maxAttachments - attachments.length - uploadingAttachments.length
+      )
       if (availableSlots <= 0) return
 
       // Prevent inserting the image blob url into the textarea when only files are being pasted
@@ -609,8 +611,10 @@ const PureMultimodalInput = ({
     const partial = safeInput.trim()
     const field = textareaRef.current
     setGhostSuggestion('')
-    if (!isSignedIn || !isFocused || inputDisabled || partial.length < 6 || /[.!?]$/.test(partial)) return
-    if (field?.selectionStart !== safeInput.length || field.selectionEnd !== safeInput.length) return
+    if (!isSignedIn || !isFocused || inputDisabled || partial.length < 6 || /[.!?]$/.test(partial))
+      return
+    if (field?.selectionStart !== safeInput.length || field.selectionEnd !== safeInput.length)
+      return
 
     const controller = new AbortController()
     autocomplete.current = controller
@@ -645,9 +649,7 @@ const PureMultimodalInput = ({
         className={inChat ? 'chat-form' : 'relative max-w-3xl w-full px-4'}
         aria-label="Chat composer"
       >
-        <div
-          className="space-composer" data-allow-touch-scroll
-        >
+        <div className="space-composer" data-allow-touch-scroll>
           {/* Attachments row - above the input */}
           {quotedText && (
             <div className="flex items-start gap-3 px-4 pt-4 pb-3 border-b border-border/30 bg-muted/20">
@@ -663,7 +665,8 @@ const PureMultimodalInput = ({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11 shrink-0" aria-label="remove quote"
+                className="size-11 shrink-0"
+                aria-label="remove quote"
                 onClick={onClearQuote}
               >
                 <XIcon className="h-3 w-3" />
@@ -674,19 +677,15 @@ const PureMultimodalInput = ({
           {allowAttachments && (attachments.length > 0 || uploadingAttachments.length > 0) && (
             <div className="flex flex-wrap gap-3 px-4 pt-4 pb-3 border-b border-border/30">
               {attachments.map(att => (
-                <AttachmentPreview
-                  key={att.url}
-                  attachment={att}
-                  onRemove={onRemoveAttachment}
-                />
+                <AttachmentPreview key={att.url} attachment={att} onRemove={onRemoveAttachment} />
               ))}
               {uploadingAttachments.map(uploading => (
                 <AttachmentPreview
                   key={uploading.id}
-                  attachment={{ 
-                    url: uploading.id, 
-                    name: uploading.name, 
-                    contentType: uploading.contentType 
+                  attachment={{
+                    url: uploading.id,
+                    name: uploading.name,
+                    contentType: uploading.contentType,
                   }}
                   isUploading
                 />
@@ -739,38 +738,68 @@ const PureMultimodalInput = ({
               autoComplete="off"
               maxLength={maxLength}
               aria-label="Message input"
-              aria-describedby={isSignedIn && showCharacterCount && maxLength ? 'composer-charcount' : undefined}
+              aria-describedby={
+                isSignedIn && showCharacterCount && maxLength ? 'composer-charcount' : undefined
+              }
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-1 text-muted-foreground">
             {showAttachments && allowAttachments && (
               <>
-                <button type="button" className="chat-icon" onClick={handleFileButton}
-                  disabled={inputDisabled || attachments.length >= maxAttachments} aria-label="attach files">
+                <button
+                  type="button"
+                  className="chat-icon"
+                  onClick={handleFileButton}
+                  disabled={inputDisabled || attachments.length >= maxAttachments}
+                  aria-label="attach files"
+                >
                   <PaperclipIcon size={18} />
                 </button>
-                <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileChange}
-                  accept="image/*,application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={handleFileChange}
+                  accept="image/*,application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                />
               </>
             )}
             {isSignedIn && onThinkHarderChange && (
-              <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-[.8125rem] hover:bg-secondary aria-pressed:text-primary"
-                onClick={() => onThinkHarderChange(!thinkHarder)} disabled={inputDisabled} aria-pressed={thinkHarder}>
-                <BrainIcon size={18} />{inChat ? 'think harder' : <span className="sr-only">think harder</span>}
+              <button
+                type="button"
+                className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-[.8125rem] hover:bg-secondary aria-pressed:text-primary"
+                onClick={() => onThinkHarderChange(!thinkHarder)}
+                disabled={inputDisabled}
+                aria-pressed={thinkHarder}
+              >
+                <BrainIcon size={18} />
+                {inChat ? 'think harder' : <span className="sr-only">think harder</span>}
               </button>
             )}
             <div className="ml-auto flex items-center gap-2">
               {showCharacterCount && isSignedIn && (
-                <span className={cn('text-[.8125rem] tabular-nums', isNearLimit ? 'text-warning' : 'hidden sm:inline')} id="composer-charcount">
+                <span
+                  className={cn(
+                    'text-[.8125rem] tabular-nums',
+                    isNearLimit ? 'text-warning' : 'hidden sm:inline'
+                  )}
+                  id="composer-charcount"
+                >
                   {characterCount}/{maxLength}
                 </span>
               )}
-              <button key={isLoading ? 'stop' : 'send'} type={isLoading ? 'button' : 'submit'}
-                disabled={!isLoading && (!safeInput.trim() || disabled || !!uploadingAttachments.length)}
+              <button
+                key={isLoading ? 'stop' : 'send'}
+                type={isLoading ? 'button' : 'submit'}
+                disabled={
+                  !isLoading && (!safeInput.trim() || disabled || !!uploadingAttachments.length)
+                }
                 onClick={isLoading ? stop : undefined}
                 className="chat-send grid size-[44px] place-items-center rounded-full bg-primary text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
-                aria-label={isLoading ? 'Stop generating' : 'Send message'}>
+                aria-label={isLoading ? 'Stop generating' : 'Send message'}
+              >
                 {isLoading ? <Square size={16} fill="currentColor" /> : <ArrowUpIcon size={21} />}
               </button>
             </div>

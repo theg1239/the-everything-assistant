@@ -1,6 +1,15 @@
 'use client'
 
 import { useState, useRef, useEffect, useLayoutEffect, memo, useCallback, useMemo } from 'react'
+import {
+  cachedUiMessagesToLegacyMessages,
+  legacyMessagesToUiMessages,
+  uiMessageToLegacyMessage,
+  uiMessagesToLegacyMessages,
+  type LegacyMessage,
+} from '@/lib/ai-message-conversion'
+
+import { isRecord } from '@/lib/json'
 import dynamic from 'next/dynamic'
 import { useStore } from 'zustand'
 import { useChat } from '@ai-sdk/react'
@@ -8,7 +17,16 @@ import { DefaultChatTransport } from 'ai'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useSession, signIn } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
-import { Download, SquarePen, ChevronDown, Share, LogIn, PanelLeft, Search, SlidersHorizontal } from 'lucide-react'
+import {
+  Download,
+  SquarePen,
+  ChevronDown,
+  Share,
+  LogIn,
+  PanelLeft,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { SelectionMenu } from './selection-menu'
 import { Button } from '@/components/ui/button'
 import { SuggestedQuestions } from '@/components/suggested-questions'
@@ -19,10 +37,9 @@ import type { HubActionHandlers } from '@/components/hub/hub'
 import { HubStoreProvider } from '@/components/hub/hub-store'
 import { HUB_COMMANDS } from '@/types/hub'
 import type { PersonalHubState, HubVTOPCommand } from '@/types/hub'
-import { extractTitleFromContent, generateUUID } from '@/lib/utils'
+import { cn, extractTitleFromContent, generateUUID } from '@/lib/utils'
 import { classifyChatError } from '@/lib/chat-errors'
-import { sanitizeVtopFields } from '@/lib/sanitize-tools'
-import { classifyVtopFailure } from '@/lib/vtop-errors'
+import type { MutableAppMessage, VtopOriginalToolCall } from './message-parts/vtop-retry'
 import { VTOPToolHandler } from '@/components/vtop-tool-handler'
 import { VTOPProvider, useVTOP } from '@/contexts/vtop-context'
 import { RateLimitProvider, useRateLimit } from '@/contexts/rate-limit-context'
@@ -32,7 +49,6 @@ import { toast } from 'sonner'
 import { readJson } from '@/lib/http'
 import { usePreferences } from '@/hooks/use-preferences'
 import { chatTitleResponseSchema } from '@/types/api/chats'
-import { cn } from '@/lib/utils'
 
 import { useSidebar } from '@/contexts/sidebar-context'
 import { GuestSuggestions } from '@/components/guest-welcome'
@@ -64,32 +80,11 @@ const OnboardingDialog = dynamic(
   { ssr: false }
 )
 
-type Message = LegacyMessage
-
-/**
- * Message shape held in `useChat` state. Some flows (VTOP credential retry) inject legacy
- * `content` / `toolInvocations` fields alongside the AI SDK `parts`.
- */
-type MutableAppMessage = AppUIMessage & {
-  content?: string
-  toolInvocations?: LegacyToolInvocation[]
-}
-
 /** `beforeinstallprompt` event (not in lib.dom). */
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
 }
-
-/** The tool call that triggered a VTOP credentials prompt. */
-interface VtopOriginalToolCall {
-  toolCallId?: string
-  args?: Record<string, unknown>
-  result?: unknown
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
 
 const readString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined
@@ -102,44 +97,6 @@ const customEventDetail = (event: Event): Record<string, unknown> | null => {
   const detail: unknown = event instanceof CustomEvent ? event.detail : undefined
   return isRecord(detail) ? detail : null
 }
-
-/** Legacy (AI SDK v4) `tool-invocation` part, which may still exist on stored messages. */
-interface LegacyToolInvocationPart {
-  type: 'tool-invocation'
-  toolInvocation: { toolCallId?: string; [key: string]: unknown }
-}
-
-const isLegacyToolInvocationPart = (part: unknown): part is LegacyToolInvocationPart =>
-  isRecord(part) && part.type === 'tool-invocation' && isRecord(part.toolInvocation)
-
-/** Converts a legacy message to the mutable UI shape kept in `useChat` state (legacy fields included). */
-const legacyToMutableMessage = (message: LegacyMessage): MutableAppMessage => ({
-  ...message,
-  parts: message.parts ?? [],
-})
-
-function useViewportHeight() {
-  useEffect(() => {
-    const viewport = window.visualViewport
-    if (!viewport) return
-    const measure = () => {
-      if (viewport.scale === 1) document.documentElement.style.setProperty('--app-height', viewport.height + 'px')
-    }
-    measure()
-    viewport.addEventListener('resize', measure)
-    return () => viewport.removeEventListener('resize', measure)
-  }, [])
-}
-
-import {
-  cachedUiMessagesToLegacyMessages,
-  legacyMessagesToUiMessages,
-  uiMessageToLegacyMessage,
-  uiMessagesToLegacyMessages,
-  type LegacyMessage,
-  type LegacyToolInvocation,
-  type AppUIMessage,
-} from '@/lib/ai-message-conversion'
 
 type ConversationTurn = { role: 'user' | 'assistant'; content: string }
 
@@ -199,7 +156,7 @@ const areHubActionsEqual = (a?: HubActionHandlers, b?: HubActionHandlers) => {
 
 interface ChatInterfaceProps {
   /** The newest persisted messages (a page of {@link CHAT_HISTORY_PAGE_SIZE}), oldest first. */
-  initialMessages?: Message[]
+  initialMessages?: LegacyMessage[]
   /** Whether older persisted messages exist beyond `initialMessages`. */
   hasEarlierMessages?: boolean
   chatId?: string
@@ -207,7 +164,6 @@ interface ChatInterfaceProps {
   hubActions?: HubActionHandlers
   chatTitle?: string
 }
-
 
 /** Scrolls a container to its end instantly (no smooth scrolling). */
 const jumpToBottom = (container: HTMLElement) => {
@@ -218,29 +174,28 @@ const jumpToBottom = (container: HTMLElement) => {
 const extractLinkAttachments = (text: string): Attachment[] => {
   const urlRegex = /https?:[^\s)]+/gi
   const matches = text.match(urlRegex) || []
-  return matches
-    .flatMap((rawUrl): Attachment[] => {
-      const url = rawUrl.replace(/[\]\)]$/, '') // trim trailing bracket/paren
-      const lower = url.toLowerCase()
-      const isPdf = lower.endsWith('.pdf')
-      const isPng = lower.endsWith('.png')
-      const isJpg = lower.endsWith('.jpg') || lower.endsWith('.jpeg')
-      const isWebp = lower.endsWith('.webp')
-      const isGif = lower.endsWith('.gif')
-      const isImage = isPng || isJpg || isWebp || isGif
-      if (!isPdf && !isImage) return []
-      const contentType = isPdf
-        ? 'application/pdf'
-        : isPng
-          ? 'image/png'
-          : isJpg
-            ? 'image/jpeg'
-            : isWebp
-              ? 'image/webp'
-              : 'image/gif'
-      const name = url.split('/').pop() || (isPdf ? 'document.pdf' : 'image')
-      return [{ url, name, contentType }]
-    })
+  return matches.flatMap((rawUrl): Attachment[] => {
+    const url = rawUrl.replace(/[\]\)]$/, '') // trim trailing bracket/paren
+    const lower = url.toLowerCase()
+    const isPdf = lower.endsWith('.pdf')
+    const isPng = lower.endsWith('.png')
+    const isJpg = lower.endsWith('.jpg') || lower.endsWith('.jpeg')
+    const isWebp = lower.endsWith('.webp')
+    const isGif = lower.endsWith('.gif')
+    const isImage = isPng || isJpg || isWebp || isGif
+    if (!isPdf && !isImage) return []
+    const contentType = isPdf
+      ? 'application/pdf'
+      : isPng
+        ? 'image/png'
+        : isJpg
+          ? 'image/jpeg'
+          : isWebp
+            ? 'image/webp'
+            : 'image/gif'
+    const name = url.split('/').pop() || (isPdf ? 'document.pdf' : 'image')
+    return [{ url, name, contentType }]
+  })
 }
 
 /** Parts of an outgoing user message: file parts for attachments and links, then the (quoted) text. */
@@ -263,9 +218,7 @@ const buildUserMessageParts = (
     )
   }
 
-  const finalContent = quotedText
-    ? `> ${quotedText.replace(/\n/g, '\n> ')}\n\n${text}`
-    : text
+  const finalContent = quotedText ? `> ${quotedText.replace(/\n/g, '\n> ')}\n\n${text}` : text
 
   parts.push({ type: 'text', text: finalContent })
   return parts
@@ -351,7 +304,9 @@ const pollChatTitle = async (chatId: string, attempt = 0): Promise<void> => {
 
 /** Reloads a chat's persisted messages. Rejects on HTTP or schema errors. */
 const fetchPersistedChatMessages = async (chatId: string) => {
-  const response = await fetch(`/api/chat/${encodeURIComponent(chatId)}/messages`, { cache: 'no-store' })
+  const response = await fetch(`/api/chat/${encodeURIComponent(chatId)}/messages`, {
+    cache: 'no-store',
+  })
   if (!response.ok) {
     throw new Error('Failed to refresh conversation after VTOP data retrieval')
   }
@@ -404,306 +359,16 @@ const uploadAttachmentFiles = async (
   uploads: Array<{ file: File; placeholder: UploadingAttachment }>,
   onFileSettled: (uploadId: string) => void
 ): Promise<Attachment[]> => {
-  const results = await mapWithConcurrency(uploads, UPLOAD_CONCURRENCY, async ({ file, placeholder }) => {
-    const attachment = await uploadAttachmentFile(file)
-    onFileSettled(placeholder.id)
-    return attachment
-  })
+  const results = await mapWithConcurrency(
+    uploads,
+    UPLOAD_CONCURRENCY,
+    async ({ file, placeholder }) => {
+      const attachment = await uploadAttachmentFile(file)
+      onFileSettled(placeholder.id)
+      return attachment
+    }
+  )
   return results.filter((attachment): attachment is Attachment => attachment !== null)
-}
-
-function parseVTOPResponse(raw: string) {
-  for (const line of raw.split('\n')) {
-    if (!line.startsWith('data: ') || line === 'data: [DONE]') continue
-    const part: unknown = JSON.parse(line.slice(6))
-    if (isRecord(part) && part.type === 'tool-output-available') return { result: part.output }
-  }
-  throw new Error('No tool result')
-}
-
-interface VtopCredentialsContext {
-  chatId: string | undefined
-  resolvedChatId: string
-  messages: LegacyMessage[]
-  uiMessages: MutableAppMessage[]
-  showFullChat: boolean
-  setVtopLoading: (loading: boolean) => void
-  setUiMessages: (
-    messages: MutableAppMessage[] | ((prev: MutableAppMessage[]) => MutableAppMessage[])
-  ) => void
-  setLastAssistantMessage: (text: string) => void
-  setShowFullChat: (show: boolean) => void
-  clearToolResult: (toolCallId: string) => void
-  updateToolResult: (toolCallId: string, command: string, result: unknown) => void
-  getScrollContainer: () => HTMLElement | null | undefined
-}
-
-/**
- * Re-runs the VTOP tool call that asked for credentials as a direct tool call on /api/chat and
- * merges its result into the transcript. Errors are reported with toasts, never thrown.
- */
-const submitVtopCredentials = async (
-  originalToolCall: VtopOriginalToolCall | null | undefined,
-  {
-    chatId,
-    resolvedChatId,
-    messages,
-    uiMessages,
-    showFullChat,
-    setVtopLoading,
-    setUiMessages,
-    setLastAssistantMessage,
-    setShowFullChat,
-    clearToolResult,
-    updateToolResult,
-    getScrollContainer,
-  }: VtopCredentialsContext
-): Promise<void> => {
-  try {
-    setVtopLoading(true)
-    const originalResult = isRecord(originalToolCall?.result) ? originalToolCall.result : undefined
-    const command = readString(originalToolCall?.args?.command) || readString(originalResult?.command)
-    if (!command) {
-      console.error('No command found in original tool call')
-      setVtopLoading(false)
-      return
-    }
-    const toolCallId = originalToolCall?.toolCallId || Date.now().toString()
-    clearToolResult(toolCallId)
-
-    const updatedMessagesForLoading = messages.map(message => {
-      if (message.toolInvocations) {
-        const updatedToolInvocations = message.toolInvocations.map(
-          (toolInvocation): LegacyToolInvocation => {
-            if (toolInvocation.toolCallId && toolCallId) {
-              return {
-                ...toolInvocation,
-                toolCallId: toolCallId,
-                state: 'call',
-                result: undefined,
-              }
-            }
-            return toolInvocation
-          }
-        )
-        return {
-          ...message,
-          toolInvocations: updatedToolInvocations,
-        }
-      }
-      return message
-    })
-
-    setUiMessages(prev => {
-      const base = updatedMessagesForLoading.map(legacyToMutableMessage)
-      const last = base.at(-1)
-      if (!last) return base
-      const toolInvocationPayload: LegacyToolInvocation = {
-        toolCallId: toolCallId,
-        toolName: 'queryVTOP',
-        args: { command },
-        state: 'call',
-        result: undefined,
-      }
-      if (last.role === 'assistant') {
-        const exists = last.toolInvocations?.some(t => t.toolCallId === toolCallId)
-        if (!exists) {
-          base[base.length - 1] = {
-            ...last,
-            toolInvocations: [...(last.toolInvocations || []), toolInvocationPayload],
-          }
-        } else {
-          base[base.length - 1] = {
-            ...last,
-            toolInvocations: (last.toolInvocations ?? []).map(t =>
-              t.toolCallId === toolCallId ? { ...t, state: 'call', result: undefined } : t
-            ),
-          }
-        }
-      } else {
-        base.push({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          role: 'assistant',
-          content: '',
-          parts: [],
-          toolInvocations: [toolInvocationPayload],
-        })
-      }
-      return base
-    })
-
-    const response = await fetch('/api/chat', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        messages: legacyMessagesToUiMessages(messages),
-        directToolCall: {
-          toolName: 'queryVTOP',
-          args: { ...sanitizeVtopFields(originalToolCall?.args), command },
-          toolCallId: toolCallId,
-        },
-        id: resolvedChatId,
-      }),
-    })
-
-    if (response.ok) {
-      const responseText = await response.text()
-
-      let parsedResponse: unknown
-      try {
-        parsedResponse = parseVTOPResponse(responseText)
-      } catch (err) {
-        console.error(err)
-        toast.error('couldn’t load this. try again.')
-        setVtopLoading(false)
-        return
-      }
-      const toolResult: unknown = isRecord(parsedResponse) ? parsedResponse.result : undefined
-      const toolResultRecord = isRecord(toolResult) ? toolResult : undefined
-
-      if (toolCallId) {
-        updateToolResult(toolCallId, command, toolResult)
-      }
-      const updatedMessages = uiMessages.map(message => {
-        if (message.toolInvocations) {
-          const updatedToolInvocations = message.toolInvocations.map(
-            (toolInvocation): LegacyToolInvocation => {
-              if (toolInvocation.toolCallId && toolInvocation.toolCallId === toolCallId) {
-                return {
-                  ...toolInvocation,
-                  result: toolResult,
-                  state: 'result',
-                }
-              }
-              return toolInvocation
-            }
-          )
-
-          const updatedParts = message.parts
-            ? message.parts.map(part => {
-                if (
-                  isLegacyToolInvocationPart(part) &&
-                  part.toolInvocation.toolCallId === toolCallId
-                ) {
-                  return {
-                    ...part,
-                    toolInvocation: {
-                      ...part.toolInvocation,
-                      result: toolResult,
-                      state: 'result',
-                    },
-                  }
-                }
-                return part
-              })
-            : message.parts
-
-          return {
-            ...message,
-            toolInvocations: updatedToolInvocations,
-            parts: updatedParts,
-          }
-        }
-        return message
-      })
-      setUiMessages([...updatedMessages])
-
-      try {
-        const formattedContent =
-          (toolResultRecord &&
-            (readString(toolResultRecord.formatted_content) || readString(toolResultRecord.summary))) ||
-          ''
-        if (formattedContent) {
-          setUiMessages(prev => {
-            const idx = prev.findIndex(
-              m =>
-                m.role === 'assistant' &&
-                m.toolInvocations?.some(t => t.toolCallId === toolCallId)
-            )
-            const target = prev[idx]
-            if (idx !== -1 && target) {
-              const clone = prev.map(message => ({ ...message }))
-              const existingContent = target.content || ''
-              if (existingContent.trim() === '') {
-                clone[idx] = { ...target, content: formattedContent }
-              } else if (!existingContent.includes(formattedContent.slice(0, 30))) {
-                clone[idx] = {
-                  ...target,
-                  content: `${existingContent}\n\n${formattedContent}`.trim(),
-                }
-              }
-              return clone
-            }
-            const newAssistantMsg: MutableAppMessage = {
-              id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-              role: 'assistant',
-              content: formattedContent,
-              parts: [],
-              toolInvocations: [
-                {
-                  toolCallId: toolCallId,
-                  toolName: 'queryVTOP',
-                  args: { command },
-                  result: toolResult,
-                  state: 'result',
-                },
-              ],
-            }
-            return [...prev, newAssistantMsg]
-          })
-          try {
-            setLastAssistantMessage(
-              formattedContent.length > 400 ? formattedContent.slice(0, 400) : formattedContent
-            )
-          } catch {}
-        }
-        if (!showFullChat) setShowFullChat(true)
-        setTimeout(() => {
-          try {
-            const container = getScrollContainer()
-            if (container) jumpToBottom(container)
-          } catch {}
-        }, 50)
-      } catch (uiUpdateErr) {
-        console.warn('Non-fatal UI update issue after VTOP parse:', uiUpdateErr)
-      }
-
-      if (
-        toolResultRecord &&
-        toolResultRecord.success !== false &&
-        (toolResultRecord.data || toolResultRecord.output)
-      ) {
-        if (chatId) {
-          setTimeout(() => {
-            fetchPersistedChatMessages(chatId).then(
-              persisted => setUiMessages(current => {
-                const merged = new Map(current.map(message => [message.id, message]))
-                for (const message of legacyMessagesToUiMessages(persisted)) merged.set(message.id, message)
-                return [...merged.values()]
-              }),
-              (error: unknown) => {
-                console.warn('Failed to refresh conversation after VTOP data retrieval:', error)
-              }
-            )
-          }, 500)
-        }
-      } else if (classifyVtopFailure(toolResultRecord) === 'auth_rejected') {
-        toast.error('Invalid VTOP credentials. Please check your username and password.')
-      }
-      setVtopLoading(false)
-    } else {
-      const errorText = await response.text()
-      console.error('VTOP API Error:', response.status, errorText)
-      toast.error('Failed to retrieve VTOP data. Please try again.')
-      setVtopLoading(false)
-    }
-  } catch (error) {
-    console.error('Error executing VTOP tool:', error)
-    toast.error('An error occurred while retrieving VTOP data. Please try again.')
-    setVtopLoading(false)
-  }
 }
 
 function PureChatInterfaceComponent({
@@ -744,19 +409,24 @@ function PureChatInterfaceComponent({
     if (!hubActions || requestedHub.current) return
     requestedHub.current = true
     setLoadedHub(
-      hubActions.refreshState()
-        .then(result => result.ok ? result.data : EMPTY_HUB_STATE_PROMISE)
+      hubActions
+        .refreshState()
+        .then(result => (result.ok ? result.data : EMPTY_HUB_STATE_PROMISE))
         .catch(() => EMPTY_HUB_STATE_PROMISE)
     )
   }, [hubOpen, hubActions])
 
   const hubActionHandlers = useMemo<HubActionHandlers>(() => {
     if (hubActions) return hubActions
-    const unavailable = async () => ({ ok: false, code: 'unauthorized' } as const)
+    const unavailable = async () => ({ ok: false, code: 'unauthorized' }) as const
     return {
       refreshState: unavailable,
       syncBatch: unavailable,
-      refreshVTOP: async () => ({ ok: false, requiresCredentials: true, error: 'Sign in to use the hub.' }),
+      refreshVTOP: async () => ({
+        ok: false,
+        requiresCredentials: true,
+        error: 'Sign in to use the hub.',
+      }),
       runTool: unavailable,
     }
   }, [hubActions])
@@ -774,7 +444,9 @@ function PureChatInterfaceComponent({
   const [isInstalled, setIsInstalled] = useState(false)
   const [promptHistory, setPromptHistory] = useState<string[]>([])
   const [attachments, setAttachments] = useState<Attachment[]>([])
-  const [uploadingAttachments, setUploadingAttachments] = useState<Array<{ id: string; name: string; contentType: string }>>([])
+  const [uploadingAttachments, setUploadingAttachments] = useState<
+    Array<{ id: string; name: string; contentType: string }>
+  >([])
   const [quotedText, setQuotedText] = useState<string | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
@@ -805,7 +477,6 @@ function PureChatInterfaceComponent({
   )
   const [currentChatTitle, setCurrentChatTitle] = useState(fallbackTitle)
   const [shareOpen, setShareOpen] = useState(false)
-  useViewportHeight()
 
   useEffect(() => {
     const onBeforeInstallPrompt = (e: Event) => {
@@ -849,7 +520,9 @@ function PureChatInterfaceComponent({
       setInput(prefilledQuery)
       sessionStorage.removeItem('prefilled-query')
       setTimeout(() => {
-        const textarea = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message input"]')
+        const textarea = document.querySelector<HTMLTextAreaElement>(
+          'textarea[aria-label="Message input"]'
+        )
         textarea?.focus()
       }, 100)
     }
@@ -902,8 +575,8 @@ function PureChatInterfaceComponent({
     let cancelled = false
     let timeout: number | undefined
     // Wait for the drawer and its snapshots before dispatching a briefing command.
-    Promise.all([loadHub().catch(() => undefined), hubStatePromise.catch(() => undefined)])
-      .then(() => {
+    Promise.all([loadHub().catch(() => undefined), hubStatePromise.catch(() => undefined)]).then(
+      () => {
         if (cancelled) return
         timeout = window.setTimeout(() => {
           window.dispatchEvent(
@@ -913,7 +586,8 @@ function PureChatInterfaceComponent({
           )
           setPendingBriefingAction(null)
         }, 400)
-      })
+      }
+    )
     return () => {
       cancelled = true
       window.clearTimeout(timeout)
@@ -955,14 +629,17 @@ function PureChatInterfaceComponent({
     } catch {}
   }, [draftKey, inputStore, isGuest, setInput])
 
-  const requestStop = useCallback(async (messageId: string) => {
-    const response = await fetch(`/api/chat/${encodeURIComponent(resolvedChatId)}/stop`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messageId }),
-    }).catch(() => null)
-    if (!response?.ok) toast.error('couldn’t stop. try again.')
-  }, [resolvedChatId])
+  const requestStop = useCallback(
+    async (messageId: string) => {
+      const response = await fetch(`/api/chat/${encodeURIComponent(resolvedChatId)}/stop`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId }),
+      }).catch(() => null)
+      if (!response?.ok) toast.error('couldn’t stop. try again.')
+    },
+    [resolvedChatId]
+  )
 
   const chatTransport = useMemo(() => {
     return new DefaultChatTransport<MutableAppMessage>({
@@ -977,18 +654,25 @@ function PureChatInterfaceComponent({
             if (response.ok && id) {
               replyId.current = id
               if (queuedStop.current) void requestStop(id)
-              if (window.location.pathname === '/' || window.location.pathname.startsWith('/share/')) {
+              if (
+                !init?.signal?.aborted &&
+                (window.location.pathname === '/' || window.location.pathname.startsWith('/share/'))
+              ) {
                 const path = '/chat/' + encodeURIComponent(resolvedChatId)
                 setPersisted(true)
                 window.history.pushState(null, '', path)
                 const title = extractTitleFromContent(pendingQuestion.current)
                 setCurrentChatTitle(title)
                 const now = new Date().toISOString()
-                window.dispatchEvent(new CustomEvent('newChatCreated', {
-                  detail: { id: resolvedChatId, title, path, createdAt: now, updatedAt: now },
-                }))
+                window.dispatchEvent(
+                  new CustomEvent('newChatCreated', {
+                    detail: { id: resolvedChatId, title, path, createdAt: now, updatedAt: now },
+                  })
+                )
               }
-              try { sessionStorage.removeItem(draftKey) } catch {}
+              try {
+                sessionStorage.removeItem(draftKey)
+              } catch {}
             }
             return response
           },
@@ -1000,28 +684,36 @@ function PureChatInterfaceComponent({
         pendingQuestion.current = question ? uiMessageToLegacyMessage(question).content : ''
         // Get current music player state to pass to tools
         const playerStore = useMiniPlayerStore.getState()
-        const currentTrack = playerStore.currentIndex >= 0 && playerStore.currentIndex < playerStore.tracks.length 
-          ? playerStore.tracks[playerStore.currentIndex] 
-          : null
+        const currentTrack =
+          playerStore.currentIndex >= 0 && playerStore.currentIndex < playerStore.tracks.length
+            ? playerStore.tracks[playerStore.currentIndex]
+            : null
         const musicPlayerState = {
           isPlaying: playerStore.isPlaying,
-          currentTrack: currentTrack ? {
-            id: currentTrack.id,
-            title: currentTrack.title,
-            artist: currentTrack.artist || 'Unknown Artist',
-          } : null,
+          currentTrack: currentTrack
+            ? {
+                id: currentTrack.id,
+                title: currentTrack.title,
+                artist: currentTrack.artist || 'Unknown Artist',
+              }
+            : null,
           progress: formatTime(playerStore.progressMs),
           duration: formatTime(playerStore.durationMs),
-          progressPercent: playerStore.durationMs > 0 
-            ? Math.round((playerStore.progressMs / playerStore.durationMs) * 100) 
-            : 0,
-          trackPosition: currentTrack ? `${playerStore.currentIndex + 1}/${playerStore.tracks.length}` : null,
+          progressPercent:
+            playerStore.durationMs > 0
+              ? Math.round((playerStore.progressMs / playerStore.durationMs) * 100)
+              : 0,
+          trackPosition: currentTrack
+            ? `${playerStore.currentIndex + 1}/${playerStore.tracks.length}`
+            : null,
           loopMode: playerStore.loopCurrent ? 'current' : playerStore.loopAll ? 'all' : 'none',
           shuffle: playerStore.isShuffled,
           trackCount: playerStore.tracks.length,
-          tracks: playerStore.tracks.slice(0, 20).map(t => ({ id: t.id, title: t.title, artist: t.artist || 'Unknown' })),
+          tracks: playerStore.tracks
+            .slice(0, 20)
+            .map(t => ({ id: t.id, title: t.title, artist: t.artist || 'Unknown' })),
         }
-        
+
         return {
           ...rest,
           body: {
@@ -1072,7 +764,10 @@ function PureChatInterfaceComponent({
         setUiMessages(prev => {
           const last = prev.at(-1)
           if (last?.role === 'user') return prev.slice(0, -1)
-          if (last?.role === 'assistant' && !last.parts.some(p => p.type === 'text' && p.text.trim())) {
+          if (
+            last?.role === 'assistant' &&
+            !last.parts.some(p => p.type === 'text' && p.text.trim())
+          ) {
             return prev.slice(0, -2)
           }
           return prev
@@ -1082,7 +777,9 @@ function PureChatInterfaceComponent({
 
       const draft = pendingQuestion.current
       if (draft) {
-        try { sessionStorage.setItem(draftKey, draft) } catch {}
+        try {
+          sessionStorage.setItem(draftKey, draft)
+        } catch {}
         if (!inputStore.getState().input) setInput(draft)
       }
       if (classifyChatError(err).kind === 'session_expired') {
@@ -1099,7 +796,8 @@ function PureChatInterfaceComponent({
   // A text-start or reasoning update can consume the SDK's leading notification.
   // Start throttling only once this turn has actually rendered readable text.
   const latest = messages.at(-1)
-  const hasStreamingText = status === 'streaming' && latest?.role === 'assistant' && !!latest.content.trim()
+  const hasStreamingText =
+    status === 'streaming' && latest?.role === 'assistant' && !!latest.content.trim()
   if (throttleText !== hasStreamingText) setThrottleText(hasStreamingText)
 
   const showFullChat = fullChatRequested || (initialMessages.length > 0 && messages.length > 0)
@@ -1109,7 +807,10 @@ function PureChatInterfaceComponent({
   useEffect(() => {
     messagesRef.current = messages
   }, [messages])
-  const getRecentMessages = useCallback(() => toConversationHistory(messagesRef.current).slice(-6), [])
+  const getRecentMessages = useCallback(
+    () => toConversationHistory(messagesRef.current).slice(-6),
+    []
+  )
 
   useEffect(() => {
     setShowFullChat(initialMessages.length > 0)
@@ -1126,8 +827,14 @@ function PureChatInterfaceComponent({
   })
   guestRef.current = guest
   const streaming = status === 'submitted' || status === 'streaming'
-  const resumeId = !isGuest && !latest?.metadata?.sharedHistory && !streaming && latest?.role === 'assistant' &&
-    (latest.metadata?.status === 'generating' || latest.metadata?.status === 'stopping') ? latest.id : null
+  const resumeId =
+    !isGuest &&
+    !latest?.metadata?.sharedHistory &&
+    !streaming &&
+    latest?.role === 'assistant' &&
+    (latest.metadata?.status === 'generating' || latest.metadata?.status === 'stopping')
+      ? latest.id
+      : null
   const isLoading = streaming || !!resumeId
   useEffect(() => {
     if (!resumeId) return
@@ -1139,7 +846,10 @@ function PureChatInterfaceComponent({
       if (page) {
         const saved = legacyMessagesToUiMessages(page)
         const reply = saved.at(-1)
-        if (reply?.id !== resumeId || !['generating', 'stopping'].includes(String(reply.metadata?.status))) {
+        if (
+          reply?.id !== resumeId ||
+          !['generating', 'stopping'].includes(String(reply.metadata?.status))
+        ) {
           setUiMessages(saved)
           return
         }
@@ -1147,7 +857,10 @@ function PureChatInterfaceComponent({
       timer = window.setTimeout(refresh, 1200)
     }
     timer = window.setTimeout(refresh, 600)
-    return () => { cancelled = true; window.clearTimeout(timer) }
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
   }, [resumeId, resolvedChatId, setUiMessages])
   const guestLimitReached = isGuest && !isLoading && guest.quota?.remaining === 0
 
@@ -1170,14 +883,17 @@ function PureChatInterfaceComponent({
       view.removeEventListener('scroll', check)
     }
   }, [showFullChat])
-  const anchorQuestion = revision > 0 || lastQuestion?.id !== initialMessages.findLast(m => m.role === 'user')?.id ||
+  const anchorQuestion =
+    revision > 0 ||
+    lastQuestion?.id !== initialMessages.findLast(m => m.role === 'user')?.id ||
     initialUiMessages.at(-1)?.metadata?.status === 'generating'
   useLayoutEffect(() => {
     const content = contentRef.current
     const view = content?.parentElement
     if (!content || !view) return
     const turn = content.querySelector('[data-latest]')
-    if (turn && anchorQuestion) view.scrollTop += turn.getBoundingClientRect().top - view.getBoundingClientRect().top - 16
+    if (turn && anchorQuestion)
+      view.scrollTop += turn.getBoundingClientRect().top - view.getBoundingClientRect().top - 16
     else jumpToBottom(view)
   }, [showFullChat, lastQuestion?.id, revision, anchorQuestion])
 
@@ -1249,9 +965,11 @@ function PureChatInterfaceComponent({
     setAttachments(prev => prev.filter(att => att.url !== url))
     const file = new URL(url, location.origin)
     if (file.origin !== location.origin || file.pathname !== '/api/files/upload') return
-    void fetch(file, { method: 'DELETE' }).then(response => {
-      if (!response.ok) toast.error('Could not delete the upload')
-    }).catch(() => toast.error('Could not delete the upload'))
+    void fetch(file, { method: 'DELETE' })
+      .then(response => {
+        if (!response.ok) toast.error('Could not delete the upload')
+      })
+      .catch(() => toast.error('Could not delete the upload'))
   }, [])
 
   const submitQuestion = useCallback(
@@ -1271,8 +989,12 @@ function PureChatInterfaceComponent({
       }
       if (isGuest) {
         if (guestLimitReached || isLoading) return
-        if (guest.error && trimmed === guestTurn.current.prompt && latest?.role === 'assistant' &&
-            messages.length > guestTurn.current.start) {
+        if (
+          guest.error &&
+          trimmed === guestTurn.current.prompt &&
+          latest?.role === 'assistant' &&
+          messages.length > guestTurn.current.start
+        ) {
           guest.clearGuestError()
           setInput('')
           await regenerate()
@@ -1490,27 +1212,32 @@ function PureChatInterfaceComponent({
 
   const handleQuote = useCallback((text: string) => {
     setQuotedText(text)
-    const textarea = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message input"]')
+    const textarea = document.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Message input"]'
+    )
     textarea?.focus()
   }, [])
 
-  const handleVTOPCredentials = (
-    originalToolCall: VtopOriginalToolCall | null | undefined
-  ) =>
-    submitVtopCredentials(originalToolCall, {
-      chatId,
-      resolvedChatId,
-      messages,
-      uiMessages,
-      showFullChat,
-      setVtopLoading,
-      setUiMessages,
-      setLastAssistantMessage,
-      setShowFullChat,
-      clearToolResult,
-      updateToolResult,
-      getScrollContainer: () => contentRef.current?.parentElement,
-    })
+  const handleVTOPCredentials = (originalToolCall: VtopOriginalToolCall | null | undefined) =>
+    import('./message-parts/vtop-retry')
+      .then(({ submitVtopCredentials }) =>
+        submitVtopCredentials(originalToolCall, {
+          chatId,
+          resolvedChatId,
+          messages,
+          uiMessages,
+          showFullChat,
+          setVtopLoading,
+          setUiMessages,
+          setLastAssistantMessage,
+          setShowFullChat,
+          clearToolResult,
+          updateToolResult,
+          scrollToBottom,
+          refresh: fetchPersistedChatMessages,
+        })
+      )
+      .catch(() => toast.error('couldn’t resume. try again.'))
 
   useEffect(() => {
     if (messages && messages.length > 0) {
@@ -1541,7 +1268,9 @@ function PureChatInterfaceComponent({
   const importNotice = !isGuest && guest.importFailed && (
     <div role="alert" className="text-center text-sm">
       chat saved on this device.{' '}
-      <button className="underline" onClick={guest.retryImport}>retry import</button>
+      <button className="underline" onClick={guest.retryImport}>
+        retry import
+      </button>
     </div>
   )
   const stopReply = () => {
@@ -1550,26 +1279,40 @@ function PureChatInterfaceComponent({
     else queuedStop.current = true
   }
 
-  const revise = useCallback((message: LegacyMessage, text?: string) => {
-    setShowFollowUpSuggestions(false)
-    setErrorMessage(null)
-    clearRateLimitError()
-    setRevision(count => count + 1)
-    if (text !== undefined) {
-      const parts = [...(message.parts ?? []).filter(part => part.type === 'file'), { type: 'text' as const, text }]
-      setLastUserMessage(text)
-      void sendMessage({ messageId: message.id, parts }, { body: { replaceFrom: message.id } })
-    } else {
-      const retry = message.metadata?.retryable === true && message.id === messagesRef.current.at(-1)?.id
-      void regenerate({ messageId: message.id, body: retry ? {} : { replaceFrom: message.id } })
-    }
-  }, [sendMessage, regenerate, setLastUserMessage, clearRateLimitError])
+  const revise = useCallback(
+    (message: LegacyMessage, text?: string) => {
+      setShowFollowUpSuggestions(false)
+      setErrorMessage(null)
+      clearRateLimitError()
+      setRevision(count => count + 1)
+      if (text !== undefined) {
+        const parts = [
+          ...(message.parts ?? []).filter(part => part.type === 'file'),
+          { type: 'text' as const, text },
+        ]
+        setLastUserMessage(text)
+        void sendMessage({ messageId: message.id, parts }, { body: { replaceFrom: message.id } })
+      } else {
+        const retry =
+          message.metadata?.retryable === true && message.id === messagesRef.current.at(-1)?.id
+        void regenerate({ messageId: message.id, body: retry ? {} : { replaceFrom: message.id } })
+      }
+    },
+    [sendMessage, regenerate, setLastUserMessage, clearRateLimitError]
+  )
 
   const composer = expired ? (
-    <button className="mx-auto block min-h-11 text-primary" onClick={() => {
-      try { sessionStorage.setItem('prefilled-query', pendingQuestion.current) } catch {}
-      window.location.assign('/login')
-    }}>sign in again to retry</button>
+    <button
+      className="mx-auto block min-h-11 text-primary"
+      onClick={() => {
+        try {
+          sessionStorage.setItem('prefilled-query', pendingQuestion.current)
+        } catch {}
+        window.location.assign('/login')
+      }}
+    >
+      sign in again to retry
+    </button>
   ) : guestLimitReached ? (
     <div className="mx-auto max-w-3xl px-4 py-3">
       <Button className="w-full min-h-11" onClick={() => guest.signIn()}>
@@ -1581,7 +1324,9 @@ function PureChatInterfaceComponent({
       {!isGuest && errorMessage && (
         <div role="alert" className="flex items-center justify-center gap-3 text-sm">
           {errorMessage}
-          <button className="min-h-11 text-primary" onClick={() => void submitQuestion()}>retry</button>
+          <button className="min-h-11 text-primary" onClick={() => void submitQuestion()}>
+            retry
+          </button>
         </div>
       )}
       {isGuest && guest.error && (
@@ -1590,11 +1335,15 @@ function PureChatInterfaceComponent({
           <button
             type="button"
             className="min-h-11 underline"
-            onClick={() => void submitQuestion(inputStore.getState().input.trim() || guestTurn.current.prompt)}
+            onClick={() =>
+              void submitQuestion(inputStore.getState().input.trim() || guestTurn.current.prompt)
+            }
           >
             try again
           </button>
-          <button type="button" className="min-h-11" onClick={guest.clearGuestError}>dismiss</button>
+          <button type="button" className="min-h-11" onClick={guest.clearGuestError}>
+            dismiss
+          </button>
         </div>
       )}
       <MultimodalInput
@@ -1620,7 +1369,9 @@ function PureChatInterfaceComponent({
         onClearQuote={handleClearQuote}
         onInteract={isGuest ? guest.markComposerIntent : undefined}
       />
-      {isGuest && guest.sitekey && <GuestTurnstile sitekey={guest.sitekey} onToken={guest.onToken} />}
+      {isGuest && guest.sitekey && (
+        <GuestTurnstile sitekey={guest.sitekey} onToken={guest.onToken} />
+      )}
       {isGuest && !isLoading && guest.quota && guest.quota.remaining <= 3 && (
         <p className="text-center text-sm text-muted-foreground py-1">
           {guest.quota.remaining} {guest.quota.remaining === 1 ? 'message' : 'messages'} left
@@ -1631,78 +1382,114 @@ function PureChatInterfaceComponent({
 
   return (
     <HubStoreProvider initialState={hubStatePromise}>
-      <VTOPToolHandler toolInvocations={latest?.toolInvocations} onCredentialsSubmit={handleVTOPCredentials}>
-        {!isGuest && onboardingMounted && <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />}
+      <VTOPToolHandler
+        toolInvocations={latest?.toolInvocations}
+        onCredentialsSubmit={handleVTOPCredentials}
+      >
+        {!isGuest && onboardingMounted && (
+          <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />
+        )}
         {!isGuest && hubMounted && (
-          <Hub isOpen={hubOpen} actions={hubActionHandlers} onLink={handleLoginClick} onClose={handleCloseHub} />
+          <Hub
+            isOpen={hubOpen}
+            actions={hubActionHandlers}
+            onLink={handleLoginClick}
+            onClose={handleCloseHub}
+          />
         )}
         {!showFullChat ? (
-        <div
-          className={cn(
-            'flex flex-col h-[100dvh] bg-transparent text-foreground relative overflow-hidden mobile-viewport-fix transition-[padding] duration-200 ease-in-out',
-            sidebarOpen && 'md:pl-[280px] md:pr-10'
-          )}
-          style={{ height: 'var(--app-height, 100dvh)', overflowX: 'hidden' }}
-        >
-          <div className="relative z-10 flex flex-col h-full">
-            <header
-              className="flex-shrink-0 sticky top-0 z-40"
-              style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
-            >
-              <div className="flex w-full h-14 items-center px-4 gap-2">
-                {!sidebarOpen && !isGuest && (
-                  <button className="chat-icon min-[761px]:hidden" aria-label="open sidebar" onClick={toggleSidebar}><PanelLeft size={18} /></button>
+          <div
+            className={cn(
+              'flex flex-col h-[100dvh] bg-transparent text-foreground relative overflow-hidden mobile-viewport-fix transition-[padding] duration-200 ease-in-out',
+              sidebarOpen && 'md:pl-[280px] md:pr-10'
+            )}
+            style={{ height: 'var(--app-height, 100dvh)', overflowX: 'hidden' }}
+          >
+            <div className="relative z-10 flex flex-col h-full">
+              <header
+                className="flex-shrink-0 sticky top-0 z-40"
+                style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+              >
+                <div className="flex w-full h-14 items-center px-4 gap-2">
+                  {!sidebarOpen && !isGuest && (
+                    <button
+                      className="chat-icon min-[761px]:hidden"
+                      aria-label="open sidebar"
+                      onClick={toggleSidebar}
+                    >
+                      <PanelLeft size={18} />
+                    </button>
+                  )}
+                  {signInButton}
+                </div>
+              </header>
+              {importNotice}
+              <div className="flex-1 flex flex-col items-center justify-center px-2 sm:px-4 space-y-6 sm:space-y-8 overflow-y-auto overflow-fix py-6">
+                {isGuest ? (
+                  <h1 className="text-center text-3xl sm:text-4xl font-light tracking-tight">
+                    the everything assistant
+                  </h1>
+                ) : (
+                  <ChatHeader />
                 )}
-                {signInButton}
+                <div className="w-full max-w-3xl">{composer}</div>
+
+                {!isGuest && <RateLimitErrorDisplay />}
+
+                {isGuest ? (
+                  !guestLimitReached &&
+                  !isLoading && <GuestSuggestions onQuestionClick={submitQuestion} />
+                ) : (
+                  <SuggestedQuestions
+                    isFirstMessage={true}
+                    onQuestionClick={submitQuestion}
+                    sidebarOpen={sidebarOpen}
+                  />
+                )}
               </div>
-            </header>
-            {importNotice}
-            <div className="flex-1 flex flex-col items-center justify-center px-2 sm:px-4 space-y-6 sm:space-y-8 overflow-y-auto overflow-fix py-6">
-              {isGuest ? (
-                <h1 className="text-center text-3xl sm:text-4xl font-light tracking-tight">
-                  the everything assistant
-                </h1>
-              ) : <ChatHeader />}
-              <div className="w-full max-w-3xl">{composer}</div>
-
-
-              {!isGuest && <RateLimitErrorDisplay />}
-
-              {isGuest ? (
-                !guestLimitReached && !isLoading && <GuestSuggestions onQuestionClick={submitQuestion} />
-              ) : (
-                <SuggestedQuestions
-                  isFirstMessage={true}
-                  onQuestionClick={submitQuestion}
-                  sidebarOpen={sidebarOpen}
-                />
-              )}
             </div>
           </div>
-        </div>
         ) : (
           <div className={cn('chat-floor', sidebarOpen && !isGuest && 'history-open')}>
             <div className="chat-panel">
               <header className="chat-bar">
                 {!isGuest && (
-                  <button aria-label={sidebarOpen ? 'close sidebar' : 'open sidebar'} onClick={toggleSidebar}>
+                  <button
+                    aria-label={sidebarOpen ? 'close sidebar' : 'open sidebar'}
+                    onClick={toggleSidebar}
+                  >
                     <PanelLeft size={19} />
                   </button>
                 )}
                 {!sidebarOpen && !isGuest && (
-                  <button className="desktop-control" aria-label="search chats" onClick={() => {
-                    toggleSidebar()
-                    window.dispatchEvent(new Event('focusChatSearch'))
-                  }}><Search size={18} /></button>
+                  <button
+                    className="desktop-control"
+                    aria-label="search chats"
+                    onClick={() => {
+                      toggleSidebar()
+                      window.dispatchEvent(new Event('focusChatSearch'))
+                    }}
+                  >
+                    <Search size={18} />
+                  </button>
                 )}
                 {(!sidebarOpen || isGuest) && (
-                  <button className="new-chat" aria-label="new chat" disabled={isGuest && isLoading} onClick={newChat}>
+                  <button
+                    className="new-chat"
+                    aria-label="new chat"
+                    disabled={isGuest && isLoading}
+                    onClick={newChat}
+                  >
                     <SquarePen size={18} />
                   </button>
                 )}
                 <h1 title={currentChatTitle}>{isGuest ? 'guest chat' : currentChatTitle}</h1>
                 {!isGuest && <PdfDockButton />}
-                {canInstall && !isInstalled && <button aria-label="install app" onClick={handleInstallClick}><Download size={18} /></button>}
+                {canInstall && !isInstalled && (
+                  <button aria-label="install app" onClick={handleInstallClick}>
+                    <Download size={18} />
+                  </button>
+                )}
                 {signInButton}
                 {!isGuest && (
                   <div className="chat-notch">
@@ -1710,55 +1497,99 @@ function PureChatInterfaceComponent({
                       <path d="M0 .5C26 .5 18 40 48 40V0H0Z" fill="hsl(var(--sidebar))" />
                       <path d="M0 .5C26 .5 18 40 48 40" stroke="hsl(var(--edge))" fill="none" />
                     </svg>
-                    {!shared && <button aria-label="share chat" onClick={() => setShareOpen(true)} disabled={!persisted || isLoading}><Share size={18} /></button>}
-                    <button aria-label="open settings" className="desktop-control" onClick={() => window.dispatchEvent(new Event('openChatSettings'))}><SlidersHorizontal size={18} /></button>
+                    {!shared && (
+                      <button
+                        aria-label="share chat"
+                        onClick={() => setShareOpen(true)}
+                        disabled={!persisted || isLoading}
+                      >
+                        <Share size={18} />
+                      </button>
+                    )}
+                    <button
+                      aria-label="open settings"
+                      className="desktop-control"
+                      onClick={() => window.dispatchEvent(new Event('openChatSettings'))}
+                    >
+                      <SlidersHorizontal size={18} />
+                    </button>
                   </div>
                 )}
               </header>
-              <div className="chat-scroll" data-allow-touch-scroll role="region" aria-label="conversation" tabIndex={0}>
-                <div className="chat-thread" data-anchor={anchorQuestion || undefined} ref={contentRef}>
+              <div
+                className="chat-scroll"
+                data-allow-touch-scroll
+                role="region"
+                aria-label="conversation"
+                tabIndex={0}
+              >
+                <div
+                  className="chat-thread"
+                  data-anchor={anchorQuestion || undefined}
+                  ref={contentRef}
+                >
                   <SelectionMenu containerRef={contentRef} onQuote={handleQuote} />
                   {importNotice}
                   {!isGuest && <RateLimitErrorDisplay />}
-                <VirtualizedMessages
-                  messages={transcriptMessages}
-                  chatId={resolvedChatId}
-                  isLoading={isLoading}
-                  isGuest={isGuest}
-                  onGuestSignInForQuestion={isGuest && !guestLimitReached ? guest.signIn : undefined}
-                  onCreateCanvas={createCanvasFromMessage}
-                  onLoginClick={handleLoginClick}
-                  onPlacementSearch={handlePlacementSearch}
-                  showFollowUpSuggestions={
-                    !isGuest && showFollowUpSuggestions && userPreferences.followUpSuggestions !== false
-                  }
-                  lastAssistantMessage={lastAssistantMessage}
-                  lastUserMessage={lastUserMessage}
-                  conversationHistory={conversationHistory}
-                  onSuggestionClick={submitQuestion}
-                  onDismissSuggestions={handleDismissFollowUps}
-                  onRevise={isGuest || isLoading || expired ? undefined : revise}
-                  firstEditableId={messages[0]?.id}
-                  working={resumeId ? 'resuming reply' : (isLoading || vtopLoading) && !hasStreamingText ? 'working' : undefined}
-                  hasEarlier={hasMoreEarlier}
-                  loadingEarlier={loadingEarlier}
-                  onLoadEarlier={loadEarlierMessages}
-                />
+                  <VirtualizedMessages
+                    messages={transcriptMessages}
+                    chatId={resolvedChatId}
+                    isLoading={isLoading}
+                    isGuest={isGuest}
+                    onGuestSignInForQuestion={
+                      isGuest && !guestLimitReached ? guest.signIn : undefined
+                    }
+                    onCreateCanvas={createCanvasFromMessage}
+                    onLoginClick={handleLoginClick}
+                    onPlacementSearch={handlePlacementSearch}
+                    showFollowUpSuggestions={
+                      !isGuest &&
+                      showFollowUpSuggestions &&
+                      userPreferences.followUpSuggestions !== false
+                    }
+                    lastAssistantMessage={lastAssistantMessage}
+                    lastUserMessage={lastUserMessage}
+                    conversationHistory={conversationHistory}
+                    onSuggestionClick={submitQuestion}
+                    onDismissSuggestions={handleDismissFollowUps}
+                    onRevise={isGuest || isLoading || expired ? undefined : revise}
+                    firstEditableId={messages[0]?.id}
+                    working={
+                      resumeId
+                        ? 'resuming reply'
+                        : (isLoading || vtopLoading) && !hasStreamingText
+                          ? 'working'
+                          : undefined
+                    }
+                    hasEarlier={hasMoreEarlier}
+                    loadingEarlier={loadingEarlier}
+                    onLoadEarlier={loadEarlierMessages}
+                  />
                 </div>
               </div>
               <div className="chat-compose">
-                {!isAtBottom && <button className="chat-latest" onClick={scrollToBottom} aria-label="scroll to latest message"><ChevronDown size={20} /></button>}
+                {!isAtBottom && (
+                  <button
+                    className="chat-latest"
+                    onClick={scrollToBottom}
+                    aria-label="scroll to latest message"
+                  >
+                    <ChevronDown size={20} />
+                  </button>
+                )}
                 {composer}
               </div>
             </div>
           </div>
         )}
       </VTOPToolHandler>
-      {shareOpen && <ShareModal
-        onOpenChange={setShareOpen}
-        chatId={shareableChatId ?? resolvedChatId}
-        title={currentChatTitle}
-      />}
+      {shareOpen && (
+        <ShareModal
+          onOpenChange={setShareOpen}
+          chatId={shareableChatId ?? resolvedChatId}
+          title={currentChatTitle}
+        />
+      )}
     </HubStoreProvider>
   )
 }

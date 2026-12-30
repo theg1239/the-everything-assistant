@@ -73,6 +73,10 @@ model User {
   whatsappConversations WhatsAppConversation[]
   vtopSnapshots         VTOPSnapshot[]
   vtopCredential        VTOPCredential?
+  campusSync            CampusSync?
+  campusChanges         CampusChange[]
+  dreams                Dream[]
+  studyTasks            StudyTask[]
   shares                ChatShare[]
 
   @@index([email])
@@ -194,14 +198,19 @@ model Migration {
 }
 
 model Memory {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   userId     String
   content    String
-  tags       String[] @default([])
-  importance Int      @default(1)
-  lastUsedAt DateTime @default(now())
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  tags       String[]  @default([])
+  importance Int       @default(1)
+  lastUsedAt DateTime  @default(now())
+  /// The dream that wrote this. Null when the student or a chat did.
+  dreamId    String?
+  /// Set instead of deleting when a dream replaces a memory, so it can be undone.
+  retiredAt  DateTime?
+  retiredBy  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -263,16 +272,16 @@ model Broadcast {
 }
 
 model TokenUsage {
-  id               String   @id @default(cuid())
-  userId           String?
-  chatId           String?
-  model            String?
-  stepIndex        Int?
-  inputTokens      Int      @map("promptTokens")
-  outputTokens     Int      @map("completionTokens")
-  totalTokens      Int
-  meta             Json?
-  createdAt        DateTime @default(now())
+  id           String   @id @default(cuid())
+  userId       String?
+  chatId       String?
+  model        String?
+  stepIndex    Int?
+  inputTokens  Int      @map("promptTokens")
+  outputTokens Int      @map("completionTokens")
+  totalTokens  Int
+  meta         Json?
+  createdAt    DateTime @default(now())
 
   @@index([createdAt])
   @@index([userId, createdAt(sort: Desc)])
@@ -357,4 +366,74 @@ model VTOPCredential {
 
 enum crdb_internal_region {
   aws_ap_south_1 @map("aws-ap-south-1")
+}
+
+/// One row per linked student. The claim keeps two tabs or a dream from logging in twice.
+model CampusSync {
+  userId    String    @id
+  claimedAt DateTime?
+  /// Set when VTOP rejects the login. Repeated failures lock the account, so nothing retries it.
+  pausedAt  DateTime?
+  /// Per part: last error, by CampusPart.
+  errors    Json      @default("{}")
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("campus_syncs")
+}
+
+model CampusChange {
+  id     String   @id @default(cuid())
+  userId String
+  course String?
+  kind   String
+  text   String
+  at     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at(sort: Desc)])
+  @@map("campus_changes")
+}
+
+/// One overnight run for one student and day.
+model Dream {
+  id        String    @id @default(cuid())
+  userId    String
+  /// IST calendar day the brief is for.
+  day       String
+  status    String    @default("running")
+  /// The evidence the brief was checked against, kept so a run can be replayed and graded.
+  facts     Json?
+  brief     Json?
+  feedback  String?
+  usage     Json?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@map("dreams")
+}
+
+model StudyTask {
+  id        String    @id @default(cuid())
+  userId    String
+  title     String
+  course    String?
+  day       String?
+  minutes   Int?
+  source    String    @default("student")
+  dreamId   String?
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, doneAt, day])
+  @@map("study_tasks")
 }

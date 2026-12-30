@@ -8,15 +8,8 @@ export const dailyBriefingSchema = z.object({
   emailTime: z.string().optional(),
 })
 
-export const backgroundConfigSchema = z.object({
-  type: z.string().optional(),
-  enabled: z.boolean().optional(),
-})
-
 export const userPreferencesSchema = z.object({
   followUpSuggestions: z.boolean().optional(),
-  auroraBackground: z.boolean().optional(),
-  backgroundConfig: backgroundConfigSchema.optional(),
   dailyBriefing: dailyBriefingSchema.optional(),
 })
 
@@ -30,9 +23,6 @@ export const preferencesPatchSchema = userPreferencesSchema
         dismissTime: time.optional(),
         emailTime: time.optional(),
       })
-      .optional(),
-    backgroundConfig: backgroundConfigSchema
-      .extend({ type: z.string().min(1).max(64).optional() })
       .optional(),
   })
   .refine(patch => Object.keys(patch).length > 0)

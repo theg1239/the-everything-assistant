@@ -4,14 +4,9 @@ import { userPreferencesSchema, type UserPreferences } from '@/types/preferences
 
 export function projectPreferences(value: unknown): UserPreferences {
   const prefs = userPreferencesSchema.catch({}).parse(value)
-  const { dailyBriefing, backgroundConfig, auroraBackground = false } = prefs
+  const { dailyBriefing } = prefs
   return {
     followUpSuggestions: prefs.followUpSuggestions ?? true,
-    auroraBackground,
-    backgroundConfig: {
-      type: backgroundConfig?.type ?? 'aurora',
-      enabled: backgroundConfig?.enabled ?? auroraBackground,
-    },
     dailyBriefing: {
       overnight: dailyBriefing?.overnight ?? false,
       wish: dailyBriefing?.wish ?? '',
@@ -28,19 +23,15 @@ export async function getPreferences(id: string) {
 }
 
 export async function mergePreferences(id: string, patch: UserPreferences) {
-  const { dailyBriefing, backgroundConfig, ...root } = patch
-  // JSONB concatenation is shallow. Only merge the subobjects present in this edit.
+  const { dailyBriefing, ...root } = patch
+  // JSONB concatenation is shallow. Merge the daily settings one level deeper.
   const daily = dailyBriefing
     ? Prisma.sql`|| jsonb_build_object('dailyBriefing',
     COALESCE(NULLIF(preferences->'dailyBriefing', 'null'::jsonb), '{}'::jsonb) || ${JSON.stringify(dailyBriefing)}::jsonb)`
     : Prisma.empty
-  const background = backgroundConfig
-    ? Prisma.sql`|| jsonb_build_object('backgroundConfig',
-    COALESCE(NULLIF(preferences->'backgroundConfig', 'null'::jsonb), '{}'::jsonb) || ${JSON.stringify(backgroundConfig)}::jsonb)`
-    : Prisma.empty
   const [row] = await prisma.$queryRaw<{ preferences: unknown }[]>`
     UPDATE users SET preferences = COALESCE(NULLIF(preferences, 'null'::jsonb), '{}'::jsonb)
-      || ${JSON.stringify(root)}::jsonb ${daily} ${background}, updated_at = now()
+      || ${JSON.stringify(root)}::jsonb ${daily}, updated_at = now()
     WHERE id = ${id}
     RETURNING preferences
   `

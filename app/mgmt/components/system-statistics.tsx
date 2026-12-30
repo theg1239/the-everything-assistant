@@ -60,7 +60,7 @@ export default function SystemStatistics({ stats }: { stats: StatsResponse }) {
             <div className="p-3 rounded-md bg-black/10">
               <div className="text-xs text-muted-foreground lowercase">aggregated peak hour</div>
               <div className="font-semibold mt-1">
-                {stats.detailedStats.dailyPeaks?.aggregatedPeakHour ?? '—'}:00
+                {stats.detailedStats.dailyPeaks?.aggregatedPeakHour ?? 'none'}:00
               </div>
             </div>
             <div className="p-3 rounded-md bg-black/10">
@@ -68,7 +68,7 @@ export default function SystemStatistics({ stats }: { stats: StatsResponse }) {
               <div className="font-semibold mt-1">
                 {stats.detailedStats.topModels && stats.detailedStats.topModels[0]?.model
                   ? stats.detailedStats.topModels[0].model
-                  : '—'}
+                  : 'none'}
               </div>
             </div>
           </div>

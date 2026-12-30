@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "nextjs", "jsx-a11y", "import", "promise"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": ["services", "prisma/generated", "types/*.d.ts", "public"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "import/no-cycle": "error",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/no-noninteractive-tabindex": "off",
+    "jsx-a11y/no-autofocus": "off",
+    "react/set-state-in-effect": "off",
+    "no-control-regex": "off",
+    "promise/no-callback-in-promise": "off"
+  }
+}

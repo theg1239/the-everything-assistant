@@ -69,7 +69,7 @@ export default function Heatmap({ rows = [], max = 0 }: { rows: HeatmapRow[]; ma
                       tabIndex={0}
                       className="h-5 rounded-sm transition-colors"
                       style={{ background: bg }}
-                      aria-label={`${r.day} ${hourIdx}:00 — ${v} tokens`}
+                      aria-label={`${r.day} ${hourIdx}:00, ${v} tokens`}
                     />
                   )
                 })}

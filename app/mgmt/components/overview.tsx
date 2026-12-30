@@ -90,7 +90,7 @@ export default function Overview({ stats, usage }: OverviewProps) {
           <div className="text-muted-foreground lowercase">total tokens</div>
           <div className="font-semibold text-lg">
             {(usage?.summaryAllTime?.totalTokens ?? usage?.summary?.totalTokens)?.toLocaleString() ??
-              '—'}
+              'none'}
           </div>
         </div>
       </div>
@@ -98,15 +98,15 @@ export default function Overview({ stats, usage }: OverviewProps) {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-3 rounded-md bg-black/10">
           <div className="text-xs text-muted-foreground lowercase">total users</div>
-          <div className="font-semibold mt-1">{stats?.totalUsers ?? '—'}</div>
+          <div className="font-semibold mt-1">{stats?.totalUsers ?? 'none'}</div>
         </div>
         <div className="p-3 rounded-md bg-black/10">
           <div className="text-xs text-muted-foreground lowercase">messages (30m)</div>
-          <div className="font-semibold mt-1">{stats?.messagesInLast30Minutes ?? '—'}</div>
+          <div className="font-semibold mt-1">{stats?.messagesInLast30Minutes ?? 'none'}</div>
         </div>
         <div className="p-3 rounded-md bg-black/10">
           <div className="text-xs text-muted-foreground lowercase">token events (24h)</div>
-          <div className="font-semibold mt-1">{usage?.summary?.count ?? '—'}</div>
+          <div className="font-semibold mt-1">{usage?.summary?.count ?? 'none'}</div>
         </div>
       </div>
 

@@ -3,23 +3,10 @@ import { usePreferenceEditor } from '@/hooks/use-preferences'
 import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
 import { field, row, Toggle } from './controls'
 
-const styles = {
-  aurora: 'aurora',
-  beams: 'light beams',
-  dither: 'dither',
-  'floating-lines': 'floating lines',
-  terminal: 'faulty terminal',
-  grid: 'reactive grid',
-  'color-bands': 'color bands',
-  gradient: 'gradient',
-  solid: 'lights out',
-}
-
 export default function Preferences() {
   const { theme, setTheme } = useTheme()
   const { preferences, save, disabled, error } = usePreferenceEditor()
   const player = useMiniPlayerStore(state => state.enabled)
-  const bg = preferences?.backgroundConfig
   const daily = preferences?.dailyBriefing
   return (
     <div className="space-y-8 [&_h3]:mb-1.5 [&_h3]:text-sm [&_h3]:font-medium [&_h3]:text-muted-foreground">
@@ -58,29 +45,6 @@ export default function Preferences() {
                 checked={player}
                 onChange={useMiniPlayerStore.getState().setEnabled}
               />
-              <Toggle
-                label="background"
-                disabled={disabled}
-                checked={bg?.enabled ?? false}
-                onChange={enabled => save({ backgroundConfig: { enabled } })}
-              />
-              {bg?.enabled && (
-                <label className={row + ' flex-wrap justify-between'}>
-                  background style
-                  <select
-                    className={field}
-                    disabled={disabled}
-                    value={bg.type ?? 'aurora'}
-                    onChange={e => save({ backgroundConfig: { type: e.target.value } })}
-                  >
-                    {Object.entries(styles).map(([value, name]) => (
-                      <option key={value} value={value}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
             </div>
           </section>
           <section>

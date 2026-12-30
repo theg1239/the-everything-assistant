@@ -110,11 +110,11 @@ test('normalizes directToolCall and drops non-JSON args', () => {
 })
 
 test('filters scalar fields by type', () => {
-  assert.deepEqual(
-    parseChatRequestPayload({ id: 'chat-1', preferredTool: 'past-papers', thinkHarder: true }),
-    { id: 'chat-1', preferredTool: 'past-papers', thinkHarder: true }
-  )
-  assert.deepEqual(parseChatRequestPayload({ id: 5, preferredTool: null, thinkHarder: 'yes' }), {})
+  assert.deepEqual(parseChatRequestPayload({ id: 'chat-1', thinkHarder: true }), {
+    id: 'chat-1',
+    thinkHarder: true,
+  })
+  assert.deepEqual(parseChatRequestPayload({ id: 5, thinkHarder: 'yes' }), {})
 })
 
 test('keeps only valid MCP configs from the request', () => {

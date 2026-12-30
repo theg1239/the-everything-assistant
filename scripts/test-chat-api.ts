@@ -18,7 +18,6 @@ export {}
 
 type Args = {
   message: string
-  preferredTool?: string
   cookie?: string
   url: string
 }
@@ -43,7 +42,6 @@ const parseArgs = (): Args => {
 
   return {
     message: args.message || 'show all the dsa fat papers',
-    preferredTool: args['preferredTool'] || 'past-papers',
     cookie: args.cookie,
     url: args.url || process.env.CHAT_API_URL || 'http://localhost:3000/api/chat',
   }
@@ -52,7 +50,7 @@ const parseArgs = (): Args => {
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 async function main() {
-  const { message, preferredTool, cookie, url } = parseArgs()
+  const { message, cookie, url } = parseArgs()
   const sessionCookie = cookie || process.env.SESSION_COOKIE
 
   if (!sessionCookie) {
@@ -65,7 +63,6 @@ async function main() {
 
   const payload = {
     id: `test-${Date.now()}`,
-    preferredTool,
     messages: [
       {
         id: `user-${Date.now()}`,

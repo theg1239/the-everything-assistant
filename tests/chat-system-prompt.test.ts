@@ -10,7 +10,6 @@ import type { LegacyMessage } from '../lib/ai-message-conversion'
 import { VIT_SYSTEM_PROMPT } from '../lib/prompts'
 
 const promptOptions = {
-  prefersWebSearch: false,
   memoryContext: '<memory>likes CSE</memory>',
   isMemoryEnabled: true,
   sessionUser: { name: 'Asha', email: 'asha@example.com' },
@@ -34,8 +33,7 @@ function atTime<T>(iso: string, fn: () => Promise<T> | T): Promise<T> {
 }
 
 test('buildSystemPrompt puts the static prompt first and per-request context after it', () => {
-  const { systemMessages, prefersWebSearch } = buildSystemPrompt(promptOptions)
-  assert.equal(prefersWebSearch, false)
+  const { systemMessages } = buildSystemPrompt(promptOptions)
   assert.equal(systemMessages.length, 2)
 
   const [staticMessage, dynamicMessage] = systemMessages
@@ -82,11 +80,10 @@ for (const [label, history] of [
   ['follow-up turn', followUpTurn],
 ] as const) {
   test(`prepareFinalMessages sends the full system prompt on the ${label}`, async () => {
-    const { systemMessages, prefersWebSearch } = buildSystemPrompt(promptOptions)
+    const { systemMessages } = buildSystemPrompt(promptOptions)
     const prepared = await prepareFinalMessages(
       enhanceMessagesWithToolContext([...history]),
-      systemMessages,
-      prefersWebSearch
+      systemMessages
     )
 
     // Regression: instructions used to be dropped on every turn after the first.
@@ -106,29 +103,17 @@ for (const [label, history] of [
 }
 
 test('instructions are identical on first and follow-up turns of the same request context', async () => {
-  const { systemMessages, prefersWebSearch } = buildSystemPrompt(promptOptions)
-  const first = await prepareFinalMessages(firstTurn, systemMessages, prefersWebSearch)
-  const followUp = await prepareFinalMessages(followUpTurn, systemMessages, prefersWebSearch, {})
+  const { systemMessages } = buildSystemPrompt(promptOptions)
+  const first = await prepareFinalMessages(firstTurn, systemMessages)
+  const followUp = await prepareFinalMessages(followUpTurn, systemMessages, {})
   assert.deepEqual(followUp.instructions, first.instructions)
-})
-
-test('web-search mode sends its system prompt on follow-up turns too', async () => {
-  const { systemMessages, prefersWebSearch } = buildSystemPrompt({
-    ...promptOptions,
-    prefersWebSearch: true,
-  })
-  assert.equal(prefersWebSearch, true)
-  const prepared = await prepareFinalMessages(followUpTurn, systemMessages, prefersWebSearch)
-  assert.equal(prepared.instructions.length, 1)
-  assert.match(textOf(prepared.instructions[0]), /web search tool/)
 })
 
 test('system messages carried in history are appended after the built prompt', async () => {
   const { systemMessages } = buildSystemPrompt(promptOptions)
   const prepared = await prepareFinalMessages(
     [{ id: 's', role: 'system', content: 'history system note' }, ...followUpTurn],
-    systemMessages,
-    false
+    systemMessages
   )
   assert.equal(prepared.instructions.length, 3)
   assert.equal(textOf(prepared.instructions[0]), VIT_SYSTEM_PROMPT)
@@ -150,8 +135,7 @@ test('prepareFinalMessages drops empty messages and attaches PDFs/images as file
         ],
       },
     ],
-    [],
-    false
+    []
   )
   assert.equal(prepared.attachmentAware, true)
   assert.equal(prepared.messages.length, 1)

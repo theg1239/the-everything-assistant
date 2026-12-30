@@ -315,7 +315,6 @@ function toModelMessage(
 export async function prepareFinalMessages(
   enhancedMessages: LegacyMessage[],
   systemMessages: SystemModelMessage[],
-  prefersWebSearch: boolean,
   options: PrepareMessagesOptions = {}
 ): Promise<PreparedMessagesResult> {
   const { thinkHarder = false, isAdmin = false } = options
@@ -331,14 +330,7 @@ export async function prepareFinalMessages(
     if (hasPdf) model = getModelConfig('chatAttachment')
   }
 
-  const instructions: SystemModelMessage[] = []
-
-  if (!prefersWebSearch) {
-    instructions.push(...systemMessages)
-  } else {
-    const [firstSystemMessage] = systemMessages
-    if (firstSystemMessage) instructions.push(firstSystemMessage)
-  }
+  const instructions: SystemModelMessage[] = [...systemMessages]
 
   const converted: Array<ModelMessage | SystemModelMessage> = []
 

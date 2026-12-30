@@ -2,10 +2,7 @@
 
 import * as React from 'react'
 import { useState, useEffect, useCallback } from 'react'
-import { Drawer } from 'vaul'
-import { useMediaQuery } from '@/hooks/use-media-query'
-import { Plus, Trash2, Settings2, Globe, Zap, ExternalLink, ChevronDown, ChevronUp, Edit2, X } from 'lucide-react'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Plus, Trash2, Globe, Zap, ExternalLink, ChevronDown, ChevronUp, Edit2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -28,12 +25,6 @@ import {
   toggleMCPConfig,
 } from '@/lib/mcp-config'
 
-interface MCPConfigDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onConfigsChange?: (configs: MCPClientConfig[]) => void
-}
-
 interface HeaderEntry {
   key: string
   value: string
@@ -42,12 +33,11 @@ interface HeaderEntry {
 const isMCPTransportType = (value: string): value is MCPTransportType =>
   value === 'http' || value === 'sse'
 
-export function MCPConfigDialog({ open, onOpenChange, onConfigsChange }: MCPConfigDialogProps) {
+export function MCPSettings() {
   const [configs, setConfigs] = useState<MCPClientConfig[]>([])
   const [isAdding, setIsAdding] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  const isMobile = useMediaQuery('(max-width: 768px)')
   const inputStyles = 'h-10 rounded-lg border border-border/60 bg-background/70 text-sm focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/30'
   const headerInputStyles = 'h-9 rounded-lg border border-border/60 bg-background/60 text-xs focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/30'
   const selectTriggerStyles = 'h-10 rounded-lg border border-border/60 bg-background/70 text-sm focus:ring-2 focus:ring-primary/30 focus:border-primary/40'
@@ -62,10 +52,8 @@ export function MCPConfigDialog({ open, onOpenChange, onConfigsChange }: MCPConf
   
   // Load configs on mount
   useEffect(() => {
-    if (open) {
-      setConfigs(getMCPConfigs())
-    }
-  }, [open])
+    setConfigs(getMCPConfigs())
+  }, [])
   
   const resetForm = useCallback(() => {
     setName('')
@@ -116,7 +104,6 @@ export function MCPConfigDialog({ open, onOpenChange, onConfigsChange }: MCPConf
     
     const updatedConfigs = [...configs, newConfig]
     setConfigs(updatedConfigs)
-    onConfigsChange?.(updatedConfigs)
     resetForm()
   }
   
@@ -140,7 +127,6 @@ export function MCPConfigDialog({ open, onOpenChange, onConfigsChange }: MCPConf
     if (updated) {
       const updatedConfigs = configs.map(c => c.id === id ? updated : c)
       setConfigs(updatedConfigs)
-      onConfigsChange?.(updatedConfigs)
     }
     resetForm()
   }
@@ -149,7 +135,6 @@ export function MCPConfigDialog({ open, onOpenChange, onConfigsChange }: MCPConf
     if (removeMCPConfig(id)) {
       const updatedConfigs = configs.filter(c => c.id !== id)
       setConfigs(updatedConfigs)
-      onConfigsChange?.(updatedConfigs)
     }
   }
   
@@ -158,7 +143,6 @@ export function MCPConfigDialog({ open, onOpenChange, onConfigsChange }: MCPConf
     if (updated) {
       const updatedConfigs = configs.map(c => c.id === id ? updated : c)
       setConfigs(updatedConfigs)
-      onConfigsChange?.(updatedConfigs)
     }
   }
   
@@ -326,13 +310,10 @@ export function MCPConfigDialog({ open, onOpenChange, onConfigsChange }: MCPConf
   )
   
   const enabledCount = configs.filter(c => c.enabled).length
-  const bodyContent = (
-    <div className="flex flex-col gap-5 p-5 sm:p-6">
+  return (
+    <div className="flex flex-col gap-5">
       <div className="space-y-1">
-        <div className="flex items-center gap-2 text-base font-semibold">
-          <Settings2 className="h-5 w-5" />
-          <span>mcp server configuration</span>
-        </div>
+        <h3 className="text-lg md:text-xl font-semibold">MCP servers</h3>
         <p className="text-sm text-muted-foreground">
           connect model context protocol servers to extend the assistant with custom tools and capabilities.
         </p>
@@ -480,37 +461,5 @@ export function MCPConfigDialog({ open, onOpenChange, onConfigsChange }: MCPConf
         {enabledCount} of {configs.length} server(s) enabled
       </div>
     </div>
-  )
-  
-  if (isMobile) {
-    return (
-      <Drawer.Root open={open} onOpenChange={onOpenChange}>
-        <Drawer.Portal>
-          <Drawer.Overlay className="fixed inset-0 bg-black/70 backdrop-blur-sm" />
-          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[90vh] rounded-t-3xl border border-border/50 bg-background/95 shadow-2xl flex flex-col overflow-hidden">
-            <div className="mx-auto flex h-full w-full max-w-2xl flex-col pt-3">
-              <div className="mx-auto mb-4 h-1.5 w-14 rounded-full bg-border/60" />
-              <div className="flex-1 overflow-y-auto pb-4" data-vaul-no-drag data-allow-touch-scroll>
-                {bodyContent}
-              </div>
-            </div>
-          </Drawer.Content>
-        </Drawer.Portal>
-      </Drawer.Root>
-    )
-  }
-  
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-hidden border border-border/50 bg-background/95 p-0 shadow-2xl">
-        <DialogHeader className="sr-only">
-          <DialogTitle>mcp server configuration</DialogTitle>
-          <DialogDescription>connect model context protocol servers to extend the assistant with custom tools.</DialogDescription>
-        </DialogHeader>
-        <div className="max-h-[90vh] overflow-y-auto">
-          {bodyContent}
-        </div>
-      </DialogContent>
-    </Dialog>
   )
 }

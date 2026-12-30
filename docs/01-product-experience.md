@@ -45,9 +45,10 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
 
 ## 2. Tooling Controls & Secure VTOP Prompts
 
-### Tools Dropdown (`components/tools-dropdown.tsx`)
+### Choosing tools
 
-- Provides a user-facing selector for curated contexts: general chat, live web search, VTOP access, past papers, mess menu. Selecting a tool updates `useChatStore.selectedTool`, influencing placeholder copy and enabling targeted prompts on the model side.
+- There is no mode picker. The model decides which tools a question needs. "Think harder" in the composer is the only switch.
+- Students add their own MCP servers under Settings → MCP servers (`components/mcp-settings.tsx`).
 
 ### Credential Flow (`components/vtop-tool-handler.tsx`)
 

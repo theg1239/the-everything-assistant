@@ -1037,8 +1037,6 @@ function PureChatInterfaceComponent({
   const setInput = useStore(inputStore, state => state.setInput)
   const fullChatRequested = useChatStore(state => state.showFullChat)
   const setShowFullChat = useChatStore(state => state.setShowFullChat)
-  const selectedTool = useChatStore(state => state.selectedTool)
-  const setSelectedTool = useChatStore(state => state.setSelectedTool)
   const lastUserMessage = useChatStore(state => state.lastUserMessage)
   const setLastUserMessage = useChatStore(state => state.setLastUserMessage)
   const thinkHarder = useChatStore(state => state.thinkHarder)
@@ -1389,18 +1387,6 @@ function PureChatInterfaceComponent({
       api: isGuest ? '/api/guest-chat' : '/api/chat',
       credentials: 'same-origin',
       prepareSendMessagesRequest: ({ messages: outgoingMessages, body, ...rest }) => {
-        const messagesWithMetadata =
-          selectedTool && outgoingMessages.length > 0
-            ? outgoingMessages.map((msg, index, array) =>
-                index === array.length - 1
-                  ? {
-                      ...msg,
-                      metadata: { ...(msg.metadata || {}), preferredTool: selectedTool },
-                    }
-                  : msg
-              )
-            : outgoingMessages
-        
         // Get current music player state to pass to tools
         const playerStore = useMiniPlayerStore.getState()
         const currentTrack = playerStore.currentIndex >= 0 && playerStore.currentIndex < playerStore.tracks.length 
@@ -1429,9 +1415,8 @@ function PureChatInterfaceComponent({
           ...rest,
           body: {
             ...(body || {}),
-            messages: messagesWithMetadata,
+            messages: outgoingMessages,
             id: resolvedChatId,
-            ...(selectedTool ? { preferredTool: selectedTool } : {}),
             musicPlayerState,
             mcpConfigs: getEnabledMCPConfigs(),
             thinkHarder: useChatStore.getState().thinkHarder,
@@ -1439,7 +1424,7 @@ function PureChatInterfaceComponent({
         }
       },
     })
-  }, [resolvedChatId, selectedTool, isGuest])
+  }, [resolvedChatId, isGuest])
 
   const [throttleText, setThrottleText] = useState(false)
   const {
@@ -2078,13 +2063,6 @@ function PureChatInterfaceComponent({
     setHasUserInitiatedConversation,
   ])
 
-  const handleToolSelection = useCallback(
-    (toolId: string) => {
-      setSelectedTool(toolId)
-    },
-    [setSelectedTool]
-  )
-
   const resetToHome = () => {
     if (window.location.pathname !== '/') {
       try {
@@ -2320,8 +2298,6 @@ function PureChatInterfaceComponent({
                   isLoading={isLoading}
                   lastPrompt={lastUserMessage}
                   promptHistory={promptHistory}
-                  onToolSelect={handleToolSelection}
-                  selectedTool={selectedTool || 'general'}
                   placeholder={isGuest ? 'ask anything...' : 'ask anything...'}
                   disabled={isGuest && showGuestLimitModal}
                   getRecentMessages={getRecentMessages}
@@ -2726,8 +2702,6 @@ function PureChatInterfaceComponent({
                   promptHistory={promptHistory}
                   placeholder={isGuest ? 'ask anything...' : 'ask anything...'}
                   stop={stop}
-                  onToolSelect={handleToolSelection}
-                  selectedTool={selectedTool || 'general'}
                   getRecentMessages={getRecentMessages}
                   disabled={isGuest && showGuestLimitModal}
                   attachments={attachments}

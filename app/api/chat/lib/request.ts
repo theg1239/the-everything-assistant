@@ -30,7 +30,6 @@ export type MusicPlayerState = z.infer<typeof musicPlayerStateSchema>
 export type ChatRequestPayload = {
   id?: string
   directToolCall?: ToolCallPayload
-  preferredTool?: string
   messages?: AppUIMessage[]
   musicPlayerState?: MusicPlayerState
   mcpConfigs?: MCPClientConfig[]
@@ -138,10 +137,6 @@ export const parseChatRequestPayload = (value: unknown): ChatRequestPayload | nu
 
   if (typeof value.id === 'string') {
     payload.id = value.id
-  }
-
-  if (typeof value.preferredTool === 'string') {
-    payload.preferredTool = value.preferredTool
   }
 
   const directToolCall = normalizeToolCall(value.directToolCall)

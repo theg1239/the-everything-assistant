@@ -92,7 +92,7 @@ export async function GET(req: NextRequest) {
                 : `No catalog course code or title contains "${courseInput}".`,
             candidates,
             suggestions: [
-              'Use the exact VIT course code (e.g., BCSE302L)',
+              'Use the exact course code (e.g., BCSE302L)',
               'Pick a course code from `candidates`',
             ],
           },

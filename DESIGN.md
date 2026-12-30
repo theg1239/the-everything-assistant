@@ -185,7 +185,16 @@ Use a 4px spacing unit. Gaps inside controls are 4, 8 or 12px. Lists use 16px si
 - Home keeps the 56px top strip. Center the greeting, composer and six existing questions in the remaining height. A 136px greeting slot uses weight 300 at 36px on phones and 48px on desktop. Use 24px phone gaps and 32px desktop gaps. The 768px composer wrapper has 12px phone or 16px desktop side insets. Wrap the pills in 672px with 8px gaps, 16px horizontal padding and fully rounded ends. Keep the existing time and name rules. The sample fixes the morning greeting for comparison.
 - Phone chat uses a 60px row on the floor. Place menu and new chat in 44px targets with 14px corners. Center the title in a compact pill, truncate visually and preserve its full accessible name. Keep the history drawer at min(325px, 90vw) with 24px outside corners.
 - Desktop chat starts 14px from the top beside a 264px sidebar. Use a 22px top-left corner and 1px edge (#29334a / #d1cfdd). The 56px header reserves 120px on the right. Cut the upper right down 40px along a 48px cubic curve with control points (26,0) and (18,40). Share and settings sit on the exposed floor. With history closed, keep open, search and new chat together on the left.
-- In the hub, the next room leads the time and course. Use a 24px corner, 22px padding and the line drawing at bottom right, 42% wide on phone. Keep text in the left 63%. The attendance row tucks 24px underneath, inset 12px on each side. Lunch occurs once in the schedule.
+
+## Study hub
+
+The stored page opens directly. Let its author choose what comes first, including a single sentence or an interactive sketch. Keep a 710px reading column with the chat gutters. Set the opening line at 2–3.375rem with 1.09 line height, section headings at 1.5rem and prose at 1.0625rem with 1.65 line height. Allow the opening line to scale down when enlarged text leaves less than 18rem of measure. Give consecutive parts 1.25rem of space. Keep charts, sketches, lists and controls in the flow of the text.
+
+Live values share the type around them. Use weight 600 and a fine dotted underline. Tapping or focusing and activating a value opens its source and age. Let a sketch take its own height and use its description if it cannot run. Refresh values in place and keep the student's checks, answers, inputs and focus.
+
+Put the page switcher above the text, with lookups and close at the far end. Keep one input below the page. The plus starts a separate page. Offer undo beside the sync line, which opens the age of each source and refresh. After overnight writing, keep feedback and undo for learned details at the end of the page.
+
+On an empty page, put the input directly under the question. A student can begin with just their courses. Offer VTOP for personal details, and explain a paused login beside relink. When overnight writing is off, let a linked student turn it on beside a note about which records it uses. Offer practice as course topics arrive. Upload dates say when material appeared, never when the class covered a topic.
 
 ## Components
 

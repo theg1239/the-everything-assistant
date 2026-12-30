@@ -1,6 +1,7 @@
 .study-document {
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   gap: 1.25rem;
   font-size: 1.0625rem;
   line-height: 1.65;
@@ -32,6 +33,13 @@
   letter-spacing: -0.047em;
   text-wrap: balance;
   margin-bottom: 1.5rem;
+}
+@container (max-width: 18rem) {
+  .study-document > .study-prose:first-child > h1:first-child,
+  .study-document > .study-prose:only-child > p:only-child {
+    font-size: 1.375rem;
+    hyphens: auto;
+  }
 }
 .study-document .study-prose :is(ul, ol) {
   padding-inline-start: 1.4em;
@@ -85,6 +93,7 @@
 }
 .study-document .study-fact {
   display: inline;
+  cursor: pointer;
   color: inherit;
   font-weight: 600;
   letter-spacing: inherit;
@@ -110,9 +119,6 @@
 }
 .study-document .answer-part output {
   font-size: clamp(1.75rem, 9vw, 2.75rem);
-}
-[data-study] header button {
-  border: 0;
 }
 .study-document .answer-part,
 .study-document .answer-part > *,

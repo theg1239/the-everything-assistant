@@ -2,6 +2,8 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
+import { savePreferences } from '@/app/actions/preferences'
 import dynamic from 'next/dynamic'
 import { ArrowUp, ChevronDown, Ellipsis, Plus, Search, Undo2, X } from 'lucide-react'
 import { CAMPUS_PARTS } from '@/lib/campus/types'
@@ -21,7 +23,7 @@ const heading =
   'text-[clamp(2rem,1.6rem+2.65vw,3.375rem)] font-semibold leading-[1.09] tracking-[-.047em] text-balance'
 const firstWish = 'write my first study page using my courses and what is available so far.'
 const topicsWish =
-  'add a short practice example about the latest lecture topics. keep the rest of this page and its controls.'
+  'add a short practice example from the available course topics. upload dates do not tell you when a topic was taught. keep the rest of this page and its controls.'
 
 type Layer = 'wish' | 'pages' | 'lookups' | 'sync' | 'link' | 'rename' | { fact: string }
 export function StudyHub({ initial }: { initial: Initial }) {
@@ -37,6 +39,10 @@ export function StudyHub({ initial }: { initial: Initial }) {
   const [title, setTitle] = useState('')
   const [enriched, setEnriched] = useState(false)
   const [linkedHere, setLinkedHere] = useState(false)
+  const [overnight, setOvernight] = useState(initial.overnight)
+  const [enabling, setEnabling] = useState(false)
+  const [enableFailed, setEnableFailed] = useState(false)
+  const queries = useQueryClient()
   const opened = useRef(false)
   const started = useRef(false)
   const input = useRef<HTMLInputElement>(null)
@@ -67,7 +73,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
       !state.linked ||
       paused ||
       !ready ||
-      !(initial.overnight || linkedHere)
+      !(overnight || linkedHere)
     )
       return
     started.current = true
@@ -75,7 +81,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
   })
   useEffect(() => {
     start()
-  }, [ready, linkedHere, state.linked])
+  }, [ready, linkedHere, state.linked, overnight])
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0
   }, [page?.key, book.draft !== undefined])
@@ -110,6 +116,18 @@ export function StudyHub({ initial }: { initial: Initial }) {
       setWish(current => (current.trim() === request ? '' : current))
       setCreate(false)
     }
+  }
+  async function enableOvernight() {
+    setEnabling(true)
+    setEnableFailed(false)
+    const result = await savePreferences({ dailyBriefing: { overnight: true } }).catch(() => null)
+    setEnabling(false)
+    if (!result?.ok || !result.data.dailyBriefing?.overnight) {
+      setEnableFailed(true)
+      return
+    }
+    setOvernight(true)
+    void queries.invalidateQueries({ queryKey: ['preferences'] })
   }
   async function saveWish() {
     const result = await setHubWish(preference).catch(() => null)
@@ -227,7 +245,10 @@ export function StudyHub({ initial }: { initial: Initial }) {
       className="fixed inset-0 z-[61] flex h-dvh flex-col bg-background text-foreground tabular-nums [overflow-wrap:anywhere]"
       style={{ height: 'var(--app-height,100dvh)' }}
     >
-      <header className={width + ' flex min-h-[60px] shrink-0 items-center gap-1'}>
+      <nav
+        aria-label="study hub"
+        className={width + ' flex min-h-[60px] shrink-0 items-center gap-1'}
+      >
         <button
           aria-haspopup="dialog"
           aria-label={'pages, ' + (page?.key === 'today' ? 'today' : (page?.title ?? 'study hub'))}
@@ -263,7 +284,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
             <X size={19} />
           </button>
         </div>
-      </header>
+      </nav>
       <div
         ref={scroll}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
@@ -307,6 +328,23 @@ export function StudyHub({ initial }: { initial: Initial }) {
             </div>
           )}
           {!book.body && composer}
+          {!page && !writing && state.linked && !paused && !overnight && (
+            <div className="mt-6">
+              <button
+                type="button"
+                className={primary}
+                aria-describedby="overnight-use"
+                disabled={enabling}
+                onClick={enableOvernight}
+              >
+                {enabling ? 'turning on…' : 'write my page overnight'}
+              </button>
+              <p id="overnight-use" className="mt-2 text-sm text-muted-foreground">
+                uses your chats, memories and vtop records.
+              </p>
+              {enableFailed && <p role="alert">could not turn on overnight writing. try again.</p>}
+            </div>
+          )}
           {unlinked && (
             <div className="mt-6 flex items-baseline gap-x-3 text-sm text-muted-foreground">
               {linkButton}
@@ -321,8 +359,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
             state.lectures.some(
               l =>
                 !initial.state.lectures.some(
-                  prior =>
-                    l.topic === prior.topic && l.course === prior.course && l.day === prior.day
+                  prior => l.topic === prior.topic && l.course === prior.course
                 )
             ) && (
               <button
@@ -331,7 +368,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
                   if (await book.write(topicsWish, false)) setEnriched(true)
                 }}
               >
-                add practice from new lectures
+                add practice from course topics
               </button>
             )}
           {page?.writtenBy === 'dream' && <LearnedLine notes={state.learned} />}
@@ -357,9 +394,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
               </Entry>
             ))}
           </div>
-          {initial.overnight && (
-            <Entry onClick={() => setLayer('wish')}>what to include overnight</Entry>
-          )}
+          {overnight && <Entry onClick={() => setLayer('wish')}>what to include overnight</Entry>}
           <button
             className={primary}
             disabled={writing}

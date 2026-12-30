@@ -15,7 +15,9 @@ export function age(iso: string | null, now: number) {
   return days === 1 ? 'yesterday' : days + ' days ago'
 }
 
-export function factSource(name: string): CampusPart | undefined {
+export function factSource(fact: string): CampusPart | undefined {
+  const name = fact.replace(/_\d+$/, '')
+  if (name.endsWith('_faculty')) return 'timetable'
   if (name.startsWith('next_day_off')) return 'calendar'
   if (/^(today_|gap_|next_)/.test(name)) return 'timetable'
   if (name.startsWith('da_')) return 'da'

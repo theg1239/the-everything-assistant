@@ -140,8 +140,15 @@ export function usePages(initial: HubPage[]) {
       } else {
         const result = await undoPage(old.id)
         if (!result.ok) throw new Error()
-        if (result.data) put(result.data)
-        else drop(old.key)
+        if (result.data) {
+          // The student may have answered questions since the rewrite.
+          const marks = pages.find(p => p.id === old.id)?.marks
+          if (marks && marks !== old.marks) {
+            put({ ...result.data, marks })
+            dirty.current.set(result.data.id, marks)
+            await flush()
+          } else put(result.data)
+        } else drop(old.key)
       }
       setUndo(undefined)
     })

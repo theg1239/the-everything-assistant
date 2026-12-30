@@ -16,3 +16,7 @@ tsconfig.tsbuildinfo
 node_modules
 ai-chatbot-main/
 ai-chatbot/
+.cloudflare/
+.vinext/
+.dev.vars*
+prisma/generated-worker/

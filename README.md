@@ -29,7 +29,7 @@ This project is built using modern web technologies:
 - **AI Integration**: Vercel AI SDk
 - **Database**: Prisma ORM (with Neon)
 - **Authentication**: NextAuth.js
-- **Deployment**: Vercel, Heroku, Render
+- **Deployment**: Cloudflare Workers, Heroku, Render
 
 
 ### Prerequisites
@@ -105,7 +105,7 @@ Each service folder documents its own install/run steps; some rely on Heroku/Ren
 
 ## Deployment
 
-- **Vercel** – Deploy the Next.js app directly; see `vercel.json` and `vercel-template.json`.
+- See [Cloudflare Workers](docs/cloudflare-workers.md) for local preview, configuration and release commands.
 - **Companion bots** – WhatsApp/Discord services ship their own env requirements; keep secrets per channel.
 
 ## Contributing

@@ -544,10 +544,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
         settings
       </button>
       <div className="flex items-center gap-2 border-t pl-2.5 pt-2">
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{session?.user?.name}</p>
-          <p className="truncate text-[.8125rem] text-muted-foreground">{session?.user?.email}</p>
-        </div>
+        <p className="min-w-0 flex-1 truncate font-medium">{session?.user?.name}</p>
         <button
           className="chat-icon"
           aria-label="sign out"

@@ -34,7 +34,7 @@ assert.equal((await get('/files/invalid/file.pdf')).status, 403)
 assert.equal((await post('/vtop', bearer)).status, 400)
 for (const [path, kind] of [
   ['/vtop/continue', 'token_invalid'],
-  ['/sync?stream=1', 'missing_credentials'],
+  ['/sync?stream=1', 'invalid_input'],
 ]) {
   const result = await post(path, bearer)
   assert.equal(result.status, 400, path)

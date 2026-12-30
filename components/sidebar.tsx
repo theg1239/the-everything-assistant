@@ -318,7 +318,11 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
     setSaving(false)
     if (!result?.ok) return void toast.error('couldn’t restore chat')
     setPending(undefined)
-    void fetchChats(true)
+    setChats(current =>
+      [chat, ...current.filter(item => item.id !== chat.id)].sort(
+        (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
+      )
+    )
   }
 
   const history = (

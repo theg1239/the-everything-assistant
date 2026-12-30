@@ -712,6 +712,22 @@
   box-shadow: var(--shadow-lift);
 }
 .chat-form {width: 100%}
+.home-composer {
+  position: relative;
+  border-radius: 1rem;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+.home-composer:focus-within {border-color: hsl(var(--primary))}
+.home-composer :is(textarea, [aria-hidden="true"].absolute) {padding: .75rem 1rem}
+.home-composer textarea {field-sizing: content; min-height: 66px; max-height: 200px}
+.home-composer textarea:focus-visible {outline: 0}
+.home-composer .chat-send {border-radius: 12px}
+.home-composer .chat-send:disabled {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  opacity: .4;
+}
 .space-composer {
   position: relative;
   background-color: hsl(var(--popover));

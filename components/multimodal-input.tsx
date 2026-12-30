@@ -649,7 +649,7 @@ const PureMultimodalInput = ({
         className={inChat ? 'chat-form' : 'relative max-w-3xl w-full px-4'}
         aria-label="Chat composer"
       >
-        <div className="space-composer" data-allow-touch-scroll>
+        <div className={inChat ? 'space-composer' : 'home-composer'} data-allow-touch-scroll>
           {/* Attachments row - above the input */}
           {quotedText && (
             <div className="flex items-start gap-3 px-4 pt-4 pb-3 border-b border-border/30 bg-muted/20">
@@ -694,7 +694,7 @@ const PureMultimodalInput = ({
           )}
 
           {/* Main input area */}
-          <div className="relative flex-1">
+          <div className={cn('relative flex-1', !inChat && !isSignedIn && 'pr-16')}>
             {ghostSuggestion && isFocused && !isLoading && (
               <div
                 aria-hidden
@@ -744,7 +744,15 @@ const PureMultimodalInput = ({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 text-muted-foreground">
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-1 text-muted-foreground',
+              !inChat &&
+                (isSignedIn
+                  ? 'border-t border-border/30 px-2.5 py-1.5 sm:px-3 sm:py-0.5'
+                  : 'absolute bottom-1 right-2')
+            )}
+          >
             {showAttachments && allowAttachments && (
               <>
                 <button

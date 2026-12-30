@@ -3,7 +3,6 @@
 import { webUrl } from '@/lib/output-url'
 import {
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -56,7 +55,7 @@ export interface BubbleLayout {
   dragY: MotionValue<number>
   handleDragEnd: (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => void
   desktopPositionStyle: { top?: number; bottom?: number; left?: number; right?: number }
-  mobileContainerStyle: { top: number; left: number } | { top: number; right: number }
+  mobileContainerStyle: { top: number | string; left: number }
   isDesktopTop: boolean
   desktopAlignmentClass: string
   mobileAlignmentClass: string
@@ -73,16 +72,8 @@ export function useBubbleLayout(isMobile: boolean): BubbleLayout {
   const dragY = useMotionValue(0)
   const [desktopCorner, setDesktopCorner] = useState<CornerPosition>('bottom-right')
   const [mobilePosition, setMobilePosition] = useState<{ x: number; y: number } | null>(null)
-  const [mobileAlignEnd, setMobileAlignEnd] = useState(true)
+  const [mobileAlignEnd, setMobileAlignEnd] = useState(false)
   const [mobilePreferDown, setMobilePreferDown] = useState(true)
-
-  useEffect(() => {
-    if (!isMobile || mobilePosition !== null) return
-    if (typeof window === 'undefined') return
-    setMobilePosition({ x: 68, y: 8 })
-    setMobileAlignEnd(false)
-    setMobilePreferDown(true)
-  }, [isMobile, mobilePosition])
 
   const desktopPositionStyle = useMemo(() => {
     const verticalSpacing = 20
@@ -102,7 +93,8 @@ export function useBubbleLayout(isMobile: boolean): BubbleLayout {
         left: mobilePosition.x,
       }
     }
-    return { top: 8, left: 68 }
+    // Move below the toolbar when larger text leaves too little room between actions.
+    return { top: 'clamp(8px, 22rem - 100vw, 4rem)', left: 68 }
   }, [mobilePosition])
 
   const handleDragEnd = useCallback(
@@ -171,7 +163,7 @@ export function renderBubbleButton({ isMobile, isPlaying, hasTrack, onClick, onI
       onFocus={onIntent}
       className={cn(
         'grid place-items-center rounded-2xl shadow-lift',
-        isMobile ? 'size-11' : 'size-12',
+        isMobile ? 'size-[44px]' : 'size-12',
         isPlaying && hasTrack
           ? 'bg-primary text-primary-foreground'
           : 'bg-popover text-muted-foreground hover:text-foreground'

@@ -332,8 +332,6 @@ const PureMultimodalInput = ({
     switch (selectedTool) {
       case 'web-search':
         return 'search the web for the latest info'
-      case 'reddit-search':
-        return 'search related subreddits'
       case 'vtop-query':
         return 'ask about your VTOP data (marks, attendance, timetable)'
       case 'past-papers':

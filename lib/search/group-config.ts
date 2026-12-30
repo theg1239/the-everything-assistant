@@ -64,12 +64,9 @@ export const GROUPS = {
       'getSyllabus',
       'getCampusInfo',
       'getFacultyInfo',
-      'searchRedditKnowledge',
-      'searchRedditWithContext',
-      'getRedditOverview',
     ],
     systemPrompt:
-      'The user is asking about VIT campus life — mess menu, placements, syllabus, faculty, or community threads. Use the relevant tool directly.',
+      'The user is asking about VIT campus life — mess menu, placements, syllabus, faculty, or campus buildings. Use the relevant tool directly.',
   },
 } as const satisfies Record<string, GroupConfig>
 

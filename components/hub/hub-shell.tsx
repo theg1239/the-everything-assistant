@@ -18,7 +18,6 @@ import {
   UtensilsCrossed,
   Briefcase,
   Users,
-  Flame,
   LockKeyhole,
   ArrowRight,
 } from 'lucide-react'
@@ -28,7 +27,6 @@ import PastPapersPanel from './panels/past-papers-panel'
 import MessMenuPanel from './panels/mess-menu-panel'
 import PlacementPanel from './panels/placement-panel'
 import FacultyPanel from './panels/faculty-panel'
-import RedditPanel from './panels/reddit-panel'
 import SyllabiPanel from './panels/syllabi-panel'
 import { ResultBottomSheet } from './result-bottom-sheet'
 import { HubToolProvider } from './hub-tools-context'
@@ -128,7 +126,6 @@ const NAV_ITEMS: { id: Page; label: string; icon: ReactNode }[] = [
   { id: 'mess', label: 'mess menu', icon: <UtensilsCrossed className="h-3.5 w-3.5" /> },
   { id: 'placements', label: 'placements', icon: <Briefcase className="h-3.5 w-3.5" /> },
   { id: 'faculty', label: 'faculty', icon: <Users className="h-3.5 w-3.5" /> },
-  { id: 'reddit', label: 'reddit', icon: <Flame className="h-3.5 w-3.5" /> },
   { id: 'syllabi', label: 'syllabi', icon: <FileSearch className="h-3.5 w-3.5" /> },
 ]
 
@@ -267,7 +264,6 @@ export default function HubShell({
         '4': 'mess',
         '5': 'placements',
         '6': 'faculty',
-        '7': 'reddit',
       }
       const next = map[e.key]
       if (next) {
@@ -859,8 +855,6 @@ export default function HubShell({
         return <PlacementPanel />
       case 'faculty':
         return <FacultyPanel />
-      case 'reddit':
-        return <RedditPanel />
       case 'syllabi':
         return <SyllabiPanel />
       default:

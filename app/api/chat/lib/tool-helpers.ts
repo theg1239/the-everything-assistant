@@ -78,19 +78,14 @@ export const HUB_DIRECT_TOOLS: ReadonlySet<string> = new Set([
   'findPastPapers',
   'getSyllabus',
   'getMessMenu',
-  'searchRedditKnowledge',
-  'searchRedditWithContext',
 ])
 
 /**
  * Direct-callable tools that call a paid model/service without their own
- * `enforceUserRateLimit` (Reddit deep search). `getPlacementInfo` and the VTOP
- * formatter already rate-limit inside.
+ * `enforceUserRateLimit`. `getPlacementInfo` and the VTOP formatter already
+ * rate-limit inside.
  */
-export const RATE_LIMITED_DIRECT_TOOLS: ReadonlySet<string> = new Set([
-  'searchRedditKnowledge',
-  'searchRedditWithContext',
-])
+export const RATE_LIMITED_DIRECT_TOOLS: ReadonlySet<string> = new Set()
 
 /** Tools `/api/chat` accepts as `directToolCall` (the chat UI's VTOP re-run). */
 export const CHAT_DIRECT_TOOLS: ReadonlySet<string> = new Set(['queryVTOP'])

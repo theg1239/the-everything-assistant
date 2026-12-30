@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Wrench, Search, FileText, GraduationCap, MessageSquare, UtensilsCrossed, Settings2, Plug, Flame } from 'lucide-react'
+import { Wrench, Search, FileText, GraduationCap, MessageSquare, UtensilsCrossed, Settings2, Plug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
@@ -32,12 +32,6 @@ const availableTools: Tool[] = [
     name: 'web search',
     description: 'Search the live web for up-to-date answers',
     icon: <Search className="w-4 h-4" />,
-  },
-  {
-    id: 'reddit-search',
-    name: 'search reddit',
-    description: 'Search Reddit knowledge base for student discussions and academic advice',
-    icon: <Flame className="w-4 h-4" />,
   },
   {
     id: 'vtop-query',

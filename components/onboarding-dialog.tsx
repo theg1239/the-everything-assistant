@@ -81,12 +81,12 @@ const onboardingSteps: [OnboardingStep, ...OnboardingStep[]] = [
     id: 'campus',
     title: 'campus life made easy',
     description:
-      'get mess menus, search the r/Vit subreddit and more subreddits, academic calendar & holidays, exam dates - everything.',
+      'get mess menus, academic calendar & holidays, exam dates, and campus info - everything.',
     icon: UtensilsCrossed,
     gradient: 'from-orange-500 to-red-500',
     artworkImage: '/onboarding-artwork/artwork4.webp',
     examples: [
-      'what does reddit think about placements?',
+      'what is on the mess menu today?',
       'is there a holiday next week?',
       'when does riviera happen this year?',
     ],

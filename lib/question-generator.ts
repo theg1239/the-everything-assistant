@@ -126,23 +126,6 @@ function generateQuestionsByCategory(): { [key: string]: string[] } {
       'how can I join clubs at vit?',
       'what are riviera and gravitas festivals?',
     ],
-    reddit: [
-      'what do students think about the food at vit?',
-      'share some study tips from seniors at vit',
-      'what are the best hostels according to students?',
-      'any advice for freshers from vit alumni?',
-      'what are the most common placement experiences?',
-      'can you find project ideas from vit reddit?',
-      'what are some fun stories from r/VIT?',
-      'what is the general opinion on the grading system?',
-      'how do students prepare for viteee?',
-      'what are some must-visit places on campus according to students?',
-      'what are the most popular clubs as per reddit?',
-      'any tips for surviving the first year at vit?',
-      'what are the most upvoted posts about vit?',
-      'what do students say about the mess food?',
-      'can you show trending discussions from vit reddit?',
-    ],
   }
 }
 
@@ -151,8 +134,8 @@ export function getRandomQuestions(count: number = 6, isFirstMessage: boolean = 
   const categories = Object.keys(allCategories)
 
   const priorityCategories = isFirstMessage
-    ? ['vtop', 'academics', 'admission', 'campus', 'reddit']
-    : ['vtop', 'courses', 'extracurricular', 'reddit']
+    ? ['vtop', 'academics', 'admission', 'campus']
+    : ['vtop', 'courses', 'extracurricular']
 
   let questions: string[] = []
 
@@ -165,22 +148,12 @@ export function getRandomQuestions(count: number = 6, isFirstMessage: boolean = 
     }
   }
 
-  if (allCategories['reddit'] && allCategories['reddit'].length > 0 && questions.length < count) {
-    const redditQuestions = [...allCategories['reddit']]
-    const randomIndex = Math.floor(Math.random() * redditQuestions.length)
-    const redditQuestion = redditQuestions[randomIndex]
-    if (redditQuestion !== undefined && !questions.includes(redditQuestion)) {
-      questions.push(redditQuestion)
-    }
-  }
-
   priorityCategories.forEach(category => {
     const categoryQuestions = allCategories[category]
     if (
       categoryQuestions &&
       questions.length < count &&
-      category !== 'vtop' &&
-      category !== 'reddit'
+      category !== 'vtop'
     ) {
       const randomIndex = Math.floor(Math.random() * categoryQuestions.length)
       const question = categoryQuestions[randomIndex]

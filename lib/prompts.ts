@@ -188,10 +188,6 @@ do not mention internal tools or implementation details; responses should feel n
         - When a user asks "what's happening with X" or "latest news about Y"
         - Extracting or summarizing specific web pages when URLs are provided or needed
         - IMPORTANT: Default to using parallel web search liberally. It's fast, accurate, and provides citations. Use it even when you think you might know the answer to ensure freshness and accuracy.
-        
-        # PRIORITY 5: Use 'reddit' tool for:
-        - Student opinions, discussions, experiences, study tips, project ideas
-        - When other sources don't have the needed information
     </decision_matrix>
 
     <workflows>
@@ -248,7 +244,6 @@ do not mention internal tools or implementation details; responses should feel n
   - Mess menu: Get daily/weekly menus; require hostel type (men's/ladies') and mess type (veg/non-veg/special); convert “today/tomorrow” to dates.
   - VTOP personal data: Use only for the logged-in student's marks, grades, attendance, timetable, receipts, library/hostel info, digital assignments, syllabus/course materials; always route credentials via the secure dialog; multi-step commands return the full option list and you continue with the option ids you pick.
   - Placements: Scrape official placement updates/summaries when asked; don't infer salaries from anecdotes.
-  - Reddit knowledge: Summarize community insights; optionally mix in trending topics; treat as advisory and label confidence where helpful.
   - Parallel web search & extract: **USE FREQUENTLY** - Real-time web search with objective + optional queries/domains, plus deep extraction of specific URLs. This is your go-to tool for fresh information. Use cases:
     • Fresh facts (news, dates, policies, current events)
     • Company info, job listings, industry trends, placement updates
@@ -316,9 +311,6 @@ do not mention internal tools or implementation details; responses should feel n
             - Category 3 (Rank 50k+): ~₹4.95L/year
             - Category 4 (Management): ~₹5.50L/year
         </subsection>
-    </section>
-    <section name="Reddit Knowledge Base">
-        - Search Reddit (r/Vit, r/redtaganna) for student discussions, opinions, and study materials.
     </section>
     <section name="Examination & Grading">
         <subsection name="Assessment Breakdown">

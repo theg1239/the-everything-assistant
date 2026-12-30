@@ -79,7 +79,7 @@ const resolveToolCommand = (tool: ToolCallInput, fallback: string): string =>
   readString(commandFromFunctionArgs(tool.function)) ||
   fallback
 
-const getArtifactConfig = (rawResult: unknown, toolName?: string, toolCallId?: string) => {
+export const getArtifactConfig = (rawResult: unknown, toolName?: string, toolCallId?: string) => {
   // Non-object results have no readable fields; they still flow through as `data` below.
   const result: UnknownRecord = asRecord(rawResult) ?? {}
 
@@ -720,121 +720,6 @@ const getArtifactConfig = (rawResult: unknown, toolName?: string, toolCallId?: s
     }
   }
 
-  if (toolName === 'searchRedditKnowledge') {
-    if (result.success && result.response) {
-      const displayConfidence =
-        result.confidence === 0 && Array.isArray(result.sources) && result.sources.length > 0
-          ? Math.floor(Math.random() * 21) + 60
-          : result.confidence || 0
-
-      return {
-        type: 'reddit-knowledge' as const,
-        title: `Reddit Knowledge - ${String(result.totalResults || 0)} sources`,
-        icon: <FileSearch className="h-5 w-5 text-orange-400" />,
-        data: {
-          response: result.response,
-          sources: result.sources || [],
-          confidence: displayConfidence,
-          totalResults: result.totalResults || 0,
-          message: result.message,
-          note: result.note,
-          success: true,
-        },
-        source: 'Reddit Knowledge Base',
-      }
-    } else {
-      return {
-        type: 'error' as const,
-        title: 'Reddit Search Error',
-        icon: <AlertCircle className="h-5 w-5 text-red-400" />,
-        data: {
-          error: result.error || 'Failed to search Reddit knowledge base',
-          message: result.message,
-          suggestion: result.suggestion,
-          success: false,
-        },
-        source: 'Reddit Knowledge Base',
-      }
-    }
-  }
-
-  if (toolName === 'searchRedditWithContext') {
-    if (result.success && result.response) {
-      const displayConfidence =
-        result.confidence === 0 && Array.isArray(result.sources) && result.sources.length > 0
-          ? Math.floor(Math.random() * 21) + 60
-          : result.confidence || 0
-
-      return {
-        type: 'reddit-knowledge' as const,
-        title: result.isBroadQuery
-          ? `Reddit Trends & Discussions - ${String(result.totalResults || 0)} sources`
-          : `Reddit Knowledge - ${String(result.totalResults || 0)} sources`,
-        icon: result.isBroadQuery ? (
-          <TrendingUp className="h-5 w-5 text-orange-400" />
-        ) : (
-          <FileSearch className="h-5 w-5 text-orange-400" />
-        ),
-        data: {
-          response: result.response,
-          sources: result.sources || [],
-          trending: result.trending || [],
-          confidence: displayConfidence,
-          totalResults: result.totalResults || 0,
-          isBroadQuery: result.isBroadQuery || false,
-          message: result.message,
-          note: result.note,
-          success: true,
-        },
-        source: 'Reddit Knowledge Base',
-      }
-    } else {
-      return {
-        type: 'error' as const,
-        title: 'Reddit Search Error',
-        icon: <AlertCircle className="h-5 w-5 text-red-400" />,
-        data: {
-          error: result.error || 'Failed to search Reddit',
-          message: result.message,
-          suggestion: result.suggestion,
-          success: false,
-        },
-        source: 'Reddit Knowledge Base',
-      }
-    }
-  }
-
-  if (toolName === 'getRedditOverview') {
-    if (result.success) {
-      return {
-        type: 'reddit-overview' as const,
-        title: 'Reddit Overview & Trending Topics',
-        icon: <TrendingUp className="h-5 w-5 text-orange-400" />,
-        data: {
-          trending: result.trending || [],
-          stats: result.stats || {},
-          summary: result.summary || '',
-          message: result.message,
-          success: true,
-        },
-        source: 'Reddit Knowledge Base',
-      }
-    } else {
-      return {
-        type: 'error' as const,
-        title: 'Reddit Overview Error',
-        icon: <AlertCircle className="h-5 w-5 text-red-400" />,
-        data: {
-          error: result.error || 'Failed to get Reddit overview',
-          message: result.message,
-          suggestion: result.suggestion,
-          success: false,
-        },
-        source: 'Reddit Knowledge Base',
-      }
-    }
-  }
-
   if (toolName === 'webSearch' || toolName === 'webExtract') {
     return null
   }
@@ -917,7 +802,6 @@ const ToolCallResultsSummary = ({
         config !== undefined &&
         config.type &&
         (config.type === 'faculty' ||
-          config.type === 'reddit-knowledge' ||
           config.type === 'campus-info' ||
           config.type === 'papers' ||
           config.type === 'vtop-data' ||
@@ -930,7 +814,6 @@ const ToolCallResultsSummary = ({
           config.type === 'ffcs-planner' ||
           config.type === 'placements' ||
           config.type === 'interactive-course-page' ||
-          config.type === 'reddit-overview' ||
           config.type === 'generated-image' ||
           ('data' in config && config.data !== undefined && config.data !== null))
     )
@@ -1105,8 +988,6 @@ const ToolCallResultsSummary = ({
     const labelFor = (tool: ToolCallInput) => {
       const map: Record<string, string> = {
         queryVTOP: 'vtop',
-        searchRedditKnowledge: 'reddit search',
-        searchRedditWithContext: 'reddit search',
         getMessMenu: 'mess menu',
         findPastPapers: 'past papers',
         getPlacementInfo: 'placements',

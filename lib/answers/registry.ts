@@ -44,9 +44,10 @@ const schemas = {
   Columns: z.strictObject({}),
   Chart: z.strictObject({
     rows: z
-      .array(z.tuple([label, number]))
+      .array(z.tuple([label, z.union([number, text])]))
       .min(1)
       .max(24),
+    unit: label.optional(),
   }),
   Checklist: z.strictObject({ items: z.array(text).min(1).max(24) }),
   Steps: pairs,
@@ -104,8 +105,14 @@ export const registry = {
     (p, inputs) => `${p.label}: ${figure(p.value ?? evaluate(p.formula!, inputs), p.unit)}`
   ),
   Columns: part(views.Columns, schemas.Columns, '>2 or 3 parts</Columns>', () => ''),
-  Chart: part(views.Chart, schemas.Chart, 'rows={[["A",3],["B",5]]} />', p =>
-    p.rows.map(row => row.join(': ')).join('\n')
+  Chart: part(
+    views.Chart,
+    schemas.Chart,
+    'rows={[["A",3],["B","x/40*100"]]} unit="%" /> numbers or formulas',
+    (p, inputs) =>
+      p.rows
+        .map(([name, v]) => `${name}: ${figure(typeof v === 'string' ? evaluate(v, inputs) : v, p.unit)}`)
+        .join('\n')
   ),
   Checklist: part(views.Checklist, schemas.Checklist, 'items={["task"]} />', p =>
     p.items.map(s => `[ ] ${s}`).join('\n')

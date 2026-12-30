@@ -5,6 +5,8 @@ type Parsed = NonNullable<ReturnType<(typeof registry)[Tag]['parse']>>
 export type Block =
   | { kind: 'markdown'; text: string }
   | { kind: 'literal'; text: string }
+  /** Code the writer made for this page. It only ever runs in a frame with no network. */
+  | { kind: 'sketch'; key: string; text: string; alt: string; height: number; html: string }
   | ({ kind: 'part'; tag: Tag; key: string; children: Block[] } & Parsed)
 
 // A tag occupies one line. Decode only quoted strings or JSON inside braces.
@@ -44,6 +46,7 @@ export function parseAnswer(content: string) {
   let target = blocks
   let fence = ''
   let markdown: string[] = []
+  let sketch: { start: number; info: string } | undefined
   const flush = () => {
     const text = markdown.join('\n')
     if (text.trim()) target.push({ kind: 'markdown', text })
@@ -53,9 +56,31 @@ export function parseAnswer(content: string) {
   for (const [index, line] of lines.entries()) {
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
     if (fence || marker) {
-      if (!fence) fence = marker![1]!
-      else if (marker?.[1]?.startsWith(fence) && !marker[2]?.trim()) fence = ''
-      markdown.push(line)
+      if (!fence) {
+        fence = marker![1]!
+        if (/^\s*sketch\b/.test(marker![2]!)) {
+          flush()
+          sketch = { start: index, info: marker![2]! }
+        }
+      } else if (marker?.[1]?.startsWith(fence) && !marker[2]?.trim()) {
+        fence = ''
+        if (sketch) {
+          const { start, info } = sketch
+          const alt = /\balt="([^"]*)"/.exec(info)?.[1]?.trim() ?? ''
+          const height = Number(/\bheight=(\d+)/.exec(info)?.[1] ?? 280)
+          target.push({
+            kind: 'sketch',
+            key: `${start}-sketch`,
+            text: alt,
+            alt,
+            height: Math.min(Math.max(height, 80), 640),
+            html: lines.slice(start + 1, index).join('\n'),
+          })
+          sketch = undefined
+          continue
+        }
+      }
+      if (!sketch) markdown.push(line)
       continue
     }
     if (!hasAnswerTag(line)) {

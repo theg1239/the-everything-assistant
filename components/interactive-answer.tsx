@@ -69,7 +69,7 @@ export default function InteractiveAnswer({ id, segments, render, ask }: Props) 
     function show(block: Block, i: number): ReactNode {
       if (block.kind === 'markdown')
         return <div key={i}>{render({ type: 'text', content: block.text }, index)}</div>
-      if (block.kind === 'literal') return <span key={i}>{block.text}</span>
+      if (block.kind !== 'part') return <span key={i}>{block.text}</span>
       const tool = placed.get(block)
       if (block.tag === 'Result' && !tool) return null
       const key = `${id}-${index}-${block.key}`

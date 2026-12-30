@@ -104,19 +104,22 @@ export function Columns({ children }: Runtime) {
   )
 }
 
-export function Chart({ data }: Props<'Chart'>) {
-  const scale = Math.max(1, ...data.rows.map(([, n]) => Math.abs(n)))
+export function Chart({ data, inputs }: Props<'Chart'>) {
+  const rows = data.rows.map(
+    ([label, v]) => [label, typeof v === 'string' ? evaluate(v, inputs) : v] as const
+  )
+  const scale = Math.max(1, ...rows.map(([, n]) => Math.abs(n ?? 0)))
   return (
     <ul className={panel}>
-      {data.rows.map(([label, value], i) => (
+      {rows.map(([label, value], i) => (
         <li className="py-2 text-sm tabular-nums" key={i}>
           <div className="flex justify-between gap-2">
             <span>{label}</span>
-            {value}
+            {figure(value, data.unit)}
           </div>
           <div
             className="mt-2 h-2 rounded-full bg-primary"
-            style={{ width: `${(100 * Math.abs(value)) / scale}%` }}
+            style={{ width: `${(100 * Math.abs(value ?? 0)) / scale}%` }}
           />
         </li>
       ))}

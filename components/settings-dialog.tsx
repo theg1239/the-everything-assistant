@@ -244,26 +244,14 @@ function Settings({
             </div>
             <div
               className={
-                'relative z-10 flex items-center gap-3 rounded-[20px] min-[761px]:mr-8 ' +
+                'relative z-10 min-w-0 rounded-[20px] min-[761px]:mr-8 ' +
                 (phone && page
                   ? 'my-4 [&_div]:truncate'
                   : 'mt-5 bg-popover p-[18px] shadow-lift min-[761px]:mt-7 min-[761px]:bg-card dark:min-[761px]:bg-popover min-[761px]:shadow-none')
               }
             >
-              <span
-                aria-hidden
-                className="grid size-[48px] shrink-0 place-items-center rounded-full bg-primary text-[min(1.25rem,6vw)] font-semibold lowercase text-primary-foreground"
-              >
-                {name
-                  .split(/\s+/)
-                  .map(word => word[0])
-                  .slice(0, 2)
-                  .join('')}
-              </span>
-              <div className="min-w-0">
-                <div className="text-[1.0625rem] font-semibold">{name}</div>
-                <div className="text-sm text-muted-foreground">{user?.email}</div>
-              </div>
+              <div className="text-[1.0625rem] font-semibold">{name}</div>
+              <div className="text-sm text-muted-foreground">{user?.email}</div>
             </div>
             <nav className="-mt-5 rounded-b-3xl bg-card px-[20px] pb-3 pt-9 min-[761px]:space-y-1 min-[761px]:bg-transparent min-[761px]:px-0">
               {nav.map(([key, Icon, status]) => (

@@ -9,20 +9,11 @@ export type EmailBinding = {
     subject: string
     text: string
     html: string
+    headers?: Record<string, string>
   }): Promise<{ messageId: string }>
 }
 
-export function emailText(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/\b(?:vit|vellore institute of technology)\b/g, '')
-    .replace(/—/g, ', ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 200)
-}
-
-function escapeHtml(text: string) {
+export function escapeHtml(text: string) {
   return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -36,7 +27,7 @@ export async function sendEmail(
   kind: 'briefing' | 'login',
   to: string,
   subject: string,
-  lines: string[],
+  content: string[] | { text: string; html: string; headers: Record<string, string> },
   binding = emailBinding()
 ) {
   if (!binding) return 'unavailable'
@@ -56,8 +47,12 @@ export async function sendEmail(
       from: sender,
       to,
       subject,
-      text: lines.join('\n\n'),
-      html: lines.map(line => `<p>${escapeHtml(line)}</p>`).join(''),
+      ...(Array.isArray(content)
+        ? {
+            text: content.join('\n\n'),
+            html: content.map(line => `<p>${escapeHtml(line)}</p>`).join(''),
+          }
+        : content),
     })
     return messageId ? 'sent' : 'unavailable'
   } catch (error) {

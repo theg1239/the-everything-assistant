@@ -1,9 +1,6 @@
-import { useState } from 'react'
 import { useTheme } from 'next-themes'
-import { toast } from 'sonner'
 import { usePreferenceEditor } from '@/hooks/use-preferences'
 import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
-import { sendBriefing } from '@/app/actions/briefing'
 import { field, row, Toggle } from './controls'
 
 const styles = {
@@ -22,38 +19,8 @@ export default function Preferences() {
   const { theme, setTheme } = useTheme()
   const { preferences, save, disabled, error } = usePreferenceEditor()
   const player = useMiniPlayerStore(state => state.enabled)
-  const [sending, setSending] = useState(false)
   const bg = preferences?.backgroundConfig
   const daily = preferences?.dailyBriefing
-  async function send() {
-    setSending(true)
-    try {
-      const result = await sendBriefing({})
-      if (result.ok) toast.success('briefing sent')
-      else
-        toast.error(result.code === 'limited' ? 'try again in an hour' : 'could not send briefing')
-    } catch {
-      toast.error('could not send briefing')
-    } finally {
-      setSending(false)
-    }
-  }
-  function time(label: string, key: 'dismissTime' | 'emailTime') {
-    return (
-      <label className={row + ' flex-wrap justify-between'}>
-        {label}
-        <input
-          type="time"
-          className={field + ' sm:text-sm'}
-          disabled={disabled}
-          value={daily?.[key] ?? '07:30'}
-          onChange={e => {
-            if (e.target.value) save({ dailyBriefing: { [key]: e.target.value } })
-          }}
-        />
-      </label>
-    )
-  }
   return (
     <div className="space-y-8 [&_h3]:mb-1.5 [&_h3]:text-sm [&_h3]:font-medium [&_h3]:text-muted-foreground">
       <section>
@@ -117,27 +84,54 @@ export default function Preferences() {
             </div>
           </section>
           <section>
-            <h3>daily briefing</h3>
+            <h3>study hub</h3>
             <div className="divide-y divide-border">
-              {time('close briefing at', 'dismissTime')}
               <Toggle
-                label="email summary"
+                label="write my page overnight"
+                note="uses your chats, memories and vtop records"
                 disabled={disabled}
-                checked={daily?.emailEnabled ?? false}
-                onChange={emailEnabled => save({ dailyBriefing: { emailEnabled } })}
+                checked={daily?.overnight ?? false}
+                onChange={overnight =>
+                  save({ dailyBriefing: { overnight, ...(!overnight && { emailEnabled: false }) } })
+                }
               />
-              {daily?.emailEnabled && (
+              {daily?.overnight && (
                 <>
-                  {time('send email at (IST)', 'emailTime')}
-                  <button
-                    className="min-h-[44px] w-full text-left font-medium text-primary"
-                    onClick={send}
-                    disabled={sending || disabled}
-                  >
-                    {sending ? 'sending…' : 'send test briefing'}
-                  </button>
+                  <Toggle
+                    label="email me when it’s worth it"
+                    disabled={disabled}
+                    checked={daily.emailEnabled ?? false}
+                    onChange={emailEnabled => save({ dailyBriefing: { emailEnabled } })}
+                  />
+                  <label className={row + ' flex-wrap justify-between'}>
+                    {daily.emailEnabled ? 'send email at (ist)' : 'page ready by (ist)'}
+                    <input
+                      type="time"
+                      className={field + ' sm:text-sm'}
+                      disabled={disabled}
+                      value={daily.emailTime ?? '07:30'}
+                      onChange={e => {
+                        if (e.target.value) save({ dailyBriefing: { emailTime: e.target.value } })
+                      }}
+                    />
+                  </label>
                 </>
               )}
+              <label className="block py-3">
+                what do you want from your hub?
+                <textarea
+                  key={daily?.wish}
+                  className={field + ' mt-2 block w-full'}
+                  rows={3}
+                  maxLength={1200}
+                  disabled={disabled}
+                  defaultValue={daily?.wish ?? ''}
+                  onBlur={e => {
+                    const wish = e.target.value.trim()
+                    if (wish !== (daily?.wish ?? '')) save({ dailyBriefing: { wish } })
+                  }}
+                />
+              </label>
             </div>
           </section>
         </>

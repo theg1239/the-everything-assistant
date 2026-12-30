@@ -102,8 +102,7 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
 
 ### Daily Briefing
 
-- `lib/hub/daily-briefing.ts` summarizes snapshots into quick “messages” and CTA chips, also used by the hub overlay (`components/hub/daily-briefing-overlay.tsx`).
-- The Worker emails students who opt in at their selected time in India. A preview goes only to the signed-in student.
+Students can opt into an overnight page and a separate email at their chosen India time. The writer can skip mail. At `/hub`, students can request changes, keep pages and undo what the writer learned. Live campus values refresh independently of the writing.
 
 ---
 

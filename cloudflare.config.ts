@@ -19,6 +19,7 @@ const optionalSecrets = [
 const optionalSettings = [
   'APP_URL',
   'EMAIL_DAILY_LIMIT',
+  'DREAM_DAILY_LIMIT',
   'AUTH_URL',
   'CHAT_DEBUG',
   'DEBUG_PAPERS_CODECHEF',
@@ -82,7 +83,13 @@ export default defineConfig(({ mode }) => ({
     triggers: [triggers.scheduled({ schedule: '*/5 * * * *' })],
     limits: { cpuMs: 30000 },
     assets: { notFoundHandling: 'none' },
-    exports: { AccessState: exports.durableObject({ storage: 'sqlite' }) },
+    exports: {
+      AccessState: exports.durableObject({ storage: 'sqlite' }),
+      Overnight: exports.workflow({
+        name: 'study-hub-overnight',
+        defaultRetention: { successRetention: '1 day', errorRetention: '1 day' },
+      }),
+    },
     env: {
       ASSETS: bindings.assets(),
       EMAIL: bindings.sendEmail({ allowedSenderAddresses: [sender.email] }),

@@ -2,7 +2,7 @@ import { Prisma } from '@/prisma/generated/client'
 import { prisma } from '@/lib/prisma'
 import { userPreferencesSchema, type UserPreferences } from '@/types/preferences'
 
-function projectPreferences(value: unknown): UserPreferences {
+export function projectPreferences(value: unknown): UserPreferences {
   const prefs = userPreferencesSchema.catch({}).parse(value)
   const { dailyBriefing, backgroundConfig, auroraBackground = false } = prefs
   return {
@@ -13,8 +13,10 @@ function projectPreferences(value: unknown): UserPreferences {
       enabled: backgroundConfig?.enabled ?? auroraBackground,
     },
     dailyBriefing: {
+      overnight: dailyBriefing?.overnight ?? false,
+      wish: dailyBriefing?.wish ?? '',
       dismissTime: dailyBriefing?.dismissTime || '07:30',
-      emailEnabled: dailyBriefing?.emailEnabled ?? false,
+      emailEnabled: (dailyBriefing?.overnight && dailyBriefing.emailEnabled) ?? false,
       emailTime: dailyBriefing?.emailTime || dailyBriefing?.dismissTime || '07:30',
     },
   }

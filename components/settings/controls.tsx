@@ -53,11 +53,13 @@ export function useLayerHistory(depth: number, back: () => void, nested = false)
 
 export function Toggle({
   label,
+  note,
   checked,
   disabled,
   onChange,
 }: {
   label: string
+  note?: string
   checked: boolean
   disabled?: boolean
   onChange: (checked: boolean) => void
@@ -69,7 +71,10 @@ export function Toggle({
       disabled={disabled}
       onCheckedChange={onChange}
     >
-      {label}
+      <span>
+        {label}
+        {note && <span className="block text-sm text-muted-foreground">{note}</span>}
+      </span>
       <span className="flex h-[23px] w-[38px] shrink-0 items-center rounded-full border border-muted-foreground bg-muted-foreground/20 p-[3px] group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary">
         <Switch.Thumb className="size-[15px] rounded-full bg-muted-foreground motion-safe:transition-transform data-[state=checked]:translate-x-[15px] data-[state=checked]:bg-primary-foreground" />
       </span>

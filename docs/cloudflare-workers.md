@@ -28,9 +28,13 @@ Verify `mail.everything-assistant.com` for Cloudflare Email Sending. The `EMAIL`
 
 ## Daily briefing
 
-Set `EMAIL_DAILY_LIMIT` to a conservative daily allowance within the account quota. Without it, only verification codes can be sent. Briefings stop when total attempts reach 75% of the configured allowance per UTC day. Verification codes can use the remaining allowance. Set `NEXT_PUBLIC_BASE_URL` to the public app origin for email links.
+Set `DREAM_DAILY_LIMIT` to the maximum number of students to start per India day. A missing or invalid limit disables overnight work. The five-minute cron spreads starts across the 75 to 105 minutes before the chosen time. The `Overnight` Workflow reserves a slot for one student and day before sync. A link, opt-in, hub visit or confirmed email vote within two weeks keeps it active. Passive opens are not tracked. Workflow results contain booleans and expire after one day.
 
-The Worker checks opted-in students every five minutes in India time and processes up to 25 due students per run. A claim in preferences prevents duplicate scheduled sends. A provider rejection releases the claim for retry. A crash during delivery leaves the claim in place for that day to avoid duplicate mail.
+`EMAIL_DAILY_LIMIT` separately caps mail attempts per UTC day. Overnight mail stops at 75% to leave room for sign-in codes. Without this setting only verification codes can be sent. Use the app’s HTTPS origin as `NEXTAUTH_URL`. Links are signed with `NEXTAUTH_SECRET`. A GET only displays a confirmation. A confirmed POST records a vote or unsubscribes. Standard one-click unsubscribe POSTs also work.
+
+A send claim is final. A provider timeout can mean the provider already accepted the message. Leave `claimed` and `uncertain` rows alone to avoid mailing a student twice. A crash between claim and send can lose that email.
+
+Run `node_modules/.bin/tsx evals/dream.ts` to simulate five mornings per student. Prefix the command with `ONLY=first-link NIGHTS=2` for a shorter run. The report counts page forms and compares the words on each page with the day before, other students, and the same student with or without chat and memory context. Add `--real` with `OPENAI_API_KEY` set for paid model calls against the same synthetic inputs. Add `--out=/tmp/dream-results` to choose an output directory. The report estimates model cost with the per-million rates recorded in it. The checks count rejected drafts as well as final work. The mock deliberately proposes an unknown fact once per five-day sequence. Its scripted answers do not measure model quality.
 
 ## Access state
 

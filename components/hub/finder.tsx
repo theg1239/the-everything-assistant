@@ -116,7 +116,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
           enterKeyHint="search"
           autoComplete="off"
           onChange={e => {
-            if (needsCourse) setArgs(undefined)
+            if (needsCourse || !e.target.value) setArgs(kind.first)
             setText(e.target.value)
           }}
           className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground focus-visible:!outline-none"

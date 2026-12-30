@@ -20,10 +20,11 @@ export const imageModel = (modelId: string = DEFAULT_IMAGE_MODEL_ID) => openai.i
 
 /**
  * Provider options shared by every call. Reasoning is off unless a route opts
- * in by spreading its own `openai` options over these.
+ * in by spreading its own `openai` options over these. `store: false` keeps
+ * student data out of OpenAI's response storage, which is on by default.
  */
 export const defaultProviderOptions = {
-  openai: { reasoningEffort: 'none' },
+  openai: { reasoningEffort: 'none', store: false },
 } satisfies ProviderOptions
 
 /**

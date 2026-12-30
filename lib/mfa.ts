@@ -216,7 +216,10 @@ export async function logSecurityEvent(
     const { prisma } = await import('./prisma')
 
     const ipAddress =
-      request?.headers.get('x-forwarded-for') || request?.headers.get('x-real-ip') || 'unknown'
+      request?.headers.get('cf-connecting-ip') ||
+      request?.headers.get('x-forwarded-for') ||
+      request?.headers.get('x-real-ip') ||
+      'unknown'
 
     const userAgent = request?.headers.get('user-agent') || 'unknown'
 

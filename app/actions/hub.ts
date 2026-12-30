@@ -21,6 +21,7 @@ import { parseHubCommandResult } from '@/lib/hub/parsers'
 import type { RawVTOPResult } from '@/lib/hub/parsers/attendance'
 import { defaultProviderOptions, languageModel } from '@/lib/ai'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
+import { vtopProxyBaseUrl, vtopProxyHeaders } from '@/lib/vtop-proxy'
 import { saveTokenUsage } from '@/lib/db'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { listVTOPSnapshots, upsertVTOPSnapshot } from '@/lib/vtop-snapshots'
@@ -102,25 +103,6 @@ const HUB_CORE_COMMANDS: HubVTOPCommand[] = [
  * can't fan out unbounded proxy/model calls or exhaust the DB pool.
  */
 const HUB_SYNC_CONCURRENCY = 4
-
-const vtopProxyBaseUrl = () =>
-  (process.env.VTOP_PROXY_URL || 'http://localhost:3001').replace(/\/+$/, '')
-
-/**
- * Headers for direct VTOP proxy calls: the proxy requires `Authorization: Bearer <key>`. Same
- * env vars as `callVtopProxy` in lib/vtop-proxy.ts (whose header helper isn't exported).
- * Throws in production when the key is missing, instead of sending a request the proxy rejects.
- */
-function vtopProxyHeaders(): Record<string, string> {
-  const key = process.env.VTOP_PROXY_API_KEY || process.env.PROXY_API_KEY
-  if (!key && process.env.NODE_ENV === 'production') {
-    throw new Error('VTOP_PROXY_API_KEY is not configured: the VTOP proxy requires it')
-  }
-  return {
-    'Content-Type': 'application/json',
-    ...(key ? { Authorization: `Bearer ${key}` } : {}),
-  }
-}
 
 async function requireUser() {
   const session = await auth()

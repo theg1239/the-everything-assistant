@@ -41,6 +41,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Request body is empty' }, { status: 400 })
   }
 
+  // formData() buffers the whole body, so an oversized one must be refused before it is read.
+  const contentLength = Number(request.headers.get('content-length'))
+  if (!contentLength) {
+    return NextResponse.json({ error: 'Content-Length is required' }, { status: 411 })
+  }
+  if (contentLength > (MAX_FILE_MB + 1) * 1024 * 1024) {
+    return NextResponse.json({ error: `File size exceeds ${MAX_FILE_MB}MB limit` }, { status: 413 })
+  }
+
   try {
     const formData = await request.formData()
     const file = formData.get('file')
@@ -65,8 +74,8 @@ export async function POST(request: Request) {
       )
     }
 
-    const safeName = file.name?.replace(/[^a-zA-Z0-9._-]/g, '_') || 'upload'
-    const key = `${session.user.id}/${Date.now()}-${nanoid(8)}-${safeName}`
+    const safeName = file.name?.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80) || 'upload'
+    const key = `${session.user.id}/${Date.now()}-${nanoid()}-${safeName}`
 
     const url = await storeUpload({
       key,

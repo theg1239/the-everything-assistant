@@ -1172,7 +1172,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         const raw = await scrapePlacementInfo(year, companyFilter, combineWitch, campus)
         try {
           const { parsePlacementData } = await import('../lib/scrapers/placement-scraper')
-          const parsed: ParsedPlacementData = await parsePlacementData(raw, '', undefined)
+          const parsed: ParsedPlacementData = await parsePlacementData(raw, '', userId)
           return {
             ...raw,
             campus,

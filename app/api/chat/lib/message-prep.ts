@@ -274,11 +274,20 @@ export type PrepareMessagesOptions = {
   isAdmin?: boolean
 }
 
+/**
+ * Exact types only: for any other type the SDK downloads the client-supplied URL into the
+ * Worker's memory instead of letting OpenAI fetch it.
+ */
+const MODEL_MEDIA_TYPES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+])
+
 const isModelAttachment = (attachment: LegacyAttachment) =>
-  Boolean(
-    attachment.contentType?.startsWith('application/pdf') ||
-    attachment.contentType?.startsWith('image/')
-  )
+  MODEL_MEDIA_TYPES.has(attachment.contentType ?? '')
 
 /** A user/assistant message with the given content, or a system instruction. */
 function toModelMessage(
@@ -347,8 +356,7 @@ export async function prepareFinalMessages(
 
     for (const att of m.attachments) {
       const contentType = att.contentType
-      if (!contentType) continue
-      if (contentType.startsWith('image/') || contentType.startsWith('application/pdf')) {
+      if (contentType && isModelAttachment(att)) {
         // The SDK resolves URL strings itself (downloading only when the model needs bytes).
         parts.push({ type: 'file', data: att.url, mediaType: contentType })
         hasBinary = true

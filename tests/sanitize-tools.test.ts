@@ -108,3 +108,9 @@ test('handles non-array input and empty lists', () => {
   assert.deepEqual(sanitizeToolInvocations(null as unknown as unknown[]), [])
   assert.deepEqual(sanitizeToolInvocations({} as unknown as unknown[]), [])
 })
+
+test('strips the legacy encrypted credential fields', () => {
+  const args = { command: 'marks', encryptedPassword: 'cipher:::key', sessionKey: 'key' }
+  const [sanitized] = sanitizeToolInvocations([{ toolName: 'queryVTOP', args }])
+  assert.deepEqual(sanitized, { toolName: 'queryVTOP', args: { command: 'marks' } })
+})

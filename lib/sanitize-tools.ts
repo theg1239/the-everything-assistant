@@ -31,6 +31,8 @@ const safeJsonClone = (value: unknown): JsonValue => {
 const stripCredentials = (args: JsonObject) => {
   delete args.password
   delete args.username
+  delete args.encryptedPassword
+  delete args.sessionKey
 }
 
 /** Legacy/OpenAI-style invocations name the tool via `toolName` or `function.name`. */

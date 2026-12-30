@@ -215,12 +215,20 @@ export class VtopProxyUnavailableError extends Error {
   override name = 'VtopProxyUnavailableError'
 }
 
-function proxyBaseUrl() {
-  return (process.env.VTOP_PROXY_URL || 'http://localhost:3001').replace(/\/+$/, '')
+/** Requests carry VTOP passwords, so only a proxy on this machine may use plain http. */
+export function vtopProxyBaseUrl(): string {
+  const url = new URL(process.env.VTOP_PROXY_URL || 'http://localhost:3001')
+  const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+  if (url.protocol !== 'https:' && !isLocal) throw new Error('VTOP_PROXY_URL must use https')
+  return url.href.replace(/\/+$/, '')
 }
 
-function proxyHeaders(): Record<string, string> {
+/** Throws in production when the key is missing, instead of sending a request the proxy rejects. */
+export function vtopProxyHeaders(): Record<string, string> {
   const key = process.env.VTOP_PROXY_API_KEY || process.env.PROXY_API_KEY
+  if (!key && process.env.NODE_ENV === 'production') {
+    throw new Error('VTOP_PROXY_API_KEY is not configured: the VTOP proxy requires it')
+  }
   return {
     'Content-Type': 'application/json',
     ...(key ? { Authorization: `Bearer ${key}` } : {}),
@@ -238,9 +246,9 @@ export async function callVtopProxy(
 ): Promise<VtopProxyResult> {
   let response: Response
   try {
-    response = await fetch(`${proxyBaseUrl()}${path}`, {
+    response = await fetch(`${vtopProxyBaseUrl()}${path}`, {
       method: 'POST',
-      headers: proxyHeaders(),
+      headers: vtopProxyHeaders(),
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     })

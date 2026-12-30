@@ -1179,7 +1179,7 @@ function PureChatInterfaceComponent({
               {importNotice}
               <div className="home-stage" data-guest={isGuest || undefined}>
                 {isGuest ? (
-                  <h1 className="rise px-4 text-balance text-center text-4xl font-light tracking-tight md:text-5xl">
+                  <h1 className="rise whitespace-nowrap text-center text-[clamp(1.5rem,7.75vw,3rem)] font-light tracking-tight">
                     the everything assistant
                   </h1>
                 ) : (
@@ -1195,7 +1195,11 @@ function PureChatInterfaceComponent({
                 ) : (
                   <SuggestedQuestions onQuestionClick={submitQuestion} />
                 )}
-                {isGuest && <CampusTower className="campus-foot" />}
+                {isGuest && (
+                  <div className="campus-foot">
+                    <CampusTower />
+                  </div>
+                )}
               </div>
             </>
           ) : (

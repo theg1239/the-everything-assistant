@@ -588,19 +588,27 @@
   padding: 1.5rem .5rem 12dvh;
 }
 .home-stage[data-guest] {position: relative; justify-content: safe flex-start; gap: 2rem; padding: 14dvh .5rem 0}
-.home-stage[data-guest] > * {position: relative; z-index: 1}
-.home-stage[data-guest] > .campus-foot {
+/* The building takes the room the questions leave, and goes when that is too little. */
+.campus-foot {
+  container-type: size;
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.campus-foot > svg {
   position: absolute;
-  z-index: 0;
   bottom: 0;
   left: 50%;
   translate: -50% 0;
   width: auto;
   max-width: none;
-  height: min(38dvh, max(24vw, 32dvh));
-  pointer-events: none;
+  height: min(100%, 38dvh, max(24vw, 32dvh));
 }
-@media (max-height: 640px) {.home-stage[data-guest] > .campus-foot {display: none}}
+@media (max-width: 767px) {.campus-foot > svg {height: min(100%, 22dvh)}}
+@container (max-height: 7rem) {.campus-foot > svg {display: none}}
 .chat-bar {
   display: flex;
   align-items: center;

@@ -29,7 +29,8 @@ describe('multi-step workflows', () => {
   })
 
   it('walks course-page step by step with option ids', async () => {
-    let res = await start('course-page')
+    const secret = 'a-password-no-token-spells'
+    let res = await start('course-page', {}, creds('21BCE0001', secret))
     assert.equal(res.status, 200)
     assert.equal(res.json.success, true)
     assert.equal(res.json.status, 'needs_selection')
@@ -40,7 +41,9 @@ describe('multi-step workflows', () => {
     )
     assert.match(res.json.output, /│/, 'legacy text table of options')
     assert.ok(res.json.continuation.startsWith('v1.'))
-    assert.doesNotMatch(res.json.continuation, /pw/)
+    for (const encoding of ['utf8', 'base64url', 'hex']) {
+      assert.ok(!res.json.continuation.includes(Buffer.from(secret).toString(encoding)))
+    }
 
     res = await cont(res.json.continuation, '1')
     assert.equal(res.json.step.id, 'faculty')

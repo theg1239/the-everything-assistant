@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { signInWithGoogle, warmGoogleSignIn } from '@/lib/google-sign-in'
 import { doorButton } from '@/components/front-door'
 import { EmailSignIn, savedRequest } from '@/components/email-sign-in'
+import { useFlags } from '@/contexts/flags-context'
 import { Busy } from '@/components/ui/pending'
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -29,6 +30,7 @@ interface LoginFormProps {
 }
 
 export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
+  const { guests, emailSignIn } = useFlags()
   const [signingIn, setSigningIn] = useState(false)
   const [withEmail, setWithEmail] = useState(false)
   const [clientNotice, setClientNotice] = useState<string | null>(null)
@@ -60,7 +62,8 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
     setClientNotice(messageForError(problem))
   }
 
-  if (withEmail) return <EmailSignIn callbackUrl={callbackUrl} back={() => setWithEmail(false)} />
+  if (withEmail && emailSignIn)
+    return <EmailSignIn callbackUrl={callbackUrl} back={() => setWithEmail(false)} />
 
   return (
     <div className="flex w-full flex-col items-center">
@@ -95,21 +98,25 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
           </Busy>
         </button>
 
-        <button
-          type="button"
-          inert={signingIn}
-          onClick={() => {
-            setClientNotice('')
-            setWithEmail(true)
-          }}
-          className={secondary}
-        >
-          continue with email
-        </button>
+        {emailSignIn && (
+          <button
+            type="button"
+            inert={signingIn}
+            onClick={() => {
+              setClientNotice('')
+              setWithEmail(true)
+            }}
+            className={secondary}
+          >
+            continue with email
+          </button>
+        )}
 
-        <Link href="/" inert={signingIn} className={secondary}>
-          try without an account
-        </Link>
+        {guests && (
+          <Link href="/" inert={signingIn} className={secondary}>
+            try without an account
+          </Link>
+        )}
       </div>
 
       <p

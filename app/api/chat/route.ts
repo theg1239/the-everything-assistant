@@ -15,7 +15,7 @@ import { closeMCPClients, fetchMCPTools } from '@/lib/mcp-server'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { createVITTools } from '@/lib/tools'
 import { readSettings } from '@/lib/settings'
-import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
+import { enforceUserRateLimit, UserPausedError, UserRateLimitError } from '@/lib/user-rate-limiter'
 import { createBackgroundTasks } from './lib/background'
 import { generateChatTitle } from './lib/chat-title'
 import { warmVtop } from '@/lib/vtop-proxy'
@@ -201,6 +201,9 @@ export async function POST(req: Request) {
       stream,
     })
   } catch (error) {
+    if (error instanceof UserPausedError) {
+      return Response.json({ error: 'PAUSED' }, { status: 403 })
+    }
     if (error instanceof UserRateLimitError) {
       return Response.json(
         {

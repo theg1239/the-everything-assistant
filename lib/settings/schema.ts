@@ -72,6 +72,10 @@ export const sections = {
   paused: z.array(z.string().min(1).max(128)).max(5000),
 }
 
+export const modelChoice = z
+  .object({ role: z.enum(roles), config: model })
+  .refine(({ role, config }) => role !== 'guestChat' || config.provider === 'openai')
+
 export type Settings = { [Name in keyof typeof sections]: z.infer<(typeof sections)[Name]> }
 export type Section = keyof Settings
 export const isSection = (name: string): name is Section => Object.hasOwn(sections, name)

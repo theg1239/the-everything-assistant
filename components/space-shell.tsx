@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { warmChatMarkdown } from '@/components/chat-markdown'
+import { NoticeStrip } from '@/components/notice-strip'
 import { PagePending } from '@/components/page-pending'
 import { Tutorial } from '@/components/tutorial'
 import { useSidebar } from '@/contexts/sidebar-context'
@@ -18,7 +19,11 @@ const loadOwnChat = () => import('@/components/own-chat').then(mod => mod.OwnCha
 const OwnChat = dynamic(loadOwnChat)
 const APP_NAME = 'the everything assistant'
 const WARM_CHATS = 3
-const pending: Record<string, string> = { '/hub': 'study hub', '/planner': 'course planner' }
+const pending: Record<string, string> = {
+  '/hub': 'study hub',
+  '/planner': 'course planner',
+  '/mgmt': 'control room',
+}
 
 function useWarmChats(on: boolean) {
   const queryClient = useQueryClient()
@@ -75,6 +80,7 @@ export function Space({ children }: { children: ReactNode }) {
       className={cn('chat-floor', framed && 'framed', framed && isOpen && 'history-open')}
     >
       <div className="chat-panel">
+        <NoticeStrip />
         {waitingFor ? <PagePending title={waitingFor} /> : own ? <OwnChat path={path} /> : children}
       </div>
       {framed && <Tutorial />}

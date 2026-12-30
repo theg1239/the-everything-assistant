@@ -77,10 +77,17 @@ export class UserRateLimitError extends Error {
   }
 }
 
+export class UserPausedError extends UserRateLimitError {
+  constructor() {
+    super('paused')
+    this.name = 'UserPausedError'
+  }
+}
+
 /** Throws `UserRateLimitError` when `userId` is over quota. No-op when disabled or anonymous. */
 export async function enforceUserRateLimit(userId: string | null | undefined): Promise<void> {
   if (!userId) return
-  if ((await readSettings()).paused.includes(userId)) throw new UserRateLimitError('paused')
+  if ((await readSettings()).paused.includes(userId)) throw new UserPausedError()
   const limiter = await userRateLimiter()
   if (limiter.getConfig().enabled) assertUserRateLimit(await limiter.checkRateLimit(userId))
 }

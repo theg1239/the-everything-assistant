@@ -49,11 +49,7 @@ const parent: { [key in Page]?: Page } = {
   contribution: 'feedback',
 }
 
-export function SettingsDialog({
-  open,
-  onOpenChange,
-  initialSection,
-}: SettingsDialogProps) {
+export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsDialogProps) {
   const [page, setPage] = useState<Page | null>(initialSection === 'feedback' ? 'feedback' : null)
   useEffect(() => {
     function feedback(event: Event) {

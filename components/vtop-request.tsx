@@ -102,7 +102,10 @@ export function RequestPass({ fields }: { fields: Field[] }) {
           <Sky legs={legs} />
           <div className="flex justify-between gap-3 px-5 pt-2">
             {legs.map((leg, i) => (
-              <p key={leg.name} className={'text-[1.0625rem] leading-snug ' + (i ? 'text-right' : '')}>
+              <p
+                key={leg.name}
+                className={'text-[1.0625rem] leading-snug ' + (i ? 'text-right' : '')}
+              >
                 <span className="sr-only">{leg.name} </span>
                 {sameDay ? clock(leg.time) : dayLabel(leg.day)}
                 <span className="block text-sm text-muted-foreground">

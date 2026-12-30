@@ -211,7 +211,10 @@ export const authOptions: NextAuthOptions = {
                 where: { id: user.id },
                 select: { mfaEnabled: true, mfaMethod: true },
               })
-            : { mfaEnabled: inlineMfaEnabled, mfaMethod: 'mfaMethod' in user ? user.mfaMethod : null }
+            : {
+                mfaEnabled: inlineMfaEnabled,
+                mfaMethod: 'mfaMethod' in user ? user.mfaMethod : null,
+              }
         const mfaEnabled = mfa?.mfaEnabled ?? false
 
         session.user.id = user.id
@@ -265,17 +268,19 @@ export type SessionAllowingPendingMfa = Session & { mfa: SessionMfaState }
  * challenge flow (MFA endpoints, the root layout seeding `useSession()`); everything else
  * must use {@link auth}. Memoised per request in Server Components.
  */
-export const authAllowingPendingMfa = cacheRequest(async (): Promise<SessionAllowingPendingMfa | null> => {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return null
-  return {
-    ...session,
-    mfa: {
-      required: session.user.mfaRequired === true,
-      verified: session.user.mfaVerified === true,
-    },
+export const authAllowingPendingMfa = cacheRequest(
+  async (): Promise<SessionAllowingPendingMfa | null> => {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) return null
+    return {
+      ...session,
+      mfa: {
+        required: session.user.mfaRequired === true,
+        verified: session.user.mfaVerified === true,
+      },
+    }
   }
-})
+)
 
 /**
  * Current session, or `null` if signed out **or the user has MFA enabled and this session

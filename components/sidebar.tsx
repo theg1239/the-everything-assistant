@@ -20,6 +20,7 @@ import {
   Grid,
   Moon,
   Pencil,
+  Pulse,
   Search,
   Sliders,
   Sun,
@@ -677,6 +678,18 @@ export function Sidebar({ isOpen }: SidebarProps) {
         </div>
       )}
       <MusicRow onOpen={closeDrawer} />
+      {flags.admin && (
+        <button
+          className="history-action"
+          aria-current={current?.startsWith('/mgmt') ? 'page' : undefined}
+          onPointerEnter={() => rest('/mgmt')}
+          onPointerLeave={leave}
+          onClick={() => go('/mgmt')}
+        >
+          <Pulse size={18} />
+          control room
+        </button>
+      )}
       <button
         className="history-action"
         onClick={() => {

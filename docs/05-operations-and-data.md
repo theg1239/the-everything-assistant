@@ -68,9 +68,9 @@ Do not use `--fresh` as an automatic update: it drops the entire table, includin
 
 ### Broadcast Lifecycle
 
-1. Admin hits the mgmt tab (Broadcast form) → `POST /api/broadcast/send`.
-2. Chats load the latest entry via `getLatestBroadcast()` on page load.
-3. Admin can edit/delete via `PUT/DELETE /api/broadcast`.
+1. The admin writes one under `/mgmt/announcements` and previews it.
+2. It opens once for each person, for two weeks.
+3. Edit or delete it on the same page.
 
 ### Daily Briefing Operations
 
@@ -83,14 +83,7 @@ Students opt in through settings. See [the Worker configuration](cloudflare-work
 ### Token Usage
 
 - `TokenUsage` table captures every LLM call.
-- `/api/(mgmt)/usage` aggregates:
-  - Recent events (`getRecentTokenUsage`)
-  - Summaries (`getTokenUsageSummary`, `getTokenUsageAllTimeSummary`)
-  - Lifetime buckets (`getTokenUsageLifetimeBuckets`)
-  - Advanced stats (`getDetailedUsageStats` → hourly heatmap, daily peaks, top models, user totals, moving averages).
-- Admin UI visualizes these via `components/token-usage-chart.tsx` + `components/overview.tsx`.
-
-> **TODO**: `lib/stats.ts:getToolCallStats` is empty. Fill it to enable per-tool analytics in `/api/(mgmt)/stats` and the corresponding UI cards.
+- `lib/mgmt/overview.ts` sums it for the control room.
 
 ### Security Logs
 
@@ -118,7 +111,7 @@ Students opt in through settings. See [the Worker configuration](cloudflare-work
 | `OPENAI_API_KEY` / `OPENAI_API_KEYS`           | All language, vision, embedding, image, and hosted-search model calls.     |
 | `PARALLEL_API_KEY`                             | Required on Workers. Web search and page extraction in chat.                |
 | `VTOP_PROXY_URL`                               | Production requires HTTPS and `VTOP_PROXY_API_KEY`. |
-| `RATE_LIMIT_ADMIN_EMAIL`                       | Grants access to `/mgmt` and mgmt APIs.                                    |
+| `RATE_LIMIT_ADMIN_EMAIL`                       | The one account that can open `/mgmt`.                                       |
 | `MFA_SECRETS_KEY` | Dedicated base64-encoded 32-byte key for authenticator secrets. |
 | `MFA_SECRETS_KEY_PREVIOUS` | Optional previous key while authenticator secrets rotate on successful verification. |
 
@@ -160,7 +153,7 @@ in the same vector index.
 
 1. **Update context** (lib/data + knowledge base) whenever academic calendars or policies change.
 2. **Verify RAG sync** after the production build and confirm the expected deployment became live.
-3. **Monitor rate limits** via `/api/(mgmt)/rate-limit-status` and rotate keys if needed.
+3. **Watch use and health** in `/mgmt`, and change limits there.
 4. **Verify briefing delivery** with the test button in settings.
 5. **Audit MFA** by checking `/api/user/mfa` responses and `SecurityLog`.
 6. **Back up data** using `scripts/dump-db-to-csv.js` before running destructive migrations.

@@ -65,7 +65,7 @@ pnpm seed:rag --fresh       # rebuild the corpus from scratch
 │   ├── dev/                # Internal developer utilities
 │   ├── guidelines/         # In-product docs
 │   ├── login/              # Auth + MFA flows
-│   ├── mgmt/               # Broadcasts, moderation, rate limit dashboards
+│   ├── mgmt/               # Control room (admin only)
 │   ├── workflows/          # Task-specific views and automation entries
 │   └── layout.tsx ...      # Global layout + metadata
 ├── components/             # UI primitives, chat widgets, artifacts, dialogs, monitors

@@ -60,7 +60,8 @@ export async function pickOption({
   model,
   abortSignal,
 }: PickOptionParams): Promise<PickOptionResult> {
-  if (options.length === 0 || !request.trim()) return { status: 'undecided', reason: 'no_clear_match' }
+  if (options.length === 0 || !request.trim())
+    return { status: 'undecided', reason: 'no_clear_match' }
   if (options.length > MAX_OPTIONS) return { status: 'undecided', reason: 'too_many_options' }
 
   try {

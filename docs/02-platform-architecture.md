@@ -54,7 +54,7 @@ This document captures how the Everything Assistant is wired at the platform lay
 - **Chat & Message**: standard chat log with `tool_invocations` stored as JSON. `StreamId` tracks SSE sessions.
 - **CanvasDocument**: per-chat scratchpads (`/api/canvas`).
 - **Memory & MemorySettings**: custom knowledge base for each user. Auto-save thresholds tuneable via API.
-- **TokenUsage**: logging for every LLM call (prompt/completion tokens, model, metadata). Feeds mgmt charts.
+- **TokenUsage**: logging for every LLM call (prompt/completion tokens, model, metadata). Feeds the control room.
 - **Broadcast**: slides for the hero banner.
 - **VTOPSnapshot**: normalized output of hub sync jobs (one row per command per user).
 - **SecurityLog**: appended by MFA + account actions.
@@ -73,15 +73,9 @@ Cockroach-specific types (e.g., `crdb_internal_region`) are declared for future 
 - `getRateLimitedAI('openai')` exports the memoized client; `rateLimitedAI.openai` provides the app-facing shorthand.
 - Workloads are tiered across GPT-5.6 Sol, Terra, and Luna. Embeddings use `text-embedding-3-large`, and image generation uses `gpt-image-2`.
 
-### Environment Guardrails (`lib/env-config.ts`)
+### Settings
 
-- Validates required env vars (OpenAI keys, access store availability, admin email).
-- Exposes summary for the mgmt UI (`/api/(mgmt)/rate-limit-status`).
-
-### User-Facing Rate Alerts
-
-- `contexts/rate-limit-context.tsx` + `app/api/(mgmt)/rate-limit-status` drive the on-screen warnings and admin dashboard.
-- `/api/(mgmt)/rate-limit-status` can rotate API keys, reset token buckets, or update config at runtime.
+`lib/settings` holds every switch, limit, model choice and the notice. See the [control room](01-product-experience.md#control-room-mgmt).
 
 ---
 
@@ -111,16 +105,8 @@ Below is a non-exhaustive, categorized table—refer to the path column while de
 |                              | `POST /broadcast/send`                | `.../send/route.ts`                          | Add new broadcast entry.                                                                                                     |
 | **Paper Progress**           | `GET /paper-progress/:runId`          | `app/api/paper-progress/[runId]/route.ts`    | SSE stream for ingestion stages.                                                                                             |
 |                              | `POST /paper-progress/push`           | `.../push/route.ts`                          | Server-side hook to push progress events (used by scripts/services).                                                         |
-| **Admin / Mgmt**             | `GET /mgmt/users`                     | `app/api/(mgmt)/users/route.ts`              | Paginated user list (admin email gated).                                                                                     |
-|                              | `GET /mgmt/user-messages`             | `.../(mgmt)/user-messages/route.ts`          | Search messages per user.                                                                                                    |
-|                              | `GET /mgmt/chat-messages/:chatId`     | `.../(mgmt)/chat-messages/[chatId]/route.ts` | Fetch messages for inspection.                                                                                               |
-|                              | `GET /mgmt/stats`                     | `.../(mgmt)/stats/route.ts`                  | Aggregated counts (users, messages, tool stats placeholder).                                                                 |
-|                              | `GET /mgmt/usage`                     | `.../(mgmt)/usage/route.ts`                  | Token usage snapshots (recent, summary, lifetime buckets).                                                                   |
-|                              | `GET/POST /mgmt/rate-limit-status`    | `.../(mgmt)/rate-limit-status/route.ts`      | Env validation + API key controls.                                                                                           |
 
 Chat now exposes two internal tools (`submitFeedback`, `contributeKnowledge`) that wrap `POST /feedback` to create GitHub issues directly from the conversation.
-
-> ⚠️ `lib/stats.ts:getToolCallStats` is currently empty, so `/api/(mgmt)/stats` returns `toolCallStats: undefined`. Fill it to unlock per-tool charts in the admin UI.
 
 ---
 

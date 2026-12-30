@@ -76,7 +76,7 @@ const stars =
 const pan = (x: number) => ({ translate: `${((-x / WALK_WIDTH) * 100).toFixed(3)}% 0` })
 
 /** One long drawing of the campus. Moving to a stop walks there and puts its lights on. */
-export function CampusWalk({ at }: { at: Stop }) {
+export function CampusWalk({ at, moon = true }: { at: Stop; moon?: boolean }) {
   const {
     x,
     moon: [mx, my, ms],
@@ -91,7 +91,9 @@ export function CampusWalk({ at }: { at: Stop }) {
           '--dusk': dusk + '%',
           '--mx': mx + 'cqi',
           '--my':
-            at === 'road' ? 'calc(100cqh - 10.25rem)' : `calc(${(my / 16).toFixed(3)}rem + var(--drop))`,
+            at === 'road'
+              ? 'calc(100cqh - 10.25rem)'
+              : `calc(${(my / 16).toFixed(3)}rem + var(--drop))`,
           '--ms': ms,
           '--stars': at === 'road' ? 0 : 0.7,
         } as CSSProperties
@@ -100,7 +102,7 @@ export function CampusWalk({ at }: { at: Stop }) {
       <svg className={styles.stars} viewBox="0 0 640 240" preserveAspectRatio="xMidYMin slice">
         <path d={stars} />
       </svg>
-      <div className={styles.moon} />
+      {moon && <div className={styles.moon} />}
       <svg
         className={`${tower.tower} ${styles.far}`}
         viewBox={`0 0 ${WALK_WIDTH} 200`}

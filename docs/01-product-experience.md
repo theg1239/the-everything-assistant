@@ -110,28 +110,24 @@ Students can opt into an overnight page and a separate email at their chosen Ind
 
 - Privacy + Terms pages live in `app/guidelines/privacy/page.tsx` and `app/guidelines/terms/page.tsx`; they are linked from the login card and should be updated any time data handling changes.
 - The onboarding dialog (`components/onboarding-dialog.tsx`) listens to `useOnboarding` for first-run triggers and exposes a “reset onboarding” action via localStorage.
-- Rate-limit warnings bubble up from `contexts/rate-limit-context.tsx` + `/api/(mgmt)/rate-limit-status` so the UI can caution heavy users before throttling.
+- When a message is refused for a limit, or because the account is paused, `components/limit-sheet.tsx` says so and when to try again. The text stays in the composer.
 
 ---
 
 ## 6. Broadcasts & Admin-Facing UI
 
-### Creating Broadcasts
+### Control room (`/mgmt`)
 
-- `/api/broadcast/send` (POST), `/api/broadcast` (GET for list, PUT/DELETE to edit/remove).
-- Broadcasts are stored in `Broadcast` Prisma table and fanned out to the chat header via `getLatestBroadcast` in `app/page.tsx`.
+Only the account in `RATE_LIMIT_ADMIN_EMAIL` can open it. Everyone else gets the normal not-found page. Every page and every action in `app/actions/mgmt.ts` checks this again.
 
-### Management Portal (`app/mgmt`)
+- **Overview**: people, replies and tokens for 30 days, service health, last night's study pages.
+- **Switches**: turn features on or off, set when the course planner shows, put a one-line notice above every chat.
+- **Limits**: messages, guests, web searches, study pages and emails.
+- **Models**: which model does each job. A new choice is saved only after it answers a test.
+- **People**: find someone, see their use, reset limits, pause, sign out everywhere, read chats.
+- **News**: announcements that open once for each person, for two weeks.
 
-- Guarded by `RATE_LIMIT_ADMIN_EMAIL` inside `app/mgmt/page.tsx`.
-- Key widgets/components:
-  - **Overview** (`components/overview.tsx`): lifetime vs recent token charts (using `/api/(mgmt)/usage` + `lib/stats.ts`), highlights top bursts, counts total users and 30‑minute message volume.
-  - **Token usage heatmap + chart** (`components/token-usage-chart.tsx`, `components/token-usage.tsx`).
-  - **User explorer** (`components/users-list.tsx`) hitting `/api/(mgmt)/users`.
-  - **User messages browser** (`components/messages-viewer.tsx`, `/api/(mgmt)/user-messages` and `/api/(mgmt)/chat-messages/[chatId]`).
-  - **API key & rate-limit health** (`components/api-key-mgmt.tsx`, `/api/(mgmt)/rate-limit-status`).
-  - **System stats** (`components/system-statistics.tsx`, `components/system-health.tsx`) showing access store and environment warnings, active broadcasts, etc.
-- Note: `lib/stats.ts:getToolCallStats` is currently a stub; the admin UI hides the widget gracefully, but filling it would let you visualize per-tool invocation counts.
+Settings live in the `app_settings` table and are read through `lib/settings`. A Worker keeps them for 15 seconds. If a saved section cannot be read, the usual values apply.
 
 ---
 
@@ -142,6 +138,6 @@ The product layer is a cohesive mix of:
 - **Chat-first UX** with power-user affordances (tool shortcuts, PDF dock, auto titles, follow-ups).
 - **A structured VTOP hub** that keeps snapshots synced, exposes quick actions, and feeds daily briefings.
 - **Personal memory + context toggles** so responses can stay bespoke without re-asking everything.
-- **A playful yet insightful admin portal** filled with charts, broadcast editors, and health dashboards.
+- **A control room** for features, limits, models, people and announcements.
 
 Use this doc whenever you’re about to tweak UX copy, add a new panel, or wire a tool into the conversation flow—you’ll know exactly which components, contexts, and APIs are involved.

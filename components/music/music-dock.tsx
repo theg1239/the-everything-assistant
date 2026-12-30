@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
+import { useFlags } from '@/contexts/flags-context'
 import { enter, leave, rememberedRoom } from '@/lib/listen/use-room'
 import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
 
@@ -11,7 +12,8 @@ const Player = lazy(() => import('./player'))
 export default function MusicDock() {
   const { data: session } = useSession()
   const signedIn = !!session?.user
-  const enabled = useMiniPlayerStore(state => state.enabled)
+  const { music } = useFlags()
+  const enabled = useMiniPlayerStore(state => state.enabled) && music
   const active = useMiniPlayerStore(state => state.active)
 
   useEffect(() => {

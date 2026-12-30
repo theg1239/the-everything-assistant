@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import { toast } from 'sonner'
 import { User, Users } from '@/components/icons'
+import { useFlags } from '@/contexts/flags-context'
 import { Busy } from '@/components/ui/pending'
 import type { Person } from '@/lib/listen/room'
 import { leave, startListening, tell, useRoom } from '@/lib/listen/use-room'
@@ -111,6 +112,8 @@ async function start() {
 export function RoomStrip() {
   const { status, code, people } = useRoom()
   const { data: session } = useSession()
+  const { rooms } = useFlags()
+  if (!rooms && status === 'out') return null
   if (status === 'out' || (status === 'joining' && !people.length))
     return (
       <button

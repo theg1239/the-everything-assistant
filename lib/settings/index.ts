@@ -68,20 +68,25 @@ export function mergeSettings(defaults: Settings, rows: { key: string; value: un
 let kept: { at: number; settings: Settings } | undefined
 const request = requestResource<{ pending?: Promise<Settings> }>(() => ({}))
 
+async function readRows() {
+  const rows = await prisma.appSetting.findMany({ select: { key: true, value: true } })
+  const settings = mergeSettings(defaultSettings(), rows)
+  kept = { at: Date.now(), settings }
+  return settings
+}
+
 async function load() {
   try {
-    const rows = await prisma.appSetting.findMany({ select: { key: true, value: true } })
-    const settings = mergeSettings(defaultSettings(), rows)
-    kept = { at: Date.now(), settings }
-    return settings
+    return await readRows()
   } catch (error) {
     console.error('[settings] using the last known ones', error instanceof Error ? error.name : '')
     return kept?.settings ?? defaultSettings()
   }
 }
 
-export async function readSettings(): Promise<Settings> {
+export async function readSettings({ fresh = false } = {}): Promise<Settings> {
   if (!databaseUrl('app')) return defaultSettings()
+  if (fresh) return readRows()
   if (kept && Date.now() - kept.at < KEPT_FOR) return kept.settings
   const state = request()
   return (state.pending ??= load())
@@ -120,6 +125,24 @@ export async function writeSection<Name extends Section>(
     update: { value: json, updatedBy },
     select: { key: true },
   })
+  kept = undefined
+  delete request().pending
+}
+
+export async function changePaused(userId: string, on: boolean, updatedBy: string) {
+  await prisma.$transaction(
+    async tx => {
+      const row = await tx.appSetting.findUnique({ where: { key: 'paused' } })
+      const before = sections.paused.catch([]).parse(row?.value ?? [])
+      const value = before.filter(id => id !== userId).concat(on ? userId : [])
+      await tx.appSetting.upsert({
+        where: { key: 'paused' },
+        create: { key: 'paused', value, updatedBy },
+        update: { value, updatedBy },
+      })
+    },
+    { isolationLevel: 'Serializable' }
+  )
   kept = undefined
   delete request().pending
 }

@@ -29,7 +29,7 @@ const result = await build({
         document.body.dataset.stop = stop
         document.body.innerHTML = renderToStaticMarkup(
           <>
-            <CampusWalk at={stop} />
+            <CampusWalk at={stop} moon={false} />
             <h1 data-large={large || undefined}>{title}</h1>
             {!large && <p>the everything assistant</p>}
           </>
@@ -51,8 +51,6 @@ const page = `<!doctype html><html class="dark"><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400&display=block" rel="stylesheet">
 <style>${colours}${styles}
 body > div > svg:last-of-type { height: 70% }
-body:not([data-stop=road]) > div > div { left: 1096px; top: 48px; width: 52px; height: 52px; margin: 0; translate: none; scale: 1 }
-body > div:has(+ [data-large]) > div { top: 208px !important }
 * { margin: 0; animation: none !important; transition: none !important }
 body { position: relative; width: 1200px; height: 630px; overflow: hidden; font-family: Geist; text-align: center; color: hsl(var(--foreground)) }
 h1 { position: absolute; inset: 44px 0 auto; font-size: 112px; font-weight: 300; line-height: 1.1; letter-spacing: -.045em }

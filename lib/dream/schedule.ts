@@ -30,6 +30,7 @@ export async function eligible(db: Prisma.TransactionClient, night: Night, now: 
     },
   })
   if (!user?.vtopCredential || user.campusSync?.pausedAt) return null
+  if ((await readSettings()).paused.includes(night.userId)) return null
   const settings = projectPreferences(user.preferences).dailyBriefing
   if (!settings?.overnight || settings.emailTime !== night.time) return null
   const opened = isRecord(user.preferences) && user.preferences.hubOpenedAt

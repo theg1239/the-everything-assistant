@@ -1,47 +1,62 @@
 'use client'
 
 import { useState } from 'react'
-import type { BroadcastPayload } from '@/types/api/broadcast'
+import type { BroadcastPayload, BroadcastSlide } from '@/types/api/broadcast'
 import { CampusWalk } from './campus-walk'
 import { primary, Sheet } from './settings/controls'
 
 type Props = { isOpen: boolean; onClose: () => void; payload: BroadcastPayload | null }
 
-/** An announcement, one slide at a time. */
 export function BroadcastDialog({ isOpen, onClose, payload }: Props) {
   return isOpen && payload?.slides.length ? (
     <Announcement slides={payload.slides} close={onClose} />
   ) : null
 }
 
-function Announcement({
-  slides,
-  close,
-}: {
-  slides: BroadcastPayload['slides']
-  close: () => void
-}) {
+const ownPicture = ({ image }: BroadcastSlide) =>
+  image && !image.startsWith('/onboarding-artwork/') ? image : null
+
+function Announcement({ slides, close }: { slides: BroadcastSlide[]; close: () => void }) {
   const [at, setAt] = useState(0)
-  const slide = slides[at]!
+  const picture = ownPicture(slides[at]!)
   const last = at === slides.length - 1
-  // Announcements were given a stock painting unless someone picked a picture.
-  const picture =
-    !slide.image || slide.image.startsWith('/onboarding-artwork/') ? null : slide.image
   return (
-    <Sheet title={slide.title} close={close}>
-      <div className="relative h-64 overflow-hidden rounded-2xl">
-        {picture ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={picture} alt="" className="size-full object-cover" />
-        ) : (
-          <CampusWalk at={at % 2 ? 'library' : 'tower'} />
-        )}
+    <Sheet
+      close={close}
+      title={slides[at]!.title}
+      cover={
+        <div className="relative h-64 overflow-hidden sm:h-72">
+          {picture ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={picture} alt="" className="size-full object-cover" />
+          ) : (
+            <CampusWalk at={at % 2 ? 'library' : 'tower'} moon={false} />
+          )}
+        </div>
+      }
+    >
+      <div className="grid">
+        {slides.map(({ title, text }, i) => (
+          <div key={i} className={'[grid-area:1/1] ' + (i === at ? '' : 'invisible')}>
+            <p
+              aria-hidden
+              className="text-balance text-[1.75rem] font-light leading-tight tracking-[-.03em]"
+            >
+              {title}
+            </p>
+            <p className="mt-2 whitespace-pre-line leading-relaxed text-muted-foreground">{text}</p>
+          </div>
+        ))}
       </div>
-      <p className="whitespace-pre-line leading-relaxed text-muted-foreground">{slide.text}</p>
-      <div className="flex items-center justify-between">
-        <span className="text-sm tabular-nums text-muted-foreground">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 text-sm tabular-nums text-muted-foreground">
           {slides.length > 1 && `${at + 1} of ${slides.length}`}
         </span>
+        {at > 0 && (
+          <button className="min-h-11 px-3" onClick={() => setAt(at - 1)}>
+            back
+          </button>
+        )}
         <button className={primary} onClick={() => (last ? close() : setAt(at + 1))}>
           {last ? 'got it' : 'next'}
         </button>

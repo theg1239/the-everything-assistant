@@ -189,12 +189,12 @@ export const VirtualizedMessages = memo(
                   !isLoading &&
                   !/^<Ask>/m.test(lastAssistantMessage ?? '') &&
                   onSuggestionClick && (
-                      <FollowUpSuggestions
-                        lastAssistantMessage={lastAssistantMessage}
-                        lastUserMessage={lastUserMessage}
-                        conversationHistory={conversationHistory}
-                        onSuggestionClick={onSuggestionClick}
-                      />
+                    <FollowUpSuggestions
+                      lastAssistantMessage={lastAssistantMessage}
+                      lastUserMessage={lastUserMessage}
+                      conversationHistory={conversationHistory}
+                      onSuggestionClick={onSuggestionClick}
+                    />
                   )}
               </>
             )}

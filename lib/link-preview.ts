@@ -29,7 +29,7 @@ export function linkPreview(
 ): Metadata {
   const url = path === undefined ? undefined : site + path
   const images = [
-    { url: `/previews/${picture}.png`, width: 1200, height: 630, alt: previews[picture].title },
+    { url: `/previews/${picture}.png?v=2`, width: 1200, height: 630, alt: previews[picture].title },
   ]
   return {
     title,

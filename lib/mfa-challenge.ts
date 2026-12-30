@@ -147,7 +147,12 @@ async function verifyCodeFactor(
     }
     if (replacement) {
       const changed = await prisma.user.updateMany({
-        where: { id: user.id, mfaEnabled: true, mfaMethod: 'authenticator', mfaSecret: user.mfaSecret },
+        where: {
+          id: user.id,
+          mfaEnabled: true,
+          mfaMethod: 'authenticator',
+          mfaSecret: user.mfaSecret,
+        },
         data: { mfaSecret: replacement },
       })
       if (!changed.count) return { ok: false, error: 'Authenticator changed. Please try again.' }

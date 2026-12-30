@@ -138,11 +138,7 @@ export async function startMfa(input: StartMfa): Promise<Result<Pending>> {
       let pending: Pending
       let tempMfaSecret: string
       if (method === 'email') {
-        const sent = await sendMfaEmail(
-          kv,
-          { id: user.id, email: user.email },
-          'setup'
-        )
+        const sent = await sendMfaEmail(kv, { id: user.id, email: user.email }, 'setup')
         if (sent === 'unavailable') return { ok: false, code: 'unavailable' }
         if (sent === 'cooldown' || sent === 'rate_limited') return { ok: false, code: 'limited' }
         tempMfaSecret = sent.codeHash

@@ -331,6 +331,12 @@
     scale 1100ms cubic-bezier(0.5, 0, 0.15, 1);
 }
 
+@container (max-height: 20rem) {
+  .moon {
+    display: none;
+  }
+}
+
 .stars {
   position: absolute;
   inset: 0;

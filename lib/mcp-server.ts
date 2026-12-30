@@ -102,7 +102,7 @@ let mcpAvailable: boolean | null = null
 
 async function isMCPAvailable(): Promise<boolean> {
   if (mcpAvailable !== null) return mcpAvailable
-  
+
   try {
     require.resolve('@ai-sdk/mcp')
     mcpAvailable = true
@@ -113,7 +113,9 @@ async function isMCPAvailable(): Promise<boolean> {
   }
 }
 
-export async function createMCPClientFromConfig(config: MCPClientConfig): Promise<MCPClient | null> {
+export async function createMCPClientFromConfig(
+  config: MCPClientConfig
+): Promise<MCPClient | null> {
   const check = checkMCPServerUrl(config.url, {
     allowLocalhost: process.env.NODE_ENV === 'development',
   })
@@ -147,18 +149,18 @@ export async function fetchMCPTools(configs: MCPClientConfig[]): Promise<{
 }> {
   // Capped so one request cannot fan out to an unbounded number of servers.
   const enabledConfigs = configs.filter(c => c.enabled).slice(0, MAX_MCP_SERVERS_PER_REQUEST)
-  
+
   if (enabledConfigs.length === 0) {
     return { tools: {}, clients: [], errors: [] }
   }
-  
+
   const results = await Promise.allSettled(
-    enabledConfigs.map(async (config) => {
+    enabledConfigs.map(async config => {
       const client = await createMCPClientFromConfig(config)
       if (!client) {
         throw new Error(`Failed to create client for ${config.name}`)
       }
-      
+
       try {
         const tools: ToolSet = await withTimeout(
           client.tools(),
@@ -172,15 +174,15 @@ export async function fetchMCPTools(configs: MCPClientConfig[]): Promise<{
       }
     })
   )
-  
+
   const tools: ToolSet = {}
   const clients: MCPClient[] = []
   const errors: Array<{ config: MCPClientConfig; error: string }> = []
-  
+
   for (const [i, result] of results.entries()) {
     const config = enabledConfigs[i]
     if (!config) continue
-    
+
     if (result.status === 'fulfilled') {
       const configTools = result.value.tools
       for (const [toolName, tool] of Object.entries(configTools)) {
@@ -195,13 +197,13 @@ export async function fetchMCPTools(configs: MCPClientConfig[]): Promise<{
       })
     }
   }
-  
+
   return { tools, clients, errors }
 }
 
 export async function closeMCPClients(clients: readonly MCPClient[]): Promise<void> {
   await Promise.allSettled(
-    clients.map(async (client) => {
+    clients.map(async client => {
       try {
         await client.close()
       } catch (error) {

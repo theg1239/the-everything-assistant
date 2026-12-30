@@ -15,6 +15,7 @@ import ScrollToTop from '@/components/scroll-to-top'
 import { PdfDockProvider } from '@/contexts/pdf-dock-context'
 import PdfDock from '@/components/pdf-dock'
 import { FlagsProvider } from '@/contexts/flags-context'
+import { NOTICE_COOKIE, noticeId } from '@/lib/notice'
 import { flagsFor, readSettings } from '@/lib/settings'
 import { PerformanceMonitor } from '@/components/performance-monitor'
 import { cookies, headers } from 'next/headers'
@@ -128,6 +129,8 @@ export default async function RootLayout({
   const nonce = requestHeaders.get('x-nonce') ?? undefined
   const isFullySignedIn = Boolean(session && (!session.mfa.required || session.mfa.verified))
   const flags = flagsFor(settings, isFullySignedIn ? session?.user?.email : null)
+  if (flags.notice && cookieStore.get(NOTICE_COOKIE)?.value === noticeId(flags.notice))
+    flags.notice = null
   const sidebarCookie = cookieStore.get(SIDEBAR_OPEN_COOKIE)?.value
   const initialSidebarOpen = sidebarCookie === undefined ? undefined : sidebarCookie === 'true'
   // An open sidebar arrives filled in. A closed one fetches its list when the browser is idle.

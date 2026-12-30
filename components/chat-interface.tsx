@@ -46,8 +46,8 @@ import { classifyChatError } from '@/lib/chat-errors'
 import type { AppUIMessage } from '@/lib/ai-message-conversion'
 import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
 import { VTOPProvider } from '@/contexts/vtop-context'
-import { RateLimitProvider, useRateLimit } from '@/contexts/rate-limit-context'
-import { RateLimitErrorDisplay } from '@/components/rate-limit-error-display'
+import { useFlags } from '@/contexts/flags-context'
+import { LimitSheet, type Limit } from '@/components/limit-sheet'
 import { toast } from 'sonner'
 import { readJson } from '@/lib/http'
 import { usePreferences } from '@/hooks/use-preferences'
@@ -342,9 +342,11 @@ function PureChatInterfaceComponent({
   // Latest committed transcript, for callbacks (useChat's onFinish, composer autocomplete).
   const messagesRef = useRef<LegacyMessage[]>([])
 
-  const { clearRateLimitError, checkForRateLimitError } = useRateLimit()
+  const [limit, setLimit] = useState<Limit | null>(null)
+  const flags = useFlags()
   const { data: session } = useSession()
   const isGuest = !session?.user
+  const canAttach = !isGuest && flags.uploads
   useVTOPCredentialBootstrap(!isGuest)
   const shareableChatId = !isGuest && persisted ? resolvedChatId : undefined
   const fallbackTitle = useMemo(
@@ -605,9 +607,10 @@ function PureChatInterfaceComponent({
 
       sendingDraft.current = null
       if (!inputStore.getState().input) setInput(pendingQuestion.current)
-      if (classifyChatError(err).kind === 'session_expired') {
-        setExpired(true)
-      } else if (!checkForRateLimitError(err)) {
+      const problem = classifyChatError(err)
+      if (problem.kind === 'session_expired') setExpired(true)
+      else if (problem.kind === 'rate_limit' || problem.kind === 'paused') setLimit(problem)
+      else {
         setErrorMessage(navigator.onLine ? 'couldn’t send' : 'you’re offline')
       }
     },
@@ -829,7 +832,7 @@ function PureChatInterfaceComponent({
         setIsFirstMessageInNewChat(true)
       }
       setErrorMessage(null)
-      clearRateLimitError()
+      setLimit(null)
 
       try {
         clearDraft()
@@ -865,7 +868,6 @@ function PureChatInterfaceComponent({
       quotedText,
       setShowFullChat,
       showFullChat,
-      clearRateLimitError,
       setShowFollowUpSuggestions,
       setLastUserMessage,
       setErrorMessage,
@@ -881,6 +883,7 @@ function PureChatInterfaceComponent({
       errorMessage,
       files,
       clearFiles,
+      setLimit,
     ]
   )
 
@@ -904,7 +907,7 @@ function PureChatInterfaceComponent({
     setQuotedText(null)
     setErrorMessage(null)
     setShowFollowUpSuggestions(false)
-    clearRateLimitError()
+    setLimit(null)
     setIsFirstMessageInNewChat(true)
   }
 
@@ -1004,7 +1007,7 @@ function PureChatInterfaceComponent({
     (message: LegacyMessage, text?: string) => {
       setShowFollowUpSuggestions(false)
       setErrorMessage(null)
-      clearRateLimitError()
+      setLimit(null)
       setRevision(count => count + 1)
       if (text !== undefined) {
         const parts = [
@@ -1019,7 +1022,7 @@ function PureChatInterfaceComponent({
         void regenerate({ messageId: message.id, body: retry ? {} : { replaceFrom: message.id } })
       }
     },
-    [sendMessage, regenerate, setLastUserMessage, clearRateLimitError]
+    [sendMessage, regenerate, setLastUserMessage, setLimit]
   )
 
   const composer = expired ? (
@@ -1081,12 +1084,12 @@ function PureChatInterfaceComponent({
         stop={isGuest ? stop : stopReply}
         getRecentMessages={getRecentMessages}
         files={files}
-        onSelectFiles={isGuest ? undefined : addFiles}
+        onSelectFiles={canAttach ? addFiles : undefined}
         onRemoveFile={removeFile}
-        showAttachments={!isGuest}
-        allowAttachments={!isGuest}
+        showAttachments={canAttach}
+        allowAttachments={canAttach}
         thinkHarder={thinkHarder}
-        onThinkHarderChange={setThinkHarder}
+        onThinkHarderChange={flags.thinkHarder ? setThinkHarder : undefined}
         isSignedIn={!isGuest}
         quotedText={quotedText}
         onClearQuote={handleClearQuote}
@@ -1159,8 +1162,6 @@ function PureChatInterfaceComponent({
                 )}
                 <div className="w-full max-w-3xl">{composer}</div>
 
-                {!isGuest && <RateLimitErrorDisplay />}
-
                 {!(isGuest && (guestLimitReached || isLoading)) && (
                   <HomeSuggestions
                     questions={isGuest ? undefined : homeQuestions}
@@ -1207,7 +1208,6 @@ function PureChatInterfaceComponent({
                 >
                   <SelectionMenu containerRef={contentRef} onQuote={handleQuote} />
                   {importNotice}
-                  {!isGuest && <RateLimitErrorDisplay />}
                   <VirtualizedMessages
                     messages={transcriptMessages}
                     chatId={resolvedChatId}
@@ -1259,6 +1259,7 @@ function PureChatInterfaceComponent({
           )}
         </Page>
       </VTOPProvider>
+      {limit && <LimitSheet limit={limit} close={() => setLimit(null)} />}
       {shareOpen && (
         <ShareModal
           onOpenChange={setShareOpen}
@@ -1281,17 +1282,15 @@ export const ChatInterface = memo(
     own,
   }: ChatInterfaceProps) => {
     return (
-      <RateLimitProvider>
-        <PureChatInterfaceComponent
-          initialMessages={initialMessages}
-          hasEarlierMessages={hasEarlierMessages}
-          chatId={chatId}
-          shareId={shareId}
-          chatTitle={chatTitle}
-          homeQuestions={homeQuestions}
-          own={own}
-        />
-      </RateLimitProvider>
+      <PureChatInterfaceComponent
+        initialMessages={initialMessages}
+        hasEarlierMessages={hasEarlierMessages}
+        chatId={chatId}
+        shareId={shareId}
+        chatTitle={chatTitle}
+        homeQuestions={homeQuestions}
+        own={own}
+      />
     )
   },
   (prevProps, nextProps) => {

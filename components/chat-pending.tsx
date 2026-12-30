@@ -6,6 +6,7 @@ import { Share } from '@/components/icons'
 import { MultimodalInput } from '@/components/multimodal-input'
 import { Page, PageBar } from '@/components/space'
 import { Bones } from '@/components/ui/pending'
+import { useFlags } from '@/contexts/flags-context'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { useChatStore } from '@/hooks/use-chat-store'
 import { useGo } from '@/hooks/use-go'
@@ -20,6 +21,7 @@ export function ChatPending() {
   const [inputStore] = useState(() => createChatInputStore())
   const id = useId()
   const go = useGo()
+  const flags = useFlags()
   const thinkHarder = useChatStore(state => state.thinkHarder)
   return (
     <Page>
@@ -47,7 +49,8 @@ export function ChatPending() {
           handleSubmit={nothing}
           stop={nothing}
           isLoading={false}
-          onThinkHarderChange={nothing}
+          showAttachments={flags.uploads}
+          onThinkHarderChange={flags.thinkHarder ? nothing : undefined}
         />
       </div>
     </Page>

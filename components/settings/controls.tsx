@@ -118,10 +118,12 @@ export function Entry({
 export function Sheet({
   title,
   art,
+  cover,
   children,
   close,
 }: {
   title: string
+  cover?: ReactNode
   /** A drawing that stands on the line under the title. */
   art?: ReactNode
   children: ReactNode
@@ -152,25 +154,37 @@ export function Sheet({
           }}
           className="fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[30rem] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 [--ground:hsl(var(--popover))] dark:bg-card dark:[--ground:hsl(var(--card))] pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
         >
+          {cover && <div className="-mx-5 -mt-4">{cover}</div>}
           <div
             className={
-              art
-                ? '-mx-5 flex items-end gap-3 border-b border-primary/40 pl-5 pr-[4.25rem]'
-                : 'flex items-center justify-between gap-2'
+              cover
+                ? ''
+                : art
+                  ? '-mx-5 flex items-end gap-3 border-b border-primary/40 pl-5 pr-[4.25rem]'
+                  : 'flex items-center justify-between gap-2'
             }
           >
             <Dialog.Title
               className={
-                art
-                  ? 'flex-1 pb-3 text-[1.75rem] font-light leading-tight tracking-[-.03em]'
-                  : 'text-xl font-semibold'
+                cover
+                  ? 'sr-only'
+                  : art
+                    ? 'flex-1 pb-3 text-[1.75rem] font-light leading-tight tracking-[-.03em]'
+                    : 'text-xl font-semibold'
               }
             >
               {title}
             </Dialog.Title>
             {art}
             <Dialog.Close
-              className={iconButton + (art ? ' absolute right-3 top-3' : '')}
+              className={
+                iconButton +
+                (cover
+                  ? ' absolute right-3 top-3 !mt-0 bg-popover text-popover-foreground dark:bg-card'
+                  : art
+                    ? ' absolute right-3 top-3'
+                    : '')
+              }
               aria-label="close"
             >
               <X size={18} />

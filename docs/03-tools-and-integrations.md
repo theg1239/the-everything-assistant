@@ -114,7 +114,7 @@ All of these tools return structured JSON that the assistant can render as markd
 
 ## 8. Diagnostics & Support Scripts
 
-- `scripts/test-performance.ts` seeds test chats and benchmarks DB access via `lib/performance-tester.ts` and `lib/db-optimizations.ts`. Results are surfaced in the mgmt UI.
+- `scripts/test-performance.ts` seeds test chats and benchmarks DB access via `lib/performance-tester.ts` and `lib/db-optimizations.ts`.
 - `scripts/dump/*.csv` captures anonymized schema snapshots (users, chats, messages, security logs) for quick exports.
 - `scripts/migrate-*.ts` files move passkeys/security keys or Postgres data when schemas change.
 

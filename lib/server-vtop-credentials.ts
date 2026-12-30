@@ -8,10 +8,7 @@ import {
   LEGACY_VTOP_MASTER_KEY_COOKIE,
   type VTOPCredentialStatus,
 } from './vtop-credential-schema'
-import {
-  getVTOPCredentialStore,
-  type LegacyImportResult,
-} from './vtop-credential-store'
+import { getVTOPCredentialStore, type LegacyImportResult } from './vtop-credential-store'
 
 /**
  * Request-scoped VTOP credential access for the signed-in `auth()` user, on top of the

@@ -1,3 +1,4 @@
+import { useFlags } from '@/contexts/flags-context'
 import { Bones } from '@/components/ui/pending'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { useTheme } from 'next-themes'
@@ -46,6 +47,7 @@ function Wish({
 export default function Preferences() {
   const { theme, setTheme } = useTheme()
   const { preferences, save, disabled, error } = usePreferenceEditor()
+  const { music } = useFlags()
   const player = useMiniPlayerStore(state => state.enabled)
   const daily = preferences?.dailyBriefing
   return (
@@ -80,11 +82,13 @@ export default function Preferences() {
                 checked={preferences.followUpSuggestions ?? true}
                 onChange={followUpSuggestions => save({ followUpSuggestions })}
               />
-              <Toggle
-                label="music"
-                checked={player}
-                onChange={useMiniPlayerStore.getState().setEnabled}
-              />
+              {music && (
+                <Toggle
+                  label="music"
+                  checked={player}
+                  onChange={useMiniPlayerStore.getState().setEnabled}
+                />
+              )}
             </div>
           </section>
           <section>

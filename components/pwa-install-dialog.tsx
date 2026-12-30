@@ -27,7 +27,7 @@ export function PWAInstallDialog() {
   return (
     <Sheet title="keep it on your home screen" close={close}>
       <div className="relative h-72 overflow-hidden rounded-2xl">
-        <CampusWalk at="block" />
+        <CampusWalk at="block" moon={false} />
       </div>
       <p className="text-muted-foreground">tap share, then “add to home screen”.</p>
       <button className={primary + ' w-full'} onClick={close}>

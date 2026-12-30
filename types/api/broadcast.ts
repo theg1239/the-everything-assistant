@@ -3,7 +3,7 @@ import * as z from 'zod'
 export const broadcastSlideSchema = z.object({
   title: z.string().min(1, 'Slide title is required'),
   text: z.string().min(1, 'Slide text is required'),
-  image: z.string().min(1, 'Slide image is required'),
+  image: z.union([z.literal(''), z.url({ protocol: /^https$/ }), z.string().regex(/^\/[^/\\]/)]),
 })
 
 export type BroadcastSlide = z.infer<typeof broadcastSlideSchema>
@@ -32,5 +32,3 @@ export type LatestBroadcastResponse = BroadcastPayload & {
   id: string
   createdAt: string
 }
-
-export type PastBroadcast = LatestBroadcastResponse & { sentBy: string }

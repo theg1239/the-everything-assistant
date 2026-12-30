@@ -1,6 +1,7 @@
 'use client'
 
 import { Music, Pause, Play } from '@/components/icons'
+import { useFlags } from '@/contexts/flags-context'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { controls, useNowPlaying } from '@/lib/listen/now-playing'
 import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
@@ -17,9 +18,10 @@ export const Bars = ({ on }: { on: boolean }) => (
 
 /** Music in the sidebar. Its row names the song once there is one. */
 export function MusicRow({ onOpen }: { onOpen: () => void }) {
+  const { music } = useFlags()
   const { enabled, active, setOpen } = useMiniPlayerStore()
   const { song, playing, offline } = useNowPlaying()
-  if (!enabled) return null
+  if (!enabled || !music) return null
   const on = active && song
   return (
     <div className="flex min-w-0">
@@ -49,10 +51,11 @@ export function MusicRow({ onOpen }: { onOpen: () => void }) {
 
 /** The way back to the music while the sidebar is away. */
 export function MusicMark() {
+  const { music } = useFlags()
   const { enabled, active, setOpen } = useMiniPlayerStore()
   const { isOpen, setIsOpen } = useSidebar()
   const { song, playing } = useNowPlaying()
-  if (!enabled || !active || !song || isOpen) return null
+  if (!enabled || !music || !active || !song || isOpen) return null
   return (
     <button
       aria-label={'music, ' + song.title}

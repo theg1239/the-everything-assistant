@@ -32,6 +32,7 @@ export type ChatErrorInfo =
       resetTime?: string | number
     }
   | { kind: 'session_expired' }
+  | { kind: 'paused' }
   | { kind: 'other' }
 
 /** Parses a response body as one of our JSON error bodies; null when it isn't JSON / that shape. */
@@ -62,6 +63,8 @@ export function classifyChatError(error: unknown): ChatErrorInfo {
   const { status, body: rawBody } = httpFieldsOf(error)
   const body = parseChatErrorBody(rawBody ?? (error instanceof Error ? error.message : undefined))
   if (status === 401 || body?.error === 'SESSION_EXPIRED') return { kind: 'session_expired' }
+
+  if (body?.error === 'PAUSED') return { kind: 'paused' }
 
   if (body?.error === 'GUEST_LIMIT') return { kind: 'guest_limit', message: body.message }
 

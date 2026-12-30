@@ -88,7 +88,12 @@ export async function createVTOPKeyring(keys: {
   current: string
   previous?: string | undefined
 }): Promise<VTOPKeyring> {
-  return createSecretKeyring(keys, 'VTOP_CREDENTIALS_KEY', importVTOPKey, VTOPCredentialsConfigError)
+  return createSecretKeyring(
+    keys,
+    'VTOP_CREDENTIALS_KEY',
+    importVTOPKey,
+    VTOPCredentialsConfigError
+  )
 }
 
 async function deriveDevKey(seed: string): Promise<VTOPKey> {

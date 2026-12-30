@@ -34,11 +34,11 @@ const MCP_CONFIGS_STORAGE_KEY = 'custom-mcp-configs'
 
 export function getMCPConfigs(): MCPClientConfig[] {
   if (typeof window === 'undefined') return []
-  
+
   try {
     const stored = localStorage.getItem(MCP_CONFIGS_STORAGE_KEY)
     if (!stored) return []
-    
+
     return parseMCPConfigList(JSON.parse(stored))
   } catch (error) {
     console.error('Failed to parse MCP configs from localStorage:', error)
@@ -48,7 +48,7 @@ export function getMCPConfigs(): MCPClientConfig[] {
 
 function saveMCPConfigs(configs: MCPClientConfig[]): void {
   if (typeof window === 'undefined') return
-  
+
   try {
     localStorage.setItem(MCP_CONFIGS_STORAGE_KEY, JSON.stringify(configs))
   } catch (error) {
@@ -56,7 +56,9 @@ function saveMCPConfigs(configs: MCPClientConfig[]): void {
   }
 }
 
-export function addMCPConfig(config: Omit<MCPClientConfig, 'id' | 'createdAt' | 'updatedAt'>): MCPClientConfig {
+export function addMCPConfig(
+  config: Omit<MCPClientConfig, 'id' | 'createdAt' | 'updatedAt'>
+): MCPClientConfig {
   const now = Date.now()
   const newConfig: MCPClientConfig = {
     ...config,
@@ -64,28 +66,31 @@ export function addMCPConfig(config: Omit<MCPClientConfig, 'id' | 'createdAt' | 
     createdAt: now,
     updatedAt: now,
   }
-  
+
   const configs = getMCPConfigs()
   configs.push(newConfig)
   saveMCPConfigs(configs)
-  
+
   return newConfig
 }
 
-export function updateMCPConfig(id: string, updates: Partial<Omit<MCPClientConfig, 'id' | 'createdAt'>>): MCPClientConfig | null {
+export function updateMCPConfig(
+  id: string,
+  updates: Partial<Omit<MCPClientConfig, 'id' | 'createdAt'>>
+): MCPClientConfig | null {
   const configs = getMCPConfigs()
   const index = configs.findIndex(c => c.id === id)
   const existing = configs[index]
-  
+
   if (!existing) return null
-  
+
   const updated: MCPClientConfig = {
     ...existing,
     ...updates,
     updatedAt: Date.now(),
   }
   configs[index] = updated
-  
+
   saveMCPConfigs(configs)
   return updated
 }
@@ -93,9 +98,9 @@ export function updateMCPConfig(id: string, updates: Partial<Omit<MCPClientConfi
 export function removeMCPConfig(id: string): boolean {
   const configs = getMCPConfigs()
   const filtered = configs.filter(c => c.id !== id)
-  
+
   if (filtered.length === configs.length) return false
-  
+
   saveMCPConfigs(filtered)
   return true
 }
@@ -107,8 +112,8 @@ export function getEnabledMCPConfigs(): MCPClientConfig[] {
 export function toggleMCPConfig(id: string): MCPClientConfig | null {
   const configs = getMCPConfigs()
   const config = configs.find(c => c.id === id)
-  
+
   if (!config) return null
-  
+
   return updateMCPConfig(id, { enabled: !config.enabled })
 }

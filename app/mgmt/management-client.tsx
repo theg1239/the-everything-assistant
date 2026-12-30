@@ -7,7 +7,7 @@ import { useDashboard } from './use-dashboard'
 import { resetUserLimits } from '@/app/actions/admin'
 import { sendBroadcast, updateBroadcast, deleteBroadcast } from '@/app/actions/broadcast'
 import { motion } from 'framer-motion'
-import { AlertTriangle, Loader2 } from 'lucide-react'
+import { Alert, Spinner } from '@/components/icons'
 import { toast } from 'sonner'
 import SystemHealth from './components/system-health'
 import MgmtLayout from './components/mgmt-layout'
@@ -199,7 +199,7 @@ export default function ManagementClient({ actorId, email, initial, broadcasts }
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
           <div className="rounded-lg bg-destructive/10 backdrop-blur-sm border border-destructive/20 p-4">
             <div className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="w-5 h-5" />
+              <Alert className="w-5 h-5" />
               <span className="font-medium">error: {error}</span>
             </div>
           </div>
@@ -284,7 +284,7 @@ export default function ManagementClient({ actorId, email, initial, broadcasts }
             {details ? (
               <SystemStatistics stats={stats} />
             ) : (
-              <Loader2 aria-label="Loading stats" className="animate-spin" />
+              <Spinner aria-label="Loading stats" className="animate-spin" />
             )}
           </motion.div>
         )}

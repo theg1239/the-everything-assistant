@@ -18,15 +18,15 @@ import { useRouter } from 'next/navigation'
 import { useSession, signIn } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
 import {
-  Download,
-  SquarePen,
   ChevronDown,
-  Share,
-  LogIn,
-  PanelLeft,
+  Compose,
+  Download,
+  Panel,
   Search,
-  SlidersHorizontal,
-} from 'lucide-react'
+  Share,
+  SignIn,
+  Sliders,
+} from '@/components/icons'
 import { SelectionMenu } from './selection-menu'
 import { Button } from '@/components/ui/button'
 import { SuggestedQuestions } from '@/components/suggested-questions'
@@ -59,7 +59,6 @@ import { CHAT_COMPOSER_INPUT_ID, createChatInputStore } from '@/lib/stores/chat-
 import { readPreHydrationValue } from '@/lib/hydration-safe'
 import { CHAT_HISTORY_PAGE_SIZE, chatHistoryPageResponseSchema } from '@/lib/chat-history'
 import { mapWithConcurrency } from '@/components/concurrency'
-
 
 // Rarely-opened, client-only overlays: loaded on first open instead of with the chat route.
 const ShareModal = dynamic(() => import('@/components/share-modal').then(mod => mod.ShareModal))
@@ -966,9 +965,12 @@ function PureChatInterfaceComponent({
     return () => window.removeEventListener('startChat', reset)
   })
 
-  const createCanvasFromMessage = useCallback((_content: string) => {
-    router.push('/hub')
-  }, [router])
+  const createCanvasFromMessage = useCallback(
+    (_content: string) => {
+      router.push('/hub')
+    },
+    [router]
+  )
 
   const handleLoginClick = useCallback(() => {
     if (isGuest) {
@@ -1031,7 +1033,7 @@ function PureChatInterfaceComponent({
 
   const signInButton = isGuest && !guestLimitReached && (
     <Button variant="ghost" onClick={() => guest.signIn()} className="ml-auto min-h-11 px-3">
-      <LogIn className="h-4 w-4 mr-2" aria-hidden="true" />
+      <SignIn className="h-4 w-4 mr-2" aria-hidden="true" />
       sign in
     </Button>
   )
@@ -1185,7 +1187,7 @@ function PureChatInterfaceComponent({
                       aria-label="open sidebar"
                       onClick={toggleSidebar}
                     >
-                      <PanelLeft size={18} />
+                      <Panel size={18} />
                     </button>
                   )}
                   {signInButton}
@@ -1226,7 +1228,7 @@ function PureChatInterfaceComponent({
                     aria-label={sidebarOpen ? 'close sidebar' : 'open sidebar'}
                     onClick={toggleSidebar}
                   >
-                    <PanelLeft size={19} />
+                    <Panel size={19} />
                   </button>
                 )}
                 {!sidebarOpen && !isGuest && (
@@ -1248,7 +1250,7 @@ function PureChatInterfaceComponent({
                     disabled={isGuest && isLoading}
                     onClick={newChat}
                   >
-                    <SquarePen size={18} />
+                    <Compose size={18} />
                   </button>
                 )}
                 <h1 title={currentChatTitle}>{isGuest ? 'guest chat' : currentChatTitle}</h1>
@@ -1279,17 +1281,12 @@ function PureChatInterfaceComponent({
                       className="desktop-control"
                       onClick={() => window.dispatchEvent(new Event('openChatSettings'))}
                     >
-                      <SlidersHorizontal size={18} />
+                      <Sliders size={18} />
                     </button>
                   </div>
                 )}
               </div>
-              <div
-                className="chat-scroll"
-                role="region"
-                aria-label="conversation"
-                tabIndex={0}
-              >
+              <div className="chat-scroll" role="region" aria-label="conversation" tabIndex={0}>
                 <div
                   className="chat-thread"
                   data-anchor={anchorQuestion || undefined}
@@ -1362,20 +1359,15 @@ function PureChatInterfaceComponent({
 }
 
 export const ChatInterface = memo(
-  ({
-    initialMessages = [],
-    hasEarlierMessages,
-    chatId,
-    chatTitle,
-  }: ChatInterfaceProps) => {
+  ({ initialMessages = [], hasEarlierMessages, chatId, chatTitle }: ChatInterfaceProps) => {
     return (
       <RateLimitProvider>
-          <PureChatInterfaceComponent
-            initialMessages={initialMessages}
-            hasEarlierMessages={hasEarlierMessages}
-            chatId={chatId}
-            chatTitle={chatTitle}
-          />
+        <PureChatInterfaceComponent
+          initialMessages={initialMessages}
+          hasEarlierMessages={hasEarlierMessages}
+          chatId={chatId}
+          chatTitle={chatTitle}
+        />
       </RateLimitProvider>
     )
   },

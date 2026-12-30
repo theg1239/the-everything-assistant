@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { webUrl } from '@/lib/output-url'
 import { formatBytes, vtopFileSchema, vtopBundleSchema, vtopLinkSchema } from '@/lib/vtop-proxy'
-import { Download } from 'lucide-react'
+import { Download } from '@/components/icons'
 
 const schema = z.object({
   files: z.array(vtopFileSchema.nullable().catch(null)),

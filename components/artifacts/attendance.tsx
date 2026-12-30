@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown } from '@/components/icons'
 import type { Course } from './academic'
 
 function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
@@ -40,7 +40,8 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
                 <td className={delta < 0 ? 'text-warning' : ''}>{projected.toFixed(1)}%</td>
                 <td className={delta < 0 ? 'text-warning' : ''}>
                   {delta > 0 ? '+' : ''}
-                  {delta.toFixed(1)} pts<span className="hidden [@container(max-width:16rem)]:inline"> vs. 75%</span>
+                  {delta.toFixed(1)} pts
+                  <span className="hidden [@container(max-width:16rem)]:inline"> vs. 75%</span>
                 </td>
               </tr>
             )

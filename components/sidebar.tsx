@@ -11,17 +11,17 @@ import { signOut, useSession } from 'next-auth/react'
 import { clearLegacyVTOPClientState } from '@/lib/vtop-credentials'
 import {
   Archive,
+  Compose,
   Ellipsis,
-  LayoutGrid,
-  LogOut,
-  PanelLeft,
+  Grid,
+  Panel,
   Pencil,
   Search,
-  Settings,
-  SquarePen,
-  Trash2,
+  SignOut,
+  Sliders,
+  Trash,
   X,
-} from 'lucide-react'
+} from '@/components/icons'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { deleteChat as deleteOwnedChat, restoreChat } from '@/app/actions/chats'
 import { toast } from 'sonner'
@@ -333,7 +333,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
       <div className="flex items-center justify-between pl-2.5">
         <span className="font-normal tracking-tight">the everything assistant</span>
         <button className="chat-icon" aria-label="collapse sidebar" onClick={onToggle}>
-          <PanelLeft size={17} />
+          <Panel size={17} />
         </button>
       </div>
       <label className="flex min-h-11 items-center gap-2 rounded-[10px] bg-well px-3 shadow-press focus-within:ring-2 focus-within:ring-primary">
@@ -355,7 +355,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
           window.dispatchEvent(new Event('startChat'))
         }}
       >
-        <SquarePen size={17} />
+        <Compose size={17} />
         new chat
       </button>
       <button
@@ -365,7 +365,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
           router.push('/hub')
         }}
       >
-        <LayoutGrid size={17} />
+        <Grid size={17} />
         study hub
       </button>
       <div
@@ -480,7 +480,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
                         disabled={saving}
                         onClick={() => void change(chat, 'delete')}
                       >
-                        <Trash2 size={16} />
+                        <Trash size={16} />
                         delete
                       </button>
                     </PopoverContent>
@@ -539,7 +539,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
         </div>
       )}
       <button className="history-action" aria-label="open settings" onClick={() => openSettings()}>
-        <Settings size={17} />
+        <Sliders size={17} />
         settings
       </button>
       <div className="flex items-center gap-2 border-t pl-2.5 pt-2">
@@ -552,7 +552,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
             void signOut()
           }}
         >
-          <LogOut size={17} />
+          <SignOut size={17} />
         </button>
       </div>
     </nav>
@@ -584,7 +584,7 @@ export function Sidebar({ isOpen, onToggle }: SidebarProps) {
             aria-label="open sidebar"
             onClick={onToggle}
           >
-            <PanelLeft size={18} />
+            <Panel size={18} />
           </button>
         )
       )}

@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Download, FileText, Search, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Check, ChevronDown, Download, Paper, Search, X } from '@/components/icons'
 import { usePdfDock } from '@/contexts/pdf-dock-context'
 import { useVtopOutput } from '@/contexts/vtop-context'
 import { taskCard, type StudentAction, type TaskCard } from '@/lib/vtop-contract'
@@ -10,22 +10,23 @@ import { pdfUrlForFrame, webUrl } from '@/lib/output-url'
 import { asRecord, readString } from './narrow'
 import { PaperReader } from './artifacts/paper-reader'
 import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
-import {
-  focusRing,
-  input,
-  plain,
-  primary,
-  RequestForm,
-  RequestPass,
-  secondary,
-} from './vtop-request'
+import { focusRing, plain, primary, RequestForm, RequestPass, secondary } from './vtop-request'
 
 const icon =
   'grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[.08] hover:text-foreground ' +
   focusRing
 type Send = (event: StudentAction) => void
+type Body = { card: TaskCard; send: Send; head: ReactNode }
 
-function Choices({ card, send }: { card: TaskCard; send: Send }) {
+/** The work sits in a recessed window. What to do next sits on the raised edge below it. */
+const Window = ({ children }: { children: ReactNode }) => (
+  <div className="overflow-hidden rounded-[20px] bg-well">{children}</div>
+)
+const Tray = ({ children }: { children: ReactNode }) => (
+  <div className="flex min-h-[3.75rem] flex-wrap items-center gap-2 px-2.5 pt-1.5">{children}</div>
+)
+
+function Choices({ card, send, head }: Body) {
   const [query, search] = useState('')
   const [picked, set] = useState<string[]>([])
   const options = card.options ?? []
@@ -41,101 +42,129 @@ function Choices({ card, send }: { card: TaskCard; send: Send }) {
     const group = unit ? 'module ' + unit.replace(/^module\s*/i, '') : ''
     groups.set(group, [...(groups.get(group) ?? []), option])
   }
+  const all = !!visible.length && visible.every(o => picked.includes(o.id))
   return (
     <>
-      {options.length > 6 && (
-        <label className="relative block">
-          <Search aria-hidden size={17} className="absolute left-4 top-4 text-muted-foreground" />
-          <input
-            type="search"
-            aria-label="search choices"
-            placeholder="search"
-            className={input + ' pl-11'}
-            value={query}
-            onChange={e => search(e.target.value)}
-          />
-        </label>
-      )}
-      <div className="-mx-3 max-h-[min(50dvh,26rem)] overflow-y-auto overscroll-contain">
-        {!visible.length && (
-          <p role="status" className="px-3 py-3 text-muted-foreground">
-            no matches. try another name.
-          </p>
+      <Window>
+        {head}
+        {!!card.choices?.length && <Trail card={card} send={send} />}
+        {options.length > 6 && (
+          <label className="flex items-center gap-3 border-b border-foreground/[.07] px-5 text-muted-foreground">
+            <Search size={18} className="shrink-0" />
+            <input
+              type="search"
+              aria-label="search choices"
+              placeholder="search"
+              className="min-h-[3.25rem] w-full min-w-0 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
+              value={query}
+              onChange={e => search(e.target.value)}
+            />
+          </label>
         )}
-        {Array.from(groups, ([title, items]) => (
-          <fieldset key={title} className="min-w-0">
-            {title && (
-              <legend className="px-3 pb-1 pt-4 text-[13px] text-muted-foreground">{title}</legend>
-            )}
-            {items.map(o => {
-              const selected = picked.includes(o.id)
-              const detail = o.values?.DATE ?? o.description
-              return (
-                <button
-                  type="button"
-                  key={o.id}
-                  aria-pressed={card.multiple ? selected : undefined}
-                  className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[15px] hover:bg-foreground/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-pressed:bg-foreground/[.08]"
-                  onClick={() =>
-                    card.multiple
-                      ? set(selected ? picked.filter(id => id !== o.id) : [...picked, o.id])
-                      : send({ action: 'select', ids: [o.id] })
-                  }
-                >
-                  {card.multiple && (
-                    <span
-                      aria-hidden
-                      className={
-                        'grid size-6 shrink-0 place-items-center rounded-full border ' +
-                        (selected
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-muted-foreground/60')
-                      }
-                    >
-                      {selected && <Check size={15} />}
-                    </span>
-                  )}
-                  <span className="min-w-0 flex-1">
-                    {plain(o.label)}
-                    {detail && (
-                      <small className="mt-0.5 block text-[13px] text-muted-foreground">
-                        {plain(detail)}
-                      </small>
+        <div className="max-h-[min(50dvh,26rem)] overflow-y-auto overscroll-contain px-2 pb-2">
+          {!visible.length && (
+            <p role="status" className="px-3 py-4 text-[15px] text-muted-foreground">
+              no matches. try another name.
+            </p>
+          )}
+          {Array.from(groups, ([title, items]) => (
+            <fieldset key={title} className="min-w-0">
+              {title && (
+                <legend className="px-3 pb-1 pt-4 text-[13px] text-muted-foreground">
+                  {title}
+                </legend>
+              )}
+              {items.map(o => {
+                const selected = picked.includes(o.id)
+                const detail = o.values?.DATE ?? o.description
+                return (
+                  <button
+                    type="button"
+                    key={o.id}
+                    aria-pressed={card.multiple ? selected : undefined}
+                    className="flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-[15px] hover:bg-foreground/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                    onClick={() =>
+                      card.multiple
+                        ? set(selected ? picked.filter(id => id !== o.id) : [...picked, o.id])
+                        : send({ action: 'select', ids: [o.id] })
+                    }
+                  >
+                    {card.multiple && (
+                      <span
+                        aria-hidden
+                        className={
+                          'grid size-[22px] shrink-0 place-items-center rounded-full ' +
+                          (selected
+                            ? 'bg-primary text-primary-foreground'
+                            : 'shadow-[inset_0_0_0_1.5px_hsl(var(--muted-foreground)/.5)]')
+                        }
+                      >
+                        {selected && <Check size={14} strokeWidth={2} />}
+                      </span>
                     )}
-                  </span>
-                </button>
-              )
-            })}
-          </fieldset>
-        ))}
-      </div>
+                    <span className="min-w-0 flex-1">{plain(o.label)}</span>
+                    {detail && (
+                      <span className="max-w-[45%] shrink-0 text-right text-[13px] text-muted-foreground">
+                        {plain(detail)}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </fieldset>
+          ))}
+        </div>
+      </Window>
       {card.multiple && (
-        <div className="flex flex-wrap items-center gap-2">
+        <Tray>
           <button
-            type="button"
             className={secondary}
+            type="button"
             disabled={!visible.length}
             onClick={() =>
               set(
-                visible.every(o => picked.includes(o.id))
+                all
                   ? picked.filter(id => !visible.some(o => o.id === id))
                   : Array.from(new Set([...picked, ...visible.map(o => o.id)]))
               )
             }
           >
-            {visible.length && visible.every(o => picked.includes(o.id)) ? 'clear' : 'select all'}
+            {all ? 'clear' : 'select all'}
           </button>
           <button
-            className={primary + ' flex-1'}
+            className={primary + ' ml-auto'}
             type="button"
             disabled={!picked.length}
             onClick={() => send({ action: 'select', ids: picked })}
           >
             get {picked.length || ''} {picked.length === 1 ? 'file' : 'files'}
           </button>
-        </div>
+        </Tray>
       )}
     </>
+  )
+}
+
+/** What has been picked so far. Each step can be reopened. */
+function Trail({ card, send }: { card: TaskCard; send: Send }) {
+  return (
+    <div className="flex flex-wrap gap-1.5 px-4 pb-4">
+      {card.choices?.map(c => (
+        <button
+          type="button"
+          className={
+            'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-foreground/[.07] px-4 text-left text-sm hover:bg-foreground/[.11] ' +
+            focusRing
+          }
+          key={c.field}
+          onClick={() => send({ action: 'change', field: c.field })}
+          aria-label={'change ' + c.field + ', ' + plain(c.label)}
+        >
+          {plain(c.label)}
+          <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -157,10 +186,11 @@ function Documents({ card, send }: { card: TaskCard; send: Send }) {
         if (!href) return null
         const pdf = file.contentType === 'application/pdf' ? pdfUrlForFrame(href) : undefined
         return (
-          <div className="flex items-center gap-3" key={file.id}>
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-foreground/[.07] text-primary">
-              <FileText size={19} aria-hidden />
-            </span>
+          <div
+            className="flex items-center gap-3 border-t border-foreground/[.07] py-2 pl-4 pr-2"
+            key={file.id}
+          >
+            <Paper size={30} strokeWidth={1.1} className="shrink-0" />
             <button
               type="button"
               className={'min-h-12 min-w-0 flex-1 rounded-lg text-left text-[15px] ' + focusRing}
@@ -283,127 +313,144 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
     }
   }
   const active = ['form', 'select', 'review', 'link', 'error'].includes(card.status)
-  const request = ['review', 'submitted', 'unknown', 'checking', 'refused'].includes(card.status)
+  // These states show the whole request, so their message moves below it.
+  const request =
+    !!card.fields && ['review', 'submitted', 'unknown', 'checking', 'refused'].includes(card.status)
   // The saved row repeats the request. Only its state is new to the student.
   const state =
     card.status === 'submitted' &&
     card.data?.split(' · ').find(cell => /^(pending|approved|registered)/i.test(cell))
-  return (
-    <section className="min-w-0 space-y-5 p-6 pt-4 [overflow-wrap:anywhere]">
-      <div className="flex min-h-11 items-center gap-3">
-        {card.status === 'submitted' && (
-          <span
-            aria-hidden
-            className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
-          >
-            <Check size={17} />
-          </span>
-        )}
-        <h3
-          ref={title}
-          tabIndex={-1}
-          role="status"
-          className={
-            'min-w-0 flex-1 text-balance outline-none ' +
-            (card.status === 'review' && !progress
-              ? 'text-[15px] text-muted-foreground'
-              : 'text-lg font-medium leading-snug')
-          }
-        >
-          {progress || plain([card.message, state].filter(Boolean).join(' · '))}
-        </h3>
-        {progress && !sending ? (
-          <button
-            type="button"
-            className={secondary + ' !min-h-11'}
-            onClick={() => controller.current?.abort()}
-          >
-            stop
-          </button>
-        ) : (
-          active && (
-            <button
-              type="button"
-              aria-label="cancel"
-              title="cancel"
-              disabled={!!progress || !output}
-              className={icon + ' -mr-2.5'}
-              onClick={() => send({ action: 'cancel' })}
-            >
-              <X size={19} aria-hidden />
-            </button>
-          )
-        )}
-      </div>
-      {error && (
-        <p role="alert" className="text-[15px] text-destructive">
-          {error}
+  const message = (className: string) => (
+    <h3
+      ref={title}
+      tabIndex={-1}
+      role="status"
+      className={'min-w-0 flex-1 text-balance outline-none ' + className}
+    >
+      {progress || [plain(card.message), state && state.toLowerCase()].filter(Boolean).join(' · ')}
+    </h3>
+  )
+  const stop = progress && !sending && (
+    <button type="button" className={secondary} onClick={() => controller.current?.abort()}>
+      stop
+    </button>
+  )
+  const head = (
+    <div className="flex min-h-[3.75rem] items-center gap-3 py-2 pl-5 pr-2">
+      {request ? (
+        <p className="flex-1 text-sm text-muted-foreground">
+          {card.command === 'nightslip' ? 'night slip' : plain(card.command)}
         </p>
+      ) : (
+        message('text-[15px] font-medium')
       )}
+      {!request && stop}
+      {active && !progress && (
+        <button
+          type="button"
+          aria-label="cancel"
+          title="cancel"
+          disabled={!output}
+          className={icon}
+          onClick={() => send({ action: 'cancel' })}
+        >
+          <X size={18} />
+        </button>
+      )}
+    </div>
+  )
+  const retry = ['error', 'unknown', 'checking', 'working'].includes(card.status) && !progress && (
+    <button
+      type="button"
+      className={secondary + ' ml-auto'}
+      onClick={() => send({ action: 'resume' })}
+    >
+      {['checking', 'unknown'].includes(card.status) ? 'check status' : 'try again'}
+    </button>
+  )
+  const body = { card, send, head }
+  return (
+    <section className="min-w-0 p-1.5 [overflow-wrap:anywhere]">
       <fieldset
         disabled={!!progress || !output}
         className={
-          'min-w-0 space-y-6 transition-opacity empty:hidden motion-reduce:transition-none ' +
-          (progress ? 'opacity-50' : '')
+          'min-w-0 transition-opacity motion-reduce:transition-none ' +
+          (progress && !request ? 'opacity-60' : '')
         }
       >
-        {!!card.choices?.length && (
-          <div className="flex flex-wrap gap-2">
-            {card.choices.map(c => (
-              <button
-                type="button"
-                className={
-                  'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-foreground/[.07] px-4 text-left text-sm hover:bg-foreground/[.11] ' +
-                  focusRing
-                }
-                key={c.field}
-                onClick={() => send({ action: 'change', field: c.field })}
-                aria-label={'change ' + c.field + ', ' + plain(c.label)}
-              >
-                {plain(c.label)}
-                <ChevronDown size={14} aria-hidden className="shrink-0 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-        )}
-        {card.status === 'select' && <Choices key={card.revision} card={card} send={send} />}
-        {card.status === 'form' && <RequestForm key={card.revision} card={card} send={send} />}
-        {card.fields && request && <RequestPass fields={card.fields} />}
-        {card.data && card.status !== 'submitted' && (
-          <p className="max-h-72 overflow-auto whitespace-pre-wrap text-[15px] leading-relaxed">
-            {card.data}
-          </p>
-        )}
-        {!!card.files?.length && <Documents card={card} send={send} />}
-        {card.status === 'review' && (
-          <div className="flex gap-2">
-            <button type="button" className={secondary} onClick={() => send({ action: 'edit' })}>
-              edit
-            </button>
-            <button
-              type="button"
-              className={primary + ' flex-1'}
-              onClick={() => send({ action: 'submit' })}
-            >
-              {card.command === 'facility' ? 'register' : 'send request'}
-            </button>
-          </div>
-        )}
-        {card.status === 'link' && (
-          <button type="button" className={primary + ' w-full'} onClick={() => open(true)}>
-            link account
-          </button>
-        )}
-        {['error', 'unknown', 'checking', 'working'].includes(card.status) && (
-          <button
-            type="button"
-            className={secondary + ' w-full'}
-            onClick={() => send({ action: 'resume' })}
-          >
-            {['checking', 'unknown'].includes(card.status) ? 'check status' : 'try again'}
-          </button>
+        {card.status === 'select' ? (
+          <Choices key={card.revision} {...body} />
+        ) : (
+          <Window>
+            {head}
+            {!!card.choices?.length && <Trail card={card} send={send} />}
+            {card.status === 'form' && <RequestForm key={card.revision} card={card} send={send} />}
+            {request && <RequestPass fields={card.fields!} />}
+            {card.data && card.status !== 'submitted' && (
+              <p className="max-h-72 overflow-auto whitespace-pre-wrap px-5 pb-5 text-[15px] leading-relaxed">
+                {card.data}
+              </p>
+            )}
+            {!!card.files?.length && <Documents card={card} send={send} />}
+          </Window>
         )}
       </fieldset>
+      {error && (
+        <p role="alert" className="px-3.5 pb-1 pt-3 text-[15px] text-destructive">
+          {error}
+        </p>
+      )}
+      {request ? (
+        <Tray>
+          {card.status === 'submitted' && !progress && (
+            <span className="ml-1 grid size-7 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+              <Check size={17} strokeWidth={2} />
+            </span>
+          )}
+          {message(card.status === 'review' && !progress ? 'sr-only' : 'py-2 pl-2 text-[15px]')}
+          {stop}
+          {retry}
+          {card.status === 'review' && !progress && (
+            <>
+              <button
+                type="button"
+                disabled={!output}
+                className={secondary}
+                onClick={() => send({ action: 'edit' })}
+              >
+                edit
+              </button>
+              <button
+                type="button"
+                disabled={!output}
+                className={primary + ' ml-auto'}
+                onClick={() => send({ action: 'submit' })}
+              >
+                {card.command === 'facility' ? 'register' : 'send request'}
+              </button>
+            </>
+          )}
+        </Tray>
+      ) : card.status === 'form' ? (
+        <Tray>
+          <button
+            type="submit"
+            form={'request-' + card.taskId}
+            disabled={!!progress || !output}
+            className={primary + ' ml-auto'}
+          >
+            review
+          </button>
+        </Tray>
+      ) : card.status === 'link' ? (
+        <Tray>
+          <button type="button" className={primary + ' ml-auto'} onClick={() => open(true)}>
+            link account
+          </button>
+        </Tray>
+      ) : (
+        retry && <Tray>{retry}</Tray>
+      )}
       {link && (
         <VTOPCredentialsDialog
           isOpen

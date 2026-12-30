@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Activity, Send, Database, Users } from 'lucide-react'
+import { Database, Pulse, Send, Users } from '@/components/icons'
 import {
   Select,
   SelectTrigger,
@@ -12,9 +12,9 @@ import {
 } from '@/components/ui/select'
 import type { MgmtTab } from '../types'
 
-const tabs: { id: MgmtTab; label: string; icon: typeof Activity }[] = [
-  { id: 'overview', label: 'overview', icon: Activity },
-  { id: 'tokens', label: 'token usage', icon: Activity },
+const tabs: { id: MgmtTab; label: string; icon: typeof Pulse }[] = [
+  { id: 'overview', label: 'overview', icon: Pulse },
+  { id: 'tokens', label: 'token usage', icon: Pulse },
   { id: 'broadcasts', label: 'broadcasts', icon: Send },
   { id: 'stats', label: 'stats', icon: Database },
   { id: 'users', label: 'users', icon: Users },

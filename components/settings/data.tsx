@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { RotateCcw, Trash2 } from 'lucide-react'
+import { Retry, Trash } from '@/components/icons'
 import { toast } from 'sonner'
 import {
   archiveAllChats,
@@ -112,11 +112,11 @@ export default function DataSettings({
             disabled={restoring}
             onClick={() => restore(chat.id)}
           >
-            <RotateCcw size={18} />
+            <Retry size={18} />
           </button>
           <Confirm
             label="delete chat"
-            icon={<Trash2 size={18} />}
+            icon={<Trash size={18} />}
             action={async () => {
               if (!(await deleteChat(chat.id)).ok) throw new Error()
               await list.refetch()

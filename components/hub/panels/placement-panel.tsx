@@ -16,7 +16,7 @@ import {
 import { useHubTool } from '../use-hub-tool'
 import { asRecord, readString } from '@/components/narrow'
 import { SafeHtml } from '@/components/safe-html'
-import { Briefcase, Search, X } from 'lucide-react'
+import { Briefcase, Search, X } from '@/components/icons'
 
 export default function PlacementPanel() {
   const { run, loading, error, result, reset } = useHubTool('getPlacementInfo')

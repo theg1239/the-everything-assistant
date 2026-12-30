@@ -17,7 +17,7 @@ it('reuses a private login across listings, a download and form discovery', asyn
   assert.equal(done.files.length, 2)
   const form = await start({ command: 'leave', form: true })
   assert.equal(form.files.length, 0)
-  assert.ok(form.tables[0].rows.some(row => row[1] === 'HT1'))
+  assert.ok(form.tables[0].rows.some(row => row[1] === 'HT'))
   assert.deepEqual(p.readLog().map(r => r.argv), [['proxy', '--session']])
   for (const [password, kind] of [['wrong','invalid_credentials'],['locked','account_locked'],['down','vtop_unavailable']]) {
     assert.equal((await start({ password })).errorKind, kind)

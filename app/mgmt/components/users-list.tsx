@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { RefreshCw, Search } from 'lucide-react'
+import { Refresh, Search } from '@/components/icons'
 import { readJson } from '@/lib/http'
 import { mgmtUsersResponseSchema } from '@/types/api/mgmt'
 import { type MgmtUser } from '../types'
@@ -88,7 +88,7 @@ export default function UsersList({
                   disabled={resettingUserId === u.id}
                   className="gap-1"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
+                  <Refresh className="w-3.5 h-3.5" />
                   {resettingUserId === u.id ? 'resetting…' : 'reset limits'}
                 </Button>
               )}

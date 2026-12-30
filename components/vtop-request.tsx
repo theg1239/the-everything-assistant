@@ -1,27 +1,31 @@
 'use client'
 
-import { ArrowRight, ChevronDown } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown } from '@/components/icons'
+import { RequestSky } from './request-sky'
 import type { StudentAction, TaskCard } from '@/lib/vtop-contract'
 import { timeLabel } from '@/lib/campus/time'
 
-/** VTOP shouts. Room and course codes keep their capitals. */
-export const plain = (s: string) =>
-  s
+/** VTOP writes most labels in capitals and cuts long ones off mid bracket. */
+export const plain = (s: string) => {
+  const text = s
     .replace(/\s*[—–]\s*/g, ' · ')
-    .replace(/\b[A-Z]{2,5}\s?\d\w*|\w+/g, word =>
-      /^[A-Z]{2,5}\s?\d/.test(word) ? word : word.toLowerCase()
-    )
+    .replace(/\s*\([^)]*$/, '')
+    .trim()
+  // Room and course codes such as SJT 418 keep their capitals.
+  return text === text.toUpperCase()
+    ? text.replace(/\b[A-Z]{2,5}\s?\d\w*|\w+/g, word =>
+        /^[A-Z]{2,5}\s?\d/.test(word) ? word : word.toLowerCase()
+      )
+    : text
+}
 export const focusRing =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-export const primary =
-  'min-h-12 rounded-2xl bg-primary px-5 text-[15px] font-medium text-primary-foreground transition-transform active:scale-[.98] disabled:opacity-50 motion-reduce:transition-none ' +
+const pill =
+  'min-h-11 rounded-full px-5 text-[15px] transition-transform active:scale-[.97] motion-reduce:transition-none ' +
   focusRing
-export const secondary =
-  'min-h-12 rounded-2xl bg-foreground/[.08] px-5 text-[15px] font-medium hover:bg-foreground/[.12] ' +
-  focusRing
-export const input =
-  'block min-h-12 w-full min-w-0 rounded-2xl bg-well px-4 text-base text-foreground shadow-press ' +
-  focusRing
+export const primary = pill + ' bg-primary font-medium text-primary-foreground disabled:opacity-40'
+export const secondary = pill + ' bg-foreground/[.08] hover:bg-foreground/[.12]'
 
 type Field = NonNullable<TaskCard['fields']>[number]
 type Send = (event: StudentAction) => void
@@ -45,213 +49,212 @@ function dayLabel(date: string) {
     .toLowerCase()
 }
 
-function lengthLabel(from: string, fromTime: string, to: string, toTime: string) {
-  const nights = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
-  if (nights) return nights + (nights === 1 ? ' night' : ' nights')
-  const total = minutes(toTime) - minutes(fromTime)
-  const hours = Math.floor(total / 60)
-  return [hours && hours + ' hr', total % 60 && (total % 60) + ' min'].filter(Boolean).join(' ')
+type Leg = { name: string; day: string; time: string }
+const legsOf = (value: (name: string) => string): Leg[] => [
+  { name: 'leave', day: value('fromDate'), time: value('fromTime') },
+  { name: 'back', day: value('toDate'), time: value('toTime') },
+]
+const clock = (time: string) => (/^\d\d:\d\d/.test(time) ? timeLabel(minutes(time)) : time)
+/** VTOP lists some times as 08:00 PM. The drawing needs them as 20:00. */
+const hours = (time: string) => {
+  const match = /^(\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(time)
+  if (!match) return ''
+  const hour = match[3] ? (Number(match[1]) % 12) + (/p/i.test(match[3]) ? 12 : 0) : match[1]!
+  return String(hour).padStart(2, '0') + ':' + match[2]
 }
+const Sky = ({ legs: [out, back] }: { legs: Leg[] }) =>
+  out && back ? (
+    <RequestSky from={out.day + 'T' + hours(out.time)} to={back.day + 'T' + hours(back.time)} />
+  ) : null
 
 /** Every value that will be sent, laid out as a trip instead of a record. */
 export function RequestPass({ fields }: { fields: Field[] }) {
   const text = (name: string) => {
     const field = fields.find(f => f.name === name)
-    if (!field?.value) return ''
-    const option = field.options?.find(o => o.id === field.value)
-    return option ? plain(option.label) : field.value
+    const option = field?.options?.find(o => o.id === field.value)
+    return option ? plain(option.label) : (field?.value ?? '')
   }
-  const raw = (name: string) => fields.find(f => f.name === name)?.value ?? ''
-  const place = text('visitingPlace') || text('venue') || text('facility')
   const notes = fields.flatMap(f => f.options?.find(o => o.id === f.value)?.description ?? [])
   const about = [
-    text('leaveCode'),
-    text('eventId'),
+    text('leaveCode') || text('eventId'),
     text('reason') || text('details'),
     ...notes.map(plain),
   ]
-  const extra = ['roomTypeId', 'appliedTo', 'buildingId', 'costCentreId'].flatMap(name => {
+  const extra = ['roomTypeId', 'buildingId', 'appliedTo', 'costCentreId'].flatMap(name => {
     const value = text(name)
     return value ? [[fields.find(f => f.name === name)!.label, value] as const] : []
   })
-  const [from, to] = [raw('fromDate'), raw('toDate')]
-  const sameDay = from === to
-  const stops = [
-    ['leave', from, raw('fromTime')],
-    ['back', to, raw('toTime')],
-  ] as const
+  const legs = legsOf(text)
+  const [out, back] = legs
+  const sameDay = out!.day === back!.day
   return (
-    <div className="space-y-7">
-      <div>
+    <>
+      <div className="px-5">
         <p className="text-balance text-[2rem] font-light leading-[1.15] tracking-[-.03em]">
-          {place}
+          {text('visitingPlace') || text('venue') || text('facility')}
         </p>
-        <p className="mt-2 text-[15px] text-muted-foreground">
+        <p className="mt-1.5 text-[15px] text-muted-foreground">
           {about.filter(Boolean).join(' · ')}
         </p>
       </div>
-      {from && (
-        <div className="grid grid-cols-[auto_minmax(2rem,1fr)_auto] items-center gap-x-4">
-          {stops.map(([label, day, time], i) => {
-            const clock = timeLabel(minutes(time))
-            return (
-              <div key={label} className={i ? 'order-3' : 'order-1'}>
-                <p className="text-[13px] text-muted-foreground">{label}</p>
-                <p className="mt-1 whitespace-nowrap text-xl tracking-[-.02em]">
-                  {sameDay ? clock : dayLabel(day)}
-                </p>
-                <p className="text-[15px] text-muted-foreground">
-                  {sameDay ? dayLabel(day) : clock}
-                </p>
-              </div>
-            )
-          })}
-          <div className="order-2 text-center text-[13px] text-muted-foreground">
-            {lengthLabel(from, raw('fromTime'), to, raw('toTime'))}
-            <span aria-hidden className="mt-1.5 flex items-center">
-              <i className="size-1.5 rounded-full bg-primary" />
-              <i className="h-px flex-1 bg-primary/50" />
-              <ArrowRight size={14} className="-ml-1.5 text-primary" />
-            </span>
+      {out!.day && (
+        <div className="mt-3">
+          <Sky legs={legs} />
+          <div className="flex justify-between gap-3 px-5 pt-2">
+            {legs.map((leg, i) => (
+              <p key={leg.name} className={'text-[17px] leading-snug ' + (i ? 'text-right' : '')}>
+                <span className="sr-only">{leg.name} </span>
+                {sameDay ? clock(leg.time) : dayLabel(leg.day)}
+                <span className="block text-sm text-muted-foreground">
+                  {sameDay ? dayLabel(leg.day) : clock(leg.time)}
+                </span>
+              </p>
+            ))}
           </div>
         </div>
       )}
       {!!extra.length && (
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-[15px]">
+        <dl className="mt-5 space-y-1.5 px-5 text-sm">
           {extra.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-[13px] text-muted-foreground">{label}</dt>
-              <dd>{value}</dd>
+            <div key={label} className="flex justify-between gap-6">
+              <dt className="shrink-0 text-muted-foreground">{label}</dt>
+              <dd className="text-right">{value}</dd>
             </div>
           ))}
         </dl>
       )}
-    </div>
+      <div className="h-5" />
+    </>
   )
+}
+
+const row =
+  'flex min-h-[3.25rem] items-center justify-between gap-5 border-t border-foreground/[.07] px-5 text-[15px]'
+const hints: Record<string, string> = {
+  visitingPlace: 'where to',
+  venue: 'where',
+  reason: 'why',
+  details: 'what for',
 }
 
 export function RequestForm({ card, send }: { card: TaskCard; send: Send }) {
   const fields = card.fields ?? []
-  const values = (form: HTMLFormElement) =>
-    Object.fromEntries(fields.map(({ name }) => [name, String(new FormData(form).get(name) ?? '')]))
-  const change = (name: string, form: HTMLFormElement | null) => {
-    if (card.command === 'nightslip' && controls.includes(name) && form)
-      send({ action: 'update', fields: values(form) })
+  const [values, set] = useState(() => Object.fromEntries(fields.map(f => [f.name, f.value])))
+  const read = (form: HTMLFormElement) => {
+    const data = new FormData(form)
+    return Object.fromEntries(fields.map(({ name }) => [name, String(data.get(name) ?? '')]))
   }
-  const legs = [
-    ['leave', 'fromDate', 'fromTime'],
-    ['back', 'toDate', 'toTime'],
-  ] as const
-  const label = 'mb-1.5 block text-[13px] text-muted-foreground'
-  const menu = (f: Field, named?: boolean) => (
-    <span key={f.name} className="relative block">
-      <select
-        className={input + ' appearance-none truncate !pr-11'}
-        name={f.name}
-        aria-label={named ? f.label : undefined}
-        defaultValue={f.value}
-        required
-        disabled={!f.options?.length}
-        onChange={e => change(f.name, e.target.form)}
-      >
-        <option value="">choose</option>
-        {f.options?.map(o => (
-          <option key={o.id} value={o.id}>
-            {plain([o.label, o.description].filter(Boolean).join(' · '))}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        aria-hidden
-        size={16}
-        className="pointer-events-none absolute right-4 top-4 text-muted-foreground"
-      />
-    </span>
-  )
+  const legs = legsOf(name => values[name] ?? '')
+
+  function menu(f: Field, className: string) {
+    return (
+      <span className={'relative ' + className}>
+        <select
+          name={f.name}
+          aria-label={f.label}
+          defaultValue={f.value}
+          required
+          disabled={!f.options?.length}
+          onChange={e => {
+            if (card.command === 'nightslip' && controls.includes(f.name) && e.target.form)
+              send({ action: 'update', fields: read(e.target.form) })
+          }}
+          className={
+            'min-h-11 w-full min-w-0 appearance-none truncate rounded-lg bg-transparent pr-6 [text-align-last:right] invalid:text-muted-foreground disabled:opacity-50 [&>option]:bg-popover ' +
+            focusRing
+          }
+        >
+          <option value="">choose</option>
+          {f.options?.map(o => (
+            <option key={o.id} value={o.id}>
+              {[o.label, o.description ?? ''].map(plain).filter(Boolean).join(' · ')}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          size={16}
+          className="pointer-events-none absolute right-0 top-3.5 text-muted-foreground"
+        />
+      </span>
+    )
+  }
+
+  function moment(name: string) {
+    const f = fields.find(f => f.name === name)
+    if (!f) return null
+    if (f.type === 'select')
+      return menu(f, 'inline-flex rounded-full bg-foreground/[.07] pl-4 pr-3')
+    const value = values[name]
+    // The native picker covers the pill, so the date reads the way people say it.
+    return (
+      <span className="relative inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-foreground/[.07] px-4 focus-within:outline focus-within:outline-2 focus-within:outline-primary hover:bg-foreground/[.11]">
+        <span aria-hidden className={value ? '' : 'text-muted-foreground'}>
+          {value ? (f.type === 'date' ? dayLabel(value) : clock(value)) : f.type}
+        </span>
+        <input
+          required
+          type={f.type}
+          name={name}
+          aria-label={f.label}
+          defaultValue={f.value}
+          onClick={e => e.currentTarget.showPicker?.()}
+          className="absolute inset-0 w-full cursor-pointer rounded-full opacity-0"
+        />
+      </span>
+    )
+  }
+
   return (
     <form
+      id={'request-' + card.taskId}
       // Before React loads, this keeps an early submit from reloading the page.
       method="dialog"
-      className="space-y-5"
+      onInput={e => set(read(e.currentTarget))}
       onSubmit={e => {
         e.preventDefault()
-        send({ action: 'review', fields: values(e.currentTarget) })
+        send({ action: 'review', fields: read(e.currentTarget) })
       }}
     >
+      <Sky legs={legs} />
       {fields.map(f => {
         if (/^(from|to)(Date|Time)$/.test(f.name)) return null
-        if (f.type === 'text')
+        if (f.type === 'select')
           return (
-            <label key={f.name} className="block">
-              <span className={label}>{f.label}</span>
-              <input
-                required
-                name={f.name}
-                defaultValue={f.value}
-                maxLength={['reason', 'details'].includes(f.name) ? 500 : 150}
-                className={input}
-              />
-            </label>
-          )
-        const options = f.options ?? []
-        if (options.length > 1 && options.length < 7 && options.every(o => o.label.length < 25))
-          return (
-            <fieldset key={f.name}>
-              <legend className={label}>{f.label}</legend>
-              <div className="flex flex-wrap gap-2">
-                {options.map(o => (
-                  <label key={o.id} className="cursor-pointer">
-                    <input
-                      required
-                      type="radio"
-                      name={f.name}
-                      value={o.id}
-                      defaultChecked={o.id === f.value}
-                      onChange={e => change(f.name, e.target.form)}
-                      className="peer sr-only"
-                    />
-                    <span className="flex min-h-11 items-center rounded-full bg-foreground/[.07] px-4 text-[15px] hover:bg-foreground/[.11] peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
-                      {plain(o.label)}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <div key={f.name} className={row}>
+              <span className="shrink-0 text-muted-foreground">{f.label}</span>
+              {menu(f, 'min-w-0 flex-1 text-right')}
+            </div>
           )
         return (
-          <label key={f.name} className="block">
-            <span className={label}>{f.label}</span>
-            {menu(f)}
+          <label key={f.name} className={row + ' cursor-text'}>
+            <span className="shrink-0 text-muted-foreground">{f.label}</span>
+            <input
+              required
+              name={f.name}
+              defaultValue={f.value}
+              placeholder={hints[f.name]}
+              autoComplete="off"
+              maxLength={['reason', 'details'].includes(f.name) ? 500 : 150}
+              className="min-h-11 w-full min-w-0 bg-transparent text-right text-base placeholder:text-muted-foreground focus:outline-none sm:text-[15px]"
+            />
           </label>
         )
       })}
       {fields.some(f => f.name === 'fromDate') &&
-        legs.map(([title, date, time]) => (
-          <fieldset key={title}>
-            <legend className={label}>{title}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {[date, time].map(name => {
-                const f = fields.find(f => f.name === name)
-                if (!f) return null
-                if (f.type === 'select') return menu(f, true)
-                return (
-                  <input
-                    key={name}
-                    required
-                    aria-label={f.label}
-                    name={name}
-                    type={f.type}
-                    defaultValue={f.value}
-                    className={input + ' !px-3'}
-                  />
-                )
-              })}
-            </div>
-          </fieldset>
+        (
+          [
+            ['leave', 'fromDate', 'fromTime'],
+            ['back', 'toDate', 'toTime'],
+          ] as const
+        ).map(([title, date, time]) => (
+          <div key={title} className={row + ' !min-h-[3.75rem]'}>
+            <span className="text-muted-foreground">{title}</span>
+            <span className="flex gap-1.5">
+              {moment(date)}
+              {moment(time)}
+            </span>
+          </div>
         ))}
-      <button type="submit" className={primary + ' w-full'}>
-        review
-      </button>
     </form>
   )
 }

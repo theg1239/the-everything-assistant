@@ -3,7 +3,7 @@
 import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { AlertTriangle, Clock, User, Zap, X } from 'lucide-react'
+import { Alert, Clock, User, X, Zap } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { useRateLimit } from '@/contexts/rate-limit-context'
 
@@ -96,7 +96,6 @@ export function RateLimitErrorDisplay() {
                   : 'The service is experiencing high demand. Please wait before trying again.')}
             </p>
           </div>
-
 
           <div className="overflow-hidden rounded-b-2xl">
             {rateLimitError.resetTime && (

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash } from '@/components/icons'
 import { toast } from 'sonner'
 import { createMemory, editMemory, deleteMemory } from '@/app/actions/memory'
 import { useMemorySettings } from '@/hooks/use-memories'
@@ -116,7 +116,7 @@ export default function Memories({
             </button>
             <Confirm
               label="delete memory"
-              icon={<Trash2 size={18} />}
+              icon={<Trash size={18} />}
               action={async () => {
                 const result = await deleteMemory(item.id)
                 if (!result.ok) throw new Error()

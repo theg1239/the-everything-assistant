@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { Clock, Users } from 'lucide-react'
+import { Clock, Users } from '@/components/icons'
 import type { RateLimitStatusResponse } from '@/types/api/rate-limit'
 
 export default function UserRateLimiting({ data }: { data: RateLimitStatusResponse }) {

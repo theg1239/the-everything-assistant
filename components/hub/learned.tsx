@@ -1,4 +1,4 @@
-import { ThumbsDown, ThumbsUp } from 'lucide-react'
+import { ThumbsDown, ThumbsUp } from '@/components/icons'
 import { useState } from 'react'
 import { sendFeedback, undoLearned } from '@/app/actions/hub-pages'
 import type { Learned } from '@/lib/campus/types'

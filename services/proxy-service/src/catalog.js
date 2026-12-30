@@ -48,7 +48,7 @@ const PARAMS = {
   category: { cli: 'category', type: 'selection', description: 'Curriculum category option index from a previous needs_selection step.' },
   confirm: { cli: 'confirm', type: 'boolean', description: 'Confirm an irreversible action.' },
   apply: { cli: 'apply', type: 'boolean', description: 'Submit a new application instead of showing status.' },
-  leaveCode: { cli: 'leave-code', type: 'text', max: 40, description: 'Leave type code as listed by VTOP (e.g. HT1).' },
+  leaveCode: { cli: 'leave-code', type: 'text', max: 40, description: 'Leave type code as listed by VTOP (e.g. HT).' },
   visitingPlace: { cli: 'visiting-place', type: 'text', max: 150, description: 'Place you will visit.' },
   reason: { cli: 'reason', type: 'text', max: 500, description: 'Reason for leave.' },
   details: { cli: 'details', type: 'text', max: 500, description: 'Night slip details.' },

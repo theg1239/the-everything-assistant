@@ -16,7 +16,7 @@ import {
 import { useHubTool } from '../use-hub-tool'
 import { asRecord, readRecords, readString, readText } from '@/components/narrow'
 import { useSidebar } from '@/contexts/sidebar-context'
-import { FileText, Search, X } from 'lucide-react'
+import { Paper, Search, X } from '@/components/icons'
 import PdfViewer from '@/components/pdf-viewer'
 
 export default function PastPapersPanel() {
@@ -49,7 +49,7 @@ export default function PastPapersPanel() {
     <Card className="border-0 shadow-none bg-transparent">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <FileText className="h-5 w-5" /> past papers
+          <Paper className="h-5 w-5" /> past papers
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -132,7 +132,9 @@ export default function PastPapersPanel() {
                         const title = p.title || p.fileName || p.year
                         setSidebarOpen(false)
                         window.dispatchEvent(
-                          new CustomEvent('pdfViewerOpen', { detail: { url, title, source: 'papers' } })
+                          new CustomEvent('pdfViewerOpen', {
+                            detail: { url, title, source: 'papers' },
+                          })
                         )
                       }}
                     >

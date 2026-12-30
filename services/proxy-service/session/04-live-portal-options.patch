@@ -1,0 +1,236 @@
+diff --git a/cmd/session_test.go b/cmd/session_test.go
+index dce3c94..85418c8 100644
+--- a/cmd/session_test.go
++++ b/cmd/session_test.go
+@@ -79,9 +79,9 @@ func TestProxySession(t *testing.T) {
+ 				}
+ 				fmt.Fprint(w, `<form id="LateHourRequestForm"><select name="appliedTo"><option value="AP1">Approver</option></select></form>`)
+ 			case "/vtop/hostels/student/leave/2":
+-				fmt.Fprint(w, `<form id="LeaveRequestForm"><select name="leaveCode"><option value="HT1">HOME TOWN</option></select></form>`)
++				fmt.Fprint(w, `<form id="LeaveRequestForm"><select name="leaveCode"><option value="HT">HOME TOWN</option></select></form>`)
+ 			case "/vtop/hostels/student/leave/3":
+-				if r.FormValue("reason") != "visit" || r.FormValue("leaveCode") != "HT1" {
++				if r.FormValue("reason") != "visit" || r.FormValue("leaveCode") != "HT" {
+ 					t.Error("incorrect form")
+ 				}
+ 				writes.Add(1)
+@@ -108,7 +108,7 @@ func TestProxySession(t *testing.T) {
+ {"command":"syllabus","args":["--course","1"]}
+ {"command":"nightslip-form","args":["--cost-centre-id","CC1"]}
+ {"command":"leave-form"}
+-{"command":"leave","args":["--apply","true","--leave-code","HT1","--visiting-place","home","--reason","visit","--from-date","2027-01-01","--from-time","10:00","--to-date","2027-01-02","--to-time","10:00"]}
++{"command":"leave","args":["--apply","true","--leave-code","HT","--visiting-place","home","--reason","visit","--from-date","2027-01-01","--from-time","10:00","--to-date","2027-01-02","--to-time","10:00"]}
+ {"command":"leave"}
+ `))
+ 		return nil
+@@ -123,7 +123,7 @@ func TestProxySession(t *testing.T) {
+ 	if err != nil || writes.Load() != 1 || files != 1 || logins.Load() != 1 {
+ 		t.Fatalf("logins=%d files=%d err=%v", logins.Load(), files, err)
+ 	}
+-	for _, want := range []string{"selection_required", "session_expired", "Operating Systems", "Approver", "Office", "HT1", "PENDING"} {
++	for _, want := range []string{"selection_required", "session_expired", "Operating Systems", "Approver", "Office", "HT", "PENDING"} {
+ 		if !strings.Contains(output, want) {
+ 			t.Errorf("missing %q in session response", want)
+ 		}
+diff --git a/cmd/start.go b/cmd/start.go
+index 1f62a01..ba35bb5 100644
+--- a/cmd/start.go
++++ b/cmd/start.go
+@@ -417,7 +417,7 @@ Use "{{.CommandPath}} <subcommand> --help" for more information about a subcomma
+ 	facilityCmd.PersistentFlags().BoolVar(&facilityConfirmFlag, "confirm", false, "Confirm facility registration without prompting")
+ 	syllabusCmd.PersistentFlags().StringVarP(&syllabusCourseFlag, "course", "c", "", "Specify course search query ")
+ 	leavestatusCmd.PersistentFlags().BoolVar(&leaveApplyFlag, "apply", false, "Submit a leave request non-interactively")
+-	leavestatusCmd.PersistentFlags().StringVar(&leaveCodeFlag, "leave-code", "", "Leave type code or label, e.g. HT1 or HOME TOWN")
++	leavestatusCmd.PersistentFlags().StringVar(&leaveCodeFlag, "leave-code", "", "Leave type code or label, e.g. HT or HOME TOWN")
+ 	leavestatusCmd.PersistentFlags().StringVar(&leaveVisitingPlaceFlag, "visiting-place", "", "Place being visited")
+ 	leavestatusCmd.PersistentFlags().StringVar(&leaveReasonFlag, "reason", "", "Reason for leave")
+ 	leavestatusCmd.PersistentFlags().StringVar(&leaveFromDateFlag, "from-date", "", "Leave start date in YYYY-MM-DD format")
+diff --git a/docs/FEATURES.md b/docs/FEATURES.md
+index f10c29e..7dc58c0 100644
+--- a/docs/FEATURES.md
++++ b/docs/FEATURES.md
+@@ -81,7 +81,7 @@ Submit a leave request non-interactively with all required application fields:
+ 
+ ```bash
+ cli-top leave --apply \
+-  --leave-code HT1 \
++  --leave-code HT \
+   --visiting-place "Chennai" \
+   --reason "Family visit" \
+   --from-date 2026-04-23 \
+diff --git a/features/leave-status.go b/features/leave-status.go
+index 44e44f5..7caa608 100644
+--- a/features/leave-status.go
++++ b/features/leave-status.go
+@@ -38,16 +38,6 @@ const (
+ 	leaveReasonMaxLength        = 500
+ )
+ 
+-var knownLeaveTypeOptions = []nightsliputil.FormOption{
+-	{Value: "WV", Label: "WINTER VACATION"},
+-	{Value: "HT1", Label: "HOME TOWN"},
+-	{Value: "EY1", Label: "EMERGENCY LEAVE"},
+-	{Value: "LG1", Label: "LOCAL GUARDIAN"},
+-	{Value: "WP", Label: "WITH PARENT LEAVE"},
+-	{Value: "SV", Label: "SUMMER VACATION"},
+-	{Value: "EP", Label: "OFFICIAL LEAVES"},
+-}
+-
+ type LeaveApplyInput struct {
+ 	Apply         bool
+ 	LeaveCode     string
+@@ -577,10 +567,7 @@ func resolveLeaveField(scope *goquery.Selection, fieldName string, providedValue
+ 
+ 	fieldSelection := scope.Find(fmt.Sprintf("select[name='%s']", fieldName)).First()
+ 	if fieldSelection.Length() == 0 {
+-		if providedValue != "" {
+-			return providedValue, nil
+-		}
+-		return "", fmt.Errorf("missing %s and VTOP did not expose %s in the apply form", flagName, fieldName)
++		return "", fmt.Errorf("VTOP did not expose %s in the apply form", fieldName)
+ 	}
+ 
+ 	options, selectedValue := nightsliputil.CollectOptions(fieldSelection)
+@@ -702,9 +689,10 @@ func promptLeaveConfirmation(reader *bufio.Reader, prompt string) (bool, error)
+ func normalizeLeaveApplyInput(input LeaveApplyInput) (LeaveApplyInput, error) {
+ 	var err error
+ 
+-	input.LeaveCode, err = normalizeKnownLeaveCode(input.LeaveCode, "--leave-code")
+-	if err != nil {
+-		return LeaveApplyInput{}, err
++	// VTOP renames these codes, so the apply form is what decides which are valid.
++	input.LeaveCode = helpers.SanitizeString(input.LeaveCode)
++	if input.LeaveCode == "" {
++		return LeaveApplyInput{}, fmt.Errorf("missing --leave-code")
+ 	}
+ 	input.VisitingPlace, err = normalizeLeaveTextField(input.VisitingPlace, "visiting place", "--visiting-place", leaveVisitingPlaceMaxLength)
+ 	if err != nil {
+@@ -890,19 +878,6 @@ func formatLeaveStatusDate(value string) string {
+ 	return parsed.Format("02/01/06")
+ }
+ 
+-func normalizeKnownLeaveCode(value string, flagName string) (string, error) {
+-	sanitized := helpers.SanitizeString(value)
+-	if sanitized == "" {
+-		return "", fmt.Errorf("missing %s", flagName)
+-	}
+-
+-	if matchedValue, ok := matchLeaveOptionValue(knownLeaveTypeOptions, sanitized); ok {
+-		return matchedValue, nil
+-	}
+-
+-	return "", fmt.Errorf("invalid %s %q; available leaveCode values: %s", flagName, sanitized, formatLeaveOptions(knownLeaveTypeOptions))
+-}
+-
+ func matchLeaveOptionValue(options []nightsliputil.FormOption, providedValue string) (string, bool) {
+ 	providedValue = helpers.SanitizeString(providedValue)
+ 	for _, option := range options {
+diff --git a/features/nightslip-status.go b/features/nightslip-status.go
+index 88bd79a..6a7b524 100644
+--- a/features/nightslip-status.go
++++ b/features/nightslip-status.go
+@@ -421,11 +421,17 @@ func parseNightSlipScope(body []byte) (*goquery.Selection, error) {
+ 	return scope, nil
+ }
+ 
+-func fetchNightSlipControlScope(currentScope *goquery.Selection, regNo string, cookies types.Cookies, input NightSlipApplyInput, controlName string) (*goquery.Selection, error) {
+-	controlURL := strings.TrimSpace(currentScope.Find(fmt.Sprintf("[name='%s']", controlName)).First().AttrOr("data-urlText", ""))
++func nightSlipControlURL(scope *goquery.Selection, controlName string) string {
++	// VTOP writes data-urlText, but the HTML parser lowercases attribute names.
++	controlURL := strings.TrimSpace(scope.Find(fmt.Sprintf("[name='%s']", controlName)).First().AttrOr("data-urltext", ""))
+ 	if controlURL == "" {
+-		controlURL = nightSlipControlURLs[controlName]
++		return nightSlipControlURLs[controlName]
+ 	}
++	return controlURL
++}
++
++func fetchNightSlipControlScope(currentScope *goquery.Selection, regNo string, cookies types.Cookies, input NightSlipApplyInput, controlName string) (*goquery.Selection, error) {
++	controlURL := nightSlipControlURL(currentScope, controlName)
+ 	if controlURL == "" {
+ 		return nil, fmt.Errorf("missing control URL for %s", controlName)
+ 	}
+diff --git a/features/nightslip_control_test.go b/features/nightslip_control_test.go
+new file mode 100644
+index 0000000..0f74215
+--- /dev/null
++++ b/features/nightslip_control_test.go
+@@ -0,0 +1,21 @@
++package features
++
++import "testing"
++
++func TestNightSlipControlURLPrefersTheForm(t *testing.T) {
++	scope, err := parseNightSlipScope([]byte(`<form id="LateHourRequestForm">
++		<select name="roomTypeId" data-urlText="hostels/late/hour/student/request/14"></select>
++		<select name="buildingId"></select>
++	</form>`))
++	if err != nil {
++		t.Fatal(err)
++	}
++	for control, want := range map[string]string{
++		"roomTypeId": "hostels/late/hour/student/request/14",
++		"buildingId": nightSlipControlURLs["buildingId"],
++	} {
++		if got := nightSlipControlURL(scope, control); got != want {
++			t.Errorf("%s: got %q, want %q", control, got, want)
++		}
++	}
++}
+diff --git a/tests/leave_status_test.go b/tests/leave_status_test.go
+index 1d52921..f14f896 100644
+--- a/tests/leave_status_test.go
++++ b/tests/leave_status_test.go
+@@ -96,34 +96,32 @@ func TestNormalizeLeaveApplyInputRejectsUnsafeTextAndBadTimeWindow(t *testing.T)
+ 	}
+ }
+ 
+-func TestNormalizeLeaveApplyInputValidatesLeaveCodeLocally(t *testing.T) {
+-	_, err := appfeatures.NormalizeLeaveApplyInput(appfeatures.LeaveApplyInput{
+-		LeaveCode:     "BAD",
++func TestLeaveCodesComeFromTheApplyForm(t *testing.T) {
++	form := []byte(`<form id="LeaveRequestForm"><select name="leaveCode">
++		<option value="">-Select-</option><option value="HT">HOME TOWN</option><option value="OG">OUTING</option>
++	</select></form>`)
++	input := appfeatures.LeaveApplyInput{
+ 		VisitingPlace: "Chennai",
+ 		Reason:        "Family visit",
+ 		FromDate:      "2026-04-23",
+ 		FromTime:      "20:30",
+ 		ToDate:        "2026-04-24",
+ 		ToTime:        "06:15",
+-	})
+-	if err == nil || !strings.Contains(err.Error(), `invalid --leave-code "BAD"`) {
+-		t.Fatalf("expected invalid leave code to be rejected locally, got %v", err)
+ 	}
+-
+-	got, err := appfeatures.NormalizeLeaveApplyInput(appfeatures.LeaveApplyInput{
+-		LeaveCode:     "home town",
+-		VisitingPlace: "Chennai",
+-		Reason:        "Family visit",
+-		FromDate:      "2026-04-23",
+-		FromTime:      "20:30",
+-		ToDate:        "2026-04-24",
+-		ToTime:        "06:15",
+-	})
+-	if err != nil {
+-		t.Fatalf("NormalizeLeaveApplyInput returned error: %v", err)
++	for given, want := range map[string]string{"HT": "HT", "home town": "HT", "og": "OG"} {
++		input.LeaveCode = given
++		got, err := appfeatures.ResolveLeaveApplyInput(form, "csrf", input)
++		if err != nil || got.LeaveCode != want {
++			t.Fatalf("%q resolved to %q, %v; want %q", given, got.LeaveCode, err, want)
++		}
+ 	}
+-	if got.LeaveCode != "HT1" {
+-		t.Fatalf("expected label to normalize to HT1, got %q", got.LeaveCode)
++	input.LeaveCode = "HT1"
++	if _, err := appfeatures.ResolveLeaveApplyInput(form, "csrf", input); err == nil || !strings.Contains(err.Error(), "HT (HOME TOWN)") {
++		t.Fatalf("expected a retired code to list the current ones, got %v", err)
++	}
++	input.LeaveCode = "HT"
++	if _, err := appfeatures.ResolveLeaveApplyInput([]byte("<p>Session Timed Out</p>"), "csrf", input); err == nil {
++		t.Fatal("expected an unreadable form to be refused")
+ 	}
+ }
+ 

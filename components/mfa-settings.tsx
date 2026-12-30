@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { Fingerprint, Mail, Smartphone } from 'lucide-react'
+import { Fingerprint, Mail, Phone } from '@/components/icons'
 import { toast } from 'sonner'
 import { confirmMfa, disableMfa, regenerateBackupCodes, startMfa } from '@/app/actions/mfa'
 import { Button } from '@/components/ui/button'
@@ -20,7 +20,7 @@ import {
 
 const methods = [
   { method: 'email', label: 'email verification', Icon: Mail },
-  { method: 'authenticator', label: 'authenticator app', Icon: Smartphone },
+  { method: 'authenticator', label: 'authenticator app', Icon: Phone },
   { method: 'security_key', label: 'security key', Icon: Fingerprint },
 ] as const
 

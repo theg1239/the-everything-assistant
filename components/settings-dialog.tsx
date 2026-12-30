@@ -7,14 +7,14 @@ import { useTheme } from 'next-themes'
 import {
   Archive,
   ArrowLeft,
-  Brain,
+  Bookmark,
+  Cap,
   ChevronRight,
-  GraduationCap,
   Plug,
-  Settings2,
-  ShieldCheck,
+  Shield,
+  Sliders,
   X,
-} from 'lucide-react'
+} from '@/components/icons'
 import { isRecord } from '@/lib/json'
 import { useMFA } from '@/contexts/mfa-context'
 import { useMemorySettings } from '@/hooks/use-memories'
@@ -122,10 +122,10 @@ function Settings({
   const index = phone && !page
   const canBack = !!parent[active] || (phone && !!page)
   const nav = [
-    ['preferences', Settings2, theme],
+    ['preferences', Sliders, theme],
     [
       'memories',
-      Brain,
+      Bookmark,
       memories.isError || memory.error
         ? 'unavailable'
         : memories.data
@@ -135,8 +135,8 @@ function Settings({
             (memory.enabled ? '' : ' (off)')
           : 'loading…',
     ],
-    ['vtop', GraduationCap, link ? (link.linked ? 'linked' : 'not linked') : 'checking…'],
-    ['account', ShieldCheck, 'two-step sign-in ' + (user?.mfaRequired ? 'on' : 'off')],
+    ['vtop', Cap, link ? (link.linked ? 'linked' : 'not linked') : 'checking…'],
+    ['account', Shield, 'two-step sign-in ' + (user?.mfaRequired ? 'on' : 'off')],
     [
       'data',
       Archive,

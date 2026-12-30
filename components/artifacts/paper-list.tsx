@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from '@/components/icons'
 import { usePdfDock } from '@/contexts/pdf-dock-context'
 import { pdfUrlForFrame } from '@/lib/output-url'
 import { PaperReader } from './paper-reader'

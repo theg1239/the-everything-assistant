@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { Database, Key, Server, Settings } from 'lucide-react'
+import { Database, Key, Server, Sliders } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import type { RateLimitStatusResponse } from '@/types/api/rate-limit'
 
@@ -10,7 +10,7 @@ export default function SystemHealth({ data }: { data: RateLimitStatusResponse }
     <div className="rounded-lg bg-black/20 backdrop-blur-sm border border-border/30 p-6">
       <div className="flex flex-col space-y-1.5 mb-6">
         <div className="flex items-center gap-2 text-lg md:text-xl font-semibold lowercase">
-          <Settings className="w-5 h-5" /> system health
+          <Sliders className="w-5 h-5" /> system health
         </div>
         <div className="text-sm text-muted-foreground lowercase">
           overall system status and configuration validation
@@ -26,7 +26,9 @@ export default function SystemHealth({ data }: { data: RateLimitStatusResponse }
           />
           <div className="min-w-0">
             <p className="font-medium text-sm md:text-base">Access state</p>
-            <p className="text-xs md:text-sm text-muted-foreground">{data.healthCheck.accessStore}</p>
+            <p className="text-xs md:text-sm text-muted-foreground">
+              {data.healthCheck.accessStore}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-3 p-3 rounded-lg bg-black/20 border border-border/20">
@@ -58,7 +60,7 @@ export default function SystemHealth({ data }: { data: RateLimitStatusResponse }
           </div>
         </div>
         <div className="flex items-center gap-3 p-3 rounded-lg bg-black/20 border border-border/20">
-          <Settings className="w-5 h-5 flex-shrink-0 text-blue-500" />
+          <Sliders className="w-5 h-5 flex-shrink-0 text-blue-500" />
           <div className="min-w-0">
             <p className="font-medium text-sm md:text-base">Status</p>
             <p className="text-xs md:text-sm text-muted-foreground">{data.status}</p>

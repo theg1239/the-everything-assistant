@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { CHAT_COMPOSER_INPUT_ID } from '@/lib/stores/chat-input-store'
@@ -25,17 +25,12 @@ const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     title: 'ask about campus',
     description:
       'search past papers, check the mess menu, and look up attendance, marks, timetables, and grades from one chat.',
-    examples: [
-      'find BCSE302L past papers',
-      'what is on the mess menu today',
-      'show my attendance',
-    ],
+    examples: ['find BCSE302L past papers', 'what is on the mess menu today', 'show my attendance'],
   },
   {
     id: 'vtop',
     title: 'link vtop',
-    description:
-      'your VTOP password is encrypted on the server. unlink it in settings.',
+    description: 'your VTOP password is encrypted on the server. unlink it in settings.',
   },
   {
     id: 'hub',

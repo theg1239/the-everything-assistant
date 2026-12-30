@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useId } from 'react'
 import { Course, FFCSToolData, getCourseData } from '@/lib/ffcs-tool'
 import TimetableGrid, { TimetableEntry, TimetableSchema } from '../timetable-grid'
 import { v4 as uuidv4 } from 'uuid'
-import { Calendar, X } from 'lucide-react'
+import { Calendar, X } from '@/components/icons'
 import { isRecord } from '../narrow'
 import { readPreHydrationValue, useHydrationSafeField } from '@/lib/hydration-safe'
 
@@ -165,7 +165,8 @@ const FFCSArtifact: React.FC = () => {
         <div className="bg-card p-4 rounded-lg space-y-4">
           <h3 className="text-xl font-semibold">choose a course</h3>
           <select
-            aria-label="school" id={schoolSelectId}
+            aria-label="school"
+            id={schoolSelectId}
             value={school}
             onChange={e => {
               const next = e.target.value
@@ -185,7 +186,8 @@ const FFCSArtifact: React.FC = () => {
 
           <div className="relative">
             <input
-              aria-label="course code or title" id={searchInputId}
+              aria-label="course code or title"
+              id={searchInputId}
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
@@ -195,7 +197,8 @@ const FFCSArtifact: React.FC = () => {
             {searchQuery && (
               <div className="absolute z-10 w-full mt-1 bg-popover rounded-md shadow-float max-h-60 overflow-y-auto">
                 {searchResults.map(course => (
-                  <button type="button"
+                  <button
+                    type="button"
                     key={course.CODE}
                     onClick={() => handleSelectCourse(course)}
                     className="w-full text-left p-3 cursor-pointer hover:bg-secondary border-b border-edge"
@@ -276,7 +279,8 @@ const FFCSArtifact: React.FC = () => {
             <div className="flex flex-wrap justify-between items-center gap-2 p-4 border-b border-edge">
               <h3 className="text-xl font-bold">timetable</h3>
               <button
-                aria-label="close timetable" onClick={() => setShowTimetable(false)}
+                aria-label="close timetable"
+                onClick={() => setShowTimetable(false)}
                 className="grid size-11 place-items-center text-muted-foreground hover:text-foreground"
               >
                 <X size={24} />

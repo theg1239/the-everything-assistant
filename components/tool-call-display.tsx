@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useMemo } from 'react'
-import { ChevronRight, ListChecks } from 'lucide-react'
+import { Checklist, ChevronRight } from '@/components/icons'
 import { isVtopTool } from '@/lib/sanitize-tools'
 import { asRecord, readString } from './narrow'
 import { ArtifactDisplay, type ArtifactDisplayProps } from './artifact-display'
@@ -110,7 +110,7 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
         className="group/trace text-sm text-muted-foreground"
       >
         <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-          <ListChecks size={17} className="shrink-0" aria-hidden />
+          <Checklist size={17} className="shrink-0" aria-hidden />
           <span role="status">{summary}</span>
           <ChevronRight size={14} className="shrink-0 group-open/trace:rotate-90" aria-hidden />
         </summary>

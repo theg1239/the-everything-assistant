@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ExternalLink, Minus } from 'lucide-react'
+import { ArrowLeft, Minus, OpenOut } from '@/components/icons'
 import { usePdfDock } from '@/contexts/pdf-dock-context'
 import { pdfUrlForFrame } from '@/lib/output-url'
 import { asRecord } from '../narrow'
@@ -65,7 +65,7 @@ export function PaperReader() {
               rel="noopener noreferrer"
               aria-label="open in a new tab"
             >
-              <ExternalLink size={18} aria-hidden />
+              <OpenOut size={18} aria-hidden />
             </a>
             <button
               className="grid size-11 shrink-0 place-items-center"

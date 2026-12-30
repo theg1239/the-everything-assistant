@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronUp, Loader2 } from 'lucide-react'
+import { ChevronUp, Spinner } from '@/components/icons'
 import { MessageBubble, type MaximizedItem } from '@/components/message-bubble'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
 import { FollowUpSuggestions } from '@/components/follow-up-suggestions'
@@ -161,7 +161,7 @@ export const VirtualizedMessages = memo(
               className="min-h-11 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
             >
               {loadingEarlier ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <Spinner className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               ) : (
                 <ChevronUp className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
               )}

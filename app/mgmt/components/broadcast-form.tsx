@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Plus, Send, Trash2, Eye } from 'lucide-react'
+import { Eye, Plus, Send, Trash } from '@/components/icons'
 import type { BroadcastSlide } from '@/types/api/broadcast'
 import type { BroadcastSlideField } from '../types'
 
@@ -70,7 +70,7 @@ export default function BroadcastForm({
                 onClick={() => removeSlide(index)}
                 className="absolute top-2 right-2 w-8 h-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash className="w-4 h-4" />
               </Button>
             )}
           </div>

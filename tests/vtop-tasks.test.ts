@@ -52,10 +52,10 @@ test('model inputs cannot authorize a write. impossible dates and incomplete dra
   assert.deepEqual(requestInput.parse({ kind: 'leave', apply: true }), { kind: 'leave' })
   const fields = formFields(
     { kind: 'leave', place: 'home', reason: 'visit' },
-    { success: true, tables: [{ headers: [], rows: [['leaveCode', 'HT1', 'HOME TOWN']] }] }
+    { success: true, tables: [{ headers: [], rows: [['leaveCode', 'HT', 'HOME TOWN']] }] }
   )
   assert.ok(formError(fields))
-  assert.equal(fields[0]?.value, 'HT1')
+  assert.equal(fields[0]?.value, 'HT')
   assert.equal(requestInput.safeParse({ kind: 'leave', fromDate: '2027-02-30' }).success, false)
 })
 
@@ -150,7 +150,7 @@ test(
       toDate: '2030-09-02',
       fromTime: '08:00',
       toTime: '18:00',
-      leaveCode: 'HT1',
+      leaveCode: 'HT',
       visitingPlace: 'home',
       reason: 'visit',
     }

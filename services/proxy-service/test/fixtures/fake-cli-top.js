@@ -416,7 +416,7 @@ function courseAllocation(cap, flags) {
   cap.table([['FACULTY', 'VENUE', 'SLOT', 'TYPE'], ['Anuj Kumar', 'SJT 401', 'A1+TA1', 'ETH'], ['Ravi Shankar', 'SJT 502', 'B1+TB1', 'ETH']], 0)
 }
 
-const KNOWN_LEAVE = [['WV', 'WINTER VACATION'], ['HT1', 'HOME TOWN'], ['EY1', 'EMERGENCY LEAVE'], ['LG1', 'LOCAL GUARDIAN'], ['WP', 'WITH PARENT LEAVE'], ['SV', 'SUMMER VACATION'], ['EP', 'OFFICIAL LEAVES']]
+const KNOWN_LEAVE = [['SO', 'SPECIAL OUTING'], ['HT', 'HOME TOWN'], ['EY', 'EMERGENCY LEAVE'], ['LG', 'LOCAL GUARDIAN'], ['OG', 'OUTING'], ['WV', 'WINTER VACATION'], ['WP', 'WITH PARENT LEAVE'], ['SV', 'SUMMER VACATION'], ['EP', 'OFFICIAL LEAVES (GATE / CAMPUS INTERVIEW /']]
 const fmtOptions = options => options.map(([v, l]) => (l && l !== v ? `${v} (${l})` : v)).join(', ')
 
 function normalizeDate(value, flag) {

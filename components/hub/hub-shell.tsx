@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { savePreferences } from '@/app/actions/preferences'
 import dynamic from 'next/dynamic'
-import { ArrowUp, ChevronDown, Ellipsis, Plus, Search, Undo2, X } from 'lucide-react'
+import { ArrowUp, ChevronDown, Ellipsis, Plus, Search, Undo, X } from '@/components/icons'
 import { CAMPUS_PARTS } from '@/lib/campus/types'
 import { setHubWish } from '@/app/actions/hub-pages'
 import { noteVisit } from '@/app/hub/actions'
@@ -183,7 +183,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
               className="ml-auto flex min-h-11 items-center gap-2 text-primary"
               onClick={() => book.revert()}
             >
-              <Undo2 size={15} />
+              <Undo size={15} />
               undo{' '}
               {book.undo.type === 'remove'
                 ? 'removal'

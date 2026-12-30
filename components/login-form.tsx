@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight } from '@/components/icons'
 import { signIn } from 'next-auth/react'
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -31,9 +31,7 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
   const [signingIn, setSigningIn] = useState(false)
   const [clientNotice, setClientNotice] = useState<string | null>(null)
 
-  const notice = signingIn
-    ? 'signing in…'
-    : (clientNotice ?? messageForError(error))
+  const notice = signingIn ? 'signing in…' : (clientNotice ?? messageForError(error))
 
   const handleGoogleSignIn = async () => {
     if (signingIn) return
@@ -98,7 +96,10 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
         </Link>
       </div>
 
-      <p role="status" className="mt-4 min-h-[1.45em] text-center text-[0.875rem] leading-[1.45] text-muted-foreground">
+      <p
+        role="status"
+        className="mt-4 min-h-[1.45em] text-center text-[0.875rem] leading-[1.45] text-muted-foreground"
+      >
         {notice}
       </p>
     </div>

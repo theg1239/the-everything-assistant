@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Link2, Share2, X } from 'lucide-react'
+import { Chain, Share, X } from '@/components/icons'
 import { toast } from 'sonner'
 import { shareChat } from '@/app/actions/chats'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
@@ -90,7 +90,7 @@ export function ShareModal({ chatId, onOpenChange, title }: ShareModalProps) {
                   className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-3 text-primary-foreground"
                   onClick={copy}
                 >
-                  <Link2 size={16} />
+                  <Chain size={16} />
                   copy link
                 </button>
                 <button
@@ -102,7 +102,7 @@ export function ShareModal({ chatId, onOpenChange, title }: ShareModalProps) {
                     })
                   }}
                 >
-                  <Share2 size={16} />
+                  <Share size={16} />
                   share
                 </button>
                 <a

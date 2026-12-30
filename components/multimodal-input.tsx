@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useRef, useEffect, useCallback, memo, useState } from 'react'
-import { ArrowUpIcon, Square, PaperclipIcon, XIcon, BrainIcon } from 'lucide-react'
+import { ArrowUp, Bulb, Paperclip, Stop, X } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -669,7 +669,7 @@ const PureMultimodalInput = ({
                 aria-label="remove quote"
                 onClick={onClearQuote}
               >
-                <XIcon className="h-3 w-3" />
+                <X className="h-3 w-3" />
               </Button>
             </div>
           )}
@@ -762,7 +762,7 @@ const PureMultimodalInput = ({
                   disabled={inputDisabled || attachments.length >= maxAttachments}
                   aria-label="attach files"
                 >
-                  <PaperclipIcon size={18} />
+                  <Paperclip size={18} />
                 </button>
                 <input
                   ref={fileInputRef}
@@ -782,7 +782,7 @@ const PureMultimodalInput = ({
                 disabled={inputDisabled}
                 aria-pressed={thinkHarder}
               >
-                <BrainIcon size={18} />
+                <Bulb size={18} />
                 {inChat ? 'think harder' : <span className="sr-only">think harder</span>}
               </button>
             )}
@@ -808,7 +808,7 @@ const PureMultimodalInput = ({
                 className="chat-send grid size-[44px] place-items-center rounded-full bg-primary text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
                 aria-label={isLoading ? 'Stop generating' : 'Send message'}
               >
-                {isLoading ? <Square size={16} fill="currentColor" /> : <ArrowUpIcon size={21} />}
+                {isLoading ? <Stop size={16} fill="currentColor" /> : <ArrowUp size={21} />}
               </button>
             </div>
           </div>

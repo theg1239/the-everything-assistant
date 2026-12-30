@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeClosed } from '@/components/icons'
 import { toast } from 'sonner'
 import { VTOP_PASSWORD_MAX_LENGTH, vtopCredentialInputSchema } from '@/lib/vtop-credential-schema'
 import {
@@ -73,7 +73,7 @@ function LinkForm({ done }: { done: () => void }) {
             aria-label={visible ? 'hide password' : 'show password'}
             onClick={() => setVisible(!visible)}
           >
-            {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+            {visible ? <EyeClosed size={18} /> : <Eye size={18} />}
           </button>
         </div>
       </div>

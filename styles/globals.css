@@ -3,6 +3,13 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --lit: hsl(var(--primary));
+  }
+  .text-destructive,
+  .text-primary-foreground {
+    --lit: currentColor;
+  }
   html,
   body {
     height: var(--app-height, 100dvh);

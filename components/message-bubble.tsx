@@ -10,7 +10,7 @@ import { MusicPlayerToolHandler } from './music-player-tool-handler'
 import { MessageActions } from './message-actions'
 import { lazy, Suspense, memo, useMemo, useState, useId, type ComponentProps } from 'react'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
-import { BookOpen, FileIcon, Pencil, RotateCcw } from 'lucide-react'
+import { Book, Paper, Pencil, Retry } from '@/components/icons'
 import { generateId, isToolUIPart } from 'ai'
 import type { Attachment } from '@/types/attachment'
 
@@ -476,7 +476,7 @@ const PureMessageBubble = ({
               return (
                 <details key={`sources-${idx}`} className="text-sm text-muted-foreground">
                   <summary className="flex min-h-11 cursor-pointer items-center gap-2">
-                    <BookOpen size={16} />
+                    <Book size={16} />
                     {segment.sources.length} {segment.sources.length === 1 ? 'source' : 'sources'}
                   </summary>
                   <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
@@ -514,7 +514,9 @@ const PureMessageBubble = ({
         })()}
 
       {/* Handle music player tool commands */}
-      {!message.metadata?.sharedHistory && <MusicPlayerToolHandler toolInvocations={toolInvocations} />}
+      {!message.metadata?.sharedHistory && (
+        <MusicPlayerToolHandler toolInvocations={toolInvocations} />
+      )}
 
       {isUser &&
         (editing && onRevise ? (
@@ -608,7 +610,7 @@ const PureMessageBubble = ({
                 className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-border/40 bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all max-w-[280px]"
               >
                 <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-secondary flex items-center justify-center">
-                  <FileIcon className="h-4 w-4 text-foreground" />
+                  <Paper className="h-4 w-4 text-foreground" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium text-foreground truncate" title={fileName}>
@@ -642,7 +644,7 @@ const PureMessageBubble = ({
               className="flex min-h-11 items-center gap-2 text-primary"
               onClick={() => onRevise(message)}
             >
-              <RotateCcw size={16} />
+              <Retry size={16} />
               retry
             </button>
           )}

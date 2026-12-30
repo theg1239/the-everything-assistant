@@ -2,7 +2,7 @@
 
 import { pdfUrlForFrame, openWebUrl } from '@/lib/output-url'
 import React, { useEffect, useState, useRef } from 'react'
-import { X, Maximize2, Minimize2 } from 'lucide-react'
+import { Expand, Shrink, X } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { createPortal } from 'react-dom'
 import { useSidebar } from '@/contexts/sidebar-context'
@@ -117,7 +117,7 @@ export default function PdfViewer(_: PdfViewerProps) {
               onClick={() => setIsMaximized(v => !v)}
               className="h-8 w-8"
             >
-              {isMaximized ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              {isMaximized ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
             </Button>
             <Button variant="ghost" size="icon" onClick={close} className="h-8 w-8">
               <X className="h-4 w-4" />
@@ -147,7 +147,6 @@ export default function PdfViewer(_: PdfViewerProps) {
             <div className="p-4 text-sm text-muted-foreground">No PDF URL available.</div>
           )}
         </div>
-
 
         {!isMaximized && (
           <div

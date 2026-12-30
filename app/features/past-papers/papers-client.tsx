@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { ChevronRight, X } from 'lucide-react'
+import { ChevronRight, X } from '@/components/icons'
 import { useHydrationSafeField } from '@/lib/hydration-safe'
 import { PaperCard, cleanCourseTitle } from '@/components/paper-row'
 import {
@@ -83,10 +83,9 @@ export function PastPapersClient() {
     setState({ status: 'loading', query: trimmed })
 
     try {
-      const response = await fetch(
-        `/api/public/papers/search?q=${encodeURIComponent(trimmed)}`,
-        { signal: controller.signal }
-      )
+      const response = await fetch(`/api/public/papers/search?q=${encodeURIComponent(trimmed)}`, {
+        signal: controller.signal,
+      })
       const data = readPaperSearchResponse(await response.json().catch(() => null))
 
       if (controller.signal.aborted) return
@@ -280,7 +279,10 @@ export function PastPapersClient() {
                       {candidate.code}
                     </span>
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </button>
               ))}
             </div>
@@ -351,7 +353,10 @@ export function PastPapersClient() {
                       {course.code}
                     </span>
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </Link>
               ))}
             </div>

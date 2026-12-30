@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import * as Dialog from '@radix-ui/react-dialog'
 import { pdfUrlForFrame } from '@/lib/output-url'
 import { useMediaQuery } from '@/hooks/use-media-query'
-import { ArrowLeft, ExternalLink, FileText, X } from 'lucide-react'
+import { ArrowLeft, OpenOut, Paper, X } from '@/components/icons'
 import { usePdfDock } from '@/contexts/pdf-dock-context'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 
@@ -76,7 +76,7 @@ export default function PdfDock() {
               rel="noopener noreferrer"
               aria-label="open paper in new tab"
             >
-              <ExternalLink size={18} />
+              <OpenOut size={18} />
             </a>
           </div>
           <iframe
@@ -98,7 +98,7 @@ export function PdfDockButton() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger aria-label="open papers">
-        <FileText size={18} />
+        <Paper size={18} />
       </PopoverTrigger>
       <PopoverContent
         align="end"

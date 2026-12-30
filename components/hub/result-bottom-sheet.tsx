@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Share2 } from 'lucide-react'
+import { Share } from '@/components/icons'
 import { SafeHtml } from '@/components/safe-html'
 import { Sheet } from '../settings/controls'
 import type { PersonalHubSnapshot } from '@/types/hub'
@@ -43,7 +43,7 @@ export function ResultBottomSheet({
           </button>
         ))}
         <button className="ml-auto flex min-h-11 items-center gap-2" onClick={share}>
-          <Share2 size={16} />
+          <Share size={16} />
           share
         </button>
       </div>

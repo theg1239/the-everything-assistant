@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Loader2 } from 'lucide-react'
+import { Spinner } from '@/components/icons'
 import { readJson } from '@/lib/http'
 import { mgmtUserMessagesResponseSchema } from '@/types/api/mgmt'
 import type { MgmtUser } from '../types'
@@ -70,7 +70,7 @@ export default function UserMessages({ user, onClose }: UserMessagesProps) {
       <div className="space-y-2 max-h-[56vh] overflow-auto pr-1">
         {loading && messages.length === 0 && (
           <div className="text-muted-foreground text-sm flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" /> loading…
+            <Spinner className="w-4 h-4 animate-spin" /> loading…
           </div>
         )}
         {error && <p role="alert">{error.message}</p>}

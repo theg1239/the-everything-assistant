@@ -312,7 +312,7 @@ Step shapes (`id` is the flag the step fills; `options` is always present and ne
   When `step.multiple`: an array of ids (`["1","3"]`), the range grammar over ids (`"1,3-5"`), or
   `"all"`.
 - **input** steps: the raw value, validated against `step.inputType` / `step.format`; when
-  `step.options` is non-empty (VTOP's own value list, e.g. leave codes `HT1`), one of
+  `step.options` is non-empty (VTOP's own value list, e.g. leave codes `HT`), one of
   `options[].id` exactly.
 - **confirm** steps: a boolean. `false` returns `status: "cancelled"` without running cli-top.
 

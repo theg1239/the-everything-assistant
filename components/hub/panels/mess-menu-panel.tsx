@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/select'
 import { useHubTool } from '../use-hub-tool'
 import { asRecord, readArray, readText } from '@/components/narrow'
-import { Utensils, Search, X } from 'lucide-react'
+import { Search, Utensils, X } from '@/components/icons'
 
 type HostelType = 'mens' | 'ladies'
 type MessType = 'special' | 'veg' | 'nonveg'

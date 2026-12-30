@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronRight } from '@/components/icons'
 import { PublicShell } from '@/components/public-shell'
 
 interface FeaturePageTemplateProps {
@@ -46,9 +46,7 @@ export function FeaturePageTemplate({
         </h1>
 
         {note && (
-          <p className="mt-3 text-[0.9375rem] leading-[1.55] text-muted-foreground">
-            {note}
-          </p>
+          <p className="mt-3 text-[0.9375rem] leading-[1.55] text-muted-foreground">{note}</p>
         )}
       </div>
 

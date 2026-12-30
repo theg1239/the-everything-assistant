@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight } from '@/components/icons'
 import type { Records, RecordRow, Table } from './records'
 
 function Row({ row }: { row: RecordRow }) {

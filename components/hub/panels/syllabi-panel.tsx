@@ -6,9 +6,15 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { useHubTool } from '../use-hub-tool'
-import { asRecord, readRecords, readString, readText, type UnknownRecord } from '@/components/narrow'
+import {
+  asRecord,
+  readRecords,
+  readString,
+  readText,
+  type UnknownRecord,
+} from '@/components/narrow'
 import { useSidebar } from '@/contexts/sidebar-context'
-import { FileText, Search, X } from 'lucide-react'
+import { Paper, Search, X } from '@/components/icons'
 import PdfViewer from '@/components/pdf-viewer'
 
 export default function SyllabiPanel() {
@@ -40,7 +46,7 @@ export default function SyllabiPanel() {
     <Card className="border-0 shadow-none bg-transparent">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <FileText className="h-5 w-5" /> syllabi
+          <Paper className="h-5 w-5" /> syllabi
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">

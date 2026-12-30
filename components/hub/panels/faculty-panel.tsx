@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { useHubTool } from '../use-hub-tool'
 import { asRecord, readRecords, readText } from '@/components/narrow'
-import { Search, X, BookOpen } from 'lucide-react'
+import { Book, Search, X } from '@/components/icons'
 
 export default function FacultyPanel() {
   const { run, loading, error, result, reset } = useHubTool('getFacultyInfo')
@@ -125,7 +125,7 @@ export default function FacultyPanel() {
                 {f.courses && f.courses.length > 0 && (
                   <CardFooter className="flex-col items-start gap-2 pt-4">
                     <div className="text-xs text-muted-foreground font-medium flex items-center">
-                      <BookOpen className="mr-2 h-4 w-4" />
+                      <Book className="mr-2 h-4 w-4" />
                       courses taught
                     </div>
                     <ul className="text-xs text-muted-foreground list-disc pl-5 space-y-1">

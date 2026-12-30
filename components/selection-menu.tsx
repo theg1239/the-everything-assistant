@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { MessageSquarePlus } from 'lucide-react'
+import { ChatAdd } from '@/components/icons'
 interface SelectionMenuProps {
   containerRef: React.RefObject<HTMLElement | null>
   onQuote: (text: string) => void
@@ -79,7 +79,7 @@ export function SelectionMenu({ containerRef, onQuote }: SelectionMenuProps) {
         setPosition(null)
       }}
     >
-      <MessageSquarePlus className="w-3.5 h-3.5" />
+      <ChatAdd className="w-3.5 h-3.5" />
       quote
     </button>,
     document.body

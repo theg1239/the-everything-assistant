@@ -1,10 +1,9 @@
 'use client'
 
 import React from 'react'
-import { Database, Users, Clock } from 'lucide-react'
+import { Clock, Database, Users } from '@/components/icons'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts'
 import type { StatsResponse } from '../types'
-
 
 export default function SystemStatistics({ stats }: { stats: StatsResponse }) {
   return (
@@ -52,7 +51,6 @@ export default function SystemStatistics({ stats }: { stats: StatsResponse }) {
         </div>
       </div>
 
-
       {stats.detailedStats && (
         <div className="mt-6">
           <h4 className="font-semibold mb-2">detailed stats</h4>
@@ -92,7 +90,6 @@ export default function SystemStatistics({ stats }: { stats: StatsResponse }) {
               )}
             </div>
           </div>
-
 
           <div className="mt-4">
             <h5 className="font-medium mb-2">top models (by tokens)</h5>

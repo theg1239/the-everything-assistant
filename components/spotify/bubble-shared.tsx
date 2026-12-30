@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from 'react'
 import { motion, useMotionValue, type MotionValue, type PanInfo } from 'framer-motion'
-import { Music2 } from 'lucide-react'
+import { Music } from '@/components/icons'
 
 import { cn } from '@/lib/utils'
 import type { MiniPlayerState, Track } from '@/lib/stores/useMiniPlayerStore'
@@ -108,8 +108,16 @@ export function useBubbleLayout(isMobile: boolean): BubbleLayout {
         const width = rect?.width ?? 120
         const height = rect?.height ?? 120
         const safePadding = 12
-        const newLeft = clamp(info.point.x - width / 2, safePadding, window.innerWidth - width - safePadding)
-        const newTop = clamp(info.point.y - height / 2, safePadding, window.innerHeight - height - safePadding)
+        const newLeft = clamp(
+          info.point.x - width / 2,
+          safePadding,
+          window.innerWidth - width - safePadding
+        )
+        const newTop = clamp(
+          info.point.y - height / 2,
+          safePadding,
+          window.innerHeight - height - safePadding
+        )
         setMobilePosition({ x: newLeft, y: newTop })
         const midPoint = newLeft + width / 2
         setMobileAlignEnd(midPoint >= window.innerWidth / 2)
@@ -153,7 +161,13 @@ interface BubbleButtonOptions {
  * The round floating bubble. Returned as an element (not a component) so it can be passed
  * straight to `Drawer.Trigger asChild`.
  */
-export function renderBubbleButton({ isMobile, isPlaying, hasTrack, onClick, onIntent }: BubbleButtonOptions) {
+export function renderBubbleButton({
+  isMobile,
+  isPlaying,
+  hasTrack,
+  onClick,
+  onIntent,
+}: BubbleButtonOptions) {
   return (
     <button
       type="button"
@@ -170,7 +184,7 @@ export function renderBubbleButton({ isMobile, isPlaying, hasTrack, onClick, onI
       )}
       aria-label={hasTrack && isPlaying ? 'music player, playing' : 'music player'}
     >
-      <Music2 size={18} aria-hidden />
+      <Music size={18} aria-hidden />
     </button>
   )
 }

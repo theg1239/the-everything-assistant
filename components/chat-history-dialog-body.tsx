@@ -4,7 +4,7 @@ import * as React from 'react'
 import { Command as CommandPrimitive } from 'cmdk'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useRouter } from 'next/navigation'
-import { MessageSquare, Plus, Search } from 'lucide-react'
+import { Chat, Plus, Search } from '@/components/icons'
 
 import { cn } from '@/lib/utils'
 import { isRecord } from '@/lib/json'
@@ -135,9 +135,7 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
                 >
                   <Plus className="h-4 w-4" aria-hidden />
                   <span>start new chat</span>
-                  <span className="ml-auto text-[11px] text-muted-foreground">
-                    ⇧⌘O
-                  </span>
+                  <span className="ml-auto text-[11px] text-muted-foreground">⇧⌘O</span>
                 </CommandPrimitive.Item>
               </CommandPrimitive.Group>
 
@@ -158,10 +156,7 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
                         onFocus={() => prefetchOnFocus(chat.id)}
                         className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
                       >
-                        <MessageSquare
-                          className="h-4 w-4 shrink-0 text-muted-foreground"
-                          aria-hidden
-                        />
+                        <Chat className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                         <span className="truncate">{title}</span>
                         <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
                           {formatRelative(chat.updatedAt || chat.createdAt)}

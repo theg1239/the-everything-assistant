@@ -4,7 +4,7 @@ import { hasAnswerTag } from '@/lib/answers/detect'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { vote } from '@/app/actions/vote'
-import { ThumbsUp, ThumbsDown, Copy, GraduationCap, Check, RotateCcw } from 'lucide-react'
+import { Cap, Check, Copy, Retry, ThumbsDown, ThumbsUp } from '@/components/icons'
 
 interface MessageActionsProps {
   messageId: string
@@ -71,12 +71,12 @@ export function MessageActions({
           </button>
           {onRegenerate && (
             <button aria-label="regenerate" onClick={onRegenerate}>
-              <RotateCcw />
+              <Retry />
             </button>
           )}
           {onCreateCanvas && (
             <button aria-label="open the hub" onClick={() => onCreateCanvas(content)}>
-              <GraduationCap />
+              <Cap />
             </button>
           )}
         </>

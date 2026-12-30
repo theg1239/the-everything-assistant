@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Loader2, Edit, Trash2, Calendar, CheckCircle, Plus, Eye, History } from 'lucide-react'
+import { Calendar, Done, Eye, History, Pencil, Plus, Spinner, Trash } from '@/components/icons'
 import type { BroadcastSlide, PastBroadcast } from '@/types/api/broadcast'
 import type { BroadcastSlideField } from '../types'
 
@@ -74,7 +74,7 @@ export default function PastBroadcasts({
                     disabled={editingBroadcast === broadcast.id}
                     className="gap-1"
                   >
-                    <Edit className="w-4 h-4" />
+                    <Pencil className="w-4 h-4" />
                     Edit
                   </Button>
                   <Button
@@ -84,7 +84,7 @@ export default function PastBroadcasts({
                     disabled={loading}
                     className="gap-1 text-red-400 hover:text-red-300 hover:bg-red-500/10"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash className="w-4 h-4" />
                     Delete
                   </Button>
                 </div>
@@ -128,7 +128,7 @@ export default function PastBroadcasts({
                           onClick={() => removeEditSlide(index)}
                           className="absolute top-2 right-2 w-6 h-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash className="w-3 h-3" />
                         </Button>
                       )}
                     </div>
@@ -146,8 +146,7 @@ export default function PastBroadcasts({
                         className="gap-1"
                         disabled={
                           !editSlides.some(
-                            slide =>
-                              slide.title.trim() || slide.text.trim() || slide.image.trim()
+                            slide => slide.title.trim() || slide.text.trim() || slide.image.trim()
                           )
                         }
                       >
@@ -174,9 +173,9 @@ export default function PastBroadcasts({
                         className="gap-1"
                       >
                         {loading ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <Spinner className="w-4 h-4 animate-spin" />
                         ) : (
-                          <CheckCircle className="w-4 h-4" />
+                          <Done className="w-4 h-4" />
                         )}
                         Save Changes
                       </Button>

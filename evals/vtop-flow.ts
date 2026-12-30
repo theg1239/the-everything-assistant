@@ -16,7 +16,7 @@ import { keepFiles } from '../lib/vtop-files'
 const fields = {
   visitingPlace: 'home',
   reason: 'visit',
-  leaveCode: 'HT1',
+  leaveCode: 'HT',
   fromDate: '2030-09-01',
   fromTime: '08:00',
   toDate: '2030-09-02',
@@ -200,7 +200,7 @@ async function main() {
                 command,
                 ...(command === 'leave' && {
                   apply: true,
-                  application: { leaveCode: 'HT1', visitingPlace: 'home', reason: 'visit' },
+                  application: { leaveCode: 'HT', visitingPlace: 'home', reason: 'visit' },
                 }),
                 ...(command === 'marks' && { semester: 'list' }),
               },

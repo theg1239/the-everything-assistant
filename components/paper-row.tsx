@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from '@/components/icons'
 import { webUrl } from '@/lib/output-url'
 import { cn } from '@/lib/utils'
 
@@ -62,7 +62,11 @@ function escapeRegExp(value: string): string {
 }
 
 function extractSlot(paper: PaperRowItem): string | undefined {
-  if (paper.slot?.trim()) return paper.slot.trim().replace(/^slot\s+/i, '').toUpperCase()
+  if (paper.slot?.trim())
+    return paper.slot
+      .trim()
+      .replace(/^slot\s+/i, '')
+      .toUpperCase()
   for (const field of [paper.metadata, paper.title]) {
     if (!field) continue
     const match = field.match(SLOT_PATTERN)
@@ -81,7 +85,10 @@ function extractExtraDetail(paper: PaperRowItem, slot?: string): string | undefi
     text = text.replace(new RegExp(escapeRegExp(paper.title), 'gi'), ' ')
   }
   if (paper.year) {
-    text = text.replace(new RegExp(`\\b${escapeRegExp(paper.year)}(?:\\s*[-/]\\s*(?:20)?\\d{2})?\\b`, 'g'), ' ')
+    text = text.replace(
+      new RegExp(`\\b${escapeRegExp(paper.year)}(?:\\s*[-/]\\s*(?:20)?\\d{2})?\\b`, 'g'),
+      ' '
+    )
   }
   if (slot) {
     text = text.replace(new RegExp(`\\b(?:slot\\s+)?${escapeRegExp(slot)}\\b`, 'gi'), ' ')
@@ -203,7 +210,9 @@ export function PaperCard({
 
   const examTypes = useMemo(() => {
     const unique = Array.from(
-      new Set(papers.map(paper => paper.examType || normalizeExamLabel(paper.title, paper.metadata)))
+      new Set(
+        papers.map(paper => paper.examType || normalizeExamLabel(paper.title, paper.metadata))
+      )
     )
     return unique.sort(compareExamTypes)
   }, [papers])

@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
-import { Activity, Eye } from 'lucide-react'
+import { Eye, Pulse } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import TokenUsageChart, { type TokenUsageChartPoint } from './token-usage-chart'
 import { ResponsiveContainer, LineChart, Line, Tooltip, XAxis, YAxis } from 'recharts'
@@ -56,7 +56,7 @@ export default function TokenUsage({
         prompt: u.inputTokens,
         completion: u.outputTokens,
         tokens: u.totalTokens,
-      }));
+      }))
   }, [usage])
 
   const heatmap = useMemo((): HeatmapData => {
@@ -93,7 +93,7 @@ export default function TokenUsage({
     <div className="rounded-lg bg-black/20 backdrop-blur-sm border border-border/30 p-6">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 text-lg md:text-xl font-semibold lowercase">
-          <Activity className="w-5 h-5" /> token usage (last 24h)
+          <Pulse className="w-5 h-5" /> token usage (last 24h)
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-3">
@@ -147,11 +147,7 @@ export default function TokenUsage({
           accent="text-purple-300"
         />
         <StatCard label="24h events" value={usage?.summary?.count ?? '0'} accent="text-blue-200" />
-        <StatCard
-          label="avg tokens / event"
-          value={summaryAverage}
-          accent="text-green-200"
-        />
+        <StatCard label="avg tokens / event" value={summaryAverage} accent="text-green-200" />
       </div>
       <TokenUsageChart data={chartData} />
       {showHeatmap && Array.isArray(usage?.detailedStats?.hourlyHeatmap) && (
@@ -166,7 +162,6 @@ export default function TokenUsage({
             aggregated peak hour: {usage?.detailedStats?.dailyPeaks?.aggregatedPeakHour ?? 'n/a'}
           </div>
           <div className="mt-2 text-sm">
-
             {(usage?.detailedStats?.dailyPeaks?.perDay ?? []).slice(-7).map(d => (
               <div key={d.day} className="flex justify-between text-xs py-0.5">
                 <span className="text-muted-foreground">{d.day}</span>
@@ -177,7 +172,6 @@ export default function TokenUsage({
               </div>
             ))}
           </div>
-
 
           {usage && Array.isArray(usage.detailedStats?.hourlyHeatmap) && (
             <div className="mt-3">
@@ -296,5 +290,5 @@ export default function TokenUsage({
         </div>
       )}
     </div>
-  );
+  )
 }

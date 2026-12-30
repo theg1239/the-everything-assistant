@@ -244,4 +244,10 @@ Anything a student can use sits on one raised card with 24px padding. Neighbouri
 
 ## VTOP requests
 
-A leave or night slip reads as a trip. Set the destination in large light type, the type and reason beneath it, then leave and return on one line with the length between them. Never list the submitted fields as label and value rows. Cards stop at 30rem so the eye doesn't cross the page. Each step has one filled action. Edit sits beside it and cancel is the x in the corner. Up to six short choices are pills, longer lists are menus. Dates read as sat 2 jan and times as 7:00 pm.
+A card is a recessed window on a raised edge. The window holds the work, the edge holds what to do next, and there is one filled action. Cancel is the x in the window's corner. Cards stop at 30rem.
+
+A leave or night slip opens with a drawing of the sky over the trip: the sun's path from leaving to coming back, a moon for each night, stars where it is dark. It follows the times as they change. Set the destination in large light type with the type and reason beneath it. Never list a request as label and value rows, and never write VTOP's options into the app. Dates read as sat 2 jan and times as 7:00 pm.
+
+## Icons
+
+Every icon is drawn in `components/icons.tsx` on a 24 unit grid with a 1.5 line, like the campus tower. Closed shapes get a faint violet fill, the way the tower's windows are lit. Add a drawing there instead of installing an icon package.

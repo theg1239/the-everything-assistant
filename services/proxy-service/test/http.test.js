@@ -288,7 +288,7 @@ describe('performance features', () => {
     const user = creds('21BCE0105')
     await p.post('/vtop', { command: 'leave', ...user })
     assert.equal((await p.post('/vtop', { command: 'leave', ...user })).json.meta.cached, true)
-    const flags = { apply: true, leaveCode: 'HT1', visitingPlace: 'Chennai', reason: 'Family visit', fromDate: '2025-11-20', fromTime: '09:00', toDate: '2025-11-22', toTime: '18:00' }
+    const flags = { apply: true, leaveCode: 'HT', visitingPlace: 'Chennai', reason: 'Family visit', fromDate: '2025-11-20', fromTime: '09:00', toDate: '2025-11-22', toTime: '18:00' }
     const done = await p.post('/vtop', { command: 'leave', ...user, flags, confirm: true })
     assert.equal(done.json.status, 'completed')
     assert.equal((await p.post('/vtop', { command: 'leave', ...user })).json.meta.cached, false)

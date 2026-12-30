@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { X } from 'lucide-react'
+import { X } from '@/components/icons'
 import { toast } from 'sonner'
 import {
   addMCPConfig,

@@ -28,7 +28,7 @@ export default function PastPapersPanel() {
 
   const onRun = async () => {
     await run({
-      courseCode,
+      course: courseCode,
       examType: examType && examType !== 'any' ? examType : undefined,
       year: year || undefined,
     })
@@ -55,10 +55,10 @@ export default function PastPapersPanel() {
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="courseCode">course code</Label>
+            <Label htmlFor="courseCode">course</Label>
             <Input
               id="courseCode"
-              placeholder="e.g. bcse302l"
+              placeholder="name or code"
               value={courseCode}
               onChange={e => setCourseCode(e.target.value)}
             />

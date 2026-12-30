@@ -37,9 +37,9 @@ const post = (body: unknown) =>
   )
 
 function emptySources(url: string) {
-  if (url.includes('vitpapervault')) return Response.json({ data: [] })
-  if (url.endsWith('/count')) return Response.json([])
-  return Response.json({ success: true, papers: [] })
+  return Response.json(
+    url.includes('codechef') ? { data: { papers: [] } } : { success: true, papers: [] }
+  )
 }
 
 test('reject invalid, conflicting, oversized and injected queries before I/O, preserve ambiguity', async t => {
@@ -76,6 +76,7 @@ test('normalized aliases share a three-hour result. Different filters miss', asy
   const db = t.mock.method(Pool.prototype, 'query', async () => ({
     rows: [
       {
+        courseCode: 'BCSE302L',
         title: '2025 CAT-1',
         url: 'https://example.test/a.pdf',
         examType: 'CAT-1',
@@ -95,7 +96,7 @@ test('normalized aliases share a three-hour result. Different filters miss', asy
     assert.equal((await response.json()).totalFound, 1)
   }
   assert.equal(db.mock.callCount(), 1)
-  assert.equal(fetch.mock.callCount(), 7)
+  assert.equal(fetch.mock.callCount(), 2)
   assert.equal(entries.size, 1)
   assert.equal([...entries.values()][0]?.headers.get('Cache-Control'), 'public, max-age=10800')
   await get('course=BCSE302L&examType=cat1&year=2024')
@@ -109,7 +110,7 @@ test('an incomplete empty search is retried. Only a confirmed miss is cached for
   const db = t.mock.method(Pool.prototype, 'query', async () => ({ rows: [] }))
   let failed = true
   t.mock.method(globalThis, 'fetch', (url: string) =>
-    failed && url.includes('vitpapervault')
+    failed && url.includes('codechef')
       ? Response.json({ error: 'offline' })
       : emptySources(url)
   )
@@ -141,9 +142,7 @@ test('cache failures do not hide partial results', async t => {
   )
   const result = await (await get('q=BCSE302L')).json()
   assert.equal(result.totalFound, 1)
-  assert.deepEqual(result.sourceErrors, [
-    { source: 'VIT Papers Archive', error: 'source_unavailable' },
-  ])
+  assert.deepEqual(result.unavailable, ['Archive'])
 })
 
 test('lyrics bound track fields and body, retry failures, and cache by title, artist and album', async t => {

@@ -9,7 +9,6 @@ import {
   DEFAULT_COURSE_SEARCH_LIMIT,
   MAX_COURSE_SEARCH_LIMIT,
   getCourseByCode,
-  isCourseCodeFormat,
   normalizeCourseCode,
   searchCourseCatalog,
 } from './course-map'
@@ -321,11 +320,12 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       : {}
 
   const findPastPapersInputSchema = z.object({
-    courseCode: z
+    course: z
       .string()
-      .describe(
-        'Exact VIT course code, e.g. BCSE302L. If the user named the course some other way, call searchCourseCatalog first and use a code from its results.'
-      ),
+      .trim()
+      .min(2)
+      .max(100)
+      .describe('Course code, or words from the official title. Spell out nicknames, e.g. "operating systems" for OS.'),
     examType: z
       .enum(EXAM_TYPES)
       .optional()
@@ -500,78 +500,51 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
     findPastPapers: tool({
       description:
-        'Find past exam papers for one VIT course from the paper archives. Takes an exact course code. Returns `{ success, courseCode, papers: [{ title, url, examType, year, ... }], totalFound, sources }`; on failure `success: false` with `errorKind`: "invalid_course_code" (not a course code: search the catalog first) or "no_papers" (none found for the filters).',
+        'Find past exam papers by course code or name. A name that fits several courses returns papers for the likely ones, so there is no need to look up or ask for a code first. `unavailable` names sources that did not answer, so more papers may exist.',
       inputSchema: findPastPapersInputSchema,
-      execute: async ({
-        courseCode,
-        examType,
-        year,
-      }: z.infer<typeof findPastPapersInputSchema>) => {
+      execute: async ({ course, examType, year }) => {
         try {
-          const resolvedCourseCode = normalizeCourseCode(courseCode)
-          if (!isCourseCodeFormat(resolvedCourseCode)) {
-            return {
-              success: false,
-              errorKind: 'invalid_course_code',
-              courseCode,
-              papers: [],
-              message: `"${courseCode}" is not a course code. Use searchCourseCatalog to find the exact code.`,
-            }
-          }
-
-          const { papers, sources } = await searchPapers('chat', resolvedCourseCode, examType, year)
-
-          if (papers.length === 0) {
-            return {
-              success: false,
-              errorKind: 'no_papers',
-              courseCode: resolvedCourseCode,
-              papers: [],
-              message: `No papers found for course code "${resolvedCourseCode}"${
-                examType ? ` (${examType})` : ''
-              }${year ? ` from ${year}` : ''}.`,
-              suggestions: [
-                'Verify the course code with searchCourseCatalog',
-                'Try without the exam type or year filter',
-                'Check with course faculty for official study materials',
-                'Visit VIT library for physical copies of past papers',
-                'Contact senior students or study groups for materials',
-              ],
-            }
-          }
-
+          const { codes, papers, unavailable } = await searchPapers(course, examType, year)
+          const byCourse = Map.groupBy(papers, paper => paper.courseCode)
+          const shown = codes.filter(code => byCourse.has(code))
+          const perCourse = shown.length > 1 ? 5 : 20
+          const courses = shown
+            .map(code => ({ code, name: getCourseByCode(code)?.name, total: byCourse.get(code)!.length }))
+            .sort((a, b) => b.total - a.total)
+            .slice(0, 5)
+          const filters = [examType?.toUpperCase(), year].filter(Boolean).join(' ')
           return {
-            success: true,
-            courseCode: resolvedCourseCode,
-            examType,
-            year,
-            papers,
+            success: courses.length > 0,
+            courses,
+            papers: courses.flatMap(({ code }) =>
+              byCourse
+                .get(code)!
+                .sort((a, b) => b.year.localeCompare(a.year))
+                .slice(0, perCourse)
+            ),
             totalFound: papers.length,
-            message: `found ${papers.length} papers for ${resolvedCourseCode}${
-              examType ? ` (${examType})` : ''
-            }${year ? ` from ${year}` : ''}`,
-            sources,
+            unavailable,
+            message: courses.length
+              ? `Found ${papers.length} papers.`
+              : codes.length
+                ? `No ${filters ? `${filters} ` : ''}papers found for ${codes.slice(0, 5).join(', ')}.`
+                : `No course matches "${course}". Try other words from its title.`,
           }
-        } catch (err) {
-          const errorMessage =
-            getErrorMessage(err) || 'unable to scrape papers at the moment. please try again later.'
-          return {
-            success: false,
-            error: errorMessage,
-            message: 'unable to scrape papers at the moment. please try again later.',
-          }
+        } catch (error) {
+          console.error('[findPastPapers] failed', error)
+          return { success: false, papers: [], message: 'Past papers are unavailable right now.' }
         }
       },
     }),
     searchCourseCatalog: tool({
       description:
-        'Search the VIT course catalog (course code -> official title). Case-insensitive substring match of `query` against course codes and titles, in catalog order; no nicknames or acronyms are expanded. Use it to turn the user\'s description of a course into exact course codes: try a distinctive part of the official title (e.g. "data structures") or a code prefix (e.g. "BCSE3"). Returns `{ query, total, candidates: [{ code, name }] }`. Pick the code that fits the user\'s request; if several plausibly fit, list them and ask which one. `total: 0` means nothing contains the query: try a different title fragment.',
+'List courses whose title contains every word of `query`, or whose code contains it. Closest titles come first. Nicknames are not expanded. Papers and syllabus lookups accept a name directly, so use this only when the codes themselves are needed.',
       inputSchema: z.object({
         query: z
           .string()
           .trim()
           .min(1, 'Provide part of a course title or code.')
-          .describe('Substring of the official course title or code, e.g. "database", "BMAT2".'),
+          .describe('Words from the official title, or part of a code.'),
         limit: z
           .number()
           .int()

@@ -523,7 +523,7 @@ function getDetailedToolMessage(toolName: string, rawArgs?: ToolArgs): string {
   
   if (!rawArgs) return baseMessage
   const args = {
-    courseCode: argText(rawArgs.courseCode),
+    course: argText(rawArgs.course),
     query: argText(rawArgs.query),
     code: argText(rawArgs.code),
     command: argText(rawArgs.command),
@@ -534,8 +534,8 @@ function getDetailedToolMessage(toolName: string, rawArgs?: ToolArgs): string {
 
   switch (toolName) {
     case 'findPastPapers':
-      if (args.courseCode) {
-        return `finding papers for ${args.courseCode}`
+      if (args.course) {
+        return `finding papers for ${args.course}`
       }
       return baseMessage
 

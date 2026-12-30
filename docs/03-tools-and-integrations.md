@@ -46,10 +46,10 @@ All tools share the rate-limited AI clients defined in `lib/rate-limited-ai.ts`,
 ### Scrapers
 
 - `lib/scrapers/*` implement fetchers for:
-  - `lib/papers/archive.ts` (PostgreSQL archive), `papers-codechef`, `vit-papervault`, `examcooker`.
+  - `lib/papers/archive.ts` (PostgreSQL archive), `papers-codechef`, `examcooker`.
   - `placement-scraper.ts` (see §4) and `mess-menu-scraper.ts`.
-- `lib/papers/search.ts` gives each source five seconds and keeps the first result for each HTTP or HTTPS URL. Chat skips VIT Paper Vault. CodeChef download links can be stale because search no longer probes every file.
-- `findPastPapers` takes an exact course code (the model finds it with `searchCourseCatalog` first), `examType` (`cat1` | `cat2` | `fat` | `quiz`) and a four-digit `year`.
+- `lib/papers/search.ts` searches the archive, CodeChef and ExamCooker together, with five seconds each. It keeps the first result for each link and names any source that failed in `unavailable`.
+- `findPastPapers` takes a course code or name (`course`), plus `examType` (`cat1` | `cat2` | `fat` | `quiz`) and a four-digit `year`. A name returns papers for up to five matching courses.
 
 ### Database (`lib/papers-db.ts`)
 
@@ -62,7 +62,7 @@ All tools share the rate-limited AI clients defined in `lib/rate-limited-ai.ts`,
 
 ### Public Endpoint
 
-- `/api/public/papers/search` (unauthenticated) takes `courseCode` (aliases `course`, `subject`, `q`, `query`) plus optional `examType` (alias `exam`) and `year`, fans out to all scrapers and returns deduped results + source diagnostics. The course is an exact code (`BCSE302L`), or text that is substring-matched (case-insensitive) against catalog codes and titles via `searchCourseCatalog`: exactly one match uses that course; several return `400 { error: "ambiguous_course", candidates: [{ code, name }] }`; none return `400 { error: "unresolved_course_code", candidates: [] }`. Supply each filter once. Unknown parameters return 400. An incomplete search returns available papers with `sourceErrors`, or 503 if no papers could be returned.
+- `/api/public/papers/search` (unauthenticated) takes `courseCode` (aliases `course`, `subject`, `q`, `query`) plus optional `examType` (alias `exam`) and `year`, fans out to all scrapers and returns deduped results + source diagnostics. The course is an exact code (`BCSE302L`), or title words matched against the catalog by `searchCourseCatalog`: exactly one match uses that course; several return `400 { error: "ambiguous_course", candidates: [{ code, name }] }`; none return `400 { error: "unresolved_course_code", candidates: [] }`. Supply each filter once. Unknown parameters return 400. An incomplete search returns available papers with `unavailable`, or 503 if no papers could be returned.
 - **Changed:** nickname/acronym resolution (e.g. `DSA`, `DBMS`, `calc`) and "first fuzzy match wins" were removed. Callers that sent nicknames must send a code or a title fragment and pick from `candidates`.
 
 ---
@@ -73,7 +73,7 @@ All tools share the rate-limited AI clients defined in `lib/rate-limited-ai.ts`,
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | **Mess Menu** (`getMessMenu`) | Reads static JSON menus (`public/menu-data/…`) and filters by hostel/mess/date/meal.                                                                                                                  | `lib/scrapers/mess-menu-scraper.ts`                            |
 | **Course Catalog / FFCS**     | `getCourseData` loads JSON dumps per school (`public/ffcs/{school}.json`). Course search & slot filtering happen in `lib/ffcs-tool.ts`.                                                               | `public/ffcs/*.json`                                           |
-| **Course Catalog** (`searchCourseCatalog`, `lookupCourseCode`) | `COURSE_MAP` (code → official title) with an exact code lookup and a case-insensitive substring search returning candidates. No acronyms or fuzzy scoring: the model searches, reads candidates and passes exact codes to other tools. | `lib/course-map.ts`                                            |
+| **Course Catalog** (`searchCourseCatalog`, `lookupCourseCode`) | `COURSE_MAP` (code → official title) with an exact code lookup and a title-word search, closest titles first. No acronyms. | `lib/course-map.ts`                                            |
 | **Faculty Directory**         | `getFacultyInfo` fetches `public/faculty.json`, filtering by exact school acronym, and case-insensitive substrings of department, faculty name, or course code/title (no acronym tables or spelling correction).                                                                                       | `public/faculty.json`                                          |
 | **Syllabi Downloader**        | `getSyllabus` looks up `public/syllabi.json` by exact code, else case-insensitive substring of code/title/filename; several matches come back as candidates for the model to choose.                                                                                                                | `public/syllabi.json`                                          |
 | **Placement Insights**        | `scrapePlacementInfo` parses CSVs in `public/placements` (standard + WITCH programs), de-dupes by student/reg no, computes stats (highest/lowest/median CTC, per-company placements, campus filters). | `lib/scrapers/placement-scraper.ts`, `public/placements/*.csv` |

@@ -37,13 +37,13 @@ export const descriptions = {
     body: 'Proposed correction with source if supplied, at least 20 characters.',
   },
   findPastPapers: {
-    description: 'Find previous exam papers for one course, distinct from current exam dates or enrolled class materials. Resolve titles via the catalog first. Link up to three distinct matches with available exam, slot and year unless asked for more. If none match, offer broader filters.',
-    courseCode: 'Exact code from the request or catalog, e.g. BCSE302L.',
+    description: 'Find previous exam papers by course code or name, distinct from current exam dates or enrolled class materials. A name returns papers for every likely course, so never ask for a code first. Link up to three per course with exam, slot and year unless asked for more. If a filter finds nothing, search again without it. If `unavailable` is set, say more papers may exist.',
+    course: 'Course code, or words from the official title. Spell out nicknames, e.g. operating systems for OS.',
     examType: 'Requested exam only. Omit for all types.',
     year: 'Four-digit calendar year. Omit for all years.',
   },
   searchCourseCatalog: {
-    description: 'Resolve course names or partial codes by substring. Skip for exact codes. Expand nicknames before searching. Ask if multiple candidates fit.',
+    description: 'List course codes for a title or partial code. Expand nicknames first. Skip it for papers and syllabi, which take a name directly.',
     query: courseQuery,
     limit: 'Maximum candidates. Omit for the default.',
   },
@@ -56,7 +56,7 @@ export const descriptions = {
     school, courseQuery, slot: 'Exact slot, e.g. A1 or L1+L2.',
   },
   getFacultyInfo: {
-    description: 'Find staff contacts or profiles with at least one filter. For course slots use FFCS offerings. Use shorter substrings for spelling variations. Ask which match if ambiguous.',
+    description: 'Find staff contacts or profiles with at least one filter. For course slots use FFCS offerings. Use shorter substrings for spelling variations. If several match, show them.',
     school, courseQuery, department: 'Part of a school or department name.',
     facultyName: 'Part of the listed name.', includeCourses: 'Include FFCS courses when requested.',
   },
@@ -66,7 +66,7 @@ export const descriptions = {
     combineWitch: 'Include WITCH offers. Campus filtering also includes them.', campus: 'Campus filter, also retains rows without a campus.',
   },
   getSyllabus: {
-    description: 'Find the public curriculum PDF for a course. Exclude exam papers and private lecture files. Link the matching entry or ask which candidate if ambiguous.',
+    description: 'Find the public curriculum PDF for a course. Exclude exam papers and private lecture files. If several match, link the likely ones with their codes.',
     query: 'Exact course code or part of the title or filename.',
   },
   getCampusInfo: {

@@ -1,6 +1,7 @@
 import { Pool } from 'pg'
 import { requestResource } from '@/lib/request-resource'
 import { databaseUrl } from '@/lib/runtime'
+import type { Paper, PaperQuery } from './search'
 
 const archivePool = requestResource(
   () => {
@@ -17,38 +18,19 @@ const archivePool = requestResource(
   pool => pool.end()
 )
 
-interface ArchiveFilters {
-  courseCode?: string
-  subject?: string
-  examType?: string
-  exam?: string
-  year?: string
-}
-
-interface ArchivePaper {
-  title: string
-  url: string
-  metadata: string
-  examType: string
-  year: string
-}
-
-export async function searchArchive(filters: ArchiveFilters) {
-  const course = filters.courseCode?.trim() || filters.subject?.trim()
-  if (!course) throw new Error('Missing archive course')
-  const exam = filters.examType?.trim() || filters.exam?.trim()
-  // Uploads store CAT-1 and CAT-2. The chat tool sends cat1 and cat2.
-  const { rows } = await archivePool().query<ArchivePaper>(
-    `SELECT title, file_url AS url, trim(slot || ' ' || semester) AS metadata,
-            exam_type AS "examType", year::text AS year
+export async function searchArchive({ codes, examType, year }: PaperQuery): Promise<Paper[]> {
+  // Uploads store CAT-1 and CAT-2. Callers send cat1 and cat2.
+  const { rows } = await archivePool().query<Omit<Paper, 'source'>>(
+    `SELECT upper(replace(course_code, ' ', '')) AS "courseCode", title, file_url AS url,
+            trim(slot || ' ' || semester) AS metadata, exam_type AS "examType", year::text AS year
        FROM papers
-      WHERE strpos(lower(course_code), lower($1)) > 0
+      WHERE upper(replace(course_code, ' ', '')) = ANY($1)
         AND ($2::text IS NULL OR
              strpos(translate(lower(exam_type), '- ', ''), translate(lower($2), '- ', '')) > 0)
         AND ($3::integer IS NULL OR year = $3)
       ORDER BY created_at DESC, id DESC
-      LIMIT 50`,
-    [course, exam || null, filters.year || null]
+      LIMIT 100`,
+    [codes, examType || null, year || null]
   )
-  return rows.map(row => ({ ...row, source: 'VIT Papers Archive' }))
+  return rows.map(row => ({ ...row, source: 'Archive' }))
 }

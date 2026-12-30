@@ -47,10 +47,10 @@ const FEATURES = [
   { title: 'FAT papers', description: 'final assessment test papers for all subjects' },
   { title: 'CAT papers', description: 'CAT 1 and CAT 2 papers with solutions' },
   { title: 'quiz papers', description: 'quiz and DA question papers' },
-  { title: 'multiple sources', description: 'examcooker, paper vault, codechef, and more' },
+  { title: 'multiple sources', description: 'examcooker, codechef and more' },
 ]
 
-const SOURCES = ['VIT Papers Archive', 'ExamCooker', 'VIT Paper Vault', 'CodeChef VIT']
+const SOURCES = ['our archive', 'ExamCooker', 'CodeChef']
 
 function CourseCard({ course }: { course: (typeof POPULAR_COURSES)[number] }) {
   const Icon = course.icon

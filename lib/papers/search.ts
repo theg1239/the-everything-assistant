@@ -1,22 +1,34 @@
-import { scrapeExamCooker } from '../scrapers/examcooker'
-import { scrapePapersCodeChef } from '../scrapers/papers-codechef'
-import { scrapeVITPaperVault } from '../scrapers/vit-papervault'
+import { isCourseCodeFormat, normalizeCourseCode, searchCourseCatalog } from '../course-map'
+import { searchExamCooker } from '../scrapers/examcooker'
+import { searchCodeChef } from '../scrapers/papers-codechef'
 import { searchArchive } from './archive'
 
-type Paper = Awaited<ReturnType<typeof searchArchive>>[number]
-type Source = (
-  courseCode: string,
-  examType: string | undefined,
-  year: string | undefined,
-  signal: AbortSignal
-) => Promise<{ success: boolean; papers: Paper[]; source?: string; error?: string }>
+export interface Paper {
+  courseCode: string
+  title: string
+  url: string
+  source: string
+  metadata: string
+  examType: string
+  year: string
+}
 
-const archive: Source = async (courseCode, examType, year) => ({
-  success: true,
-  papers: await searchArchive({ courseCode, examType, year }),
-})
+export interface PaperQuery {
+  /** Every returned paper belongs to one of these. */
+  codes: string[]
+  /** What to type into a source's search box: a code, or course titles. */
+  terms: string[]
+  examType?: string
+  year?: string
+}
 
-async function runSource(source: Source, courseCode: string, examType?: string, year?: string) {
+const sources: Record<string, (query: PaperQuery, signal: AbortSignal) => Promise<Paper[]>> = {
+  Archive: searchArchive,
+  CodeChef: searchCodeChef,
+  ExamCooker: searchExamCooker,
+}
+
+async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>) {
   const controller = new AbortController()
   const { promise: timeout, reject } = Promise.withResolvers<never>()
   const timer = setTimeout(() => {
@@ -24,45 +36,45 @@ async function runSource(source: Source, courseCode: string, examType?: string, 
     reject(new Error('Source timed out'))
   }, 5000)
   try {
-    return await Promise.race([source(courseCode, examType, year, controller.signal), timeout])
+    return await Promise.race([run(controller.signal), timeout])
   } finally {
     clearTimeout(timer)
   }
 }
 
-export async function searchPapers(
-  audience: 'public' | 'chat',
-  courseCode: string,
-  examType?: string,
-  year?: string
-) {
-  const providers: Record<string, Source> = {
-    'VIT Papers Archive': archive,
-    CodeChef: scrapePapersCodeChef,
-    ...(audience === 'public' ? { 'VIT Paper Vault': scrapeVITPaperVault } : {}),
-    ExamCooker: scrapeExamCooker,
+const isWebUrl = (url: string) => /^https?:\/\//i.test(url) && URL.canParse(url)
+
+/** Turns a course code or a course name into the codes and titles to search for. */
+function resolveCourse(course: string): Pick<PaperQuery, 'codes' | 'terms'> {
+  const code = normalizeCourseCode(course)
+  if (isCourseCodeFormat(code)) {
+    // Students often drop the last letter, as in BCSE302 for BCSE302L.
+    const known = searchCourseCatalog(code).results.map(entry => entry.code)
+    return { codes: [code, ...known.filter(other => other.startsWith(code) && other !== code)], terms: [code] }
   }
+  const { results } = searchCourseCatalog(course, 25)
+  const titles = new Map(results.map(({ name }) => [name.toLowerCase(), name.trim()]))
+  return { codes: results.map(entry => entry.code), terms: [...titles.values()].slice(0, 3) }
+}
+
+/** Searches every source at once. A source that fails is named in `unavailable`. */
+export async function searchPapers(course: string, examType?: string, year?: string) {
+  const query = { ...resolveCourse(course), examType, year }
+  if (!query.codes.length) return { codes: [], papers: [], sources: [], unavailable: [] }
   const results = await Promise.all(
-    Object.entries(providers).map(async ([name, source]) => ({
+    Object.entries(sources).map(async ([name, search]) => ({
       name,
-      value: await runSource(source, courseCode, examType, year).catch(() => undefined),
+      papers: await withTimeout(signal => search(query, signal)).catch(() => null),
     }))
   )
   const papers = new Map<string, Paper>()
-  const sources: string[] = []
-  const sourceErrors: Array<{ source: string; error: string }> = []
-  for (const { name, value } of results) {
-    const valid = value?.papers.filter(
-      paper => /^https?:\/\//i.test(paper.url) && URL.canParse(paper.url)
-    )
-    if (!value?.success || value.error || valid?.length !== value.papers.length) {
-      sourceErrors.push({ source: name, error: 'source_unavailable' })
-    }
-    if (!value?.success || !valid) continue
-    sources.push(value.source ?? name)
-    for (const paper of valid) {
-      if (!papers.has(paper.url)) papers.set(paper.url, paper)
-    }
+  for (const paper of results.flatMap(result => result.papers ?? [])) {
+    if (isWebUrl(paper.url) && !papers.has(paper.url)) papers.set(paper.url, paper)
   }
-  return { papers: [...papers.values()], sources, sourceErrors }
+  return {
+    codes: query.codes,
+    papers: [...papers.values()],
+    sources: results.flatMap(({ name, papers }) => (papers ? name : [])),
+    unavailable: results.flatMap(({ name, papers }) => (papers ? [] : name)),
+  }
 }

@@ -1,9 +1,8 @@
 /**
  * VIT course catalog: course code -> official course title.
  *
- * Plain data plus two deterministic lookups. Nothing here interprets natural language (no
- * nicknames, acronyms or fuzzy scoring): the model searches the catalog with
- * `searchCourseCatalog`, reads the candidates, and passes exact codes to course tools.
+ * Plain data plus two deterministic lookups. Nothing here expands nicknames or acronyms: the
+ * model does that and passes the official words.
  */
 
 export type CourseCatalogEntry = { code: string; name: string }
@@ -485,6 +484,225 @@ export const COURSE_MAP: { [key: string]: string } = {
   UFRE102L: 'French',
   UGER101L: 'German',
   UHUM101L: 'Personal Finance',
+
+  // Newer codes, from the live past-paper list (December 2026).
+  BAARB101: 'ARABIC LEVEL I',
+  BABIT100: 'Biology',
+  BABIT102: 'Microbiology',
+  BABIT103: 'Cell and Molecular Biology',
+  BACHE102: 'Chemical Process Calculations',
+  BACHE103: 'Momentum Transfer',
+  BACHE201: 'Mass Transfer 1',
+  BACHE202: 'Heat Transfer',
+  BACHE203: 'Chemical Reaction Engineering',
+  BACHE305: 'Mechanical Operations',
+  BACHI101: 'Chinese Level 1',
+  BACHY102: 'Organic Chemistry for Biotechnologists',
+  BACHY103: 'Chemistry for Civil Engineers',
+  BACHY106: 'Chemistry for Electrical and Electronics Engineering',
+  BACHY107L: 'Applied Chemistry for Electronics Engineering',
+  BACHY109: 'Applied Chemistry for Engineers',
+  BACLE102: 'Environmental Engineering',
+  BACLE103: 'Mechanics Of Solids',
+  BACLE104: 'Waste Management',
+  BACLE201: 'Fluid Mechanics And Hydraulic Machines',
+  BACLE206: 'Estimation, Costing and Drawing',
+  BACSE104: 'Structured And Object-Oriented Programming',
+  BACSE105: 'Data Structures And Algorithms',
+  BACSE106: 'Operating Systems',
+  BACSE201: 'Models of Computation',
+  BACSE202: 'Database Systems',
+  BACSE203: 'Computer Networks',
+  BACSE301: 'Exploratory Data Analysis',
+  BACSE324: 'Embedded Systems Architecture',
+  BACSE350: 'Blockchain Architecture and Design',
+  BACSE432: 'Reinforcement Learning',
+  BAECE103: 'Network Theory',
+  BAECE201: 'Probability theory and Random processes',
+  BAECE202: 'Engineering Electromagnetics',
+  BAECE203: 'Analog Electronics',
+  BAECE204: 'Microcontrollers and Embedded C Programming',
+  BAECE339: 'Fundamentals of Robotics and Automation',
+  BAECE409E: 'Sensor Technology',
+  BAEEE201: 'Basic Engineering',
+  BAEEE202: 'Control Systems',
+  BAEEE205L: 'Electronic Devices and Circuits',
+  BAEIE101: 'Signals And Systems',
+  BAEIE102: 'Sensors and signal conditioning',
+  BAEVD101: 'Electronic Devices',
+  BAHST102: 'Fundamentals of Artificial Intelligence for Healthcare',
+  BAHST202: 'Materials In Healthcare',
+  BAHST203: 'Molecular and Cell Biology for Health Sciences',
+  BAHUM103: 'Ethics and Values',
+  BAHUM106: 'Microeconomics',
+  BAHUM107: 'Macro Economics',
+  BAHUM109: 'Principles of Sociology',
+  BAHUM110: 'Sustainability and Society',
+  BAHUM111: 'Introduction to Psychology',
+  BAHUM112: 'Psychology in Everyday Life',
+  BAHUM119: 'International Relations',
+  BAITE103: 'PRINCIPLES OF SOFTWARE ENGINEERING',
+  BAITE201: 'Operating System Principles',
+  BAMAT202: 'Linear Algebra',
+  BAMAT205: 'Discrete Mathematics And Linear Algebra',
+  BAMAT206: 'Linear Algebra and Integral Transforms',
+  BAMAT207: 'Probability and Statistics',
+  BAMAT210: 'Discrete Mathematics',
+  BAMEE201: 'Mechanics of Materials',
+  BAMEE202: 'Metallurgy and Mechanical Behaviour of Materials',
+  BAMEE204: 'Fluid Mechanics and Machinery',
+  BAMEE205: 'Engineering Innovation and Modelling',
+  BAMEE318: 'Vehicle Systems Engineering',
+  BAMEE401: 'Production and Operations Management',
+  BAMEE405: 'Automotive Electricals and Electronics',
+  BAMGT211: 'Negotiation and Selling: Tactics and Practice',
+  BAPHY101: 'Applied Physics for Engineers',
+  BAPHY103: 'Physics and Mechanics For Engineers',
+  BAPHY104: 'Physics Of Materials',
+  BAPHY108: 'Semiconductor Physics',
+  BBIT204: 'Industrial Biotechnology',
+  BBIT206L: 'Analytical Techniques in Biotechnology',
+  BBIT304L: 'Biochemical Engineering',
+  BBIT308L: 'Industrial Biotechnology',
+  BBIT327L: 'Data Analytics In Bioinformatics',
+  BBMD201L: 'Biomedical Instrumentation and Measurements - II',
+  BCHE317L: 'Petroleum Refining Technology',
+  BCHE406L: 'AI in Chemical Engineering',
+  BCLE211L: 'Urban Planning and Development',
+  BCLE305L: 'Transportation Engineering',
+  BCSE330L: 'Public Key Infrastructure And Trust Management',
+  BCSE331L: 'Exploratory Data Analysis',
+  BCSE403L: 'Digital Image Processing',
+  BCSE404L: 'Internet and Web Programming',
+  BCSE406L: 'NoSQL Databases',
+  BCSE407L: 'Computer Vision',
+  BCSE418L: 'Explainable Artificial Intelligence',
+  BCSE421L: 'Robot Kinematics,Dynamics and Motion Control',
+  BECE209E: 'Structured And Object-Oriented Programming',
+  BECE407E: 'ASIC Design',
+  BECS201L: 'Semiconductor Devices and Circuits',
+  BECS301L: 'Electrical Machines',
+  BECS304L: 'Computer Aided Power System Analysis',
+  BEEE301L: 'Power Electronics',
+  BEEE302L: 'Digital Signal Processing',
+  BEEE304L: 'Power System Engineering',
+  BEEE305L: 'Measurement and Instrumentation',
+  BEEE312L: 'AC Machines',
+  BEEE409L: 'Robotics and Control',
+  BEEE410L: 'Machine Learning',
+  BEEE425L: 'Machine vision',
+  BEEZ102L: 'Analog Electronics',
+  BEIE201L: 'Sensors and Signal Conditioning',
+  BEIE301L: 'Biomedical Instrumentation',
+  BEIE310L: 'Optical Instrumentation',
+  BEVD205L: 'Scripting Languages and Verification',
+  BEVD206L: 'Semiconductor Device Modelling',
+  BEVD301L: 'ASIC DESIGN',
+  BEVD302L: 'Principles of Communication Systems',
+  BEVD303L: 'CAD for IC Design',
+  BEVD304L: 'CMOS ANALOG IC DESIGN',
+  BHST207L: 'Biochemistry and Molecular Pharmacology',
+  BHST303L: 'Image Processing and Data Analysis',
+  BHST304L: 'Devices for Diagnostics and Therapeutics',
+  BHST404L: 'Regenerative Engineering',
+  BHST414L: 'Advanced AI and ML in Healthcare',
+  BMAT100N: 'Mathematics',
+  BMEE208L: 'Industrial Engineering',
+  BMEE310L: 'Supply Chain Management',
+  BMEE325L: 'Internal Combustion Engines',
+  BMEE404L: 'Design of Transmission Systems',
+  BMEE415L: 'Electrical Machines, Drives and Power Systems',
+  BMGT107L: 'Business Analytics',
+  CBS1005: 'Software Engineering Methodologies',
+  CBS1006: 'Principles of Operating Systems',
+  CBS1008: 'Operations Research',
+  CBS1009: 'Computational Statistics',
+  CBS2002: 'Formal Languages and Automata Theory',
+  CBS3005: 'Cloud, Microservices and Applications',
+  CBS3006: 'Machine Learning',
+  CBS3009: 'Advanced Social, Text and Media Analytics',
+  CBS3012: 'IT Project Management',
+  CBS3015: 'Information Systems and Audit Control',
+  CSI1007: 'Software Engineering Principles',
+  CSI2001: 'Digital Logic and Computer Design',
+  CSI2004: 'Advanced Database Management Systems',
+  CSI2006: 'Microprocessor and Interfacing Techniques',
+  CSI3001: 'Cloud Computing Methodologies',
+  CSI3002: 'Applied Cryptography and Network Security',
+  CSI3003: 'Artificial Intelligence and Expert Systems',
+  CSI3004: 'DATA SCIENCE PROGRAMMING',
+  CSI3005: 'Advanced Data Visualization',
+  CSI3010: 'Data Warehousing and Data Mining',
+  CSI3015: 'Software Project Management',
+  CSI3023: 'Advanced Server Side Programming',
+  CSI3029: 'Front End Design and Testing',
+  CSI4001: 'Natural Language Processing and Computational Linguistics',
+  CSI4004: 'Text Mining',
+  CSI4005: 'Augmented Reality and Virtual Reality',
+  HUM1048: 'Industrial Psychology',
+  IAARB101: 'ARABIC LEVEL I',
+  IACSE201: 'Structured and Object Oriented Programming',
+  IACSI101: 'Data Structures and Algorithms',
+  IACSI201: 'Design and Analysis of Algorithms',
+  IACSI202: 'Digital Logic & Computer Design',
+  IACSI203: 'Computer Organization and Architecture',
+  IACSI204: 'Database System Design',
+  IACSI205: 'Operating System Fundamentals',
+  IAEEE101: 'Basic Electrical and Electronics Engineering',
+  IAHUM106: 'Microeconomics',
+  IAHUM118: 'Indian Heritage and Culture',
+  IAMAT201: 'Applied Linear Algebra',
+  IAMAT202: 'Discrete Mathematics and Graph Theory',
+  IAMAT203: 'Probability and Statistics',
+  IASWE101: 'Digital Logic and Microprocessor',
+  IASWE201: 'Requirements Engineering and Management',
+  IASWE202: 'Data Structures and Algorithms',
+  IASWE203: 'Computer Architecture And Organization',
+  IASWE204: 'Operating Systems',
+  IASWE302: 'Object Oriented Analysis and Design',
+  LMAT202: 'Discrete Mathematics and Graph Theory',
+  MAEDS503: 'Embedded Programming',
+  MDI4001: 'Machine Learning for Data Science',
+  MGBT101L: 'Principles of Management',
+  MGT3016: 'Services Science and Service Operational Mgt',
+  PMAT501L: 'Probability And Statistics',
+  SWE2032: 'Knowledge Engineering',
+  TABIT103: 'Bioethics and Biosafety',
+  TAMAT103: 'Mathematics for Biologists',
+  TAPHY102: 'Physics of Waves',
+  TAPHY105: 'Physics',
+  TBIT213L: 'FOOD BIOTECHNOLOGY',
+  TBIT303L: 'Fundamentals of Biostatics',
+  TBIT304L: 'Bioinformatics',
+  TBIT305L: 'Downstream Processing',
+  TBIT308L: 'Pharmaceutical Biotechnology',
+  TBIT401L: 'Systems Biology',
+  TBIT402L: 'Plant Biotechnology',
+  TBIT408L: 'Gene Therapy',
+  TBIT413L: 'Epidemology and Public Health',
+  TCHY102L: 'Inorganic and Organic Chemistry',
+  TCSE103L: 'Programming in Python',
+  TENG101L: 'Effective English Communication',
+  TMAT203L: 'Real Analysis',
+  TRES102L: 'Research Methodology',
+  TSSC201L: 'Critical Thinking',
+  UACSA101: 'Programming in Python',
+  UACSA103: 'Software Engineering',
+  UAENG101: 'Effective English Communication',
+  UASSC101: 'INDIAN CONSTITUTION',
+  UBBA013L: 'Business Mathematics',
+  UBCA105L: 'Data Structures and Algorithms',
+  UBCA106L: 'Operating Systems',
+  UBCA201L: 'Computer Networks',
+  UBCA203L: 'Programming in Java',
+  UCCA105L: 'BUSINESS LAW',
+  UCCA132L: 'Finance and Accounts for BPS',
+  UCCA201L: 'Corporate Accounting',
+  UCCA204L: 'Cost Accounting',
+  UCHY101L: 'Environmental Science',
+  UCSC101L: 'Programming In Python',
+  UCSC102L: 'Software Engineering',
+  UMAT101L: 'Discrete Mathematics',
 }
 
 /** Canonical form of a course code (codes are stored upper-case, without spaces). */
@@ -505,21 +723,31 @@ export function getCourseByCode(code: string): CourseCatalogEntry | null {
 export const DEFAULT_COURSE_SEARCH_LIMIT = 10
 export const MAX_COURSE_SEARCH_LIMIT = 25
 
+const words = (text: string): string[] => text.toLowerCase().match(/[a-z0-9+#]+/g) ?? []
+
 /**
- * Case-insensitive substring search over catalog codes and titles, in catalog order.
- * Returns candidates only; callers (the model) choose among them.
+ * Courses whose code contains the query, or whose title contains every word of it in any order.
+ * Closest titles come first and labs come last, unless the query asks for a lab.
  */
 export function searchCourseCatalog(
   query: string,
   limit: number = DEFAULT_COURSE_SEARCH_LIMIT
 ): { total: number; results: CourseCatalogEntry[] } {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return { total: 0, results: [] }
+  const wanted = words(query)
+  if (!wanted.length) return { total: 0, results: [] }
+  const code = normalizeCourseCode(query)
+  const matches = Object.entries(COURSE_MAP).flatMap(([entryCode, name]) => {
+    const title = words(name)
+    const found =
+      entryCode.includes(code) || wanted.every(word => title.some(part => part.startsWith(word)))
+    if (!found) return []
+    const lab = title.includes('lab') && !wanted.includes('lab')
+    return { code: entryCode, name, distance: title.length - wanted.length + (lab ? 100 : 0) }
+  })
+  matches.sort((a, b) => a.distance - b.distance)
   const cap = Math.max(1, Math.min(Math.trunc(limit), MAX_COURSE_SEARCH_LIMIT))
-  const matches = Object.entries(COURSE_MAP)
-    .filter(
-      ([code, name]) => code.toLowerCase().includes(needle) || name.toLowerCase().includes(needle)
-    )
-    .map(([code, name]) => ({ code, name }))
-  return { total: matches.length, results: matches.slice(0, cap) }
+  return {
+    total: matches.length,
+    results: matches.slice(0, cap).map(({ code, name }) => ({ code, name })),
+  }
 }

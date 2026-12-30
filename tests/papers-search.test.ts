@@ -6,71 +6,80 @@ import { searchPapers } from '../lib/papers/search'
 process.env.PAPERS_DATABASE_URL = 'postgres://fixture@127.0.0.1:1/fixture'
 process.env.EXAMCOOKER_API_KEY = 'fixture'
 
-const paper = {
-  title: 'BCSE302L FAT 2024',
+const archived = {
+  courseCode: 'BCSE302L',
+  title: 'Database Systems',
   examType: 'FAT',
   year: '2024',
   metadata: 'A1 Fall',
   url: 'https://example.test/paper.pdf',
 }
+const codeChef = (...papers: object[]) => Response.json({ status: 'success', data: { papers } })
+const examCooker = (...papers: object[]) => Response.json({ success: true, papers })
 
-test('public uses four sources and chat skips Vault. Duplicate URLs keep the archive record', async t => {
-  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [paper] }))
-  const calls: string[] = []
-  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
-    calls.push(new URL(url).hostname)
-    assert.ok(init.signal)
-    assert.notEqual(init.method, 'HEAD')
-    if (url.includes('vitpapervault')) return Response.json({ data: [] })
-    return Response.json({ success: true, papers: [{ ...paper, finalUrl: paper.url }] })
-  })
-  for (const audience of ['public', 'chat'] as const) {
-    calls.length = 0
-    const result = await searchPapers(audience, 'BCSE302L')
-    assert.deepEqual(result.papers, [{ ...paper, source: 'VIT Papers Archive' }])
-    assert.deepEqual(result.sourceErrors, [])
-    assert.equal(result.sources.length, audience === 'public' ? 4 : 3)
-    assert.equal(calls.includes('api.vitpapervault.in'), audience === 'public')
-    assert.equal(calls.length, audience === 'public' ? 5 : 4)
-  }
+test('every source is searched and a duplicate link keeps the archive record', async t => {
+  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [archived] }))
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.includes('codechef')
+      ? codeChef({ subject: 'Database Systems [BCSE302L]', file_url: archived.url, exam: 'FAT' })
+      : examCooker({ title: 'Database Systems BCSE302L', url: archived.url })
+  )
+  const result = await searchPapers('bcse 302l')
+  assert.deepEqual(result.papers, [{ ...archived, source: 'Archive' }])
+  assert.equal(result.sources.length, 3)
+  assert.deepEqual(result.unavailable, [])
 })
 
-test('a rejected archive and a failed ExamCooker alias preserve available results without leaking errors', async t => {
+test('a course name finds papers for each matching course and drops other courses', async t => {
+  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [] }))
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.includes('codechef')
+      ? codeChef(
+          { subject: 'Operating Systems [BCSE303L]', file_url: 'https://example.test/1', exam: 'FAT' },
+          { subject: 'Operating Systems [BITE303L]', file_url: 'https://example.test/2', exam: 'FAT' },
+          { subject: 'Operating Systems [BITE303L]', file_url: 'https://example.test/3', exam: 'CAT-1' },
+          { subject: 'Cooking [XXXX100L]', file_url: 'https://example.test/4', exam: 'FAT' }
+        )
+      : examCooker()
+  )
+  const { papers } = await searchPapers('operating systems', 'fat')
+  assert.deepEqual(
+    papers.map(paper => paper.courseCode),
+    ['BCSE303L', 'BITE303L']
+  )
+})
+
+test('failed sources are named, never mistaken for "no papers", and leak no error text', async t => {
   t.mock.method(Pool.prototype, 'query', async () => {
     throw new Error('private db error')
   })
-  t.mock.method(globalThis, 'fetch', async (url: string) => {
-    if (url.includes('codechef'))
-      return Response.json({ papers: [{ finalUrl: 'javascript:alert(1)' }] })
-    if (url.includes('subject=BCSE302L')) return new Response(null, { status: 502 })
-    return Response.json({ success: true, papers: [paper] })
-  })
-  const result = await searchPapers('chat', 'BCSE302L')
-  assert.deepEqual(
-    result.papers.map(p => p.url),
-    [paper.url]
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    // An unknown shape, as when CodeChef changed its API.
+    url.includes('codechef') ? Response.json({ papers: [] }) : new Response(null, { status: 503 })
   )
-  assert.deepEqual(
-    result.sourceErrors.map(e => e.source),
-    ['VIT Papers Archive', 'CodeChef', 'ExamCooker']
-  )
+  const result = await searchPapers('BCSE302L')
+  assert.deepEqual(result.unavailable, ['Archive', 'CodeChef', 'ExamCooker'])
   assert.doesNotMatch(JSON.stringify(result), /private db/)
 })
 
-test('an upstream ignoring cancellation cannot hold the whole search open', async t => {
+test('links that are not web addresses are dropped', async t => {
+  t.mock.method(Pool.prototype, 'query', async () => ({
+    rows: [{ ...archived, url: 'javascript:alert(1)' }],
+  }))
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.includes('codechef') ? codeChef() : examCooker()
+  )
+  assert.deepEqual((await searchPapers('BCSE302L')).papers, [])
+})
+
+test('a source that ignores cancellation cannot hold the search open', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [paper] }))
-  const signals: AbortSignal[] = []
-  t.mock.method(globalThis, 'fetch', (_: string, init: RequestInit) => {
-    if (init.signal) signals.push(init.signal)
-    return new Promise(() => {})
-  })
-  const pending = searchPapers('public', 'BCSE302L')
+  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [archived] }))
+  t.mock.method(globalThis, 'fetch', () => new Promise(() => {}))
+  const pending = searchPapers('BCSE302L')
   await new Promise(resolve => setImmediate(resolve))
   t.mock.timers.tick(5000)
   const result = await pending
   assert.equal(result.papers.length, 1)
-  assert.equal(result.sourceErrors.length, 3)
-  assert.equal(signals.length, 5)
-  assert.ok(signals.every(signal => signal.aborted))
+  assert.deepEqual(result.unavailable, ['CodeChef', 'ExamCooker'])
 })

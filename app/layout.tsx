@@ -87,7 +87,6 @@ export const metadata: Metadata = {
     'VIT question papers',
     'VIT model papers',
     'VIT sample papers',
-    'VIT paper vault',
     'examcooker VIT',
     'VIT study materials',
     'VIT notes download',

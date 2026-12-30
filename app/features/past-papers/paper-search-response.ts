@@ -22,7 +22,7 @@ export function readPaperSearchResponse(value: unknown): PaperSearchSummary {
   const { success, totalFound, papers } = value
   return {
     success: success === true,
-    partial: Array.isArray(value.sourceErrors) && value.sourceErrors.length > 0,
+    partial: Array.isArray(value.unavailable) && value.unavailable.length > 0,
     totalFound: typeof totalFound === 'number' ? totalFound : undefined,
     papers: Array.isArray(papers) ? papers.filter(isRecord) : undefined,
   }

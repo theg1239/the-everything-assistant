@@ -44,3 +44,6 @@ scripts/dump/
 .cloudflare/
 .dev.vars*
 .vinext/
+
+# Real student questions, scrubbed. Never commit.
+evals/private/

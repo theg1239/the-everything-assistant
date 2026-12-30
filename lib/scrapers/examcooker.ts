@@ -1,20 +1,10 @@
 import * as z from 'zod'
-import { getCourseByCode } from '../course-map'
+import type { Paper, PaperQuery } from '../papers/search'
 import { labelHasExamType } from './exam-type'
 
 const SOURCE = 'ExamCooker'
 const API_ENDPOINT = 'https://examcooker.acmvit.in/api/papers'
 const DEFAULT_LIMIT = 80
-
-interface Paper {
-  title: string
-  url: string
-  source: string
-  metadata: string
-  examType: string
-  year: string
-  slot?: string
-}
 
 const SLOT_TAG_REGEX = /^[A-G][1-2]$/i
 const SLOT_REGEX = /\b([A-G][1-2])\b/i
@@ -57,107 +47,23 @@ const apiPaperSchema = z.object({
 type ApiPaper = z.infer<typeof apiPaperSchema>
 
 const apiResponseSchema = z.object({
-  success: z.boolean().catch(false),
-  papers: z.array(z.unknown()).optional().catch(undefined),
-  error: z.string().optional().catch(undefined),
+  success: z.literal(true),
+  papers: z.array(z.unknown()),
 })
 
-interface ScraperResult {
-  success: boolean
-  papers: Paper[]
-  error?: string
-  source: string
-  searchUrl?: string
-}
-
-export async function scrapeExamCooker(
-  courseCode: string,
-  examType?: string,
-  year?: string,
-  signal = AbortSignal.timeout(5000)
-): Promise<ScraperResult> {
-  const apiKey = (process.env.EXAMCOOKER_API_KEY || '').trim()
-  if (!apiKey) {
-    return {
-      success: false,
-      papers: [],
-      error: 'EXAMCOOKER_API_KEY is not configured',
-      source: SOURCE,
-    }
-  }
-
-  const subjectQueries = buildSubjectQueries(courseCode)
-  if (subjectQueries.length === 0) {
-    subjectQueries.push(courseCode.trim())
-  }
-
-  const aggregated: Paper[] = []
-  const attemptedUrls: string[] = []
-  let lastError: string | undefined
-  let hadSuccessfulFetch = false
-
-  // The aliases (code, spaced code, course-name parts: a handful) are independent requests and
-  // `queryExamCooker` never rejects: fetch them together, then fold in the original order.
-  const responses = await Promise.all(
-    subjectQueries.map(subject => queryExamCooker(subject, apiKey, signal, examType, year))
-  )
-  for (const { papers, error, searchUrl } of responses) {
-    if (searchUrl) attemptedUrls.push(searchUrl)
-    if (error) {
-      lastError = error
-      continue
-    }
-    hadSuccessfulFetch = true
-    aggregated.push(...papers)
-  }
-
-  if (!hadSuccessfulFetch) {
-    return {
-      success: false,
-      papers: [],
-      error: lastError || 'Unable to reach ExamCooker API',
-      source: SOURCE,
-      searchUrl: attemptedUrls[attemptedUrls.length - 1],
-    }
-  }
-
-  const filtered = filterByRequestedParams(aggregated, examType, year)
-  const deduped = deduplicatePapers(filtered)
-
-  return {
-    success: true,
-    papers: deduped,
-    error: lastError,
-    source: SOURCE,
-    searchUrl: attemptedUrls[0],
-  }
-}
-
-function buildSubjectQueries(courseCode: string): string[] {
-  const queries = new Set<string>()
-  const normalizedCode = courseCode.trim().toUpperCase()
-  if (normalizedCode) {
-    queries.add(normalizedCode)
-    const spaced = normalizedCode.replace(/([A-Z])(\d)/g, '$1 $2').replace(/(\d)([A-Z])/g, '$1 $2')
-    if (spaced !== normalizedCode) queries.add(spaced)
-  }
-
-  const courseName = getCourseByCode(normalizedCode)?.name
-  if (courseName) {
-    const subject = sanitizeSubject(courseName)
-    if (subject) queries.add(subject)
-  }
-
-  return Array.from(queries).filter(Boolean)
-}
-
-function sanitizeSubject(value: string): string {
-  return value
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/\[[^\]]*\]/g, ' ')
-    .replace(/[-–—]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+export async function searchExamCooker(
+  { codes, terms, examType, year }: PaperQuery,
+  signal: AbortSignal
+): Promise<Paper[]> {
+  const apiKey = process.env.EXAMCOOKER_API_KEY?.trim()
+  if (!apiKey) throw new Error('EXAMCOOKER_API_KEY is not configured')
+  const pages = await Promise.all(terms.map(term => queryExamCooker(term, apiKey, signal, examType)))
+  const [onlyCode] = codes
+  const papers = pages.flat().flatMap(paper => {
+    const courseCode = paper.courseCode || (codes.length === 1 ? onlyCode : undefined)
+    return courseCode && codes.includes(courseCode) ? { ...paper, courseCode } : []
+  })
+  return filterByRequestedParams(papers, examType, year)
 }
 
 function parseTitle(rawTitle: string): ParsedTitle {
@@ -329,69 +235,28 @@ async function queryExamCooker(
   subject: string,
   apiKey: string,
   signal: AbortSignal,
-  examType?: string,
-  year?: string
-): Promise<{ papers: Paper[]; error?: string; searchUrl: string }> {
-  const params = new URLSearchParams({ subject })
-  params.set('limit', DEFAULT_LIMIT.toString())
-  params.set('page', '1')
-
-  const searchUrl = `${API_ENDPOINT}?${params.toString()}`
-
-  try {
-    const response = await fetch(searchUrl, {
-      signal,
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'the-everything-assistant/1.0',
-        'x-api-key': apiKey,
-      },
-    })
-
-    if (!response.ok) {
-      return {
-        papers: [],
-        error: `ExamCooker responded with ${response.status}`,
-        searchUrl,
-      }
-    }
-
-    const data = apiResponseSchema.parse(await response.json())
-    if (!data.success || !data.papers) {
-      return {
-        papers: [],
-        error: data.error || 'ExamCooker returned unexpected payload',
-        searchUrl,
-      }
-    }
-
-    const mapped = data.papers.flatMap(raw => {
-      const paper = apiPaperSchema.safeParse(raw)
-      const mappedPaper = paper.success ? mapPaper(paper.data, examType, year) : null
-      return mappedPaper ? [mappedPaper] : []
-    })
-
-    return {
-      error: data.papers.length > 0 && !mapped.length ? 'Invalid papers' : undefined,
-      papers: mapped,
-      searchUrl,
-    }
-  } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.name === 'AbortError'
-          ? 'ExamCooker request timed out'
-          : error.message
-        : undefined
-    return {
-      papers: [],
-      error: message || 'ExamCooker request failed',
-      searchUrl,
-    }
-  }
+  examType?: string
+) {
+  const params = new URLSearchParams({ subject, limit: String(DEFAULT_LIMIT), page: '1' })
+  const response = await fetch(`${API_ENDPOINT}?${params}`, {
+    signal,
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'the-everything-assistant/1.0',
+      'x-api-key': apiKey,
+    },
+  })
+  if (!response.ok) throw new Error(`ExamCooker responded with ${response.status}`)
+  const { papers: rows } = apiResponseSchema.parse(await response.json())
+  const papers = rows.flatMap(row => {
+    const paper = apiPaperSchema.safeParse(row).data
+    return (paper && mapPaper(paper, examType)) ?? []
+  })
+  if (rows.length && !papers.length) throw new Error('ExamCooker changed its paper format')
+  return papers
 }
 
-function mapPaper(paper: ApiPaper, examType?: string, year?: string): Paper | null {
+function mapPaper(paper: ApiPaper, examType?: string): Paper | null {
   const rawTitle =
     paper.title ||
     paper.paperName ||
@@ -429,7 +294,6 @@ function mapPaper(paper: ApiPaper, examType?: string, year?: string): Paper | nu
     extractYear(paper.year) ||
     extractYear(paper.academicYear) ||
     findYearInList([paper.metadata, ...tags]) ||
-    (year ? extractYear(year) : undefined) ||
     extractYear(rawTitle) ||
     parsed.academicYear ||
     'unknown'
@@ -443,13 +307,13 @@ function mapPaper(paper: ApiPaper, examType?: string, year?: string): Paper | nu
   ])
 
   return {
+    courseCode: (paper.courseCode || paper.subjectCode || parsed.courseCode || '').replace(/\s+/g, '').toUpperCase(),
     title: parsed.cleanTitle || rawTitle.trim(),
     url,
     source: SOURCE,
     metadata: metadataParts.join(' · '),
     examType: normalizedExam,
     year: resolvedYear,
-    slot: resolvedSlot,
   }
 }
 
@@ -522,20 +386,6 @@ function filterByRequestedParams(papers: Paper[], examType?: string, year?: stri
   }
 
   return filtered
-}
-
-function deduplicatePapers(papers: Paper[]): Paper[] {
-  const seen = new Set<string>()
-  const unique: Paper[] = []
-
-  for (const paper of papers) {
-    const key = paper.url.toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    unique.push(paper)
-  }
-
-  return unique
 }
 
 interface ParsedTitle {

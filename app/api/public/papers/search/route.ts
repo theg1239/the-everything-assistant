@@ -35,7 +35,7 @@ const filters = z.object({
  * GET /api/public/papers/search?courseCode=BCSE302L[&examType=cat1][&year=2023]
  *
  * `courseCode` (aliases: subject, course, q, query) is either an exact course code, or text that is
- * substring-matched (case-insensitive) against catalog codes and titles. A search with exactly one
+ * matched against catalog codes and titles. A search with exactly one
  * catalog match uses that course; several matches return 400 `ambiguous_course` with
  * `candidates` so the caller can retry with an exact code. No nickname/acronym resolution.
  */
@@ -106,21 +106,21 @@ export async function GET(req: NextRequest) {
       'papers',
       [resolvedCourseCode, examType ?? '', year ?? ''],
       async () => {
-        const data = await searchPapers('public', resolvedCourseCode, examType, year)
-        if (data.sourceErrors.length) return { data, ttl: data.papers.length ? 60 : 0 }
+        const data = await searchPapers(resolvedCourseCode, examType, year)
+        if (data.unavailable.length) return { data, ttl: data.papers.length ? 600 : 0 }
         return { data, ttl: data.papers.length ? 3 * 3600 : 300 }
       }
     )
     if (!result) return tooManyLookups()
-    const { papers, sources, sourceErrors } = result
-    if (!papers.length && sourceErrors.length) {
+    const { papers, sources, unavailable } = result
+    if (!papers.length && unavailable.length) {
       return NextResponse.json(
         {
           success: false,
           error: 'incomplete_search',
           papers,
           sources,
-          sourceErrors,
+          unavailable,
           message: 'Some paper sources are unavailable. Please try again later.',
         },
         { status: 503 }
@@ -137,7 +137,7 @@ export async function GET(req: NextRequest) {
         papers: [],
         totalFound: 0,
         sources,
-        sourceErrors,
+        unavailable,
         elapsedMs,
         message: `No papers found for ${resolvedCourseCode}${examType ? ' (' + examType + ')' : ''}${year ? ' ' + year : ''}.`,
         suggestions: [
@@ -155,8 +155,8 @@ export async function GET(req: NextRequest) {
       year: year || null,
       totalFound: papers.length,
       papers,
-      sources: Array.from(new Set(sources)),
-      sourceErrors: sourceErrors.length ? sourceErrors : undefined,
+      sources,
+      unavailable: unavailable.length ? unavailable : undefined,
       elapsedMs,
       message: `Found ${papers.length} paper(s) for ${resolvedCourseCode}${examType ? ' (' + examType + ')' : ''}${year ? ' ' + year : ''}.`,
     })

@@ -14,7 +14,7 @@ export async function keepFiles(
   let bytes = 0
   for (const file of files) {
     signal?.throwIfAborted()
-    progress('saving ' + (kept.length + 1) + ' of ' + files.length)
+    progress('downloading ' + (kept.length + 1) + ' of ' + files.length)
     const url = new URL(file.url)
     if (
       url.origin !== new URL(vtopProxyBaseUrl()).origin ||

@@ -471,6 +471,11 @@ class VtopService {
         this.logger.warn(`[service] ${entry.command}: unmapped selection subject`)
         return this.completedResult(entry, inv, state)
       }
+      // A changed selection invalidates any earlier registration approval.
+      if (entry.writeWhen === 'confirm') {
+        delete state.flags.confirm
+        state.confirmed = false
+      }
       const current = state.flags[step.param]
       delete state.flags[step.param] // this step is being asked; the client's choice replaces it
       if (FILTERED_SELECTION.test(selection.message || '') && current !== undefined && current !== LIST_SEMESTERS) {

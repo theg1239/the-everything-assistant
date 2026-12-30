@@ -16,7 +16,7 @@ import {
   type VtopProxyResult,
 } from './vtop-proxy'
 import { AUTH_REJECTED_ERROR_KINDS } from './vtop-errors'
-import { cell, identity, resolveOptions } from './vtop-resolve'
+import { cell, identity, resolveOptions, rankOptions } from './vtop-resolve'
 import { formError, formFields, receipt } from './vtop-forms'
 import { keepFiles } from './vtop-files'
 
@@ -85,7 +85,10 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
   const command = commandOf(input)
   const flags: NonNullable<VtopRunRequest['flags']> = {}
   if ('semester' in input && input.semester) flags.semester = 'list'
-  const courses = 'course' in input && input.course ? (await readCampus(ctx.userId)).courses : []
+  const courses =
+    'kind' in input || ('course' in input && input.course)
+      ? (await readCampus(ctx.userId)).courses
+      : []
   const slots = courses.length
     ? timetableSections((await listVTOPSnapshots(ctx.userId, ['timetable']))[0]?.data)
     : undefined
@@ -121,12 +124,26 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
     const options = step.options ?? []
     if (!options.length) return { ...failure('not_found'), choices }
     if (
+      'command' in input &&
+      (command === 'facility' || (command === 'da' && field === 'assignment'))
+    ) {
+      return {
+        status: 'completed',
+        message: 'records ready',
+        choices,
+        data: options.map(o => [o.label, o.description].filter(Boolean).join(' · ')).join('\n'),
+      }
+    }
+    if (
       field === 'materials' &&
       'module' in input &&
       input.module &&
       !options.some(o => Number(cell(o, 'module').match(/\d+/)?.[0]) === input.module)
     )
       return { ...failure('not_found'), choices }
+    const selectedCourse = chosen.course?.[0]
+    const code = selectedCourse && cell(selectedCourse, 'course code')
+    const target = field === 'faculty' && code ? { ...input, course: code } : input
     const prior = chosen[field]
     const picked = prior
       ? prior.flatMap(p => options.filter(o => identity(o) === identity(p)))
@@ -135,7 +152,7 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
         : await resolveOptions(
             field,
             options,
-            input,
+            target,
             courses,
             ctx.request ?? '',
             ctx.signal,
@@ -150,7 +167,7 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
       return {
         status: 'select',
         field,
-        options,
+        options: rankOptions(field, options, target),
         multiple: step.multiple,
         message: 'choose ' + step.label.toLowerCase(),
         choices,
@@ -160,7 +177,11 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
     flags[field] = step.multiple ? picked.map(p => p.id).join(',') : Number(picked[0]!.id)
     const label = picked.length > 1 ? picked.length + ' files' : picked[0]!.label
     choices.push({ field, label })
-    ctx.progress?.(field === 'materials' ? 'downloading ' + label : 'opening ' + label)
+    ctx.progress?.(
+      (field === 'materials' ? 'downloading ' + label : 'opening ' + label)
+        .replace(/[—–]/g, '·')
+        .toLowerCase()
+    )
   }
   return failure('timeout')
 }
@@ -237,7 +258,12 @@ async function checkRequest(state: State, run: Run, submit: boolean): Promise<Vi
   let refused = false
   if (submit) {
     const before = await status()
-    if (!before.success) return { ...unknown, fields }
+    if (!before.success)
+      return {
+        status: 'refused',
+        message: 'couldn’t check existing requests. nothing was sent.',
+        fields,
+      }
     if (receipt(command, fields, before))
       return { status: 'refused', message: 'already listed on vtop. nothing new was sent.', fields }
     const flags: NonNullable<VtopRunRequest['flags']> = fieldsOf(card)
@@ -247,7 +273,28 @@ async function checkRequest(state: State, run: Run, submit: boolean): Promise<Vi
       if (!current || !previous || identity(current) !== identity(previous))
         return { status: 'refused', message: 'facility details changed. nothing was sent.', fields }
       flags.confirm = true
-    } else flags.apply = true
+    } else {
+      // Re-check the exact portal options in case the session was replaced during review.
+      const latest = await draft(state, run)
+      if (
+        !latest.fields ||
+        latest.fields.length !== fields.length ||
+        fields.some(f => {
+          const current = latest.fields?.find(item => item.name === f.name)
+          if (!current || current.value !== f.value) return true
+          return (
+            f.options?.find(o => o.id === f.value)?.label !==
+            current.options?.find(o => o.id === current.value)?.label
+          )
+        })
+      )
+        return {
+          status: 'refused',
+          message: 'the form changed or couldn’t be checked. nothing was sent.',
+          fields,
+        }
+      flags.apply = true
+    }
     try {
       const result = await run({ command, flags, confirm: true, fresh: true })
       refused =
@@ -267,6 +314,14 @@ async function checkRequest(state: State, run: Run, submit: boolean): Promise<Vi
   return { ...unknown, fields }
 }
 
+async function loginIssue(userId: string) {
+  const sync = await prisma.campusSync.findUnique({ where: { userId } })
+  const locked =
+    sync?.pausedAt &&
+    z.object({ login: z.literal('account_locked') }).safeParse(sync.errors).success
+  return failure(locked ? 'account_locked' : 'missing_credentials')
+}
+
 async function portal(ctx: Context, state: State, event?: StudentAction): Promise<View> {
   const { input, card, attempted } = state
   if ('command' in input && !input.semester && !input.course && !input.category) {
@@ -280,7 +335,9 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
           data: result.data,
           structured_data: result.structured_data,
         }
-      return failure(result.errorKind)
+      return result.errorKind === 'missing_credentials'
+        ? loginIssue(ctx.userId)
+        : failure(result.errorKind)
     }
   }
   const outcome = await withCampusLogin(ctx.userId, async (login: Login): Promise<View> => {
@@ -312,17 +369,8 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
     return resolveRead(ctx, state, run, event?.action === 'change' ? event.field : undefined)
   })
   if (typeof outcome !== 'string') return outcome
-  if (!attempted && outcome === 'link') {
-    const sync = await prisma.campusSync.findUnique({ where: { userId: ctx.userId } })
-    if (
-      sync?.pausedAt &&
-      z.object({ login: z.literal('account_locked') }).safeParse(sync.errors).success
-    )
-      return failure('account_locked')
-  }
-  return attempted
-    ? { ...unknown, fields: card.fields }
-    : failure(outcome === 'link' ? 'missing_credentials' : 'busy')
+  if (attempted) return { ...unknown, fields: card.fields }
+  return outcome === 'link' ? loginIssue(ctx.userId) : failure('busy')
 }
 
 export async function getTask(userId: string, id: string) {

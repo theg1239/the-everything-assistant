@@ -177,6 +177,57 @@ test(
     assert.match(card!.data!, /family visit/)
     await confirm()
     assert.equal(readFileSync(join(proxy.tmp, 'leave-receipt.count'), 'utf8'), '1')
+    for (const kind of ['nightslip', 'facility'] as const) {
+      const task = await startTask(ctx, {
+        kind,
+        place: 'SJT',
+        reason: 'late lab',
+        fromDate: '2030-09-01',
+        fromTime: '18:00',
+        toDate: '2030-09-01',
+        toTime: '20:00',
+      })
+      assert.equal(task.status, 'form', JSON.stringify(task))
+      const fields = Object.fromEntries(task.fields!.map(f => [f.name, f.value]))
+      const review = await changeTask(ctx, task.taskId, task.revision, { action: 'review', fields })
+      assert.equal(review?.status, 'review', JSON.stringify(review))
+      const submitted = await changeTask(ctx, task.taskId, review!.revision, { action: 'submit' })
+      assert.equal(submitted?.status, 'submitted', JSON.stringify(submitted))
+    }
+    await prisma.vTOPSnapshot.create({
+      data: {
+        userId,
+        command: 'timetable',
+        data: {
+          structured_data: {
+            classes: [
+              {
+                day: 'Mon',
+                time: '08:00 - 08:50',
+                course: 'CSE1001 - Programming',
+                faculty: 'Anuj Kumar',
+              },
+              {
+                day: 'Tue',
+                time: '09:00 - 09:50',
+                course: 'CSE2001 - Data Structures',
+                faculty: 'Meera Iyer',
+              },
+            ],
+          },
+        },
+      },
+    })
+    const { listVtopLectures } = await import('../lib/vtop-session')
+    const before = proxy.spawns()
+    const listed = await listVtopLectures(userId)
+    assert.ok(typeof listed !== 'string')
+    assert.deepEqual(listed.unresolved, [])
+    assert.deepEqual([...new Set(listed.lectures.map(l => l.course))].sort(), [
+      'CSE1001',
+      'CSE2001',
+    ])
+    assert.equal(proxy.spawns() - before, 1)
     const expired = await startTask(ctx, { kind: 'materials' })
     await prisma.vtopTask.update({
       where: { id: expired.taskId },

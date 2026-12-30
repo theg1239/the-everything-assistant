@@ -18,7 +18,12 @@ async function runSession(runner, key, request, onSpawn) {
   const { collectDownloads, makeScrubber } = require('./runner')
   let session = runner.sessions.get(key)
   if (!session) {
-    if (runner.sessions.size >= Math.min(32, runner.config.maxConcurrent * 3)) throw new ProxyError('busy')
+    if (runner.sessions.size >= Math.min(32, runner.config.maxConcurrent * 3)) {
+      // A completed or abandoned task must not reserve capacity for the next 90 seconds.
+      const idle = Array.from(runner.sessions.values()).find(other => !other.busy)
+      if (!idle) throw new ProxyError('busy')
+      idle.close()
+    }
     onSpawn()
     const { runDir, home } = await runner.prepareRunDir()
     const child = trackChild(spawn(runner.config.binaryPath, ['proxy', '--session'], {
@@ -76,7 +81,7 @@ async function runSession(runner, key, request, onSpawn) {
     child.stdout.on('data', receive)
     child.stdin.write(JSON.stringify({ ...(first && { username, password }), command, args }) + '\n')
   })
-  if (command === 'sync' || !result.envelope || ['auth_failed','session_expired'].includes(result.envelope.error?.kind) ||
+  if (command === 'sync' || !result.envelope || ['auth_failed', 'session_expired'].includes(result.envelope.error?.kind) ||
     /Session Timed Out/i.test(result.envelope.output + result.envelope.error?.message)) close()
   const downloads = result.envelope?.success ? await collectDownloads(home).catch(() => []) : []
   return {

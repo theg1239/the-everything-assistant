@@ -78,6 +78,7 @@ export async function resolveOptions(
   }
   if (!query) return candidates.length === 1 ? candidates : []
   const q = normal(query)
+  if (!q) return []
   const targets = [q]
   if (field === 'course' && course) targets.push(normal(course.code), normal(course.title))
   const exact = candidates.filter(o =>
@@ -100,4 +101,25 @@ export async function resolveOptions(
     abortSignal: signal,
   })
   return choice.status === 'picked' ? candidates.filter(o => o.id === choice.id) : []
+}
+
+// Rank unresolved choices without changing their portal ids or hiding alternatives.
+export function rankOptions(field: string, options: VtopOption[], input: Intent) {
+  const query =
+    field === 'course' && 'course' in input
+      ? input.course
+      : field === 'semester' && 'semester' in input
+        ? input.semester
+        : field === 'faculty' && 'faculty' in input
+          ? input.faculty
+          : 'topic' in input
+            ? input.topic
+            : undefined
+  if (!query) return options
+  const words = normal(query).split(' ')
+  const score = (option: VtopOption) => {
+    const title = normal(option.label)
+    return words.filter(word => title.includes(word)).length
+  }
+  return [...options].sort((a, b) => score(b) - score(a))
 }

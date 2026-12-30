@@ -274,7 +274,7 @@ const fetchPersistedChatMessages = async (chatId: string) => {
     cache: 'no-store',
   })
   if (!response.ok) {
-    throw new Error('Failed to refresh conversation after VTOP data retrieval')
+    throw new Error('Failed to refresh conversation')
   }
   const chatData = await readJson(response, chatHistoryPageResponseSchema)
   return chatData.messages
@@ -1152,8 +1152,16 @@ function PureChatInterfaceComponent({
 
   return (
     <>
-      <VTOPProvider output={(tool,toolCallId,output)=>{void addToolOutput({tool,toolCallId,output})}}>
-        <VTOPCredentialsDialog isOpen={linkOpen} onClose={()=>setLinkOpen(false)} onSubmit={()=>setLinkOpen(false)} />
+      <VTOPProvider
+        output={(tool, toolCallId, output) => {
+          void addToolOutput({ tool, toolCallId, output })
+        }}
+      >
+        <VTOPCredentialsDialog
+          isOpen={linkOpen}
+          onClose={() => setLinkOpen(false)}
+          onSubmit={() => setLinkOpen(false)}
+        />
         {!isGuest && onboardingMounted && (
           <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />
         )}

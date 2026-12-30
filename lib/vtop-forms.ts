@@ -141,10 +141,17 @@ export function receipt(command: string, fields: Fields, result: VtopProxyResult
   const label = (name: string) =>
     fields.find(f => f.name === name)?.options?.find(o => o.id === values[name])?.label
   const rows = result.tables?.flatMap(table => table.rows) ?? []
-  if (command === 'facility')
-    return rows.find(
-      row => row.includes(label('facility') ?? '') && row.some(c => /^registered$/i.test(c))
+  if (command === 'facility') {
+    const name = label('facility')
+    if (!name) return
+    const listed = result.step?.options?.find(
+      o => o.label === name && /\bregistered\b/i.test(o.description ?? '')
     )
+    return (
+      rows.find(row => row.includes(name) && row.some(c => /^registered\b/i.test(c))) ??
+      (listed ? [name, listed.description!] : undefined)
+    )
+  }
   return rows.find(row => {
     if (
       !row.includes(values.reason ?? values.details ?? '') ||
@@ -157,8 +164,26 @@ export function receipt(command: string, fields: Fields, result: VtopProxyResult
         !row.some(c => [label('leaveCode'), values.leaveCode].includes(c)))
     )
       return false
-    return [values.fromDate!, values.toDate!].every(date =>
-      dateForms(date).some(d => row.includes(d))
+    if (command === 'nightslip') {
+      if (
+        !row.includes(label('eventId') ?? values.eventId!) ||
+        !row.includes(label('venue') ?? values.venue!)
+      )
+        return false
+      const clock = (time: string) =>
+        time.replace(
+          /^(\d{1,2}):(\d{2}) (AM|PM)$/i,
+          (_, h, m, period) =>
+            String((Number(h) % 12) + (period.toUpperCase() === 'PM' ? 12 : 0)).padStart(2, '0') +
+            ':' +
+            m
+        )
+      if (!row.includes(clock(values.fromTime!) + ' to ' + clock(values.toTime!))) return false
+    }
+    const from = command === 'leave' ? 3 : 4
+    return (
+      dateForms(values.fromDate!).includes(row[from]!) &&
+      dateForms(values.toDate!).includes(row[from + 1]!)
     )
   })
 }

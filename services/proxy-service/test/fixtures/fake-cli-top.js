@@ -391,6 +391,8 @@ function facility(cap, flags) {
     ['Badminton Court', '590.00', 'Registered'],
     ['Swimming Pool', '2360.00', 'Full'],
   ]
+  const receipt = path.join(process.env.FAKE_STATE_DIR || process.cwd(), 'facility-receipt')
+  if (process.env.FAKE_RECEIPT && fs.existsSync(receipt)) rows[0][2]='Registered (Not Paid)'
   cap.table([['FACILITY NAME', 'FEES (INCLUDING GST)', 'STATUS'], ...rows], 0)
   const nested = [['FACILITY NAME', 'FEES (INCLUDING GST)', 'STATUS'], ...rows]
   const index = tableSelectorFuzzy(cap, 'facility', nested, strFlag(flags, 'facility'))
@@ -399,6 +401,7 @@ function facility(cap, flags) {
   if (row[2] === 'Registered') throw new ExecError('selected facility is already registered')
   if (row[2] === 'Full') throw new ExecError('selected facility is full or unavailable for registration')
   if (!boolFlag(flags, 'confirm')) throw new ExecError('registration confirmation required; rerun with --confirm')
+  if (process.env.FAKE_RECEIPT) fs.writeFileSync(receipt, '1')
   cap.println('Registration completed successfully.')
 }
 
@@ -468,7 +471,9 @@ function leave(cap, flags, password) {
 }
 
 function nightslip(cap, flags, password) {
-  const statusTable = [['VENUE', 'EVENT', 'DETAILS', 'FROM', 'TO', 'STATUS'], ['SJT', 'Hackathon', 'Late lab', '01-Oct-2025', '01-Oct-2025', 'APPROVED']]
+  const statusTable = [['VENUE', 'EVENT', 'DETAILS', 'APPLIED TO', 'FROM', 'TO', 'FROM/TO TIME', 'STATUS'], ['SJT', 'Hackathon', 'Late lab', 'Warden B', '01-Oct-2025', '01-Oct-2025', '18:00 to 20:00', 'APPROVED']]
+  const receipt = path.join(process.env.FAKE_STATE_DIR || process.cwd(), 'nightslip-receipt')
+  if (process.env.FAKE_RECEIPT && fs.existsSync(receipt)) statusTable.push(JSON.parse(fs.readFileSync(receipt)))
   if (!boolFlag(flags, 'apply')) {
     cap.table(statusTable, 0)
     return
@@ -493,6 +498,7 @@ function nightslip(cap, flags, password) {
     if (options.length === 1) continue
     throw new ExecError(`missing --${flag}; available ${field} values: ${fmtOptions(options)}`)
   }
+  if (process.env.FAKE_RECEIPT) fs.writeFileSync(receipt, JSON.stringify([flags.venue, 'Hackathon', flags.details, 'Warden B', flags['from-date'], flags['to-date'], flags['from-time']+' to '+flags['to-time'], 'PENDING']))
   cap.println('Nightslip request submitted successfully.')
   cap.table(statusTable, 0)
 }

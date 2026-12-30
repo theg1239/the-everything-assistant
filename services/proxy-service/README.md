@@ -28,7 +28,7 @@ For local development on macOS/Windows point `BINARY_PATH` at your own cli-top b
 
 Start in `services/proxy-service` with Docker and a current Node LTS. The image needs the
 repository root as its build context for `hub-capabilities.json`. Docker follows
-`Dockerfile.dockerignore` to the service's allow-list. It copies only the runtime files.
+`Dockerfile.dockerignore` to the service's allow-list. It includes the session source and licence.
 
 ```sh
 npm ci
@@ -123,7 +123,7 @@ or wait for upstream recovery.
 ## Architecture
 
 ```
-HTTP (/vtop, /vtop/continue, /sync, legacy /vtop-interactive*)      MCP (/mcp, one tool per command)
+HTTP (/vtop, /vtop/continue, /sync)      MCP (/mcp, one tool per command)
         │  shared-secret auth                                          │  OAuth 2.0 + PKCE
         └──────────────────────────────┬───────────────────────────────┘
                                  VtopService (src/service.js)
@@ -146,11 +146,11 @@ HTTP (/vtop, /vtop/continue, /sync, legacy /vtop-interactive*)      MCP (/mcp, o
 | `src/scheduler.js`         | FIFO queue with global and per-user concurrency caps.                                             |
 | `src/workflow/token.js`    | AES-256-GCM continuation tokens.                                                                   |
 | `src/files/store.js`       | Download store, signed URLs, streaming, ZIP bundles, TTL cleanup.                                 |
-| `src/workflows/course-page.js` | Legacy `/vtop-interactive` adapter over the generic engine.                                    |
+| `src/workflows/course-page.js` | Compatibility adapter for the two legacy MCP tools.                                    |
 | `src/mcp/server.js`        | MCP tools.                                                                                          |
 | `src/oauth/*`              | MCP OAuth authorization server.                                                                     |
 
-### What cli-top's proxy protocol provides (from the source, c3d14de)
+### What cli-top's proxy protocol provides (pinned source 41738e9)
 
 - **Envelope**: one JSON line `{ success, command, version, requested_at, completed_at, duration_ms, reg_no, flags, output, structured_data: { tables, selection_requests, messages }, error: { kind, message } }`. Tables are *not* printed in proxy mode (`PrintTable` only captures a snapshot), so `output` only holds the non-table lines; the proxy re-renders tables in cli-top's box format so older text parsers keep working.
 - **Error kinds**: `auth_failed`, `selection_required`, `execution_error`, `partial_failure` (sync), `invalid_flags`, `encoding_error`. Login failures print human text (`Invalid LoginId/Password…`, `Number Of Maximum Fail Attempts…`, `Captcha could not be solved…`) to stdout *before* the envelope; the proxy uses it to tell wrong passwords from lockouts, captcha failures and VTOP outages.
@@ -159,8 +159,8 @@ HTTP (/vtop, /vtop/continue, /sync, legacy /vtop-interactive*)      MCP (/mcp, o
 - **Write flows**: `leave`/`nightslip` take `--apply` plus fields and fail with `missing --x; available <field> values: A (Label), …` before submitting when a field is missing; `facility` requires `--confirm`. These become `needs_input` / `needs_confirmation` steps.
 - **events**: proxy mode is view-only (registration is interactive-terminal-only in cli-top).
 - **Downloads** are written to `$HOME/Downloads/CLI-TOP Downloads/...`; the envelope carries no paths (except lines like `File saved to: …`). The proxy gives each run its own `HOME`, collects regular files afterwards (symlinks ignored), moves them to the file store and scrubs server paths from output.
-- **Session reuse is not possible** with v2.12.1: the `proxy` subcommand always performs a fresh login + captcha. `JSESSIONID`/`SERVERID`/`CSRF` are only read by the *interactive* commands from the cli-top config file, and those commands print no machine-readable output in proxy mode. The proxy therefore optimises around logins (cache, de-duplication, `sync` batching) instead.
-- **Credentials** are read only from argv in proxy mode (`args[0]`, `args[1]`); `VTOP_USERNAME`/`PASSWORD`/`KEY` are only used by the interactive commands' encrypted config file. See *Security*.
+- **Session reuse** keeps JSESSIONID, SERVERID, CSRF and the registration number in a dedicated process. The stock client logs in on each call.
+- **Credentials** travel on stdin for sessions. The stock fallback still needs positional arguments.
 - Each cli-top start checks the upstream kill switch. The proxy provides a loopback URL only while it has a usable upstream copy.
 
 ---
@@ -349,7 +349,7 @@ sharing `PROXY_TOKEN_SECRET`.
 | `course-allocation`             | category → course                                                         |
 | `calendar`                      | class group                                                               |
 | `facility`                      | facility → confirmation                                                   |
-| `leave` / `nightslip` + `apply` | confirmation → missing fields (`needs_input`, with VTOP's own option lists) |
+| `leave` / `nightslip` + `apply` | missing fields → confirmation → submit |
 | semester-aware reads            | semester list when `semester: "list"` is passed                           |
 
 ### `POST /sync` (alias `/vtop-sync`)
@@ -422,14 +422,14 @@ credentials come from the bearer token. In development, or with explicit `MCP_EN
 - **Result cache**: per user *and password* (HMAC key), per command + flags, TTL from
   `cacheTtlSeconds` in the manifest (profile 6 h … attendance 5 min, leave 1 min). Writes
   invalidate the user's entries. `sync` and `/vtop` share it.
-- **Single-flight**: identical concurrent requests share one cli-top run.
+- **Single-flight** combines identical reads outside task sessions.
 - **Scheduler**: `CLI_MAX_CONCURRENCY` global, `CLI_PER_USER_CONCURRENCY` (default 1: one VTOP
   session per student), FIFO queue instead of failures.
 - **Kill-switch cache**: saves the blocking `latest.json` HTTPS round trip per spawn.
-- **Auto-advance (structural only)**: a step for which cli-top offers exactly one option is taken
+- **Auto-advance (structural only)**: outside listing mode, a step for which cli-top offers exactly one option is taken
   without a round trip (`progress[].auto: true`). Callers that already hold indices can pass them
   as flags and skip steps entirely.
-- **No session reuse** (see above): each uncached run costs one VTOP login.
+- **Session process limits** are 90 seconds idle and five minutes absolute. Idle sessions can be evicted earlier under pressure. The Worker can reconstruct reads. Never replay an uncertain submission.
 
 `npm run bench` (fake cli-top: 1.5 s simulated login, 150 ms simulated latest.json; same scenarios
 before and after the rewrite):
@@ -452,15 +452,10 @@ before and after the rewrite):
 - **Argv injection**: commands and flags are allow-listed per command, values type-checked and
   never allowed to start with `-`; usernames must match `VTOP_USERNAME_PATTERN` (VIT reg-no).
   Only canonical `--flag value` pairs are generated.
-- **Password exposure**: cli-top v2.12.1 only accepts credentials as positional arguments in
-  proxy mode, so the password is visible in `/proc/<pid>/cmdline` / `ps` to other processes of
-  the same host for the life of the child (seconds). Mitigations: run the proxy alone in its
-  container/VM under a dedicated user, mount `/proc` with `hidepid=2`. Proper fix requires a
-  cli-top change (e.g. read `CLI_TOP_PROXY_PASSWORD` from env or the password from stdin in
-  `runProxyCommand`).
+- **Password exposure** applies to stock binaries. Process arguments are visible to other processes with sufficient privileges. Keep the fallback isolated in a dedicated container. The packaged session build takes the password once over stdin.
 - **Child isolation**: private run directory (cwd/HOME/XDG/TMPDIR, 0700, deleted after the run),
   stable UUID seeded in the run's config (no per-call analytics registrations), allow-listed
-  environment (no proxy secrets or DB URLs), stdin closed, stdout capped.
+  environment (no proxy secrets or DB URLs), private stdin, stdout capped.
 - Request logs contain method, route template, status, request ID and duration. Keep request
   bodies, URLs, credentials, child output and argv out of log collectors.
 - **Tokens/files**: see above. Cache keys include an HMAC of username + password, so a wrong
@@ -488,9 +483,8 @@ See `.env.example` for every variable. Key ones: `PROXY_API_KEY`, `PROXY_TOKEN_S
 - `test/workflow.test.js`: every multi-step flow driven by option ids only (course-page, syllabus,
   da, calendar, semester list, facility confirm, leave/nightslip apply with inputs), rejection of
   `select`/free-text choices with `validIds`, single-option auto-advance, tokens, downloads
-  (signed URLs, zip, TTL), sync + streaming, legacy API, kill-switch cache.
+  (signed URLs, zip, TTL), sync + streaming and kill-switch cache.
 - `test/mcp.test.js`, `test/oauth.test.js`, `test/unit.test.js`.
 
 Not verifiable without real VTOP access: real table headers/row contents per feature (fixtures
-follow the cli-top source), DA downloads in proxy mode (cli-top reads `CSRF` from env there,
-which proxy mode never sets), and real login latencies.
+follow the cli-top source), current DA file responses, and real login latencies.

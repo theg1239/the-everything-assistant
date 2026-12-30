@@ -53,7 +53,7 @@ It stops at a list it does not know rather than leave one out. Slot times are in
 ## Syllabi, placements, faculty
 
 - **Syllabi**: `{ code, title, file }`. The files are in public storage. The address is built in `lib/output-url.ts`.
-- **Placements**: UTF-8 CSV files. The reader joins them, counts a repeated offer once and works out the figures (`lib/scrapers/placement-scraper.ts`).
+- **Placements**: UTF-8 CSV files. Anyone can download them, so replace each registration number with a made up id first, the same one for the same student in every file, and leave out names and gender. The reader joins them, counts a repeated offer once and works out the figures (`lib/scrapers/placement-scraper.ts`).
 - **Faculty**: schools, their departments, and each teacher's name, title and profile page.
 
 ## Past papers

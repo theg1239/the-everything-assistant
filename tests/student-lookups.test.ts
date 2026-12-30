@@ -122,12 +122,24 @@ test('one dish lookup searches beyond a week and stops at the last published day
   )
   const args = { hostelType: 'mens', messType: 'veg', date: '2026-12-20' }
   const match = await card('getMessMenu', { ...args, dish: 'paneer' })
-  assert.match(JSON.stringify(match), /2026-12-31/)
+  assert.match(JSON.stringify(match), /thursday 31 december/)
   assert.match(JSON.stringify(match), /Paneer masala/i)
   const missing = await card('getMessMenu', { ...args, dish: 'pizza' })
   assert.equal(missing.type, 'records')
   assert.equal(missing.data.rows.length, 1)
   assert.match(missing.data.rows[0]!.title, /2026-12-31/)
+  const day = await card('getMessMenu', args)
+  assert.equal(day.type, 'records')
+  assert.deepEqual(day.data.rows[0], {
+    title: 'sunday 20 december',
+    detail: 'men’s hostel · veg mess',
+  })
+  const week = await card('getMessMenu', { ...args, week: true })
+  assert.equal(week.type, 'records')
+  assert.deepEqual(
+    week.data.rows.map(row => row.title),
+    ['sunday 20 december', 'lunch']
+  )
   assert.equal(fetch.mock.callCount(), 1)
 })
 

@@ -50,7 +50,12 @@ for plans, advice and "what should i do", use their own courses, dates, attendan
       ]
         .filter(Boolean)
         .join(' ')
-  return [shared, guest, state, `now: ${time} IST. ${termNow(indiaDay(now))}`]
+  return [
+    shared,
+    guest,
+    state,
+    `now: ${time} IST. ${termNow(indiaDay(now))} these dates are official for every programme except BSc Agri, so answer calendar, holiday and exam window questions from them, all of them if asked for the calendar, before any lookup.`,
+  ]
     .filter(Boolean)
     .map((content, i) => ({
       role: 'system' as const,

@@ -170,7 +170,7 @@ category 4 (management quota), 2024-25 figures:
 - sgpa = Σ(grade points * credits) / total credits (semester)
 - cgpa = Σ(grade points * credits) / total credits (cumulative)
 - minimum cgpa for graduation: 6.0
-- don't have to attend classes: cgpa ≥ 9.0
+- attendance with a cgpa of 9.0 or more: such students have been let off the 75% minimum before, but the 2026-27 circulars ask for 75% and name no exception, so confirm with your proctor before relying on it
 - university rank: based on cgpa
 
 ## EXAMINATION SYSTEM (COMPREHENSIVE)

@@ -12,21 +12,45 @@ const records = (rows: RecordRow[], tables?: Records['tables']) =>
 const fallback = (raw: unknown, name?: string) =>
   ({ type: 'general', data: general(raw, name) }) as const
 const course = (r: UnknownRecord) => join(r.code, r.title, r.slot, r.venue)
+const mealNames = ['breakfast', 'lunch', 'snacks', 'dinner']
+const menuDay = (day: unknown) =>
+  typeof day === 'string' && Number.isFinite(Date.parse(day))
+    ? new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'UTC',
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      })
+        .format(Date.parse(day))
+        .replace(',', '')
+        .toLowerCase()
+    : ''
 const menu = (r: UnknownRecord) => {
   if (Array.isArray(r.matches)) {
     const rows = readRecords(r.matches).map(match => ({
-      title: join(match.date, match.meal),
+      title: join(menuDay(match.date), match.meal),
       detail: Array.isArray(match.items) ? match.items.map(text).join(', ') : '',
     }))
     return records(rows.length ? rows : [{ title: text(r.message) }])
   }
   const data = asRecord(r.data) ?? r
-  const rows = fields(data.todayMenu, ['breakfast', 'lunch', 'snacks', 'dinner'])
-  const day = join(data.actualDate || data.requestedDate, data.messType)
-  if (day)
+  const place = join(data.hostelType, data.messType).toLowerCase().replaceAll("'", '’')
+  if (Array.isArray(data.days))
+    return records(
+      readRecords(data.days).flatMap(day => [
+        { title: menuDay(day.date), detail: place },
+        ...fields(day, mealNames),
+      ])
+    )
+  const rows = fields(data.todayMenu, mealNames)
+  const title = menuDay(data.actualDate || data.requestedDate) || place
+  if (title)
     rows.unshift({
-      title: day,
-      detail: data.isExactMatch === false ? 'closest available date' : '',
+      title,
+      detail: join(
+        title === place ? '' : place,
+        data.isExactMatch === false ? 'closest available date' : ''
+      ),
     })
   return records(rows)
 }

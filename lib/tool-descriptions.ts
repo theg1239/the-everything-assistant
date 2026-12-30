@@ -63,7 +63,7 @@ export const descriptions = {
   },
   getCourseInfo: {
     description:
-      'Find this semester’s FFCS sections by school, course and optional slot. For a whole timetable use planTimetable. `joined` says which students a section is for. Use personal records for a student’s timetable. Report listed faculty and slots without assuming current enrollment.',
+      'Find this semester’s FFCS sections by school, course and optional slot. For a whole timetable use planTimetable. `joined` says which students a section is for. Use personal records for a student’s timetable. Report listed faculty and slots without assuming current enrollment. When asked who to pick, compare only the faculty listed here, and say so when nothing reliable separates them.',
     school,
     courseQuery,
     slot: 'Exact slot, e.g. A1 or L1+L2.',

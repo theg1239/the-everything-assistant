@@ -5,8 +5,13 @@ const winterStart = '2026-12-02'
 const summerBoundary = '2027-05-10'
 
 const terms = [
-  { name: 'Fall 2026-27', from: fallStart, to: '2026-12-01' },
-  { name: 'Winter 2026-27', from: winterStart, to: '2027-05-09' },
+  {
+    name: 'Fall 2026-27',
+    from: fallStart,
+    to: '2026-12-01',
+    ended: 'with exams on 5 December 2026',
+  },
+  { name: 'Winter 2026-27', from: winterStart, to: '2027-05-09', ended: '' },
 ]
 
 export const keyDates = [
@@ -44,13 +49,17 @@ const span = ({ name, from, to }: { name: string; from: string; to: string }) =>
   `${name} ${from === to ? longDay(from) : `${longDay(from)} to ${longDay(to)}`}`
 
 export function termNow(today: string) {
-  const term = terms.find(({ from, to }) => from <= today && today <= to)
+  const index = terms.findIndex(({ from, to }) => from <= today && today <= to)
+  const term = terms[index]
   if (!term) return ''
+  const before = terms[index - 1]
   const dates = [...keyDates, ...daysOff].sort((a, b) => a.from.localeCompare(b.from))
   const current = dates.filter(({ from, to }) => from <= today && today <= to)
   const next = dates.filter(({ from }) => from > today)
   return [
     `current semester: ${term.name}, which began ${longDay(term.from)}.`,
+    before &&
+      `before it: ${before.name}, which began ${longDay(before.from)} and ended ${before.ended}.`,
     current.length && `right now: ${current.map(span).join(', ')}.`,
     next.length && `coming up: ${next.map(span).join(', ')}.`,
   ]

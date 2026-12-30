@@ -108,7 +108,8 @@ const loadOffers = memoizeAsync(async () => {
 export async function scrapePlacementInfo(
   year?: string,
   companyFilter?: string,
-  campus?: 'Vellore' | 'Chennai' | 'Amaravati' | 'Bhopal'
+  campus?: 'Vellore' | 'Chennai' | 'Amaravati' | 'Bhopal',
+  aboveLpa?: number
 ): Promise<PlacementResponse> {
   try {
     const all = await loadOffers()
@@ -116,7 +117,8 @@ export async function scrapePlacementInfo(
     const matches = all.filter(
       offer =>
         offer.Company.toLowerCase().includes(filter) &&
-        (!campus || offer.Campus?.endsWith(' - ' + campus))
+        (!campus || offer.Campus?.endsWith(' - ' + campus)) &&
+        (!aboveLpa || parseFloat(offer.CTC) > aboveLpa)
     )
     const offers = year
       ? matches.filter(({ Month }) => {
@@ -151,7 +153,11 @@ export async function scrapePlacementInfo(
     const unknown = offers.filter(o => !o.Campus).length
     const undated = offers.filter(o => !o.Month).length
     const years = [...new Set(offers.flatMap(o => o.Month?.slice(-4) ?? []))].sort()
-    const coverage = [year || years.join(', '), undated && `${undated} undated offers`]
+    const coverage = [
+      aboveLpa && `above ${aboveLpa} LPA`,
+      year || years.join(', '),
+      undated && `${undated} undated offers`,
+    ]
       .filter(Boolean)
       .join(' · ')
     const data: PlacementData = {

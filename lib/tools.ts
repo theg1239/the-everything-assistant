@@ -466,14 +466,20 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             }
           }
 
-          const results = filteredCourses.map(course => ({
-            code: course.CODE,
-            title: course.TITLE,
-            faculty: course.FACULTY,
-            venue: course.VENUE,
-            slot: course.SLOT,
-            type: course.TYPE,
-            joined: course.INTAKE,
+          const sections = Map.groupBy(filteredCourses, course =>
+            [course.CODE, course.TYPE, course.SLOT, course.VENUE, course.FACULTY]
+              .join('|')
+              .replace(/\s+/g, ' ')
+              .toUpperCase()
+          )
+          const results = Array.from(sections.values(), ([course, ...same]) => ({
+            code: course!.CODE,
+            title: course!.TITLE,
+            faculty: course!.FACULTY.replace(/\s+/g, ' ').trim(),
+            venue: course!.VENUE,
+            slot: course!.SLOT,
+            type: course!.TYPE,
+            joined: [...new Set([course!, ...same].map(item => item.INTAKE))].join('; '),
           }))
 
           return {
@@ -687,9 +693,14 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           .enum(['Vellore', 'Chennai', 'Amaravati', 'Bhopal'])
           .optional()
           .describe('Only offers with this campus on record.'),
+        aboveLpa: z
+          .number()
+          .positive()
+          .optional()
+          .describe('Only offers paying more than this, e.g. 15 for “above 15 LPA”.'),
       }),
-      execute: async ({ year, companyFilter, campus }, { abortSignal }) => {
-        const raw = await scrapePlacementInfo(year, companyFilter, campus)
+      execute: async ({ year, companyFilter, campus, aboveLpa }, { abortSignal }) => {
+        const raw = await scrapePlacementInfo(year, companyFilter, campus, aboveLpa)
         if (!raw.data?.companies.length || !userId) return { ...raw, campus }
         abortSignal?.throwIfAborted()
         const parsed = await parsePlacementData(raw, userId, companyFilter, abortSignal)
@@ -754,7 +765,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           return {
             success: false,
             query,
-            message: `No syllabus code, title or filename contains "${query}". Use the exact course code (searchCourseCatalog can find it) or a different part of the title.`,
+            message: `no syllabus listed for ${query}`,
+            next: 'Try the exact course code from searchCourseCatalog or a different part of the title.',
           }
         } catch (error) {
           console.error('[getSyllabus] error', error)
@@ -786,13 +798,26 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           .max(80)
           .optional()
           .describe('Food to find across the published menu, e.g. paneer. Omit for a single day.'),
+        week: z
+          .boolean()
+          .optional()
+          .describe('True for a week’s menu. One call returns seven days from date.'),
         mealType: z
           .enum(['breakfast', 'lunch', 'snacks', 'dinner'])
           .optional()
           .describe(descriptions.getMessMenu.mealType),
       }),
-      execute: async ({ hostelType, messType, date, mealType, dish }, { abortSignal }) => {
+      execute: async ({ hostelType, messType, date, mealType, dish, week }, { abortSignal }) => {
         const result = await getMessMenu(hostelType, messType, date, mealType, abortSignal, dish)
+
+        if (week && result.success && result.data?.weekMenu) {
+          const { hostelType, messType, weekMenu } = result.data
+          const days = weekMenu.map(day => ({
+            date: day.date,
+            ...organizeMenuByMealType(day.menu),
+          }))
+          return { ...result, message: 'menu ready', data: { hostelType, messType, days } }
+        }
 
         if (result.success && result.data?.todayMenu) {
           const organizedTodayMenu = organizeMenuByMealType(result.data.todayMenu.menu)

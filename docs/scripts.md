@@ -2,17 +2,24 @@
 
 Run from the repository root. `tsx` means `node_modules/.bin/tsx`.
 
-| Command                                                                                     | What it does                                                                                        |
-| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `node scripts/comments.mjs`                                                                 | Fails when a file has more comments than `scripts/comments.json` allows. Part of `pnpm lint`        |
-| `node scripts/comments.mjs list [paths]`                                                    | Lists comments as `file:line text`                                                                  |
-| `node scripts/comments.mjs delete <paths or file:line>`                                     | Deletes comments and leaves the code as it was                                                      |
-| `node scripts/comments.mjs lower`                                                           | Lowers the allowed counts to what is left. It never raises one                                      |
-| `CHROME=/path/to/playwright-core tsx scripts/link-previews.mts`                             | Draws the pictures for shared links and the street under our emails                                 |
-| `tsx scripts/ffcs-data.mts <course lists folder> '<semester>'`                              | Rebuilds the planner's section lists                                                                |
-| `node scripts/keep-assets.mjs`                                                              | Carries last week's files into a new release. `pnpm deploy:worker` runs it between build and deploy |
-| `SESSION_COOKIE='next-auth.session-token=...' tsx scripts/test-chat-api.ts --message '...'` | Sends one message to `next dev` on port 3000. `--cookie` works too                                  |
-| `tsx scripts/sanitize-existing-tool-invocations.ts [--dry-run]`                             | Removes VTOP logins from tool calls in old messages                                                 |
+| Command                                                                                     | What it does                                                                                                                       |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `node scripts/comments.mjs`                                                                 | Fails when a file has more comments than `scripts/comments.json` allows. Part of `pnpm lint`                                       |
+| `node scripts/comments.mjs list [paths]`                                                    | Lists comments as `file:line text`                                                                                                 |
+| `node scripts/comments.mjs delete <paths or file:line>`                                     | Deletes comments and leaves the code as it was                                                                                     |
+| `node scripts/comments.mjs lower`                                                           | Lowers the allowed counts to what is left. It never raises one                                                                     |
+| `CHROME=/path/to/playwright-core tsx scripts/link-previews.mts`                             | Draws the pictures for shared links and the street under our emails                                                                |
+| `tsx scripts/ffcs-data.mts <course lists folder> '<semester>'`                              | Rebuilds the planner's section lists                                                                                               |
+| `node scripts/check-release.mjs [site]`                                                     | Loads every new file of the live release and five pages, for up to three minutes. The last step of `pnpm deploy:worker`            |
+| `node scripts/check-worker.mjs 4173`                                                        | Loads the public pages of a local preview, some of them twice                                                                      |
+| `node scripts/check-access-state.mjs`, `check-dream.mjs`                                    | Run the built limits store and overnight workflow in the local Workers runtime. Need `pnpm build:worker`                           |
+| `pnpm seed:rag --chunk 200`                                                                 | Fills an empty knowledge database. `--custom '...'` adds one text and `--pdf <path>` adds files. `--fresh` deletes the table first |
+| `tsx scripts/sync-rag.ts --confirm-sync <branch>`                                           | Replaces the knowledge rows made from the repository and keeps the rest                                                            |
+| `tsx --conditions=react-server scripts/query-knowledge.ts '...'`                            | Searches the knowledge base from the terminal                                                                                      |
+| `node scripts/dump-db-to-csv.js`                                                            | Writes every table to `scripts/dump`, which git ignores. Holds personal data                                                       |
+| `node scripts/keep-assets.mjs`                                                              | Carries last week's files into a new release. `pnpm deploy:worker` runs it between build and deploy                                |
+| `SESSION_COOKIE='next-auth.session-token=...' tsx scripts/test-chat-api.ts --message '...'` | Sends one message to `next dev` on port 3000. `--cookie` works too                                                                 |
+| `tsx scripts/sanitize-existing-tool-invocations.ts [--dry-run]`                             | Removes VTOP logins from tool calls in old messages                                                                                |
 
 ## Evals
 

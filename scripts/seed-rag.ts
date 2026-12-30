@@ -1,6 +1,6 @@
 #!/usr/bin/env ts-node
 
-import { getContextForAIPrompt } from '../lib/data/context-integration'
+import { getContextForAIPrompt } from '../lib/data'
 import { VIT_COMPREHENSIVE_KNOWLEDGE } from '../lib/knowledge-base'
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters'
 import { encoding_for_model } from 'tiktoken'
@@ -93,15 +93,6 @@ async function main() {
     max: 4,
   })
 
-  try {
-    await pool.query('CREATE EXTENSION IF NOT EXISTS vector;')
-  } catch (error) {
-    console.error(
-      'Failed to ensure pgvector extension exists on DATABASE_URL2 connection. Please enable the vector extension and retry.'
-    )
-    throw error
-  }
-
   if (fresh) {
     console.log('Dropping vit_rag_chunks table for a clean reseed...')
     await pool.query('DROP TABLE IF EXISTS vit_rag_chunks;')
@@ -116,15 +107,9 @@ async function main() {
     );
   `)
 
-  if (ragEmbeddingDim <= 2000) {
-    await pool.query(
-      'CREATE INDEX IF NOT EXISTS vit_rag_chunks_embedding_hnsw_idx ON vit_rag_chunks USING hnsw (embedding vector_l2_ops);'
-    )
-  } else {
-    console.log(
-      `Skipping HNSW index: ${ragEmbeddingDim}-dim vectors exceed pgvector's 2000-dim limit for vector_l2_ops (exact scan is used).`
-    )
-  }
+  await pool.query(
+    'CREATE VECTOR INDEX IF NOT EXISTS vit_rag_chunks_embedding_idx ON vit_rag_chunks (embedding vector_l2_ops);'
+  )
 
   console.log(
     `Using RAG embedding provider "${ragEmbeddingProvider}" with model "${ragEmbeddingModelId}" (${ragEmbeddingDim} dims)`

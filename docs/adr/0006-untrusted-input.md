@@ -31,7 +31,8 @@ Answers contain text from models, web pages, VTOP and other students. Chats can 
 
 **Uploads** (`app/api/files/upload/route.ts`, `lib/upload-access.ts`)
 
-- The type comes from the first bytes, not from the client. Pictures open in place, PDFs download, everything else is refused.
+- The type comes from the first bytes, not from the client. Pictures open in place, PDFs and Word files download, everything else is refused.
+- A Word file is a zip, so its contents are checked too. The server reads its text and up to eight pictures and gives those to the model (`lib/word-file.ts`), so every model gets the same thing. The browser used to draw the pages and send a PDF, which turned the text into a picture. The old `.doc` format is refused with a hint to save it again.
 - The size is checked before the body is read, because reading it holds all of it in memory.
 - A signed address is added only when the model provider needs the file. Chats and shares keep the address that needs a session (`lib/ai.ts`). Files under `temp/` go after 31 days.
 

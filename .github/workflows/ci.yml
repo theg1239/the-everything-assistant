@@ -5,7 +5,6 @@ on:
     branches: [staging, prod]
   pull_request:
 
-# A newer push to the same branch/PR supersedes the in-flight run.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -22,14 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # Dummy value only. Nothing listens on this port in CI, so the one build-time query
-      # (/updates prerender) fails fast and the page falls back to an empty list.
-      # `next build` needs no other env vars: OpenAI/Redis/R2/SMTP/auth are all read lazily.
       DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
     steps:
       - uses: actions/checkout@v7
 
-      # No `version`: pnpm/action-setup reads `packageManager` from package.json.
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
@@ -76,25 +71,20 @@ jobs:
             check: npx tsc --noEmit && npx next build
           - service: discord
             check: npm run build
-          # Runs on Bun in production, but typechecking only needs @types/bun, not the runtime.
           - service: codex-proxy
             check: npx tsc --noEmit
-          # The fixture suite and image smoke test never submit a VTOP login.
           - service: proxy-service
             check: >-
               npm run check && npm test &&
               npm ci --prefix cloudflare --no-audit --no-fund &&
               npm --prefix cloudflare run build &&
               bash scripts/smoke-container.sh
-          # Relevance selection/fusion logic with a stubbed decision model (no network or DB).
           - service: deep-search
             check: npm test
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
     env:
-      # Dummy values only. services/papers/src/db/index.ts throws at import time without
-      # PAPERS_DATABASE_URL, which breaks page-data collection for /api/papers.
       PAPERS_DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
       CLOUDINARY_CLOUD_NAME: ci
       CLOUDINARY_API_KEY: ci
@@ -123,8 +113,6 @@ jobs:
         with:
           node-version: lts/*
 
-      # `node --check` only parses, so no dependency install is needed (wa-bot's
-      # puppeteer download is never triggered).
       - name: node --check
         run: |
           set -euo pipefail

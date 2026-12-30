@@ -27,7 +27,7 @@
 
 - The same offer can appear in several monthly files and is counted once.
 - One file has no dates, so it is used only when no year was asked for.
-- The sheet uses single byte spaces and is read in that encoding.
+- The files are UTF-8 with ordinary spaces. Convert a new sheet before adding it.
 
 **Faculty**
 
@@ -46,3 +46,9 @@
 **Knowledge search**
 
 - The same question gives the same vector, so vectors are reused between requests.
+- The rows have a vector index. It made a search about three times faster and almost five times cheaper, and 20 fixed questions gave the same results.
+- A model change means a new corpus. Vectors from two models cannot be compared.
+
+**Syllabi** (`lib/syllabi.ts`)
+
+- Each entry in `public/syllabi.json` has a code, a title and a file name. Nothing is guessed from the file name.

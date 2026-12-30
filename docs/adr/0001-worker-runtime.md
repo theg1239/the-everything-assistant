@@ -40,9 +40,11 @@ The site moved from a Node host to Cloudflare Workers. One isolate serves many r
 **Releases and open tabs**
 
 - Each release renames changed files, and tabs opened earlier still ask for the old names. `scripts/keep-assets.mjs` carries last week's files forward, between `cf build` and `cf deploy`. If the site is down the script carries on, so a fix can still ship.
+- For a while after a release one location can serve the new page while another still runs the old version, which has never heard of the new files. `worker/new-files.ts` answers a missing file with a redirect to itself a second later, eight times at most, so the browser waits for the file instead of showing a page without styles.
+- `scripts/check-release.mjs` loads every new file from outside after each release.
 - A page that asks for a script that is gone loads itself again, once (`app/layout.tsx`).
 - Pictures in `public/` have no hash in their name, so they get a week of caching and a long stale window. `next.config.ts` and `public/_headers` say the same thing. Old picture names redirect, because links and older posts still use them.
-- A page fetched early lives 30 seconds at most, in case another device changed the chat. After a chat changes `lib/saved-pages.ts` drops the saved copies, and chats are fetched early only when that is possible.
+- A page fetched early lives 30 seconds at most, in case another device changed the chat. After a chat changes `lib/saved-pages.ts` drops the saved copies, and chats are fetched early only when that is possible. It reaches into vinext for this, because there is no public call, and `tests/saved-pages.test.ts` fails if an update moves it.
 
 ## What follows
 

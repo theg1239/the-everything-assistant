@@ -17,7 +17,7 @@ Most students use a phone on a shared network. Two things make the site feel slo
 **Redraw little**
 
 - Typed text lives in a store outside React, one per chat, so a key press redraws the composer and not the chat. The same goes for the song's clock.
-- Messages that did not change keep the same object, so only the one being written is redrawn. Treat both forms as read only (`lib/ai-message-conversion.ts`). Bubbles are keyed by id.
+- Messages that did not change keep the same object, so only the one being written is redrawn. Components read the library's own message and never change it. Bubbles are keyed by id.
 - Updates are slowed only after the first readable words, because the library's first notice can be an empty one.
 - Sidebar rows are remembered, so opening a chat redraws two.
 

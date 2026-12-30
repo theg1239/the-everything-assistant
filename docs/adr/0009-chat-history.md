@@ -9,6 +9,7 @@
 - Ownership and messages are read together, and nothing is shown until ownership is confirmed.
 - A shared chat comes with its messages in one query.
 - Writes that nobody reads back do not ask for the row.
+- A saved row becomes a chat message in one place (`lib/chat-message.ts`), before it reaches a component. Older rows hold tool calls without a state, so that file is the only one that knows about them.
 
 **Sharing**
 

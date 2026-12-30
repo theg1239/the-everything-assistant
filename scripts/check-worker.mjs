@@ -19,9 +19,8 @@ async function check(path, status, contentType, headers) {
   return response
 }
 
-const redirect = await check('/', 307)
-assert.equal(new URL(redirect.headers.get('location'), origin).pathname, '/login')
-for (const path of ['/login', '/?guest=1', '/guidelines/privacy', '/guidelines/terms']) {
+const pages = ['/', '/login', '/?guest=1', '/features', '/guidelines/privacy', '/guidelines/terms']
+for (const path of [...pages, '/updates', '/updates']) {
   const page = await check(path, 200, 'text/html')
   assert.match(await page.text(), /<html\b/)
 }
@@ -36,10 +35,6 @@ assert.equal(Buffer.from(await icon.arrayBuffer()).toString('hex', 0, 8), '89504
 const providers = await check('/api/auth/providers', 200, 'application/json')
 assert.equal((await providers.json()).google?.id, 'google')
 
-for (let i = 0; i < 2; i++) {
-  const rows = await check('/api/knowledge', 200, 'application/json')
-  assert.ok(Array.isArray(await rows.json()))
+for (const path of ['/api/chats', '/api/knowledge', '/api/user/preferences']) {
+  await check(path, 401)
 }
-const broadcast = await check('/api/broadcast/latest', 200, 'application/json')
-const latest = await broadcast.json()
-assert.ok(latest === null || typeof latest.id === 'string')

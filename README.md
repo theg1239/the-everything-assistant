@@ -1,109 +1,72 @@
 <p align="center">
-  <img src="public/assets/teaaa.png" alt="Project Logo">
+  <img src="public/assets/teaaa.png" alt="The Everything Assistant" width="640">
 </p>
 
 <p align="center">
-  <a href="https://www.everything-assistant.com">ask me anything here</a>
+  A campus companion that knows your timetable, your attendance and what's for lunch.<br>
+  <a href="https://www.everything-assistant.com">everything-assistant.com</a>
 </p>
 
----
+## What it does
 
-## Overview
+- **Answers questions** about courses, exams, rules, faculty, mess menus and placements, from a knowledge base kept by hand and checked against official notices.
+- **Reads VTOP for you.** Attendance, marks, timetable, assignments and course files. It can also fill in a leave or night slip, and sends it only after you confirm.
+- **Finds past papers and syllabi** and opens them next to the chat.
+- **Plans a timetable** from the sections on offer, without clashes.
+- **Writes you a page each morning** in the study hub, and an email if you want one.
+- **Plays music**, alone or in a room with friends.
 
-The Everything Assistant is a campus assistant with chat, VTOP tools, past papers, mess menus, and FFCS utilities built on Next.js and Cloudflare Workers.
+You can try the chat without an account. VTOP, uploads, memory and the study hub need one.
 
-### Core Features
+## Run it on your computer
 
-- **Chat**: Ask questions about courses, past papers, mess menus, and VTOP data.
-- **Tool Handling**: Connects to VTOP, paper archives, and external MCP servers.
-- **Modular Structure**: Separate web app, database layer, and companion services.
-- **Feedback and knowledge base**: File feedback or knowledge-base updates from chat.
-
-## Technology Stack
-
-- **Framework**: Next.js with TypeScript
-- **UI**: Tailwind CSS
-- **AI Integration**: Vercel AI SDK
-- **Database**: Prisma ORM
-- **Authentication**: NextAuth.js
-- **Deployment**: Cloudflare Workers
-
-
-### Prerequisites
-
-- Node.js 22.x (see `package.json` engines)
-- pnpm 9+ (preferred) or npm 10+
-- Postgres database
-
-### Install & Run Locally
+You need Node.js 22.12 or newer, pnpm 10 and Docker for the database.
 
 ```bash
 git clone https://github.com/theg1239/the-everything-assistant.git
 cd the-everything-assistant
-cp .env.example .env
 pnpm install
+cp .env.example .env
+
+docker run -d --name assistant-db -p 26257:26257 cockroachdb/cockroach:latest-v25.4 start-single-node --insecure
+docker exec assistant-db cockroach sql --insecure -e "CREATE DATABASE assistant; CREATE DATABASE knowledge"
+
+pnpm generate
+pnpm db:push
 pnpm dev
 ```
 
-The dev server runs at `http://localhost:3000`. Sign-in flows rely on NextAuth, so configure an OAuth provider (Google or email magic links) before testing gated routes.
+Put a `NEXTAUTH_SECRET` and an `OPENAI_API_KEY` in `.env` first. Then open http://localhost:3000. [Getting started](docs/getting-started.md) covers sign in, the knowledge base and VTOP.
 
-### Database & Knowledge Base
+## How it is built
 
-```bash
-pnpm prisma:migrate         # create or update schema
-pnpm prisma:generate        # regenerate Prisma Client
-pnpm prisma:studio          # inspect data locally
-pnpm seed:rag               # seed the RAG corpus
-pnpm seed:rag --fresh       # rebuild the corpus from scratch
+| Part | Uses                                                                                  |
+| ---- | ------------------------------------------------------------------------------------- |
+| Site | Next.js App Router, React 19 and Tailwind CSS, built for Cloudflare Workers by vinext |
+| Chat | AI SDK with OpenAI and Anthropic models                                               |
+| Data | CockroachDB through Prisma and Hyperdrive, files in R2                                |
+| Live | Durable Objects for limits and listening rooms, Workflows for the overnight pages     |
+| VTOP | [cli-top](https://cli-top.acmvit.in) in a private container                           |
+
 ```
-## Project Layout
-
+app/          pages, routes and server actions
+components/   what you see
+lib/          what it does: chat, VTOP, hub, papers, planner, settings
+worker/       the parts that only exist on Cloudflare
+services/     the VTOP proxy and other programs that run on their own
+public/       course lists, syllabi, placements and pictures
+docs/         how it works, and why
 ```
-├── app/                    # App Router routes, layouts, actions, workflows, management UI
-│   ├── api/                # Edge/server routes for chat tools, auth, telemetry
-│   ├── chat/               # Main chat surface, streaming handlers, artifacts view
-│   ├── dev/                # Internal developer utilities
-│   ├── guidelines/         # In-product docs
-│   ├── login/              # Auth + MFA flows
-│   ├── mgmt/               # Control room (admin only)
-│   ├── workflows/          # Task-specific views and automation entries
-│   └── layout.tsx ...      # Global layout + metadata
-├── components/             # UI primitives, chat widgets, artifacts, dialogs, monitors
-├── contexts/               # React context providers (memory, MFA, PDF dock, etc.)
-├── hooks/                  # Client + server hooks (telemetry, auth, streaming helpers)
-├── lib/                    # Tool callers, data clients, org logic, rate limiting helpers
-├── prisma/                 # `schema.prisma`, migrations, seed helpers
-├── providers/              # App-level providers (session, theme, PostHog, AI SDK)
-├── public/                 # Static assets, onboarding artwork, placements data
-├── services/               # Companion services (proxy, papers, ffcs-extension)
-├── scripts/                # RAG + performance scripts, utility CLIs
-├── docs/                   # Living documentation and operational playbooks
-├── types/, styles/, test/  # Shared types, Tailwind config, automated tests
-└── ai-chatbot-main/        # Template scaffolding for spin-off assistants
-```
-
-## Companion Services
-
-- `services/proxy-service`: Authenticated proxy and MCP server for VTOP endpoints.
-- `services/ffcs-extension`: FFCS scheduling and draft planner (bundled web extension and API shim).
-- `services/papers`: Scripts and endpoints for paper ingestion and embeddings.
-
-Each service folder documents its own install/run steps; some rely on Heroku/Render/Workers, others run locally via `npm install && npm run dev`.
 
 ## Documentation
 
-`docs/README.md` is the hub for product, architecture, tools, multi-channel services, and operations. Start there whenever you add a feature so cross-links stay fresh. The `hub-capabilities.json` file mirrors the capabilities exposed to the assistant UI.
+Start at [docs](docs/README.md). The code has no comments on purpose. The reasons behind it are in the [decision records](docs/adr/README.md).
 
-## Deployment
+## Contribute
 
-- See [Cloudflare Workers](docs/cloudflare-workers.md) for local preview, configuration and release commands.
+1. Branch from `staging`.
+2. Run `pnpm test`, `pnpm lint:comments` and `pnpm exec tsc --noEmit -p .`.
+3. If you change how something works, change its page in `docs/` in the same commit.
+4. Open a pull request into `staging`, with a screenshot if it changes what people see.
 
-## Contributing
-
-1. Fork the repository and create a branch (`feat/my-awesome-thing`).
-2. Keep docs (`docs/`, `hub-capabilities.json`) in sync with code changes.
-3. Open a pull request against `stable` with screenshots or Looms for UI changes.
-
-## Issues
-
-If you encounter any issues or have suggestions for improvements, please open an issue on the GitHub repository.
+Found a mistake in an answer? Tell the assistant in the chat, or [open an issue](https://github.com/theg1239/the-everything-assistant/issues).

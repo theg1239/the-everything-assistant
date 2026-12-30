@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
   images: { unoptimized: true },
   reactCompiler: true,
   experimental: { staleTimes: { static: 30 } },
-  outputFileTracingExcludes: { '*': ['./ai-chatbot-main/**/*', './services/**/*'] },
+  outputFileTracingExcludes: { '*': ['./services/**/*'] },
   async headers() {
     return [
       { source: '/:path*', headers: SECURITY_HEADERS },

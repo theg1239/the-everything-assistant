@@ -1,16 +1,21 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { parseAst } from 'vite'
+import { parseAst, type ESTree } from 'vite'
 
 type Row = { slot: string; venue?: string; faculty: string }
 type Lists = Record<string, Record<string, Record<string, Row[]>>>
-type Node = { type: string; [key: string]: any }
 
 const root = process.argv[2]
 if (!root || !process.argv[3])
   throw new Error('usage: tsx scripts/ffcs-data.mts <course lists folder> <semester>')
 const loaded = new Map<string, Record<string, unknown>>()
+
+function nameOf(node: ESTree.Node) {
+  if (node.type === 'Identifier') return node.name
+  if (node.type === 'Literal') return String(node.value)
+  throw new Error('cannot name ' + node.type)
+}
 
 function load(path: string): Record<string, unknown> {
   const file = [path + '.ts', join(path, 'index.ts')].find(existsSync)
@@ -21,41 +26,45 @@ function load(path: string): Record<string, unknown> {
   loaded.set(file, exported)
   const scope: Record<string, unknown> = {}
 
-  function read(node: Node): unknown {
+  function read(node: ESTree.Node): unknown {
     if (node.type === 'Literal') return node.value
     if (node.type === 'TemplateLiteral' && !node.expressions.length)
-      return node.quasis[0].value.cooked
-    if (/^TS(As|Satisfies)Expression$|^ParenthesizedExpression$/.test(node.type))
+      return node.quasis[0]!.value.cooked
+    if (
+      node.type === 'TSAsExpression' ||
+      node.type === 'TSSatisfiesExpression' ||
+      node.type === 'ParenthesizedExpression'
+    )
       return read(node.expression)
     if (node.type === 'Identifier' && node.name in scope) return scope[node.name]
-    if (node.type === 'ArrayExpression') return node.elements.map(read)
+    if (node.type === 'ArrayExpression') return node.elements.map(part => part && read(part))
     if (node.type === 'ObjectExpression') {
       const value: Record<string, unknown> = {}
       for (const part of node.properties) {
         if (part.type === 'SpreadElement') Object.assign(value, read(part.argument))
-        else value[part.key.name ?? part.key.value] = read(part.value)
+        else value[nameOf(part.key)] = read(part.value)
       }
       return value
     }
     throw new Error(`${file}: cannot read ${node.type}`)
   }
 
-  const program = parseAst(readFileSync(file, 'utf8'), { lang: 'ts' }) as unknown as Node
-  for (const statement of program.body) {
+  for (const statement of parseAst(readFileSync(file, 'utf8'), { lang: 'ts' }).body) {
     if (statement.type === 'ImportDeclaration') {
       const from = load(join(dirname(file), statement.source.value))
-      for (const { local, imported } of statement.specifiers) {
+      for (const part of statement.specifiers) {
+        const name = part.type === 'ImportSpecifier' ? nameOf(part.imported) : ''
         const only = Object.values(from)
-        if (!(imported.name in from) && only.length !== 1)
-          throw new Error(`${file}: no ${imported.name}`)
-        scope[local.name] = from[imported.name] ?? only[0]
+        if (!(name in from) && only.length !== 1) throw new Error(`${file}: no ${name}`)
+        scope[part.local.name] = from[name] ?? only[0]
       }
     }
     const declared = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement
     if (declared?.type !== 'VariableDeclaration') continue
     for (const { id, init } of declared.declarations) {
-      scope[id.name] = read(init)
-      if (statement !== declared) exported[id.name] = scope[id.name]
+      const name = nameOf(id)
+      scope[name] = init && read(init)
+      if (statement !== declared) exported[name] = scope[name]
     }
   }
   return exported

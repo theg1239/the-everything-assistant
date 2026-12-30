@@ -11,7 +11,7 @@
     "format:check": "prettier --check .",
     "test": "tsx --test tests/*.test.ts",
     "generate": "prisma generate",
-    "migrate": "prisma migrate dev",
+    "db:push": "prisma db push",
     "seed:rag": "tsx scripts/seed-rag.ts",
     "seed:rag-fresh": "tsx scripts/seed-rag.ts --fresh",
     "prisma:studio": "prisma studio",

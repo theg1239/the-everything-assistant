@@ -15,36 +15,32 @@ export interface ContextData {
   metadata?: Record<string, JsonValue>
 }
 
-export function getAllContextData(): ContextData[] {
-  return [currentStatus, academicCalendar, examSchedule, workingSaturdays, latestEvents, holidays]
-}
+const order = { high: 0, medium: 1, low: 2 }
+const sections: ContextData[] = [
+  currentStatus,
+  academicCalendar,
+  examSchedule,
+  workingSaturdays,
+  latestEvents,
+  holidays,
+].sort((a, b) => order[a.priority] - order[b.priority])
 
-export function getHighPriorityContextData(): ContextData[] {
-  const highPriority = getAllContextData().filter(data => data.priority === 'high')
-  console.log(
-    '[getHighPriorityContextData] High priority sections:',
-    highPriority.map(d => d.section)
-  )
-  return highPriority
-}
-
-export function getFormattedContextForAI(includeAll: boolean = false): string {
-  const data = includeAll ? getAllContextData() : getHighPriorityContextData()
-  if (data.length === 0) {
-    console.warn('[getFormattedContextForAI] No context data to format')
-    return ''
-  }
-  console.log('[getFormattedContextForAI] Formatting', data.length, 'sections')
-  const sections = data
-    .sort((a, b) => {
-      const priorityOrder = { high: 3, medium: 2, low: 1 }
-      return priorityOrder[b.priority] - priorityOrder[a.priority]
-    })
-    .map(section => {
-      return `## ${section.title}\nLast Updated: ${section.lastUpdated}\n\n${section.content}\n\n---`
-    })
+export function getContextForAIPrompt({
+  includeAll,
+  maxLength,
+}: {
+  includeAll: boolean
+  maxLength: number
+}) {
+  const text = sections
+    .filter(({ priority }) => includeAll || priority === 'high')
+    .map(
+      ({ title, lastUpdated, content }) =>
+        `## ${title}\nLast Updated: ${lastUpdated}\n\n${content}\n\n---`
+    )
     .join('\n\n')
-  return `# Current VIT Context Data\n\n${sections}\n\nNote: This data is automatically updated and should be referenced for the most current information about VIT Vellore.`
+  const whole = `# Current VIT Context Data\n\n${text}\n\nNote: This data is automatically updated and should be referenced for the most current information about VIT Vellore.`
+  return whole.length > maxLength
+    ? whole.slice(0, maxLength) + '\n\n[Content truncated for length...]'
+    : whole
 }
-
-export { academicCalendar, currentStatus, examSchedule, holidays, latestEvents, workingSaturdays }

@@ -56,7 +56,7 @@
     "@streamdown/cjk": "^1.0.8",
     "@streamdown/code": "^2.0.2",
     "@streamdown/math": "^1.1.0",
-    "@streamdown/mermaid": "^1.0.6",
+    "@streamdown/mermaid": "^2.0.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tanstack/react-query": "^5.108.9",
     "@upstash/redis": "^1.41.1",

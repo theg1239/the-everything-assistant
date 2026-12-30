@@ -71,11 +71,23 @@ const optionalBindings = Object.fromEntries(
     .map(key => [key, bindings.secret()])
 )
 
+function hyperdrive(key: 'HYPERDRIVE_ID' | 'VECTOR_HYPERDRIVE_ID', mode?: string) {
+  // Local bindings use the CLI's direct-connection overrides. Never release placeholder IDs.
+  if (!mode || mode === 'preview' || mode === 'development') {
+    return bindings.hyperdrive({ id: '00000000000000000000000000000000' })
+  }
+  const id = process.env[key]
+  if (!id || !/^[a-f0-9]{32}$/i.test(id) || /^0+$/.test(id)) {
+    throw new Error(`Set ${key} to a provisioned Hyperdrive ID or build with --mode preview`)
+  }
+  return bindings.hyperdrive({ id })
+}
+
 // NEXT_PUBLIC_BASE_URL, NEXT_PUBLIC_POSTHOG_HOST and NEXT_PUBLIC_POSTHOG_KEY are build inputs.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   worker: defineWorker({
     name: 'the-everything-assistant',
-    entrypoint: 'vinext/server/fetch-handler',
+    entrypoint: './worker/index.ts',
     compatibilityDate: '2026-12-17',
     compatibilityFlags: ['nodejs_compat'],
     limits: { cpuMs: 30000 },
@@ -83,9 +95,12 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       UPLOADS: bindings.r2({ name: 'the-everything-assistant' }),
-      NEXT_INC_CACHE_R2_BUCKET: bindings.r2({ name: 'the-everything-assistant-next-cache' }),
-      DATABASE_URL: bindings.secret(),
-      DATABASE_URL2: bindings.secret(),
+      // Reserve a separate bucket for a future shared cache. Uploads always stay in UPLOADS.
+      ...(enabled.has('NEXT_INC_CACHE_R2_BUCKET')
+        ? { NEXT_INC_CACHE_R2_BUCKET: bindings.r2({ name: 'the-everything-assistant-next-cache' }) }
+        : {}),
+      HYPERDRIVE: hyperdrive('HYPERDRIVE_ID', mode),
+      VECTOR_HYPERDRIVE: hyperdrive('VECTOR_HYPERDRIVE_ID', mode),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       NEXTAUTH_URL: bindings.secret(),
@@ -97,4 +112,4 @@ export default defineConfig({
       ...optionalBindings,
     },
   }),
-})
+}))

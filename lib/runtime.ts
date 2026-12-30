@@ -1,6 +1,12 @@
 // The Worker build substitutes worker/runtime.ts in the RSC environment.
-export function resourceOwner(): object {
-  return globalThis
+const processScope: { cleanup?: Array<() => Promise<void>> } = {}
+
+export function resourceOwner() {
+  return processScope
+}
+
+export function databaseUrl(name: 'app' | 'vector') {
+  return name === 'app' ? process.env.DATABASE_URL : process.env.DATABASE_URL2
 }
 
 export function fetchAsset(path: string) {

@@ -4,20 +4,25 @@ import { openai } from './ai'
 import { getContextForAIPrompt } from './data/context-integration'
 import { ragEmbeddingModelId } from './rag-config'
 import { getRedis } from './redis'
+import { databaseUrl } from '@/lib/runtime'
 import { requestResource } from './request-resource'
 
-export const getRagPool = requestResource(async () => {
-  const { Pool } = await import('pg')
-  if (!process.env.DATABASE_URL2) {
-    throw new Error('DATABASE_URL2 is not configured for RAG search')
-  }
-  return new Pool({
-    connectionString: process.env.DATABASE_URL2,
-    max: 3,
-    idleTimeoutMillis: 10_000,
-    allowExitOnIdle: true,
-  })
-})
+export const getRagPool = requestResource(
+  async () => {
+    const { Pool } = await import('pg')
+    const connectionString = databaseUrl('vector')
+    if (!connectionString) {
+      throw new Error('DATABASE_URL2 is not configured for RAG search')
+    }
+    return new Pool({
+      connectionString,
+      max: 3,
+      idleTimeoutMillis: 10_000,
+      allowExitOnIdle: true,
+    })
+  },
+  async pool => (await pool).end()
+)
 
 /** Query embeddings are deterministic per (model, text): reuse them across requests. */
 const EMBEDDING_CACHE_TTL_SECONDS = 24 * 60 * 60

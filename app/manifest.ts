@@ -6,8 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'the everything assistant',
     start_url: '.',
     display: 'standalone',
-    theme_color: '#000000',
-    background_color: '#000000',
+    theme_color: '#070a13',
+    background_color: '#070a13',
     icons: [
       {
         src: '/icons/icon-192.png',

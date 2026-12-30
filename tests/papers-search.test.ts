@@ -1,3 +1,4 @@
+import { searchCourseCatalog } from '../lib/course-map'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Pool } from 'pg'
@@ -82,4 +83,11 @@ test('a source that ignores cancellation cannot hold the search open', async t =
   const result = await pending
   assert.equal(result.papers.length, 1)
   assert.deepEqual(result.unavailable, ['CodeChef', 'ExamCooker'])
+})
+
+test('a code typed beside a course name finds that course', () => {
+  for (const query of ['operating systems BCSE303L', 'BCSE303 operating systems', 'bcse303l']) {
+    assert.ok(searchCourseCatalog(query).results.some(({ code }) => code === 'BCSE303L'), query)
+  }
+  assert.equal(searchCourseCatalog('operating systems BCSE303L').total, 1)
 })

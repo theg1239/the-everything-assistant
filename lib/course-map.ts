@@ -736,9 +736,12 @@ export function searchCourseCatalog(
   const wanted = words(query)
   if (!wanted.length) return { total: 0, results: [] }
   const code = normalizeCourseCode(query)
+  // A code typed beside a title, as in "operating systems BCSE303L", settles it.
+  const typedCodes = wanted.map(normalizeCourseCode).filter(isCourseCodeFormat)
   const matches = Object.entries(COURSE_MAP).flatMap(([entryCode, name]) => {
     const title = words(name)
     const found =
+      typedCodes.some(typed => entryCode.startsWith(typed)) ||
       entryCode.includes(code) || wanted.every(word => title.some(part => part.startsWith(word)))
     if (!found) return []
     const lab = title.includes('lab') && !wanted.includes('lab')

@@ -32,7 +32,7 @@ export default function GeneralSettings() {
         const { error } = await readApiMessage(response)
         throw new Error(error || 'Failed to send test briefing')
       }
-      toast.success('daily briefing sent to your inbox')
+      toast.success('briefing sent')
     } catch (error) {
       console.error('Error sending test briefing:', error)
       toast.error(errorMessage(error) || 'failed to send daily briefing email')
@@ -59,8 +59,8 @@ export default function GeneralSettings() {
         if (!(await requestStepUp())) return
         result = await deleteAccountAction()
       }
-      if (!result.ok) throw new Error('please verify your identity to delete your account')
-      toast.success('account deleted — signing you out')
+      if (!result.ok) throw new Error('verify your identity first')
+      toast.success('account deleted')
       clearLegacyVTOPClientState()
       await signOut({ callbackUrl: '/login' })
     } catch (error) {
@@ -88,7 +88,7 @@ export default function GeneralSettings() {
                   follow-up suggestions
                 </Label>
                 <p className="text-xs md:text-sm text-muted-foreground">
-                  get AI-suggested follow-up questions
+                  suggest what to ask next
                 </p>
               </div>
               <Switch
@@ -105,7 +105,7 @@ export default function GeneralSettings() {
                   memory & context
                 </Label>
                 <p className="text-xs md:text-sm text-muted-foreground">
-                  remember conversation details for better context
+                  remember details across chats
                 </p>
               </div>
               <Switch
@@ -126,7 +126,7 @@ export default function GeneralSettings() {
                     auto end time
                   </Label>
                   <p className="text-xs md:text-sm text-muted-foreground">
-                    briefing closes automatically after this time every morning
+                    when the briefing closes
                   </p>
                 </div>
                 <input
@@ -145,7 +145,7 @@ export default function GeneralSettings() {
                   email summary
                 </Label>
                 <p className="text-xs md:text-sm text-muted-foreground">
-                  send the briefing to your inbox when it ends
+                  email me the briefing
                 </p>
               </div>
               <Switch
@@ -162,7 +162,7 @@ export default function GeneralSettings() {
                     email send time
                   </Label>
                   <p className="text-xs md:text-sm text-muted-foreground">
-                    usually the same as dismiss time, customize if needed
+                    choose a delivery time
                   </p>
                 </div>
                 <input

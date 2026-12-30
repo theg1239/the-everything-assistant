@@ -163,7 +163,7 @@ export default function TokenUsage({
         <div className="mt-4 p-3 rounded-md bg-black/10">
           <div className="text-sm font-medium lowercase mb-2">peak hours</div>
           <div className="text-xs text-muted-foreground">
-            aggregated peak hour: {usage?.detailedStats?.dailyPeaks?.aggregatedPeakHour ?? '—'}
+            aggregated peak hour: {usage?.detailedStats?.dailyPeaks?.aggregatedPeakHour ?? 'n/a'}
           </div>
           <div className="mt-2 text-sm">
 
@@ -200,7 +200,7 @@ export default function TokenUsage({
                       <div
                         className="w-full bg-violet-500 rounded-t-sm"
                         style={{ height: `${hPct}%`, opacity: 0.85 }}
-                        title={`${h}:00 — ${total.toLocaleString()}`}
+                        title={`${h}:00 · ${total.toLocaleString()}`}
                       />
                     </div>
                   )

@@ -120,7 +120,7 @@ export function ShareModal({
   useEffect(() => {
     if (!open) return
     if (!chatId) {
-      toast.error('chat is still spinning up—try again after the first reply.')
+      toast.error('try again after the first reply.')
       onOpenChange(false)
       return
     }
@@ -162,7 +162,7 @@ export function ShareModal({
       await navigator.clipboard.writeText(shareUrl)
       toast.success('link copied')
     } catch {
-      toast.error('could not copy—please copy manually')
+      toast.error('copy the link manually')
     }
   }
 

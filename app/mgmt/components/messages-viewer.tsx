@@ -48,7 +48,7 @@ export default function MessagesViewerDialog({
         <DialogHeader>
           <DialogTitle className="lowercase">chat messages</DialogTitle>
           <DialogDescription className="lowercase">
-            {viewerData?.chatId ? `chat id: ${viewerData.chatId}` : '—'}
+            {viewerData?.chatId ? `chat id: ${viewerData.chatId}` : ''}
             {viewerData?.user && (
               <span className="block mt-1">
                 user: {viewerData.user.name || viewerData.user.email || 'Unknown'}

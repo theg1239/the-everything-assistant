@@ -54,14 +54,14 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
       const response = await deleteActiveChats()
       if (response.ok) {
         window.dispatchEvent(new CustomEvent('chatsDeleted', { detail: { count: response.data } }))
-        toast.success(`${response.data} chats deleted successfully`)
+        toast.success(`${response.data} chats deleted`)
         onOpenChange(false)
       } else {
         throw new Error('Failed to delete chats')
       }
     } catch (error) {
       console.error('Error deleting chats:', error)
-      toast.error('Failed to delete chats. Please try again.')
+      toast.error('Failed to delete chats.')
     } finally {
       setIsDeleting(false)
     }
@@ -79,14 +79,14 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
       const response = await archiveAllChats()
       if (response.ok) {
         window.dispatchEvent(new CustomEvent('chatsArchived', { detail: { count: response.data } }))
-        toast.success(`${response.data} chats archived successfully`)
+        toast.success(`${response.data} chats archived`)
         onOpenChange(false)
       } else {
         throw new Error('Failed to archive chats')
       }
     } catch (error) {
       console.error('Error archiving chats:', error)
-      toast.error('Failed to archive chats. Please try again.')
+      toast.error('Failed to archive chats.')
     } finally {
       setIsArchiving(false)
     }
@@ -101,13 +101,13 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
           prev?.filter(chat => chat.id !== chatId)
         )
         window.dispatchEvent(new CustomEvent('chatsArchived'))
-        toast.success('Chat restored successfully')
+        toast.success('Chat restored')
       } else {
         throw new Error('Failed to restore chat')
       }
     } catch (error) {
       console.error('Error restoring chat:', error)
-      toast.error('Failed to restore chat. Please try again.')
+      toast.error('Failed to restore chat.')
     } finally {
       setRestoringChats(prev => {
         const newSet = new Set(prev)
@@ -130,13 +130,13 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
       const response = await deleteArchivedChats()
       if (response.ok) {
         client.setQueryData(queryKey, [])
-        toast.success(`${response.data} archived chats deleted successfully`)
+        toast.success(`${response.data} archived chats deleted`)
       } else {
         throw new Error('Failed to delete archived chats')
       }
     } catch (error) {
       console.error('Error deleting archived chats:', error)
-      toast.error('Failed to delete archived chats. Please try again.')
+      toast.error('Failed to delete archived chats.')
     } finally {
       setIsDeletingArchived(false)
     }
@@ -155,7 +155,7 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-sm md:text-base">archived chats</p>
                     <p className="text-xs md:text-sm text-muted-foreground">
-                      manage your archived conversations
+                      restore or delete chats
                     </p>
                   </div>
                 </div>
@@ -175,7 +175,7 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-sm md:text-base">archive all chats</p>
                     <p className="text-xs md:text-sm text-muted-foreground">
-                      move all conversations to archive
+                      archive all active chats
                     </p>
                   </div>
                 </div>{' '}
@@ -208,7 +208,7 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-sm md:text-base">delete all chats</p>
                     <p className="text-xs md:text-sm text-muted-foreground">
-                      permanently delete all conversations
+                      permanently delete unarchived chats
                     </p>
                   </div>
                 </div>{' '}

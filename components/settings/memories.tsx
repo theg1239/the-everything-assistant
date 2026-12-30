@@ -413,7 +413,7 @@ function MemoryManagement() {
               className="bg-background/30 text-sm sm:text-base"
             />
             <p className="text-xs text-muted-foreground">
-              separate multiple tags with commas to help organize and search your memories
+              separate tags with commas
             </p>
           </div>
         </div>

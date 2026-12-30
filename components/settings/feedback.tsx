@@ -72,10 +72,10 @@ export function FeedbackSection() {
     const result = await sendFeedback(input)
     if (result.ok) return result.data
     if (result.code === 'limited')
-      throw new Error('Five submissions per hour. Please try again later.')
+      throw new Error('Hourly limit reached. Try again later.')
     if (result.code === 'invalid')
       throw new Error('Check the title and keep the submission under 60,000 characters.')
-    throw new Error('Unable to submit. Please try again later.')
+    throw new Error('Submission failed. Try again later.')
   }
 
   const handleAddChunk = () => {
@@ -122,7 +122,7 @@ export function FeedbackSection() {
         contribution: { title: 'Knowledge Base Update', body },
       })
       toast.success('Contribution submitted!', {
-        description: `Track your contribution on GitHub: ${result.issueUrl}`,
+        description: result.issueUrl,
       })
       setNewChunks([])
       setView('menu')
@@ -135,7 +135,7 @@ export function FeedbackSection() {
 
   const handleSubmitFeedback = async () => {
     if (!feedbackTitle || !feedbackBody) {
-      toast.error('Please fill out both the title and description.')
+      toast.error('Enter a title and description.')
       return
     }
 
@@ -143,7 +143,7 @@ export function FeedbackSection() {
     try {
       const result = await submit({ type: 'feedback', title: feedbackTitle, body: feedbackBody })
       toast.success('Feedback submitted!', {
-        description: `Track your feedback on GitHub: ${result.issueUrl}`,
+        description: result.issueUrl,
       })
       setFeedbackTitle('')
       setFeedbackBody('')
@@ -346,8 +346,7 @@ export function FeedbackSection() {
                           contribute to knowledge base
                         </p>
                         <p className="text-xs md:text-sm text-muted-foreground">
-                          suggest edits to improve the assistant's knowledge and help make it more
-                          accurate
+                          correct or add information
                         </p>
                       </div>
                     </div>
@@ -375,8 +374,7 @@ export function FeedbackSection() {
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-sm md:text-base">submit feedback</p>
                         <p className="text-xs md:text-sm text-muted-foreground">
-                          report an issue, request a new feature, or share your thoughts on
-                          improvements
+                          report a bug or suggest a feature
                         </p>
                       </div>
                     </div>

@@ -318,7 +318,7 @@ export default function PersonalizationSettings() {
                   enable mini player
                 </Label>
                 <p className="text-xs md:text-sm text-muted-foreground">
-                  show the floating music player bubble for YouTube playback
+                  show a floating YouTube player
                 </p>
               </div>
               <Switch
@@ -342,7 +342,7 @@ export default function PersonalizationSettings() {
                   enable custom backgrounds
                 </Label>
                 <p className="text-xs md:text-sm text-muted-foreground">
-                  show animated background effects throughout the app
+                  animate the background
                 </p>
               </div>
               <Switch

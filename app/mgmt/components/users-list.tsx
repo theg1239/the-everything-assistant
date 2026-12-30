@@ -106,7 +106,7 @@ export default function UsersList({
           >
             <div>
               <div className="font-medium">{u.name || u.email || 'Unknown'}</div>
-              <div className="text-xs text-muted-foreground">{u.email || '—'}</div>
+              <div className="text-xs text-muted-foreground">{u.email || 'no email'}</div>
             </div>
             <div className="flex gap-2">
               <Button variant="ghost" size="sm" onClick={() => onSelectUser?.(u)}>

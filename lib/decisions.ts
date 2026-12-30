@@ -1,5 +1,4 @@
 import { experimental_decide as decide, type Experimental_DecisionModel } from 'ai'
-import { decisionModel } from './ai'
 
 /**
  * Confidence-gated option picking with the OpenAI Decisions API.
@@ -57,7 +56,7 @@ export async function pickOption({
   context,
   options,
   threshold = DEFAULT_DECISION_THRESHOLD,
-  model = decisionModel(),
+  model,
   abortSignal,
 }: PickOptionParams): Promise<PickOptionResult> {
   if (options.length === 0 || !request.trim()) return { status: 'undecided', reason: 'no_clear_match' }
@@ -74,7 +73,7 @@ export async function pickOption({
 
   try {
     const result = await decide({
-      model,
+      model: model ?? (await import('./server-decision-model')).decisionModel(),
       state: context
         ? `${context}\nThe student's request: "${request}"`
         : `The student's request: "${request}"`,

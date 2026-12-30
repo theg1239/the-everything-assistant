@@ -5,8 +5,17 @@ import { z } from 'zod'
 import { getAccessStore } from '@/lib/access-store'
 import { prisma } from '@/lib/prisma'
 import { mergePreferences } from '@/lib/preferences'
-import { latest, marksSchema, pageView, rewrite, undoMemory } from '@/lib/dream/pages'
-import type { HubPage, PageMarks } from '@/lib/campus/types'
+import {
+  latest,
+  markChangesSchema,
+  marksSchema,
+  pageView,
+  rewrite,
+  savedMarks,
+  undoMemory,
+} from '@/lib/dream/pages'
+import { applyMarks, type MarkChanges } from '@/lib/dream/marks'
+import type { HubPage } from '@/lib/campus/types'
 
 export type RewriteEvent =
   { type: 'draft'; body: string } | { type: 'done'; page: HubPage } | { type: 'error' }
@@ -63,16 +72,26 @@ export async function rewritePage(
   )
 }
 
-export async function savePageMarks(pageId: string, marks: PageMarks): Promise<Result<null>> {
+export async function savePageMarks(pageId: string, changes: MarkChanges): Promise<Result<null>> {
   return runAction(
-    { ...spec(), schema: z.strictObject({ pageId: id, marks: marksSchema }) },
-    { pageId, marks },
+    { ...spec(), schema: z.strictObject({ pageId: id, changes: markChangesSchema }) },
+    { pageId, changes },
     async ({ id: userId }, input) => {
-      const result = await prisma.hubPage.updateMany({
-        where: { userId, id: input.pageId, retiredAt: null },
-        data: { marks: input.marks },
-      })
-      return result.count ? saved : missing
+      const where = { userId, id: input.pageId, retiredAt: null }
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const row = await prisma.hubPage.findFirst({ where, select: { marks: true } })
+        if (!row) return missing
+        const current = savedMarks.parse(row.marks)
+        const next = marksSchema.safeParse(applyMarks(current, input.changes))
+        if (!next.success) return { ok: false, code: 'invalid' }
+        // If another tab saved first, apply just this edit to its newer marks.
+        const result = await prisma.hubPage.updateMany({
+          where: { ...where, marks: { equals: row.marks ?? {} } },
+          data: { marks: next.data },
+        })
+        if (result.count) return saved
+      }
+      return { ok: false, code: 'conflict' }
     }
   )
 }

@@ -1,106 +1,83 @@
-# codex-proxy
+# Codex proxy
 
-Bun-native proxy service that runs `codex app-server` on a VM and exposes low-latency HTTP endpoints.
+Bun HTTP service that runs `codex app-server` per user and exposes turn and login endpoints over HTTP. It is not part of the current Cloudflare release.
 
-## Why
+See [docs/adr/0016-bots-and-helpers.md](../../docs/adr/0016-bots-and-helpers.md) for isolation, authentication, and runtime decisions.
 
-Your Next.js/API layer can run serverless while Codex stays on a stateful VM with:
+## Set up
 
-- `codex` binary installed
-- persistent `CODEX_HOME`
-- long-lived per-user app-server sessions
+Install Bun, Node.js, and the `codex` binary, then install dependencies:
 
-## Endpoints
+```bash
+cd services/codex-proxy
+npm ci
+```
 
-- `GET /health`
-- `POST /v1/chatgpt/status` `{ userId }`
-- `POST /v1/chatgpt/start` `{ userId }`
-- `POST /v1/chatgpt/cancel` `{ userId, loginId }`
-- `POST /v1/chatgpt/disconnect` `{ userId }`
-- `POST /v1/chatgpt/turn/start` `{ userId, options }`
-- `POST /v1/chatgpt/turn/next` `{ userId, runId, timeoutMs? }`
-- `POST /v1/chatgpt/turn/tool-result` `{ userId, runId, requestId, result }`
-- `POST /v1/chatgpt/turn/close` `{ userId, runId }`
-- `POST /v1/chatgpt/turn` `{ userId, options }` (legacy single-call path)
-- `POST /v1/chatgpt/dispose` `{ userId }`
-
-`turn/start + turn/next + turn/tool-result` is the fast tool passthrough path used by the app so AI SDK tools execute in the app runtime while Codex runs on the VM.
-This path also forwards Codex reasoning traces and summary-style events back to the app stream.
-
-## Isolation (read-only, no built-in tools, no secrets)
-
-A `read-only` Codex sandbox still lets the model run read-only shell commands without approval, so
-the proxy does not rely on it alone:
-
-- every thread starts with `sandbox: "read-only"`, `approvalPolicy: "never"`, `environments: []` and
-  a `config` map that disables Codex's built-in tools (`features.shell_tool`, `unified_exec`,
-  `view_image`, `multi_agent`, `goals`, `apps`, `plugins`, browser/computer use, ...;
-  `web_search = "disabled"`; `shell_environment_policy.inherit = "none"`). The same keys are passed
-  to `codex app-server` as `-c key=value` overrides. Only the app's dynamic tools reach the model.
-  See `src/security.ts` (`CODEX_LOCKDOWN_CONFIG`).
-- `codex app-server` gets an allow-listed environment only (`PATH`, `LANG`/`LC_*`, `TZ`, TLS/proxy
-  vars, `RUST_LOG`) with `HOME` and `CODEX_HOME` set to the user's own home. Server secrets
-  (including `CODEX_PROXY_AUTH_TOKEN`) are never inherited.
-- per-user homes live under `CODEX_APP_SERVER_HOME_ROOT/<userId>` (ids outside `[A-Za-z0-9_-]` are
-  hashed), are created/tightened to `0700`, must not be symlinks, and must resolve directly under the
-  root. Each thread's `cwd` is the user's empty `<home>/workspace`; request-body `cwd` and the old
-  `CODEX_APP_SERVER_CWD` are ignored.
-- command/file approvals are always denied.
-- unsafe flags from `CODEX_FLAGS`/`CODEX_APP_SERVER_FLAGS` are stripped
-  (`--dangerously-bypass-approvals-and-sandbox`, `--yolo`, `--full-auto`, `--sandbox`,
-  `--ask-for-approval`, `--enable`, and `-c` overrides of `features.*`, `web_search`, `tools.*`,
-  `sandbox*`, `approval_policy`, `shell_environment_policy.*`, `mcp_servers.*`).
-
-## ChatGPT Login Mode
-
-Default mode is `device` login, which works in VM/serverless deployments without localhost callback rewriting.
-
-- `CODEX_PROXY_CHATGPT_LOGIN_MODE=device` (default): opens `https://auth.openai.com/codex/device`, user enters one-time code, proxy completes token exchange.
-- `CODEX_PROXY_CHATGPT_LOGIN_MODE=browser`: uses Codex-managed localhost callback flow (`redirect_uri=http://localhost:...`). Only use this when browser and Codex app-server are on the same machine (or you intentionally tunnel localhost).
-
-Optional OpenAI auth overrides:
-
-- `CODEX_OPENAI_ISSUER` (default `https://auth.openai.com`)
-- `CODEX_CHATGPT_CLIENT_ID` (default Codex client id)
-- `CODEX_PROXY_OPENAI_REQUEST_TIMEOUT_MS`
-- `CODEX_PROXY_DEVICE_AUTH_TIMEOUT_MS`
-- `CODEX_PROXY_EXTERNAL_REFRESH_LEEWAY_MS`
-
-## Auth and binding
-
-`CODEX_PROXY_AUTH_TOKEN` is required; the proxy refuses to start without it. Send it as:
-
-- `Authorization: Bearer <token>`
-- or `x-codex-proxy-token: <token>`
-
-Tokens are compared in constant time. Every endpoint except `GET /health` requires it.
-
-Request bodies carry a `userId`, which the proxy trusts: only the main app holds the token and it
-always sends the signed-in user's id. The token is therefore what authorises acting on behalf of
-any user — treat it like a database password and rotate it if leaked.
-
-- `CODEX_PROXY_HOST` (or `HOST`) — bind address, default `127.0.0.1`. VM deployments reached by the
-  app over the network set `CODEX_PROXY_HOST=0.0.0.0` and should sit behind TLS.
-- `CODEX_PROXY_PORT` — default `8788`.
-- `CODEX_PROXY_INSECURE_DEV=1` — local development only: allows starting without a token
-  (ignored when `NODE_ENV=production`).
+Set `CODEX_PROXY_AUTH_TOKEN` (for example with `openssl rand -hex 32`). For local development only, you may set `CODEX_PROXY_INSECURE_DEV=1` when `NODE_ENV` is not `production`.
 
 ## Run
 
 ```bash
-cd services/codex-proxy
-cp .env.example .env
 bun run dev
 # or
 bun run start
 ```
 
-## App Integration Env
+## API
 
-Set these in your main app deployment:
+Every `/v1/*` route requires `Authorization: Bearer <CODEX_PROXY_AUTH_TOKEN>` or `x-codex-proxy-token: <CODEX_PROXY_AUTH_TOKEN>`. `GET /health` is public.
 
-- `CODEX_PROXY_URL=https://your-vm-host:8788`
-- `CODEX_PROXY_AUTH_TOKEN=...`
-- `CODEX_PROXY_TIMEOUT_MS=120000`
+- `GET /health`
+- `POST /v1/chatgpt/status` (`{ userId }`)
+- `POST /v1/chatgpt/start` (`{ userId }`)
+- `POST /v1/chatgpt/cancel` (`{ userId, loginId? }`)
+- `POST /v1/chatgpt/disconnect` (`{ userId }`)
+- `POST /v1/chatgpt/dispose` (`{ userId }`)
+- `POST /v1/chatgpt/turn/start` (`{ userId, options }`)
+- `POST /v1/chatgpt/turn/next` (`{ userId, runId, timeoutMs? }`)
+- `POST /v1/chatgpt/turn/tool-result` (`{ userId, runId, requestId, result }`)
+- `POST /v1/chatgpt/turn/close` (`{ userId, runId }`)
+- `POST /v1/chatgpt/turn` (`{ userId, options }`)
 
-When `CODEX_PROXY_URL` is present, `lib/codex/app-server.ts` will call this service instead of spawning local `codex`. In production it refuses to call the proxy without `CODEX_PROXY_AUTH_TOKEN`.
+Example:
+
+```bash
+curl -X POST http://127.0.0.1:8788/v1/chatgpt/status \
+  -H "Authorization: Bearer $CODEX_PROXY_AUTH_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"user-1"}'
+```
+
+## Settings
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `CODEX_PROXY_AUTH_TOKEN` | required | Shared bearer secret for `/v1/*` |
+| `CODEX_PROXY_INSECURE_DEV` | unset | Set to `1` for unauthenticated local dev outside production |
+| `CODEX_PROXY_HOST` / `HOST` | `127.0.0.1` | Bind address |
+| `CODEX_PROXY_PORT` | `8788` | Listen port |
+| `CODEX_BIN` | `codex` | Path or name of the Codex binary |
+| `CODEX_FLAGS` / `CODEX_FLAGS_JSON` | empty | Extra CLI flags passed before `app-server` |
+| `CODEX_APP_SERVER_FLAGS` / `CODEX_APP_SERVER_FLAGS_JSON` | empty | Extra CLI flags passed after `app-server` |
+| `CODEX_APP_SERVER_HOME_ROOT` | `~/.the-everything-assistant/codex-proxy-home` | Root directory for per-user homes |
+| `CODEX_APP_SERVER_MODEL` | unset | Default model when the request omits `options.model` |
+| `CODEX_APP_SERVER_STARTUP_TIMEOUT_MS` | `15000` | Startup timeout for `initialize` |
+| `CODEX_APP_SERVER_REQUEST_TIMEOUT_MS` | `45000` | Timeout per JSON-RPC request |
+| `CODEX_APP_SERVER_TURN_TIMEOUT_MS` | `180000` | Upper bound for turn and tool waits |
+| `CODEX_PROXY_CHATGPT_LOGIN_MODE` | `device` | Login flow: `device` or `browser` |
+| `CODEX_OPENAI_ISSUER` | `https://auth.openai.com` | OpenAI auth base URL |
+| `CODEX_CHATGPT_CLIENT_ID` | built-in client id | OAuth client id for device flow |
+| `CODEX_PROXY_OPENAI_REQUEST_TIMEOUT_MS` | `20000` | Timeout for OpenAI auth HTTP calls |
+| `CODEX_PROXY_DEVICE_AUTH_TIMEOUT_MS` | `900000` | Maximum wait for device login completion |
+| `CODEX_PROXY_EXTERNAL_REFRESH_LEEWAY_MS` | `60000` | Refresh window before token expiry |
+| `CODEX_PROXY_SESSION_IDLE_MS` | `1800000` | Idle session expiry |
+| `CODEX_PROXY_SESSION_SWEEP_MS` | `300000` | Cleanup sweep interval |
+| `CODEX_PROXY_RUN_RETENTION_MS` | `600000` | Retention time for completed turn runs |
+
+## Tests
+
+No unit test suite is defined yet. Run the typecheck:
+
+```bash
+npm run typecheck
+```

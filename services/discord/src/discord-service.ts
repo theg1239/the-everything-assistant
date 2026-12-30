@@ -1016,17 +1016,7 @@ Keep the response concise but informative.`
   private formatResponseForDiscord(text: string): string {
     if (!text) return 'No response received.'
 
-    let formatted = text.toString()
-
-    formatted = formatted.replace(/\*\*(.*?)\*\*/g, '**$1**')
-    formatted = formatted.replace(/\*(.*?)\*/g, '*$1*')
-    formatted = formatted.replace(/`([^`]+)`/g, '`$1`')
-
-    formatted = formatted.replace(/```([\s\S]*?)```/g, '```$1```')
-
-    formatted = formatted.replace(/\n{3,}/g, '\n\n')
-
-    return formatted.trim()
+    return text.toString().replace(/\n{3,}/g, '\n\n').trim()
   }
 
   private async sendLongMessage(channel: TextChannel | DMChannel, text: string): Promise<void> {

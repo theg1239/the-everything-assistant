@@ -76,13 +76,26 @@ class KnowledgeBase {
     try {
       await this.createTables()
       await this.migrateVectorDimensions()
-      await this.migrateVideoColumn()
-      await this.migrateChunkSourceIdType()
       await this.createIndexes()
       await this.createTextSearchIndexes()
       logger.info('Knowledge base initialized successfully')
     } catch (error) {
       logger.error('Error initializing knowledge base:', error)
+      throw error
+    }
+  }
+
+  async migrate() {
+    try {
+      await this.createTables()
+      await this.migrateVideoColumn()
+      await this.migrateChunkSourceIdType()
+      await this.migrateVectorDimensions()
+      await this.createIndexes()
+      await this.createTextSearchIndexes()
+      logger.info('Knowledge base migrations completed successfully')
+    } catch (error) {
+      logger.error('Error migrating knowledge base:', error)
       throw error
     }
   }
@@ -109,6 +122,7 @@ class KnowledgeBase {
       }
     } catch (error) {
       logger.error('Error during video column migration:', error)
+      throw error
     }
   }
 
@@ -136,6 +150,7 @@ class KnowledgeBase {
       }
     } catch (error) {
       logger.error('Error during knowledge_chunks.source_id migration:', error)
+      throw error
     }
   }
 

@@ -24,9 +24,7 @@ import { getVTOPCredentialsForUser } from './vtop-credential-store'
 import {
   VtopProxyUnavailableError,
   callVtopProxy,
-  vtopProxyResultSchema,
   type VtopCredentialFields,
-  type VtopProxyResult,
 } from './vtop-proxy'
 import {
   autoAdvanceSelections,
@@ -35,7 +33,6 @@ import {
   queryVTOPInputSchema,
   toQueryVTOPResult,
 } from './vtop-tool'
-import { getUserMcpToken, refreshUserMcpToken, isExpired as isMcpExpired } from './mcp-tokens'
 import { createMusicPlayerTool, type MusicPlayerToolState } from './music-player-tool'
 import { memoizeAsync, fetchAsset } from './static-data'
 import type {
@@ -71,39 +68,6 @@ const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
     z.record(z.string(), jsonValueSchema),
   ])
 )
-
-/** Deep-search (Reddit) API requires a bearer secret when DEEP_SEARCH_API_SECRET is set. */
-const redditApiHeaders = (): Record<string, string> => ({
-  'Content-Type': 'application/json',
-  ...(process.env.DEEP_SEARCH_API_SECRET
-    ? { Authorization: `Bearer ${process.env.DEEP_SEARCH_API_SECRET}` }
-    : {}),
-})
-
-const redditAskResponseSchema = z.object({
-  success: z.boolean(),
-  response: z.string().optional(),
-  sources: z.array(jsonValueSchema).optional(),
-  confidence: z.number().optional(),
-  totalResults: z.number().optional(),
-  searchResults: z.number().optional(),
-  searchAttempts: z.union([z.number(), z.array(z.unknown())]).optional(),
-  refinedQueries: z.array(z.string()).optional(),
-  serviceUsed: z.string().optional(),
-  error: z.string().optional(),
-})
-
-const redditRawResponseSchema = z.object({
-  results: z.array(jsonValueSchema).optional(),
-})
-
-const redditTrendingResponseSchema = z.object({
-  trending: z.array(z.string()).optional(),
-})
-
-const redditStatsResponseSchema = z.object({
-  stats: z.record(z.string(), z.number().optional()).optional(),
-})
 
 const deriveSchoolAcronym = (name: string): string => {
   const match = name.match(/\(([^)]+)\)/)
@@ -198,114 +162,10 @@ const loadSyllabusEntries = memoizeAsync(async (): Promise<SyllabusEntry[]> => {
     : []
 })
 
-type McpClientConfig = {
-  endpoint?: string
-  accessToken?: string
-  clientName?: string
-}
-
 type VITToolsOptions = {
-  channel?: 'web' | 'whatsapp' | 'discord' | 'hub' | string
-  mcp?: McpClientConfig
+  channel?: 'web' | 'guest' | 'hub' | string
   sessionUser?: { name?: string | null; email?: string | null; isGuest?: boolean }
   musicPlayerState?: MusicPlayerToolState | null
-}
-
-const mcpFailure = (error: string, errorKind = 'mcp_error'): VtopProxyResult => ({
-  success: false,
-  status: 'error',
-  error,
-  errorKind,
-  message: error,
-})
-
-/**
- * Calls one VTOP proxy MCP tool (a command name or `vtop-continue`) and validates the
- * structured result. Returns null when MCP isn't configured for this caller.
- */
-async function callVtopViaMcp(options: {
-  toolName: string
-  args: Record<string, JsonValue>
-  mcp: McpClientConfig
-}): Promise<VtopProxyResult | null> {
-  const { toolName, args, mcp } = options
-
-  if (!mcp?.endpoint || !mcp?.accessToken) return null
-
-  const endpoint = mcp.endpoint.replace(/\/$/, '')
-  const baseHeaders: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${mcp.accessToken}`,
-    Accept: 'application/json, text/event-stream',
-  }
-
-  const initRes = await fetch(endpoint, {
-    method: 'POST',
-    headers: baseHeaders,
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: `init-${Date.now()}`,
-      method: 'initialize',
-      params: {
-        protocolVersion: '2025-06-18',
-        capabilities: {},
-        clientInfo: { name: mcp.clientName || 'vit-whatsapp-bot', version: '1.0.0' },
-      },
-    }),
-  })
-
-  if (!initRes.ok) {
-    console.error('MCP initialize failed', { status: initRes.status })
-    throw new Error(`MCP initialize failed (${initRes.status})`)
-  }
-
-  const sessionId =
-    initRes.headers.get('Mcp-Session-Id') || initRes.headers.get('mcp-session-id') || undefined
-  const callHeaders = { ...baseHeaders, ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}) }
-
-  const callRes = await fetch(endpoint, {
-    method: 'POST',
-    headers: callHeaders,
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: `call-${Date.now()}`,
-      method: 'tools/call',
-      params: { name: toolName, arguments: args },
-    }),
-  })
-
-  const rpc: unknown = await callRes.json().catch(() => null)
-
-  if (sessionId) {
-    fetch(endpoint, { method: 'DELETE', headers: callHeaders }).catch(() => {})
-  }
-
-  const rpcRecord = isRecord(rpc) ? rpc : {}
-  if (!callRes.ok || isRecord(rpcRecord.error)) {
-    const rpcError = isRecord(rpcRecord.error) ? rpcRecord.error : {}
-    const message = readString(rpcError.message) || `MCP call failed: ${callRes.status}`
-    console.error('MCP call failed', { status: callRes.status, message })
-    return mcpFailure(message, callRes.status === 401 ? 'unauthorized' : 'mcp_error')
-  }
-
-  const result = isRecord(rpcRecord.result) ? rpcRecord.result : null
-  const structured = result?.structuredContent
-  const parsed = vtopProxyResultSchema.safeParse(structured)
-  if (parsed.success) return parsed.data
-
-  // Older servers only return JSON text content.
-  const content = Array.isArray(result?.content) ? result.content : []
-  const first: unknown = content[0]
-  const text = isRecord(first) ? readString(first.text) : undefined
-  if (text) {
-    try {
-      const fromText = vtopProxyResultSchema.safeParse(JSON.parse(text))
-      if (fromText.success) return fromText.data
-    } catch {
-      return mcpFailure(text)
-    }
-  }
-  return mcpFailure('Invalid MCP response shape', 'protocol_error')
 }
 
 const VTOP_CREDENTIALS_REQUIRED = (command: string) => ({
@@ -331,184 +191,6 @@ const SCHOOL_VALUES: School[] = [
 const toSchool = (value: string): School | null => {
   const normalized = value.toLowerCase()
   return SCHOOL_VALUES.find(school => school === normalized) ?? null
-}
-
-async function searchRedditKnowledge(query: string, limit: number = 10) {
-  try {
-    const apiUrl = process.env.REDDIT_API_URL || 'http://localhost:3002'
-    const response = await fetch(`${apiUrl}/api/ask`, {
-      method: 'POST',
-      headers: redditApiHeaders(),
-      body: JSON.stringify({ query }),
-    })
-
-    if (!response.ok) {
-      throw new Error(`Reddit knowledge base service unavailable: ${response.status}`)
-    }
-
-    const data = redditAskResponseSchema.parse(await response.json())
-    if (data.success) {
-      const attempts = Array.isArray(data.searchAttempts)
-        ? data.searchAttempts.length
-        : data.searchAttempts || 1
-
-      return {
-        success: true,
-        response: data.response,
-        sources: data.sources || [],
-        confidence: data.confidence || 0,
-        totalResults: data.searchResults || 0,
-        searchAttempts: attempts,
-        refinedQueries: data.refinedQueries || [],
-        serviceUsed: data.serviceUsed || 'agentic',
-      }
-    } else {
-      return {
-        success: false,
-        message: data.error || 'Unknown error occurred',
-        totalResults: 0,
-        searchAttempts: 0,
-        refinedQueries: [],
-        serviceUsed: 'unknown',
-      }
-    }
-  } catch (error) {
-    console.error('Error accessing Reddit knowledge base:', error)
-    return {
-      success: false,
-      message: 'Reddit knowledge base service is currently unavailable. Please try again later.',
-      totalResults: 0,
-      searchAttempts: 0,
-      refinedQueries: [],
-      serviceUsed: 'unknown',
-    }
-  }
-}
-
-async function searchRedditRaw(query: string, limit: number = 10) {
-  try {
-    const apiUrl = process.env.REDDIT_API_URL || 'http://localhost:3002'
-    const response = await fetch(`${apiUrl}/api/search`, {
-      method: 'POST',
-      headers: redditApiHeaders(),
-      body: JSON.stringify({ query, limit }),
-    })
-
-    if (!response.ok) {
-      throw new Error(`Reddit knowledge base service unavailable: ${response.status}`)
-    }
-
-    const data = redditRawResponseSchema.parse(await response.json())
-    return data.results || []
-  } catch (error) {
-    console.error('Error accessing Reddit knowledge base:', error)
-    return []
-  }
-}
-
-async function getTrendingRedditTopics() {
-  try {
-    const apiUrl = process.env.REDDIT_API_URL || 'http://localhost:3002'
-    const response = await fetch(`${apiUrl}/api/trending`, {
-      method: 'GET',
-      headers: redditApiHeaders(),
-    })
-
-    if (!response.ok) {
-      throw new Error(`Reddit trending service unavailable: ${response.status}`)
-    }
-
-    const data = redditTrendingResponseSchema.parse(await response.json())
-    return data.trending || []
-  } catch (error) {
-    console.error('Error accessing Reddit trending:', error)
-    return []
-  }
-}
-
-async function getRedditOverview() {
-  try {
-    const apiUrl = process.env.REDDIT_API_URL || 'http://localhost:3002'
-    const [trendingResponse, statsResponse] = await Promise.all([
-      fetch(`${apiUrl}/api/trending`, { headers: redditApiHeaders() }),
-      fetch(`${apiUrl}/api/stats`, { headers: redditApiHeaders() }),
-    ])
-
-    const trending = trendingResponse.ok
-      ? redditTrendingResponseSchema.parse(await trendingResponse.json()).trending || []
-      : []
-    const stats = statsResponse.ok
-      ? redditStatsResponseSchema.parse(await statsResponse.json()).stats || {}
-      : {}
-
-    return {
-      success: true,
-      trending,
-      stats,
-      summary: `Currently tracking ${stats.totalPosts || 0} posts and ${stats.totalComments || 0} comments from VIT community discussions.`,
-    }
-  } catch (error) {
-    console.error('Error getting Reddit overview:', error)
-    return {
-      success: false,
-      error: 'Unable to fetch Reddit overview',
-    }
-  }
-}
-
-/** Shared shape of the Reddit search helpers' results (fields vary by path). */
-type RedditSearchResult = {
-  success: boolean
-  response?: string
-  sources?: JsonValue[]
-  trending?: string[]
-  confidence?: number
-  totalResults?: number
-  isBroadQuery?: boolean
-  searchAttempts?: number
-  refinedQueries?: string[]
-  serviceUsed?: string
-  message?: string
-  error?: string
-}
-
-/**
- * Reddit knowledge-base search, optionally combined with the trending-topics feed. Whether to
- * include trending topics is an explicit caller decision (`includeTrending`), never inferred
- * from the query text.
- */
-export async function searchRedditWithContext(
-  query: string,
-  { includeTrending = false }: { includeTrending?: boolean } = {}
-): Promise<RedditSearchResult> {
-  try {
-    if (!includeTrending) return await searchRedditKnowledge(query)
-
-    const [trendingTopics, searchResults] = await Promise.all([
-      getTrendingRedditTopics(),
-      searchRedditKnowledge(query),
-    ])
-
-    return {
-      success: true,
-      response:
-        searchResults.response ||
-        'Here are the current trending topics and recent discussions from Reddit.',
-      sources: searchResults.sources,
-      trending: trendingTopics,
-      confidence: searchResults.confidence,
-      totalResults: searchResults.totalResults,
-      isBroadQuery: true,
-      message: `Found recent VIT discussions and ${trendingTopics.length} trending topics`,
-    }
-  } catch (error) {
-    console.error('Error in contextual Reddit search:', error)
-    return {
-      success: false,
-      error: getErrorMessage(error) || 'Failed to search Reddit',
-      message: 'Unable to access Reddit knowledge base',
-    }
-  }
 }
 
 function organizeMenuByMealType(menuItems: Array<{ type: number; menu: string }>) {
@@ -631,8 +313,6 @@ function syllabusCandidate(entry: SyllabusEntry): SyllabusCandidate[] {
 
 export function createVITTools(userId: string, options: VITToolsOptions = {}) {
   const toolOptions = options
-  const mcpConfig = options.mcp
-  const channel = options.channel
   const sessionUser = options.sessionUser
 
   const webTools =
@@ -1340,86 +1020,6 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         }
         const isWrite = Boolean(input.apply || continuation)
         const { flags, ignored } = buildVtopFlags(input)
-        const isBotChannel = channel === 'whatsapp' || channel === 'discord'
-
-        // ---- MCP (WhatsApp / Discord / connector clients): credentials live in the OAuth token.
-        // Only bot channels / named MCP clients use MCP; skip the token lookup otherwise.
-        const usesMcp = Boolean(mcpConfig?.endpoint && (isBotChannel || mcpConfig.clientName))
-        let mcpAccessToken = mcpConfig?.accessToken
-        if (!mcpAccessToken && usesMcp) {
-          const stored = await getUserMcpToken(userId)
-          if (stored) {
-            const refreshed = isMcpExpired(stored) ? await refreshUserMcpToken(userId, undefined, stored) : null
-            mcpAccessToken = refreshed?.accessToken || stored.accessToken
-          }
-        }
-        if (isBotChannel && mcpConfig?.endpoint && !mcpAccessToken) {
-          return {
-            success: false,
-            requiresMcpLink: true,
-            command,
-            message:
-              'Missing or expired VTOP MCP token. Please run !linkvtop in WhatsApp to re-authorize, then retry.',
-          }
-        }
-        if (usesMcp && mcpConfig && mcpAccessToken) {
-          const args: Record<string, JsonValue> =
-            continuation !== undefined && choice !== undefined
-              ? { continuation, choice }
-              : { flags, ...(input.fresh ? { fresh: true } : {}) }
-          try {
-            const mcp = { ...mcpConfig, accessToken: mcpAccessToken }
-            const mcpResult = await callVtopViaMcp({
-              toolName: continuation !== undefined ? 'vtop-continue' : command,
-              args,
-              mcp,
-            })
-            if (mcpResult) {
-              if (isBotChannel && mcpResult.errorKind === 'unauthorized') {
-                return {
-                  success: false,
-                  requiresMcpLink: true,
-                  command,
-                  message: 'Your VTOP session token expired. Send !linkvtop again to refresh access.',
-                }
-              }
-              if (mcpResult.success || isBotChannel) {
-                // Same Decisions-based step resolution as the direct path (bots especially benefit:
-                // each chat-model round trip is a visible delay in WhatsApp/Discord).
-                const { result, decided } = await autoAdvanceSelections({
-                  result: mcpResult,
-                  request: latestUserText(messages),
-                  command,
-                  continueWith: async (next, nextChoice) =>
-                    (await callVtopViaMcp({
-                      toolName: 'vtop-continue',
-                      args: { continuation: next, choice: nextChoice },
-                      mcp,
-                    })) ?? {
-                      success: false,
-                      status: 'error',
-                      command,
-                      error: 'VTOP MCP request failed',
-                    },
-                  abortSignal,
-                })
-                return {
-                  ...toQueryVTOPResult(command, result, ignored),
-                  ...(decided.length ? { autoSelected: decided } : {}),
-                }
-              }
-            }
-          } catch (error) {
-            if (isBotChannel) {
-              return {
-                success: false,
-                command,
-                error: getErrorMessage(error) || 'MCP request failed',
-                message: 'Unable to reach the VTOP service right now. Please try again shortly.',
-              }
-            }
-          }
-        }
 
         // ---- Direct proxy call with the user's server-side stored credentials.
         let credentials: VtopCredentialFields | null = null
@@ -1485,119 +1085,6 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           await new Promise(resolve => setTimeout(resolve, 1500))
         }
         return last ?? VTOP_CREDENTIALS_REQUIRED(command)
-      },
-    }),
-
-    searchRedditKnowledge: tool({
-      description:
-        'Search the Reddit knowledge base for student and academic information from various educational subreddits. This provides AI-powered responses based on community-validated information from students about studying, courses, exams, college life, and academic advice.',
-      inputSchema: z.object({
-        query: z
-          .string()
-          .describe(
-            'The search query for finding relevant information from Reddit discussions about academics, studying, college life, etc.'
-          ),
-      }),
-      execute: async ({ query }) => {
-        try {
-          const results = await searchRedditKnowledge(query)
-
-          return {
-            success: results.success,
-            response: results.response,
-            sources: results.sources || [],
-            confidence: results.confidence || 0,
-            totalResults: results.totalResults || 0,
-            searchAttempts: results.searchAttempts || 1,
-            refinedQueries: results.refinedQueries || [],
-            serviceUsed: results.serviceUsed || 'agentic',
-            message: results.success
-              ? `Found ${results.totalResults} relevant discussions using ${results.searchAttempts} search attempt${results.searchAttempts > 1 ? 's' : ''}`
-              : results.message,
-            note: results.success
-              ? 'Response based on Reddit discussions. Might be inaccurate.'
-              : 'Unable to find relevant information in the Reddit knowledge base.',
-          }
-        } catch (error) {
-          return {
-            success: false,
-            error: getErrorMessage(error) || 'Failed to search Reddit knowledge base',
-            message:
-              'Unable to access the Reddit knowledge base. The service may be temporarily unavailable.',
-            suggestion: 'Please try again later or check if the Reddit scraper service is running.',
-          }
-        }
-      },
-    }),
-
-    searchRedditWithContext: tool({
-      description:
-        'Search the VIT Reddit knowledge base, optionally together with the current trending-topics feed. Set `includeTrending: true` when the user wants what is currently popular or happening (trending topics are then returned in `trending`). Returns `{ success, response, sources, trending, confidence, totalResults }`.',
-      inputSchema: z.object({
-        query: z
-          .string()
-          .describe('The search query for finding relevant information from Reddit discussions.'),
-        includeTrending: z
-          .boolean()
-          .optional()
-          .describe('Also fetch the trending-topics feed (default false).'),
-      }),
-      execute: async ({ query, includeTrending }) => {
-        try {
-          const results = await searchRedditWithContext(query, { includeTrending })
-
-          return {
-            success: results.success,
-            response: results.response,
-            sources: results.sources || [],
-            trending: results.trending || [],
-            confidence: results.confidence || 0,
-            totalResults: results.totalResults || 0,
-            isBroadQuery: results.isBroadQuery || false,
-            message: results.success
-              ? `Found ${results.totalResults} relevant discussions${results.trending?.length ? ` and ${results.trending.length} trending topics` : ''}`
-              : results.message,
-            note: results.success
-              ? 'Response includes trending topics and recent discussions. Higher confidence indicates more relevant source material.'
-              : 'Unable to find relevant information in the Reddit knowledge base.',
-          }
-        } catch (error) {
-          return {
-            success: false,
-            error: getErrorMessage(error) || 'Failed to search Reddit',
-            message: 'Unable to access Reddit. The service may be temporarily unavailable.',
-            suggestion: 'Please try again later or check if the Reddit scraper service is running.',
-          }
-        }
-      },
-    }),
-
-    getRedditOverview: tool({
-      description:
-        'Get an overview of Reddit activity and trending topics. This provides insights into popular discussions, recent trends, and overall Reddit activity related to VIT and other educational topics.',
-      inputSchema: z.object({}),
-      execute: async () => {
-        try {
-          const overview = await getRedditOverview()
-
-          return {
-            success: overview.success,
-            trending: overview.trending || [],
-            stats: overview.stats || {},
-            summary: overview.summary || '',
-            message: overview.success
-              ? 'Successfully retrieved Reddit overview data'
-              : overview.error,
-          }
-        } catch (error) {
-          return {
-            success: false,
-            error: getErrorMessage(error) || 'Failed to get Reddit overview',
-            message:
-              'Unable to access Reddit overview. The service may be temporarily unavailable.',
-            suggestion: 'Please try again later or check if the Reddit scraper service is running.',
-          }
-        }
       },
     }),
 

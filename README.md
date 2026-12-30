@@ -10,7 +10,7 @@
 
 ## Overview
 
-The Everything Assistant is an AI-native campus companion that blends chat, workflows, and multi-channel agents. It ships a Next.js web experience, curated knowledge base + RAG stack, WhatsApp/Discord bots, FFCS tooling, and proxy services that make university systems feel realtime.
+The Everything Assistant is an AI-native campus companion that blends chat, workflows, and campus tools. It ships a Next.js web experience, curated knowledge base + RAG stack, FFCS tooling, and proxy services that make university systems feel realtime.
 
 ### Core Features
 
@@ -50,8 +50,6 @@ pnpm dev
 
 The dev server runs at `http://localhost:3000`. Sign-in flows rely on NextAuth, so configure an OAuth provider (Google or email magic links) before testing gated routes.
 
-Optional: you can link a ChatGPT account from `settings -> integrations` using Codex app-server. Set `CODEX_BIN` if `codex` is not on your PATH. When linked, `/api/chat` routes through Codex app-server and uses the user’s ChatGPT/Codex usage instead of server-side API keys.
-
 ### Database & Knowledge Base
 
 ```bash
@@ -80,19 +78,16 @@ pnpm seed:rag --fresh       # rebuild the corpus from scratch
 ├── prisma/                 # `schema.prisma`, migrations, seed helpers
 ├── providers/              # App-level providers (session, theme, PostHog, AI SDK)
 ├── public/                 # Static assets, onboarding artwork, placements data
-├── services/               # Companion services + bots (proxy, deep-search, wa-bot, discord, papers, ffcs-extension)
+├── services/               # Companion services (proxy, papers, ffcs-extension)
 ├── scripts/                # RAG + performance scripts, utility CLIs
 ├── docs/                   # Living documentation and operational playbooks
 ├── types/, styles/, test/  # Shared types, Tailwind config, automated tests
 └── ai-chatbot-main/        # Template scaffolding for spin-off assistants
 ```
 
-## Companion Services & Channels
+## Companion Services
 
 - `services/proxy-service` – Authenticated proxy/MCP server for VTOP and protected university endpoints.
-- `services/deep-search` – Reddit + knowledge base enrichment worker powering `app/paper-search` and research previews.
-- `services/wa-bot` – WhatsApp bot entrypoint synced with the chat tool catalog.
-- `services/discord` – Discord bot + slash-command orchestration.
 - `services/ffcs-extension` – FFCS scheduling/draft planner (bundled web extension +  API shim).
 - `services/papers` – scripts and endpoints for paper ingestion + embeddings.
 
@@ -105,7 +100,6 @@ Each service folder documents its own install/run steps; some rely on Heroku/Ren
 ## Deployment
 
 - See [Cloudflare Workers](docs/cloudflare-workers.md) for local preview, configuration and release commands.
-- **Companion bots** – WhatsApp/Discord services ship their own env requirements; keep secrets per channel.
 
 ## Contributing
 

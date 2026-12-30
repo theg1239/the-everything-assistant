@@ -15,7 +15,6 @@ import { vtopResultSchema, type VTOPFormattedResult } from '@/app/api/hub/vtop/s
 import {
   getToolExecutor,
   HUB_DIRECT_TOOLS,
-  RATE_LIMITED_DIRECT_TOOLS,
 } from '@/app/api/chat/lib/tool-helpers'
 import { parseHubCommandResult } from '@/lib/hub/parsers'
 import type { RawVTOPResult } from '@/lib/hub/parsers/attendance'
@@ -478,9 +477,6 @@ export async function runHubToolAction(
     : undefined
   if (!execute) {
     throw new Error(`Unknown hub tool: ${toolName}`)
-  }
-  if (RATE_LIMITED_DIRECT_TOOLS.has(toolName)) {
-    await enforceUserRateLimit(userId)
   }
   return execute(args)
 }

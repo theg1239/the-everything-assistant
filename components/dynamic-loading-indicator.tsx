@@ -68,27 +68,6 @@ const TOOL_CONFIGS: Record<string, ToolInfo> = {
     description: 'Looking through VIT knowledge base',
   },
 
-  searchRedditKnowledge: {
-    name: 'Reddit Search',
-    icon: MessageSquare,
-    message: 'searching Reddit...',
-    description: 'Finding discussions and experiences',
-  },
-
-  searchRedditWithContext: {
-    name: 'Reddit Search',
-    icon: MessageSquare,
-    message: 'searching Reddit...',
-    description: 'Finding relevant discussions',
-  },
-
-  getRedditOverview: {
-    name: 'Reddit Overview',
-    icon: MessageSquare,
-    message: 'gathering Reddit overview...',
-    description: 'Collecting community insights',
-  },
-
   searchWeb: {
     name: 'Web Search',
     icon: Search,
@@ -429,8 +408,6 @@ const TOOL_PRIORITIES: Record<string, number> = {
   getPlacementInfo: 6,
   searchCourseCatalog: 6,
   lookupCourseCode: 6,
-  searchRedditKnowledge: 5,
-  searchRedditWithContext: 5,
   webSearch: 5,
   searchWeb: 5,
   webExtract: 4,
@@ -630,7 +607,6 @@ function getDetailedToolMessage(toolName: string, rawArgs?: ToolArgs): string {
 
 function getToolColorClass(toolName: string): string {
   if (toolName === 'queryVTOP') return 'text-blue-500'
-  if (toolName.includes('Reddit')) return 'text-orange-500'
   if (['knowledgeBase', 'findPastPapers', 'getSyllabus', 'smartPaperSearch'].includes(toolName))
     return 'text-emerald-500'
   if (['getFacultyInfo', 'getPlacementInfo'].includes(toolName)) return 'text-purple-500'

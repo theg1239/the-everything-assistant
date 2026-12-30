@@ -17,7 +17,6 @@ export type HubPage =
   | 'mess'
   | 'placements'
   | 'faculty'
-  | 'reddit'
   | 'syllabi'
 
 export type DailyHydrationState = {

@@ -12,7 +12,7 @@ This document captures how the Everything Assistant is wired at the platform lay
 | **Components**           | Client/UI primitives                                                                                        | `components/` (chat interface, hub panels, PDF dock, onboarding, admin visualizations) |
 | **Lib**                  | Shared logic (auth, DB, tools, scrapers, RAG, rate limiting, workflows)                                     | `lib/`                                                                                 |
 | **Providers & Contexts** | React providers for session, theme, memory, PDF dock, rate limits                                           | `providers/`, `contexts/`                                                              |
-| **Services**             | Companion microservices (WhatsApp bot, Discord bot, VTOP proxy, deep-search, papers portal, FFCS extension) | `services/`                                                                            |
+| **Services**             | Companion microservices (VTOP proxy, papers portal, FFCS extension)                                         | `services/`                                                                            |
 | **Scripts**              | CLIs for seeding, migrations, performance tests, paper ingestion                                            | `scripts/`                                                                             |
 
 `next.config.ts` uses the App Router exclusively; there is no `/pages` directory.
@@ -42,7 +42,7 @@ This document captures how the Everything Assistant is wired at the platform lay
 
 ### Account Lifecycle
 
-- `app/actions/account.ts` exposes `deleteAccountAction` to purge user rows plus dependent tables (memories, chats, MFA credentials, hub snapshots, WhatsApp data). Audit logs recorded via `logSecurityEvent`.
+- `app/actions/account.ts` exposes `deleteAccountAction` to purge user rows plus dependent tables (memories, chats, MFA credentials, hub snapshots). Audit logs recorded via `logSecurityEvent`.
 
 ---
 
@@ -50,13 +50,12 @@ This document captures how the Everything Assistant is wired at the platform lay
 
 `prisma/schema.prisma` targets CockroachDB with `relationJoins` preview. Highlights:
 
-- **User**: preferences JSON, MFA flags, backup codes, `webAuthnCredentials`, WhatsApp conversations, hub snapshots.
+- **User**: preferences JSON, MFA flags, backup codes, `webAuthnCredentials`, hub snapshots.
 - **Chat & Message**: standard chat log with `tool_invocations` stored as JSON. `StreamId` tracks SSE sessions.
 - **CanvasDocument**: per-chat scratchpads (`/api/canvas`).
 - **Memory & MemorySettings**: custom knowledge base for each user. Auto-save thresholds tuneable via API.
 - **TokenUsage**: logging for every LLM call (prompt/completion tokens, model, metadata). Feeds mgmt charts.
 - **Broadcast**: slides for the hero banner.
-- **WhatsAppConversation/WhatsAppMessage**: persists off-platform conversations; linked to `User` where possible.
 - **VTOPSnapshot**: normalized output of hub sync jobs (one row per command per user).
 - **SecurityLog**: appended by MFA + account actions.
 
@@ -114,7 +113,6 @@ Below is a non-exhaustive, categorized table—refer to the path column while de
 |                              | `GET /public/papers/search`           | `app/api/public/papers/search/route.ts`      | Anonymous endpoint aggregating past papers across scrapers.                                                                  |
 | **Broadcasts & Messages**    | `GET/PUT/DELETE /broadcast`           | `app/api/broadcast/route.ts`                 | Manage slide decks (admin).                                                                                                  |
 |                              | `POST /broadcast/send`                | `.../send/route.ts`                          | Add new broadcast entry.                                                                                                     |
-| **WhatsApp/Discord Ingress** | `POST /whatsapp-bot`                  | `app/api/whatsapp-bot/route.ts`              | Authenticated gateway for bot messages; auto-creates phantom users based on phone/Discord IDs, injects conversation history. |
 | **Paper Progress**           | `GET /paper-progress/:runId`          | `app/api/paper-progress/[runId]/route.ts`    | SSE stream for ingestion stages.                                                                                             |
 |                              | `POST /paper-progress/push`           | `.../push/route.ts`                          | Server-side hook to push progress events (used by scripts/services).                                                         |
 | **Admin / Mgmt**             | `GET /mgmt/users`                     | `app/api/(mgmt)/users/route.ts`              | Paginated user list (admin email gated).                                                                                     |
@@ -155,19 +153,17 @@ Chat now exposes two internal tools (`submitFeedback`, `contributeKnowledge`) th
 
 ---
 
-## 7. Messaging, Bots & External Touchpoints
+## 7. External Touchpoints
 
 See `04-multi-channel-and-services.md` for deep dives, but from the platform’s POV:
 
-- `/api/whatsapp-bot` ingests WhatsApp or Discord payloads (distinguished via the `source` field). It creates “bot users” (fake emails like `whatsapp-XXXX@whatsapp-bot.local`) and routes the entire message list through the same `rateLimitedAI.openai.streamText` path used by the web UI.
-- `/api/hub/vtop` communicates with the **VTOP proxy service** (services/proxy-service) which performs CLI invocations and OAuth-signed MCP interactions. The proxy shares `hub-capabilities.json` via the `HUB_CAPABILITIES_PATH` fallback.
+- `/api/hub/vtop` communicates with the **VTOP proxy service** (`services/proxy-service`) which performs CLI invocations. The proxy shares `hub-capabilities.json` via the `HUB_CAPABILITIES_PATH` fallback.
 
 ---
 
 ## 8. Broadcasts, Notifications & Emails
 
 - **Broadcast slides** stored in `Broadcast` show up on login and the chat home page. They are pure JSON arrays of `{ title, text, image }`.
-- **WhatsApp/Discord notifications** are orchestrated entirely in their respective services, but the main app exposes the webhook endpoints described above.
 - **Daily briefing emails** come from `lib/email/resend.tsx` (custom JSX template with CTA buttons linking back to `/` + query params `hub=briefing` + `briefingAction=<command>`). They rely on environment variables `RESEND_API_KEY`, `RESEND_FROM`, `BRIEFING_APP_URL`.
 
 ---

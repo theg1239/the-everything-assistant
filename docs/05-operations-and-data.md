@@ -81,11 +81,6 @@ Do not use `--fresh` as an automatic update: it drops the entire table, includin
   - `briefingAction=<command>` instructs the client to auto-open a hub snapshot.
 - Keep `RESEND_API_KEY` and `RESEND_FROM` secret; set `BRIEFING_APP_URL` if you need different deep links.
 
-### WhatsApp / Discord Hooks
-
-- Use `/api/whatsapp-bot` to receive inbound messages from the services described in `04-multi-channel-and-services.md`.
-- API key: `WHATSAPP_BOT_API_KEY` (core app) must match each bot’s `MAIN_APP_API_KEY`.
-
 ---
 
 ## 4. Telemetry & Analytics
@@ -128,7 +123,6 @@ Do not use `--fresh` as an automatic update: it drops the entire table, includin
 | `OPENAI_API_KEY` / `OPENAI_API_KEYS`           | All language, vision, embedding, image, and hosted-search model calls.     |
 | `PARALLEL_API_KEY`                             | Optional retained Parallel web search and extraction tools.                |
 | `RESEND_API_KEY`, `RESEND_FROM`                | Daily briefing emails.                                                     |
-| `WHATSAPP_BOT_API_KEY`, `MAIN_APP_API_KEY`     | Bot ingress auth.                                                          |
 | `VTOP_PROXY_URL`                               | Base URL for the VTOP proxy service (defaults to `http://localhost:3001`). |
 | `RATE_LIMIT_ADMIN_EMAIL`                       | Grants access to `/mgmt` and mgmt APIs.                                    |
 | `SMTP_EMAIL`, `SMTP_APP_PASSWORD`, `SMTP_USER` | Required for email-based MFA.                                              |

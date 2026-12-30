@@ -68,7 +68,7 @@ export function toToolSet(tools: Record<string, ToolSet[string] | undefined>): T
 }
 
 /**
- * Tools the hub panels run directly (no model in the loop), via `/api/hub` and the
+ * Tools the hub panels run directly (no model in the loop), via the
  * `runHubToolAction` server action. Everything else (memory, feedback/GitHub
  * issues, web search, VTOP, ...) is only reachable through the model.
  */
@@ -78,18 +78,6 @@ export const HUB_DIRECT_TOOLS: ReadonlySet<string> = new Set([
   'findPastPapers',
   'getSyllabus',
   'getMessMenu',
-  'searchRedditKnowledge',
-  'searchRedditWithContext',
-])
-
-/**
- * Direct-callable tools that call a paid model/service without their own
- * `enforceUserRateLimit` (Reddit deep search). `getPlacementInfo` and the VTOP
- * formatter already rate-limit inside.
- */
-export const RATE_LIMITED_DIRECT_TOOLS: ReadonlySet<string> = new Set([
-  'searchRedditKnowledge',
-  'searchRedditWithContext',
 ])
 
 /** Tools `/api/chat` accepts as `directToolCall` (the chat UI's VTOP re-run). */

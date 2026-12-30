@@ -80,7 +80,6 @@ ACADEMIC RESOURCES:
 - Research opportunities and project guidance
 
 KNOWLEDGE BASE ACCESS:
-- Student discussions from Reddit communities
 - Academic help and study strategies
 - Programming solutions and examples
 - Career guidance and interview preparation

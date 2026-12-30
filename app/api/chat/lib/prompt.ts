@@ -75,7 +75,6 @@ export function buildSystemPrompt(options: {
 
 IMPORTANT: The user has specifically selected the "${effectivePreferredTool}" tool. When responding to their query, you should prioritize using this tool if it's relevant to their question. Available tools and their purposes:
 
-- reddit-search: Use searchRedditKnowledge or searchRedditWithContext for student discussions and academic advice
 - vtop-query: Use queryVTOP for personal VTOP data like grades, attendance, timetable  
 - past-papers: Use findPastPapers for examination papers and course materials
 - mess-menu: Use getMessMenu for hostel dining information

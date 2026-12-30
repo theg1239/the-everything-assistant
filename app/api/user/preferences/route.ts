@@ -90,10 +90,9 @@ export async function PATCH(request: NextRequest) {
     let preferencesToUpdate: UserPreferences = { ...currentPrefs }
 
     if (body.preferences) {
-      // Merge, never replace: the stored JSON also holds server-managed keys
-      // (mcpTokens, whatsapp/discord links, ...). `body.preferences` went through
-      // `userPreferencesSchema`, which strips unknown keys, so clients can only
-      // write the user-editable ones.
+      // Merge, never replace: the stored JSON may also hold server-managed keys.
+      // `body.preferences` went through `userPreferencesSchema`, which strips
+      // unknown keys, so clients can only write the user-editable ones.
       const incoming = body.preferences
       preferencesToUpdate = {
         ...preferencesToUpdate,

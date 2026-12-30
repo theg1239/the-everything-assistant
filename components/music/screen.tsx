@@ -11,8 +11,9 @@ import { useMiniPlayerStore, usePlayhead } from '@/lib/stores/useMiniPlayerStore
 
 /** The only thing that makes sound. It stays mounted while the panel is closed. */
 export function Screen() {
-  const { song, playing, together } = useNowPlaying()
+  const { song, playing, together, offline } = useNowPlaying()
   const room = useRoom(state => state.room)
+  const playCount = useMiniPlayerStore(state => state.playCount)
   const box = useRef<HTMLDivElement>(null)
   const [video, setVideo] = useState<Video>()
   const [muted, mute] = useState(false)
@@ -23,6 +24,8 @@ export function Screen() {
   const failures = useRef(0)
   /** What the video was last told. Loading a song already says whether to play it. */
   const told = useRef(false)
+  const loaded = useRef<string | undefined>(undefined)
+  const lastPlay = useRef(playCount)
   const id = song?.id
 
   const state = useEffectEvent((now: number) => {
@@ -34,13 +37,18 @@ export function Screen() {
       if (!together) player.setIsPlaying((told.current = true))
     }
     // Headphones and keyboards pause the video itself. Changing songs does too, briefly.
-    if (now === PAUSED && !together && performance.now() - changed.current > 1500)
+    if (now === PAUSED && !together && performance.now() - changed.current > 1500) {
       player.setIsPlaying((told.current = false))
+      player.setPosition(video?.getCurrentTime() || usePlayhead.getState().time)
+    }
     if (now !== ENDED) return
     if (together) return controls.next()
     player.finishTrack()
     const after = useMiniPlayerStore.getState()
-    if (after.isPlaying && after.currentId === player.currentId) video?.seekTo(0, true)
+    if (after.isPlaying && after.currentId === player.currentId) {
+      usePlayhead.setState(last => ({ ...last, time: 0 }))
+      video?.seekTo(0, true)
+    }
   })
   const error = useEffectEvent(() => {
     if (++failures.current > 5) return controls.play(false)
@@ -62,24 +70,59 @@ export function Screen() {
 
   const start = useEffectEvent((next: string) => {
     changed.current = performance.now()
-    usePlayhead.setState({ time: 0, length: 0 })
-    const from = room ? Math.max(0, positionAt(room, serverNow())) : 0
+    loaded.current = next
+    const from = room
+      ? Math.max(0, positionAt(room, serverNow()))
+      : useMiniPlayerStore.getState().position
+    usePlayhead.setState({ time: from, length: 0 })
     told.current = playing
     if (playing) video!.loadVideoById(next, from)
     else video!.cueVideoById(next, from)
   })
+  const restart = useEffectEvent((next: string) => {
+    changed.current = performance.now()
+    told.current = playing
+    if (heard === next) {
+      usePlayhead.setState(last => ({ ...last, time: 0 }))
+      video!.seekTo(0, true)
+      if (playing) video!.playVideo()
+      return
+    }
+    start(next)
+  })
   useEffect(() => {
     if (!video) return
-    if (id) start(id)
-    else video.pauseVideo()
-  }, [video, id])
+    if (!id) {
+      loaded.current = undefined
+      told.current = false
+      video.pauseVideo()
+      usePlayhead.setState({ time: 0, length: 0 })
+      return
+    }
+    if (loaded.current !== id) {
+      lastPlay.current = playCount
+      start(id)
+      return
+    }
+    if (!together && playCount !== lastPlay.current) {
+      lastPlay.current = playCount
+      restart(id)
+    }
+  }, [video, id, together, playCount])
 
   useEffect(() => {
-    if (!video || told.current === playing) return
+    if (!video || !id || told.current === playing) return
     told.current = playing
     if (playing) video.playVideo()
-    else video.pauseVideo()
-  }, [video, playing])
+    else {
+      video.pauseVideo()
+      if (!together) {
+        const now = video.getPlayerState()
+        if (now === PLAYING || now === PAUSED)
+          useMiniPlayerStore.getState().setPosition(video.getCurrentTime() || 0)
+      }
+    }
+  }, [video, id, playing, together])
 
   // A browser may refuse to start sound that nobody tapped for. Then the song is not playing.
   useEffect(() => {
@@ -100,20 +143,50 @@ export function Screen() {
   }, [video, muted])
 
   useEffect(() => {
-    if (!video) return
-    const seek = (event: Event) => video.seekTo((event as CustomEvent<number>).detail, true)
+    if (!video || !id) return
+    const seek = (event: Event) => {
+      const to = (event as CustomEvent<number>).detail
+      const now = video.getPlayerState()
+      // A cued video starts playing on seekTo in some browsers; recuing keeps it paused.
+      if (!useMiniPlayerStore.getState().isPlaying && now !== PLAYING && now !== PAUSED)
+        video.cueVideoById(id, to)
+      else video.seekTo(to, true)
+    }
+    const save = () => {
+      if (useRoom.getState().status !== 'out') return
+      const now = video.getPlayerState()
+      const at =
+        now === PLAYING || now === PAUSED
+          ? video.getCurrentTime() || 0
+          : usePlayhead.getState().time
+      useMiniPlayerStore.getState().setPosition(at)
+    }
+    const hide = () => {
+      if (document.visibilityState === 'hidden') save()
+    }
     const timer = setInterval(() => {
-      const time = video.getCurrentTime() || 0
+      const now = video.getPlayerState()
       const length = video.getDuration() || 0
       const last = usePlayhead.getState()
+      // YouTube reports 0 while cued or buffering; preserve the restored position until playback starts.
+      const active = now === PLAYING || now === PAUSED
+      const time = active ? video.getCurrentTime() || 0 : last.time
       if (time !== last.time || length !== last.length) usePlayhead.setState({ time, length })
+      if (active && useRoom.getState().status === 'out') {
+        const saved = useMiniPlayerStore.getState().position
+        if (Math.abs(time - saved) >= 5) useMiniPlayerStore.getState().setPosition(time)
+      }
     }, 400)
     window.addEventListener('seek-song', seek)
+    window.addEventListener('pagehide', save)
+    document.addEventListener('visibilitychange', hide)
     return () => {
       clearInterval(timer)
       window.removeEventListener('seek-song', seek)
+      window.removeEventListener('pagehide', save)
+      document.removeEventListener('visibilitychange', hide)
     }
-  }, [video])
+  }, [video, id])
 
   // Keeps this browser with the room. A jump lands late by however long it loads, so aim ahead.
   const lead = useRef(0)
@@ -157,6 +230,7 @@ export function Screen() {
           type="button"
           aria-hidden
           tabIndex={-1}
+          disabled={offline}
           className="absolute inset-0"
           onClick={() => controls.play()}
         >

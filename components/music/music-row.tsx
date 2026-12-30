@@ -18,7 +18,7 @@ export const Bars = ({ on }: { on: boolean }) => (
 /** Music in the sidebar. Its row names the song once there is one. */
 export function MusicRow({ onOpen }: { onOpen: () => void }) {
   const { enabled, active, setOpen } = useMiniPlayerStore()
-  const { song, playing } = useNowPlaying()
+  const { song, playing, offline } = useNowPlaying()
   if (!enabled) return null
   const on = active && song
   return (
@@ -35,8 +35,9 @@ export function MusicRow({ onOpen }: { onOpen: () => void }) {
       </button>
       {on && (
         <button
-          className="chat-icon"
+          className="chat-icon disabled:opacity-40"
           aria-label={playing ? 'pause' : 'play'}
+          disabled={offline}
           onClick={() => controls.play()}
         >
           {playing ? <Pause size={18} /> : <Play size={18} />}

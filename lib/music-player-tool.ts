@@ -20,6 +20,7 @@ export type MusicPlayerToolState = {
   shuffle: boolean
   trackCount: number
   tracks: NamedSong[]
+  upNext?: NamedSong[]
 }
 
 const copy = descriptions.musicPlayer
@@ -59,7 +60,11 @@ export function createMusicPlayerTool(player?: MusicPlayerToolState | null) {
 
   async function songFor(id: string, signal?: AbortSignal): Promise<Song> {
     const video = videoId(id) ?? ''
-    const known = player?.tracks.find(track => track.id === video) ?? found.get(video)
+    const known =
+      (player?.currentTrack?.id === video ? player.currentTrack : undefined) ??
+      player?.tracks.find(track => track.id === video) ??
+      player?.upNext?.find(track => track.id === video) ??
+      found.get(video)
     return known ?? (await findSong(id, signal))
   }
 
@@ -88,7 +93,9 @@ export function createMusicPlayerTool(player?: MusicPlayerToolState | null) {
             if (!song) return failed('That video cannot be played here. Pick another result.')
             const waits =
               action === 'queueSong' ||
-              (player?.together && !player.tracks.some(({ id }) => id === song.id))
+              (player?.together &&
+                player.currentTrack?.id !== song.id &&
+                !player.tracks.some(({ id }) => id === song.id))
             return {
               success: true,
               action,
@@ -102,10 +109,21 @@ export function createMusicPlayerTool(player?: MusicPlayerToolState | null) {
           }
           case 'getStatus': {
             if (!player) return failed('The player has not said what is on.')
-            const { tracks: _, ...status } = player
-            return { success: true, ...status }
+            const { tracks, loopMode, shuffle, upNext, ...status } = player
+            const queued = upNext ?? (player.together ? tracks : [])
+            return player.together
+              ? { success: true, ...status, upNext: queued }
+              : { success: true, ...status, loopMode, shuffle, upNext: queued }
           }
+          case 'previous':
+            if (player?.together)
+              return failed('Previous song is not supported in a listening room.')
+            return { success: true, action }
+          case 'toggleShuffle':
+            if (player?.together) return failed('Shuffle is not supported in a listening room.')
+            return { success: true, action }
           case 'setLoopMode':
+            if (player?.together) return failed('Repeat is not supported in a listening room.')
             if (!loopMode) return failed('setLoopMode needs a loopMode.')
             return { success: true, action, loopMode }
           default:

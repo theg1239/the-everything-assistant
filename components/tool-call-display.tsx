@@ -2,7 +2,7 @@
 
 import { memo, useMemo } from 'react'
 import { ChevronRight, ListChecks } from 'lucide-react'
-import { useVTOP } from '@/contexts/vtop-context'
+import { isVtopTool } from '@/lib/sanitize-tools'
 import { asRecord, readString } from './narrow'
 import { ArtifactDisplay, type ArtifactDisplayProps } from './artifact-display'
 import { getArtifactConfig, lookupLabel, type Result } from './artifacts/results'
@@ -93,12 +93,13 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
     : login
       ? 'VTOP needs a login'
       : verb + ' ' + label
-  const trigger = () =>
-    window.dispatchEvent(
-      new CustomEvent(rejected ? 'vtopLoginTrigger' : 'vtopOpenCredentials', {
-        detail: { command: command || 'data', toolCallId },
-      })
+  if (isVtopTool(name) && raw && asRecord(raw)?.status === 'working' && !asRecord(raw)?.taskId)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {readString(asRecord(raw)?.message)}
+      </p>
     )
+  if (result?.type === 'workflow') return <ArtifactDisplay result={result} />
   const traceOnly = ['webSearch', 'webExtract', 'submitFeedback', 'contributeKnowledge'].includes(
     name
   )
@@ -124,7 +125,7 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
         <ArtifactDisplay
           result={result}
           onPlacementSearch={onPlacementSearch}
-          onLoginClick={onLoginClick ? trigger : undefined}
+          onLoginClick={onLoginClick}
         />
       )}
     </div>
@@ -135,7 +136,6 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
   toolCalls,
   ...actions
 }: ToolCallDisplayProps) {
-  const { getToolResult } = useVTOP()
   const calls = new Map<string, ToolCallInput>()
   for (const [index, tool] of toolCalls.entries()) {
     const name = tool.toolName || ''
@@ -143,10 +143,7 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
     const key = name + ':' + (tool.toolCallId || tool.id || index)
     const current = calls.get(key)
     if (current && (current.result !== undefined || tool.result === undefined)) continue
-    const updated =
-      name === 'queryVTOP' && tool.toolCallId ? getToolResult(tool.toolCallId) : undefined
-    if (updated && asRecord(updated.result)?.hidden) continue
-    calls.set(key, updated ? { ...tool, result: updated.result, state: 'result' } : tool)
+    calls.set(key, tool)
   }
   if (!calls.size) return null
   return (

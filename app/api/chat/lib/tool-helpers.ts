@@ -37,9 +37,6 @@ export const HUB_DIRECT_TOOLS: ReadonlySet<string> = new Set([
   'getMessMenu',
 ])
 
-/** Tools `/api/chat` accepts as `directToolCall` (the chat UI's VTOP re-run). */
-export const CHAT_DIRECT_TOOLS: ReadonlySet<string> = new Set(['queryVTOP'])
-
 /** The input of a direct tool call did not match the tool's `inputSchema`. */
 export class ToolInputError extends Error {
   constructor(toolName: string) {
@@ -77,6 +74,11 @@ export function getToolExecutor(
       abortSignal,
       context: {},
     })
+    if (output && typeof output === 'object' && Symbol.asyncIterator in output) {
+      let last: unknown
+      for await (const item of output as AsyncIterable<unknown>) last = item
+      return last
+    }
     return output
   }
 }

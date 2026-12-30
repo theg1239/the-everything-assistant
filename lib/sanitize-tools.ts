@@ -43,12 +43,18 @@ export function sanitizeVtopFields(value: unknown) {
 }
 
 /** Legacy/OpenAI-style invocations name the tool via `toolName` or `function.name`. */
+export const isVtopTool = (name: unknown) =>
+  typeof name === 'string' &&
+  ['queryVTOP', 'getVTOPFiles', 'requestVTOP', 'continueVTOP'].includes(name)
+
 export function isQueryVtopInvocation(tool: unknown): boolean {
   if (!isRecord(tool)) return false
   return (
-    tool.type === 'tool-queryVTOP' ||
-    tool.toolName === 'queryVTOP' ||
-    (isRecord(tool.function) && tool.function.name === 'queryVTOP')
+    (typeof tool.type === 'string' &&
+      tool.type.startsWith('tool-') &&
+      isVtopTool(tool.type.slice(5))) ||
+    isVtopTool(tool.toolName) ||
+    (isRecord(tool.function) && isVtopTool(tool.function.name))
   )
 }
 

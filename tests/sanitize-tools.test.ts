@@ -1,7 +1,7 @@
 import { parseChatRequestPayload } from '../app/api/chat/lib/request'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { queryVTOPInputSchema } from '../lib/vtop-tool'
+import { recordInput } from '../lib/vtop-contract'
 import { sanitizeToolInvocations } from '../lib/sanitize-tools'
 
 test('strips VTOP credentials (including legacy fields) without mutating input or other tools', () => {
@@ -104,8 +104,8 @@ test('VTOP tool, direct calls and old message parts keep commands without login 
     directToolCall: { toolName: 'queryVTOP', args },
     messages: [{ id: 'old', role: 'assistant', parts: [{ type: 'tool-queryVTOP', input: args }] }],
   })
-  assert.deepEqual(queryVTOPInputSchema.parse(args), { command: 'marks', application: {} })
-  assert.deepEqual(payload?.directToolCall?.args, { command: 'marks', application: {} })
+  assert.deepEqual(recordInput.parse(args), { command: 'marks' })
+  assert.ok(payload && !('directToolCall' in payload))
   assert.deepEqual(payload?.messages?.[0]?.parts, [
     { type: 'tool-queryVTOP', input: { command: 'marks', application: {} } },
   ])

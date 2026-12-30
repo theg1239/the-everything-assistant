@@ -1,3 +1,6 @@
+import { isVtopTool } from '@/lib/sanitize-tools'
+import { taskCard } from '@/lib/vtop-contract'
+import { modelView } from '@/lib/vtop-tool'
 import { answerText } from '@/lib/answers/parse'
 import type { FilePart, ModelMessage, TextPart } from 'ai'
 
@@ -17,46 +20,10 @@ const records = (value: unknown): UnknownRecord[] =>
 const nonEmptyArray = (value: unknown): unknown[] | null =>
   Array.isArray(value) && value.length > 0 ? value : null
 
-/**
- * A pending VTOP workflow step as JSON for the model's context: chat history reaches the model
- * as text, and the next turn needs the continuation token and the offered option ids to continue
- * (e.g. when the user replies "the second one").
- */
-function describeVTOPPendingStep(payload: UnknownRecord, command: string): string | null {
-  const status = readString(payload, 'status')
-  if (status !== 'needs_selection' && status !== 'needs_input' && status !== 'needs_confirmation') {
-    return null
-  }
-  const step = isRecord(payload.step) ? payload.step : null
-  return JSON.stringify({
-    command,
-    status,
-    continuation: readString(payload, 'continuation') ?? null,
-    step: step
-      ? {
-          id: readString(step, 'id'),
-          kind: readString(step, 'kind'),
-          label: readString(step, 'label'),
-          prompt: readString(step, 'prompt'),
-          multiple: step.multiple === true,
-          format: readString(step, 'format'),
-          options: records(step.options).map(option => ({
-            id: readString(option, 'id'),
-            label: readString(option, 'label'),
-            ...(readString(option, 'description')
-              ? { description: readString(option, 'description') }
-              : {}),
-          })),
-          ...(isRecord(step.summary) ? { summary: step.summary } : {}),
-        }
-      : null,
-    nextAction: readString(payload, 'nextAction'),
-  })
-}
-
 function describeVTOPPayload(payload: UnknownRecord, command: string): string {
-  const pendingStep = describeVTOPPendingStep(payload, command)
-  if (pendingStep) return pendingStep
+  const card = taskCard.safeParse(payload)
+  if (card.success) return JSON.stringify(modelView(card.data))
+  if (payload.continuation) return 'this old selection expired'
   const formatted = readString(payload, 'formatted_content')
   if (formatted) return formatted
   const summary = readString(payload, 'summary')
@@ -90,7 +57,7 @@ function buildToolContextFromInvocation(toolCall: ToolInvocationLike): string {
     return ''
   }
 
-  if (toolCall.toolName === 'queryVTOP' && result.success) {
+  if (isVtopTool(toolCall.toolName) && (result.success || result.taskId)) {
     const args = isRecord(toolCall.args) ? toolCall.args : null
     const command = readString(result, 'command') || readString(args, 'command') || 'data'
     const dataContext = describeVTOPPayload(result, command)

@@ -39,9 +39,9 @@ import { HUB_COMMANDS } from '@/types/hub'
 import type { PersonalHubState, HubVTOPCommand } from '@/types/hub'
 import { cn, extractTitleFromContent, generateUUID } from '@/lib/utils'
 import { classifyChatError } from '@/lib/chat-errors'
-import type { MutableAppMessage, VtopOriginalToolCall } from './message-parts/vtop-retry'
-import { VTOPToolHandler } from '@/components/vtop-tool-handler'
-import { VTOPProvider, useVTOP } from '@/contexts/vtop-context'
+import type { AppUIMessage } from '@/lib/ai-message-conversion'
+import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
+import { VTOPProvider } from '@/contexts/vtop-context'
 import { RateLimitProvider, useRateLimit } from '@/contexts/rate-limit-context'
 import { RateLimitErrorDisplay } from '@/components/rate-limit-error-display'
 import { useOnboarding } from '@/hooks/use-onboarding'
@@ -69,7 +69,7 @@ import { CHAT_COMPOSER_INPUT_ID, createChatInputStore } from '@/lib/stores/chat-
 import { readPreHydrationValue } from '@/lib/hydration-safe'
 import { CHAT_HISTORY_PAGE_SIZE, chatHistoryPageResponseSchema } from '@/lib/chat-history'
 import { mapWithConcurrency } from '@/components/concurrency'
-import { VTOP_WORKFLOW_CHOICE_EVENT, vtopWorkflowChoiceSchema } from '@/lib/vtop-workflow-choice'
+
 
 // Rarely-opened, client-only overlays: loaded on first open instead of with the chat route.
 const ShareModal = dynamic(() => import('@/components/share-modal').then(mod => mod.ShareModal))
@@ -203,8 +203,8 @@ const buildUserMessageParts = (
   text: string,
   attachments: Attachment[],
   quotedText: string | null
-): MutableAppMessage['parts'] => {
-  const parts: MutableAppMessage['parts'] = []
+): AppUIMessage['parts'] => {
+  const parts: AppUIMessage['parts'] = []
   const allAttachments = [...attachments, ...extractLinkAttachments(text)]
 
   if (allAttachments.length) {
@@ -430,7 +430,7 @@ function PureChatInterfaceComponent({
       runTool: unavailable,
     }
   }, [hubActions])
-  const [vtopLoading, setVtopLoading] = useState(false)
+  const [linkOpen, setLinkOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
   const [expired, setExpired] = useState(false)
@@ -459,7 +459,7 @@ function PureChatInterfaceComponent({
   const guestTurn = useRef({ prompt: '', start: 0 })
   // Latest committed transcript, for callbacks (useChat's onFinish, composer autocomplete).
   const messagesRef = useRef<LegacyMessage[]>([])
-  const { updateToolResult, clearToolResult } = useVTOP()
+
   const { clearRateLimitError, checkForRateLimitError } = useRateLimit()
   const { data: session } = useSession()
   const isGuest = !session?.user
@@ -642,7 +642,7 @@ function PureChatInterfaceComponent({
   )
 
   const chatTransport = useMemo(() => {
-    return new DefaultChatTransport<MutableAppMessage>({
+    return new DefaultChatTransport<AppUIMessage>({
       api: isGuest ? '/api/guest-chat' : '/api/chat',
       credentials: 'same-origin',
       fetch: isGuest
@@ -735,9 +735,10 @@ function PureChatInterfaceComponent({
     sendMessage,
     stop,
     regenerate,
+    addToolOutput,
     setMessages: setUiMessages,
     status,
-  } = useChat<MutableAppMessage>({
+  } = useChat<AppUIMessage>({
     id: resolvedChatId,
     messages: initialUiMessages,
     throttle: throttleText ? 100 : undefined,
@@ -1070,51 +1071,6 @@ function PureChatInterfaceComponent({
     void submitQuestion()
   }
 
-  // The VTOP workflow card answers a pending step with a structured choice (option id(s), value or
-  // confirm boolean). Record the card's description as the user's message and continue the
-  // workflow as a direct queryVTOP call, so the exact option id reaches the proxy (the model never
-  // has to re-read the choice from text) and the next step / result lands in this chat.
-  useEffect(() => {
-    const handleWorkflowChoice = (event: Event) => {
-      const parsed = vtopWorkflowChoiceSchema.safeParse(customEventDetail(event))
-      if (!parsed.success || isGuest) return
-      if (status === 'submitted' || status === 'streaming') {
-        toast.info('Wait for the current reply to finish, then pick again.')
-        return
-      }
-      const { command, continuation, choice, display } = parsed.data
-      setShowFullChat(true)
-      setShowFollowUpSuggestions(false)
-      setErrorMessage(null)
-      clearRateLimitError()
-      sendMessage(
-        { text: display },
-        {
-          body: {
-            directToolCall: {
-              toolName: 'queryVTOP',
-              toolCallId: `vtop-${Date.now()}`,
-              args: { command, continuation, choice },
-            },
-          },
-        }
-      ).catch((err: unknown) => {
-        console.error('Error continuing VTOP workflow:', err)
-        setErrorMessage('Failed to send your choice. Please try again.')
-      })
-    }
-    window.addEventListener(VTOP_WORKFLOW_CHOICE_EVENT, handleWorkflowChoice)
-    return () => window.removeEventListener(VTOP_WORKFLOW_CHOICE_EVENT, handleWorkflowChoice)
-  }, [
-    isGuest,
-    status,
-    sendMessage,
-    setShowFullChat,
-    setShowFollowUpSuggestions,
-    setErrorMessage,
-    clearRateLimitError,
-  ])
-
   const newChat = () => {
     if (isGuest) guest.resetGuestConversation()
     else if (window.location.pathname !== '/') return router.push('/')
@@ -1148,19 +1104,7 @@ function PureChatInterfaceComponent({
       signIn('google', { callbackUrl: '/' })
       return
     }
-    const command = 'attendance'
-    window.dispatchEvent(
-      new CustomEvent('vtopLoginTrigger', {
-        detail: { command, linkOnly: true },
-      })
-    )
-    window.setTimeout(() => {
-      window.dispatchEvent(
-        new CustomEvent('vtopOpenCredentials', {
-          detail: { command },
-        })
-      )
-    }, 30)
+    setLinkOpen(true)
   }, [isGuest])
 
   const handlePlacementSearch = useCallback(
@@ -1217,47 +1161,6 @@ function PureChatInterfaceComponent({
     )
     textarea?.focus()
   }, [])
-
-  const handleVTOPCredentials = (originalToolCall: VtopOriginalToolCall | null | undefined) =>
-    import('./message-parts/vtop-retry')
-      .then(({ submitVtopCredentials }) =>
-        submitVtopCredentials(originalToolCall, {
-          chatId,
-          resolvedChatId,
-          messages,
-          uiMessages,
-          showFullChat,
-          setVtopLoading,
-          setUiMessages,
-          setLastAssistantMessage,
-          setShowFullChat,
-          clearToolResult,
-          updateToolResult,
-          scrollToBottom,
-          refresh: fetchPersistedChatMessages,
-        })
-      )
-      .catch(() => toast.error('couldn’t resume. try again.'))
-
-  useEffect(() => {
-    if (messages && messages.length > 0) {
-      const lastMessage = messages[messages.length - 1]
-      if (lastMessage && lastMessage.toolInvocations) {
-        for (const tool of lastMessage.toolInvocations) {
-          if (tool.toolName === 'queryVTOP' && tool.state === 'result' && tool.toolCallId) {
-            const toolResult: unknown = tool.result
-            if (toolResult) {
-              const command =
-                readString(isRecord(toolResult) ? toolResult.command : undefined) ||
-                readString(tool.args?.command) ||
-                'unknown'
-              updateToolResult(tool.toolCallId, command, toolResult)
-            }
-          }
-        }
-      }
-    }
-  }, [messages, updateToolResult])
 
   const signInButton = isGuest && !guestLimitReached && (
     <Button variant="ghost" onClick={() => guest.signIn()} className="ml-auto min-h-11 px-3">
@@ -1382,10 +1285,8 @@ function PureChatInterfaceComponent({
 
   return (
     <HubStoreProvider initialState={hubStatePromise}>
-      <VTOPToolHandler
-        toolInvocations={latest?.toolInvocations}
-        onCredentialsSubmit={handleVTOPCredentials}
-      >
+      <VTOPProvider output={(tool,toolCallId,output)=>{void addToolOutput({tool,toolCallId,output})}}>
+        <VTOPCredentialsDialog isOpen={linkOpen} onClose={()=>setLinkOpen(false)} onSubmit={()=>setLinkOpen(false)} />
         {!isGuest && onboardingMounted && (
           <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />
         )}
@@ -1557,7 +1458,7 @@ function PureChatInterfaceComponent({
                     working={
                       resumeId
                         ? 'resuming reply'
-                        : (isLoading || vtopLoading) && !hasStreamingText
+                        : isLoading && !hasStreamingText
                           ? 'working'
                           : undefined
                     }
@@ -1582,7 +1483,7 @@ function PureChatInterfaceComponent({
             </div>
           </div>
         )}
-      </VTOPToolHandler>
+      </VTOPProvider>
       {shareOpen && (
         <ShareModal
           onOpenChange={setShareOpen}
@@ -1604,7 +1505,6 @@ export const ChatInterface = memo(
   }: ChatInterfaceProps) => {
     return (
       <RateLimitProvider>
-        <VTOPProvider>
           <PureChatInterfaceComponent
             initialMessages={initialMessages}
             hasEarlierMessages={hasEarlierMessages}
@@ -1612,7 +1512,6 @@ export const ChatInterface = memo(
             hubActions={hubActions}
             chatTitle={chatTitle}
           />
-        </VTOPProvider>
       </RateLimitProvider>
     )
   },

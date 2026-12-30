@@ -10,6 +10,7 @@ export async function buildMemoryContext(userId: string) {
   ])
   const session = { guest: false, memoryEnabled, linked } as const
   return {
+    linked,
     memoryEnabled,
     instructions: chatInstructions(session, new Date()),
     notes: memoryMessage(

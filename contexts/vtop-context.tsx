@@ -1,75 +1,11 @@
 'use client'
 
-import React, { createContext, useContext, useState, useCallback } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
+import type { TaskCard } from '@/lib/vtop-contract'
 
-interface VTOPToolResult {
-  toolCallId: string
-  command: string
-  result: unknown
-  timestamp: number
+type Output = (tool: string, toolCallId: string, output: TaskCard) => void
+const VtopOutput = createContext<Output | undefined>(undefined)
+export function VTOPProvider({ children, output }: { children: ReactNode; output?: Output }) {
+  return <VtopOutput.Provider value={output}>{children}</VtopOutput.Provider>
 }
-
-interface VTOPContextType {
-  toolResults: Map<string, VTOPToolResult>
-  updateToolResult: (toolCallId: string, command: string, result: unknown) => void
-  getToolResult: (toolCallId: string) => VTOPToolResult | undefined
-  clearToolResult: (toolCallId: string) => void
-  version: number
-}
-
-const VTOPContext = createContext<VTOPContextType | undefined>(undefined)
-
-export function VTOPProvider({ children }: { children: React.ReactNode }) {
-  const [toolResults, setToolResults] = useState<Map<string, VTOPToolResult>>(new Map())
-  const [version, setVersion] = useState(0)
-
-  const updateToolResult = useCallback((toolCallId: string, command: string, result: unknown) => {
-    setToolResults(prev => {
-      const newMap = new Map(prev)
-      newMap.set(toolCallId, {
-        toolCallId,
-        command,
-        result,
-        timestamp: Date.now(),
-      })
-      return newMap
-    })
-    setVersion(prev => prev + 1)
-  }, [])
-
-  const getToolResult = useCallback(
-    (toolCallId: string) => {
-      return toolResults.get(toolCallId)
-    },
-    [toolResults]
-  )
-
-  const clearToolResult = useCallback((toolCallId: string) => {
-    setToolResults(prev => {
-      const newMap = new Map(prev)
-      newMap.delete(toolCallId)
-      return newMap
-    })
-  }, [])
-  return (
-    <VTOPContext.Provider
-      value={{
-        toolResults,
-        updateToolResult,
-        getToolResult,
-        clearToolResult,
-        version,
-      }}
-    >
-      {children}
-    </VTOPContext.Provider>
-  )
-}
-
-export function useVTOP() {
-  const context = useContext(VTOPContext)
-  if (context === undefined) {
-    throw new Error('useVTOP must be used within a VTOPProvider')
-  }
-  return context
-}
+export const useVtopOutput = () => useContext(VtopOutput)

@@ -46,109 +46,9 @@ export const metadata: Metadata = {
     template: '%s | the everything assistant',
   },
   description:
-    'your personal AI agent for vit vellore. access vtop, download past papers, check mess menu, timetables, attendance, grades, and more. the ultimate student companion for vellore institute of technology.',
+    'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
   manifest: '/manifest.webmanifest',
-  keywords: [
-    'VIT Vellore',
-    'VIT Vellore assistant',
-    'VIT Chennai',
-    'VIT AP',
-    'VIT Bhopal',
-    'Vellore Institute of Technology',
-    'VIT student assistant',
-    'VIT Tamil Nadu',
-    'VIT university',
-    'VIT college',
-
-    // VTOP Keywords
-    'VTOP',
-    'VTOP login',
-    'VTOP helper',
-    'VTOP assistant',
-    'VTOP automation',
-    'VTOP portal',
-    'VIT student portal',
-    'VTOP marks',
-    'VTOP attendance',
-    'VTOP timetable',
-    'VTOP grades',
-
-    // Past Papers Keywords
-    'VIT past papers',
-    'VIT FAT papers',
-    'VIT CAT papers',
-    'VIT CAT 1 papers',
-    'VIT CAT 2 papers',
-    'VIT quiz papers',
-    'VIT exam papers',
-    'VIT previous year papers',
-    'VIT question papers',
-    'VIT model papers',
-    'VIT sample papers',
-    'examcooker VIT',
-    'VIT study materials',
-    'VIT notes download',
-    'VIT syllabus',
-
-    // Academic Keywords
-    'VIT attendance tracker',
-    'VIT attendance calculator',
-    'VIT CGPA calculator',
-    'VIT GPA calculator',
-    'VIT marks checker',
-    'VIT grade predictor',
-    'VIT course registration',
-    'FFCS VIT',
-    'VIT timetable generator',
-    'VIT academic calendar',
-    'VIT exam schedule',
-    'VIT results',
-
-    // Campus Life Keywords
-    'VIT mess menu',
-    'VIT hostel mess',
-    'VIT food menu',
-    'VIT dining hall',
-    'VIT campus life',
-    'VIT facilities',
-    'VIT hostel',
-    'mess it VIT',
-    'VIT canteen',
-
-    // Placements Keywords
-    'VIT placements',
-    'VIT placement statistics',
-    'VIT placement 2024',
-    'VIT placement 2025',
-    'VIT companies',
-    'VIT internships',
-    'VIT career',
-    'VIT jobs',
-
-    // AI Assistant Keywords
-    'AI assistant for students',
-    'AI study helper',
-    'academic AI assistant',
-    'student chatbot',
-    'VIT chatbot',
-    'college AI assistant',
-    'university AI helper',
-    'personal AI assistant',
-    'agentic AI',
-
-    // General Education Keywords
-    'student portal',
-    'academic tracker',
-    'study planner',
-    'exam preparation',
-    'student productivity',
-    'college assistant',
-    'university helper',
-    'academic management',
-    'student tools',
-    'online study assistant',
-  ],
-  authors: [{ name: 'The Everything Assistant Team', url: 'https://everything-assistant.com' }],
+  authors: [{ name: 'The Everything Assistant', url: 'https://everything-assistant.com' }],
   creator: 'The Everything Assistant',
   publisher: 'The Everything Assistant',
   robots: {
@@ -175,7 +75,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'the everything assistant',
     description:
-      'your personal AI agent for VIT Vellore. access VTOP, download past papers, check mess menu, timetables, attendance, grades, and more. The ultimate student companion.',
+      'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
     url: 'https://everything-assistant.com',
     siteName: 'the everything assistant',
     images: [
@@ -193,7 +93,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'the everything assistant',
     description:
-      'your personal AI agent for VIT Vellore. access VTOP, past papers, mess menu, timetables, attendance, grades and more.',
+      'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
     images: ['/og-image.jpg'],
     creator: '@everythingasst',
   },
@@ -209,7 +109,10 @@ export const metadata: Metadata = {
 }
 
 export const viewport = {
-  themeColor: '#000000',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f9f7f4' },
+    { media: '(prefers-color-scheme: dark)', color: '#070a13' },
+  ],
 }
 
 async function LatestBroadcast() {
@@ -249,7 +152,7 @@ export default async function RootLayout({
                   url: 'https://everything-assistant.com',
                   name: 'the everything assistant',
                   description:
-                    'your personal AI agent for VIT Vellore. Access VTOP, past papers, mess menu, timetables, attendance, and grades.',
+                    'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
                   publisher: {
                     '@id': 'https://everything-assistant.com/#organization',
                   },
@@ -290,7 +193,7 @@ export default async function RootLayout({
                   '@id': 'https://everything-assistant.com/#webapp',
                   name: 'The Everything Assistant',
                   description:
-                    'AI assistant for VIT Vellore students - VTOP helper, past papers, mess menu, timetables, attendance tracker, and more.',
+                    'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
                   url: 'https://everything-assistant.com',
                   applicationCategory: 'EducationalApplication',
                   operatingSystem: 'Any',
@@ -300,39 +203,16 @@ export default async function RootLayout({
                     price: '0',
                     priceCurrency: 'USD',
                   },
-                  aggregateRating: {
-                    '@type': 'AggregateRating',
-                    ratingValue: '4.8',
-                    ratingCount: '500',
-                    bestRating: '5',
-                    worstRating: '1',
-                  },
                   featureList: [
                     'VTOP Integration',
                     'Past Papers Search',
-                    'Mess Menu Checker',
+                    'Mess Menu',
                     'Attendance Tracker',
-                    'Timetable Generator',
-                    'CGPA Calculator',
-                    'AI Study Assistant',
+                    'Timetable',
+                    'Grades and CGPA',
                     'Exam Schedule',
                     'Academic Calendar',
                   ],
-                },
-                {
-                  '@type': 'EducationalOrganization',
-                  '@id': 'https://everything-assistant.com/#vit',
-                  name: 'Vellore Institute of Technology',
-                  alternateName: ['VIT', 'VIT Vellore', 'VIT University'],
-                  url: 'https://vit.ac.in',
-                  address: {
-                    '@type': 'PostalAddress',
-                    streetAddress: 'VIT University',
-                    addressLocality: 'Vellore',
-                    addressRegion: 'Tamil Nadu',
-                    postalCode: '632014',
-                    addressCountry: 'IN',
-                  },
                 },
                 {
                   '@type': 'FAQPage',
@@ -343,39 +223,23 @@ export default async function RootLayout({
                       name: 'What is The Everything Assistant?',
                       acceptedAnswer: {
                         '@type': 'Answer',
-                        text: 'the everything assistant is an AI-powered tool designed specifically for VIT Vellore students. It helps you access VTOP features, search past papers, check mess menus, track attendance, view timetables, calculate CGPA, and much more through a simple conversational interface.',
+                        text: 'The Everything Assistant is a campus assistant for checking VTOP attendance, marks, timetables, grades, mess menus, and past papers.',
                       },
                     },
                     {
                       '@type': 'Question',
-                      name: 'How do I access my VTOP data?',
+                      name: 'How are my VTOP credentials stored?',
                       acceptedAnswer: {
                         '@type': 'Answer',
-                        text: 'Simply ask the assistant about your attendance, marks, timetable, or grades. The assistant securely connects to VTOP to fetch your academic information. Your credentials are encrypted and never stored.',
+                        text: 'Your VTOP password is encrypted on our server, never stored in plaintext, and you can unlink any time in settings.',
                       },
                     },
                     {
                       '@type': 'Question',
-                      name: 'Can I download VIT past papers?',
+                      name: 'Can I search past papers?',
                       acceptedAnswer: {
                         '@type': 'Answer',
-                        text: 'Yes! You can search and download FAT, CAT, CAT1, CAT2, and quiz papers for any subject. Just ask something like "Find DSA CAT papers" or "Download calculus FAT papers".',
-                      },
-                    },
-                    {
-                      '@type': 'Question',
-                      name: 'Is this service free?',
-                      acceptedAnswer: {
-                        '@type': 'Answer',
-                        text: 'Yes, the everything assistant is completely free for VIT students. We believe in making academic tools accessible to everyone.',
-                      },
-                    },
-                    {
-                      '@type': 'Question',
-                      name: 'Is my data secure?',
-                      acceptedAnswer: {
-                        '@type': 'Answer',
-                        text: 'Yes. Your VTOP credentials are encrypted with AES-256-GCM, tied to your account, and only ever decrypted on our servers to talk to VTOP on your behalf. They are never sent back to your browser, and you can unlink them at any time from settings.',
+                        text: 'Yes. Search by course code or title to find FAT, CAT 1, CAT 2, and quiz papers.',
                       },
                     },
                   ],
@@ -384,19 +248,14 @@ export default async function RootLayout({
             }),
           }}
         />
-        <meta name="theme-color" content="#000000" />
         <meta name="application-name" content="The Everything Assistant" />
         <meta name="apple-mobile-web-app-title" content="Everything Assistant" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="format-detection" content="telephone=no" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="msapplication-TileColor" content="#000000" />
+        <meta name="msapplication-TileColor" content="#070a13" />
         <meta name="msapplication-tap-highlight" content="no" />
-        <meta name="geo.region" content="IN-TN" />
-        <meta name="geo.placename" content="Vellore, Tamil Nadu, India" />
-        <meta name="geo.position" content="12.9698;79.1566" />
-        <meta name="ICBM" content="12.9698, 79.1566" />
         <link rel="canonical" href="https://everything-assistant.com" />
         <meta
           name="viewport"

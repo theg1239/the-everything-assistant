@@ -1,115 +1,40 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { pickPaperFields, readPaperSearchResponse } from '../../paper-search-response'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { motion, AnimatePresence } from 'framer-motion'
+import { ArrowLeft } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import {
-  ArrowLeft,
-  FileText,
-  Search,
-  Download,
-  ExternalLink,
-  Sparkles,
-  Calendar,
-  BookOpen,
-  Clock,
-  ChevronRight,
-  AlertCircle,
-  MessageSquare,
-} from 'lucide-react'
-
-interface Paper {
-  title: string
-  link: string
-  source: string
-  snippet?: string
-  examType?: string
-  year?: string
-}
-
-interface RawPaper extends Partial<Paper> {
-  url?: string
-  downloadUrl?: string
-  paperUrl?: string
-  description?: string
-  metadata?: string
-  name?: string
-  paperName?: string
-}
-
-const RAW_PAPER_FIELDS = [
-  'title',
-  'link',
-  'source',
-  'snippet',
-  'examType',
-  'year',
-  'url',
-  'downloadUrl',
-  'paperUrl',
-  'description',
-  'metadata',
-  'name',
-  'paperName',
-] as const satisfies readonly (keyof RawPaper)[]
+  normalizePaper,
+  readPaperSearchResponse,
+  type NormalizedPaper,
+} from '../../paper-search-response'
+import { PaperList, PaperListSkeleton } from '../../paper-list'
 
 interface CourseClientProps {
   courseCode: string
   courseName: string
 }
 
-// Parse exam type from title/snippet
-function parseExamType(...labels: (string | undefined)[]): string {
-  const text = labels.join(' ').toLowerCase()
-  if (text.includes('fat') || text.includes('final')) return 'FAT'
-  if (text.includes('cat2') || text.includes('cat 2') || text.includes('cat-2')) return 'CAT 2'
-  if (text.includes('cat1') || text.includes('cat 1') || text.includes('cat-1')) return 'CAT 1'
-  if (text.includes('cat')) return 'CAT'
-  if (text.includes('quiz')) return 'Quiz'
-  if (text.includes('mid')) return 'Mid-term'
-  return 'Exam'
-}
-
-// Parse year from title/snippet
-function parseYear(title?: string, snippet?: string): string | undefined {
-  const text = `${title || ''} ${snippet || ''}`
-  const match = text.match(/20\d{2}/)
-  return match ? match[0] : undefined
-}
-
-function normalizePaper(raw: RawPaper): Paper {
-  const rawTitle =
-    raw.title || raw.paperName || raw.name || raw.description || raw.metadata || 'Untitled paper'
-  const title = typeof rawTitle === 'string' ? rawTitle : String(rawTitle)
-
-  const rawLink = raw.link ?? raw.url ?? raw.downloadUrl ?? raw.paperUrl ?? '#'
-  const link = typeof rawLink === 'string' ? rawLink : String(rawLink)
-
-  const rawSnippet = raw.snippet ?? raw.description ?? raw.metadata
-  const snippet =
-    typeof rawSnippet === 'string' || rawSnippet === undefined ? rawSnippet : String(rawSnippet)
-
-  const source = typeof raw.source === 'string' && raw.source.length > 0 ? raw.source : 'Unknown source'
-
-  return {
-    ...raw,
-    title,
-    link,
-    source,
-    snippet,
-    examType: parseExamType(raw.examType, title, snippet),
-    year: (raw.year ? String(raw.year) : undefined) || parseYear(title, snippet),
-  }
-}
-
 export default function CourseClient({ courseCode, courseName }: CourseClientProps) {
   const router = useRouter()
-  const [papers, setPapers] = useState<Paper[]>([])
+  const [papers, setPapers] = useState<NormalizedPaper[]>([])
   const [partial, setPartial] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [initialFilters, setInitialFilters] = useState<{
+    exam: string | null
+    year: string | null
+  }>({ exam: null, year: null })
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    setInitialFilters({
+      exam: params.get('exam'),
+      year: params.get('year'),
+    })
+  }, [])
 
   const fetchPapers = useCallback(async () => {
     setLoading(true)
@@ -119,303 +44,107 @@ export default function CourseClient({ courseCode, courseName }: CourseClientPro
       const response = await fetch(
         `/api/public/papers/search?q=${encodeURIComponent(courseCode)}`
       )
-      if (!response.ok) throw new Error('Failed to fetch papers')
-      const data = readPaperSearchResponse(await response.json())
+      const data = readPaperSearchResponse(await response.json().catch(() => null))
+      if (!response.ok) {
+        throw new Error(data.message || 'Could not load papers.')
+      }
 
-      const enrichedPapers = (data.papers || [])
-        .map(paper => normalizePaper(pickPaperFields(paper, RAW_PAPER_FIELDS)))
-        .filter(p => p.link && p.title)
+      const normalized = (data.papers ?? [])
+        .map(normalizePaper)
+        .filter((paper): paper is NormalizedPaper => paper !== null)
 
       setPartial(Boolean(data.partial))
-      setPapers(enrichedPapers)
+      setPapers(normalized)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load papers')
+      setError(err instanceof Error ? err.message : 'Could not load papers.')
     } finally {
       setLoading(false)
     }
   }, [courseCode])
 
   useEffect(() => {
-    fetchPapers()
+    void fetchPapers()
   }, [fetchPapers])
 
-  const handleAskAssistant = () => {
-    sessionStorage.setItem(
-      'prefilled-query',
-      `Find ${courseCode} ${courseName} past papers and help me prepare for the exam`
-    )
-    router.push('/chat')
-  }
+  const handleFilterChange = useCallback((exam: string | null, year: string | null) => {
+    const url = new URL(window.location.href)
+    if (exam) url.searchParams.set('exam', exam)
+    else url.searchParams.delete('exam')
+    if (year) url.searchParams.set('year', year)
+    else url.searchParams.delete('year')
+    window.history.replaceState(null, '', url.pathname + url.search)
+  }, [])
 
-  // Group papers by exam type
-  const groupedPapers = new Map<string, Paper[]>()
-  for (const paper of papers) {
-    const type = paper.examType || 'Other'
-    const group = groupedPapers.get(type)
-    if (group) group.push(paper)
-    else groupedPapers.set(type, [paper])
+  const handleAskInChat = () => {
+    sessionStorage.setItem('prefilled-query', `find ${courseCode} ${courseName} past papers`)
+    router.push('/')
   }
-
-  const examTypeOrder = ['FAT', 'CAT 2', 'CAT 1', 'CAT', 'Quiz', 'Mid-term', 'Exam', 'Other']
-  const sortedGroups = Array.from(groupedPapers.entries()).sort(
-    ([a], [b]) => examTypeOrder.indexOf(a) - examTypeOrder.indexOf(b)
-  )
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950">
-      {/* Grid background */}
-      <div className="pointer-events-none fixed inset-0 opacity-30">
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: `
-              linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)
-            `,
-            backgroundSize: '64px 64px',
-          }}
-        />
-      </div>
-
-      <div className="relative mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Breadcrumb & Back */}
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8 flex items-center gap-2 text-sm text-zinc-500"
-        >
+    <div
+      className="min-h-[100dvh] bg-background text-foreground overflow-y-auto"
+      data-allow-touch-scroll
+    >
+      <main id="main-content" className="max-w-[820px] mx-auto px-5 sm:px-6 py-8 sm:py-16 pb-24">
+        <header className="mb-8">
           <Link
             href="/features/past-papers"
-            className="flex items-center gap-1 transition-colors hover:text-white"
+            className="inline-flex items-center gap-2 min-h-[44px] -ml-2 px-2 text-[14px] text-muted-foreground hover:text-foreground transition-colors duration-150"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Past Papers
+            <ArrowLeft className="w-4 h-4" />
+            past papers
           </Link>
-          <ChevronRight className="h-3 w-3" />
-          <span className="text-zinc-400">{courseCode}</span>
-        </motion.div>
 
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="mb-10"
-        >
-          <div className="mb-4 flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500/20 to-purple-500/20 ring-1 ring-white/10">
-              <BookOpen className="h-7 w-7 text-blue-400" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="mb-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+          <div className="mt-2 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="text-[28px] font-semibold leading-[1.2] tracking-[-0.04em] font-mono">
                 {courseCode}
               </h1>
-              <p className="text-lg text-zinc-400">{courseName}</p>
+              <p className="mt-1 text-[15px] leading-[1.45] text-muted-foreground">{courseName}</p>
             </div>
-          </div>
-
-          {/* Stats bar */}
-          {!loading && papers.length > 0 && (
-            <div className="mt-6 flex flex-wrap gap-4">
-              <div className="flex items-center gap-2 rounded-full bg-zinc-800/50 px-4 py-2 text-sm ring-1 ring-white/5">
-                <FileText className="h-4 w-4 text-emerald-400" />
-                <span className="text-zinc-300">
-                  {papers.length} paper{papers.length !== 1 ? 's' : ''} found{partial ? ' (partial results)' : ''}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 rounded-full bg-zinc-800/50 px-4 py-2 text-sm ring-1 ring-white/5">
-                <Calendar className="h-4 w-4 text-amber-400" />
-                <span className="text-zinc-300">{sortedGroups.length} exam types</span>
-              </div>
-            </div>
-          )}
-        </motion.div>
-
-        {/* Ask Assistant CTA */}
-        <motion.button
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          onClick={handleAskAssistant}
-          className="group mb-10 flex w-full items-center gap-4 rounded-2xl bg-gradient-to-r from-violet-500/10 via-purple-500/10 to-fuchsia-500/10 p-5 ring-1 ring-white/10 transition-all hover:ring-violet-500/30"
-        >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-600">
-            <Sparkles className="h-5 w-5 text-white" />
-          </div>
-          <div className="flex-1 text-left">
-            <p className="font-medium text-white">Need help preparing?</p>
-            <p className="text-sm text-zinc-400">
-              Ask the AI assistant for study tips, explanations, and more
-            </p>
-          </div>
-          <MessageSquare className="h-5 w-5 text-zinc-500 transition-colors group-hover:text-violet-400" />
-        </motion.button>
-
-        {/* Loading State */}
-        <AnimatePresence mode="wait">
-          {loading && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="space-y-4"
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleAskInChat}
+              className="min-h-[44px] px-4 rounded-[10px] border-border text-[14px] shrink-0 self-start"
             >
-              {[1, 2, 3, 4].map(i => (
-                <div
-                  key={i}
-                  className="animate-pulse rounded-2xl bg-zinc-800/30 p-6 ring-1 ring-white/5"
-                >
-                  <div className="mb-3 h-5 w-32 rounded bg-zinc-700/50" />
-                  <div className="space-y-3">
-                    <div className="h-16 w-full rounded-xl bg-zinc-700/30" />
-                    <div className="h-16 w-full rounded-xl bg-zinc-700/30" />
-                  </div>
-                </div>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
+              ask in chat
+            </Button>
+          </div>
+        </header>
 
-        {/* Error State */}
+        {loading && <PaperListSkeleton />}
+
         {error && !loading && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-2xl bg-red-500/10 p-6 ring-1 ring-red-500/20"
-          >
-            <div className="flex items-center gap-3">
-              <AlertCircle className="h-5 w-5 text-red-400" />
-              <p className="text-red-300">{error}</p>
-            </div>
-            <button
-              onClick={fetchPapers}
-              className="mt-4 rounded-lg bg-red-500/20 px-4 py-2 text-sm text-red-300 transition-colors hover:bg-red-500/30"
+          <div className="py-6 border-t border-border space-y-3" role="alert">
+            <p className="text-[15px] text-destructive">{error}</p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void fetchPapers()}
+              className="min-h-[44px] rounded-[10px] border-border"
             >
-              Try again
-            </button>
-          </motion.div>
+              try again
+            </Button>
+          </div>
         )}
 
-        {/* No Results */}
         {!loading && !error && papers.length === 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-2xl bg-zinc-800/30 p-10 text-center ring-1 ring-white/5"
-          >
-            <Search className="mx-auto mb-4 h-12 w-12 text-zinc-600" />
-            <h3 className="mb-2 text-lg font-medium text-white">No papers found</h3>
-            <p className="mb-6 text-zinc-400">
-              We couldn&apos;t find any past papers for {courseCode}. Try asking the AI assistant
-              for help.
-            </p>
-            <button
-              onClick={handleAskAssistant}
-              className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 font-medium text-white transition-colors hover:bg-violet-500"
-            >
-              <Sparkles className="h-4 w-4" />
-              Ask Assistant
-            </button>
-          </motion.div>
+          <p className="text-[15px] text-muted-foreground py-6 border-t border-border">
+            No papers found for {courseCode}.
+          </p>
         )}
 
-        {/* Papers List */}
         {!loading && !error && papers.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.3 }}
-            className="space-y-6"
-          >
-            {sortedGroups.map(([examType, typePapers], typeIndex) => (
-              <motion.div
-                key={examType}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 + typeIndex * 0.1 }}
-                className="overflow-hidden rounded-2xl bg-zinc-800/30 ring-1 ring-white/5"
-              >
-                {/* Section Header */}
-                <div className="flex items-center gap-3 border-b border-white/5 bg-zinc-800/50 px-5 py-3">
-                  <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                      examType === 'FAT'
-                        ? 'bg-red-500/20 text-red-300'
-                        : examType.includes('CAT')
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : examType === 'Quiz'
-                            ? 'bg-blue-500/20 text-blue-300'
-                            : 'bg-zinc-500/20 text-zinc-300'
-                    }`}
-                  >
-                    {examType}
-                  </span>
-                  <span className="text-sm text-zinc-500">
-                    {typePapers.length} paper
-                    {typePapers.length !== 1 ? 's' : ''}
-                  </span>
-                </div>
-
-                {/* Papers */}
-                <div className="divide-y divide-white/5">
-                  {typePapers.map((paper, idx) => (
-                    <a
-                      key={idx}
-                      href={paper.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-start gap-4 p-4 transition-colors hover:bg-white/5"
-                    >
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-700/50 transition-colors group-hover:bg-zinc-700">
-                        <FileText className="h-5 w-5 text-zinc-400" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h4 className="mb-1 line-clamp-2 text-sm font-medium text-white transition-colors group-hover:text-blue-400">
-                          {paper.title}
-                        </h4>
-                        {paper.snippet && (
-                          <p className="mb-2 line-clamp-2 text-xs text-zinc-500">{paper.snippet}</p>
-                        )}
-                        <div className="flex items-center gap-3 text-xs text-zinc-500">
-                          {paper.year && (
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              {paper.year}
-                            </span>
-                          )}
-                          <span className="truncate">{paper.source}</span>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-700/50 opacity-0 transition-all group-hover:opacity-100">
-                          {paper.link.toLowerCase().includes('.pdf') ? (
-                            <Download className="h-4 w-4 text-zinc-300" />
-                          ) : (
-                            <ExternalLink className="h-4 w-4 text-zinc-300" />
-                          )}
-                        </span>
-                      </div>
-                    </a>
-                  ))}
-                </div>
-              </motion.div>
-            ))}
-          </motion.div>
+          <PaperList
+            papers={papers}
+            partial={partial}
+            initialExam={initialFilters.exam}
+            initialYear={initialFilters.year}
+            onFilterChange={handleFilterChange}
+          />
         )}
-
-        {/* Footer */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-          className="mt-12 text-center text-sm text-zinc-600"
-        >
-          Papers are sourced from public educational resources. <br />
-          <Link href="/features/past-papers" className="text-zinc-500 hover:text-white">
-            Browse all courses →
-          </Link>
-        </motion.div>
-      </div>
+      </main>
     </div>
   )
 }

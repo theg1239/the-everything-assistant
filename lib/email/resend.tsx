@@ -39,10 +39,8 @@ const UTC_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZoneName: 'short',
 })
 
-const STAT_STYLES: CSSProperties = {
-  textTransform: 'uppercase',
-  fontSize: '11px',
-  letterSpacing: '0.2em',
+const LABEL_STYLES: CSSProperties = {
+  fontSize: '13px',
   color: '#8f94a8',
   margin: 0,
 }
@@ -50,7 +48,7 @@ const STAT_STYLES: CSSProperties = {
 function sanitizeCopy(value?: string | null) {
   if (!value) return ''
   return value
-    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[\u2013\u2014]/g, ',')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -166,134 +164,107 @@ function DailyBriefingEmail({
   return (
     <div
       style={{
-        backgroundColor: '#06070b',
+        backgroundColor: '#070a13',
         padding: '32px 16px',
-        color: '#f5f5f7',
+        color: '#e8edf4',
         fontFamily:
-          "'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+          "'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
       }}
     >
-      <div style={{ maxWidth: '640px', margin: '0 auto' }}>
-        <div
-          style={{
-            border: '1px solid rgba(255,255,255,0.08)',
-            borderRadius: '28px',
-            padding: '32px',
-            background: 'rgba(255,255,255,0.02)',
-          }}
-        >
-          <p style={{ ...STAT_STYLES, marginBottom: '10px', color: '#9ca0b3' }}>
-            everything assistant briefing
-          </p>
-          <h1 style={{ fontWeight: 400, fontSize: '28px', margin: '0 0 6px 0' }}>{greeting}</h1>
-          <p
-            style={{ margin: '0 0 18px 0', color: '#b0b4c3', fontSize: '15px', lineHeight: '22px' }}
-          >
-            Here is your morning snapshot. Generated {deliveredLabel}.
-          </p>
-          <div
-            style={{
-              border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: '20px',
-              padding: '20px',
-              background: 'rgba(0,0,0,0.2)',
-            }}
-          >
-            {hasMessages ? (
-              messages.map((message, index) => {
-                const toneColor =
-                  message.tone === 'alert'
-                    ? '#ffb08a'
-                    : message.tone === 'calm'
-                      ? '#a0a6ba'
-                      : '#f5f5f7'
-                return (
-                  <div
-                    key={message.id}
+      <div style={{ maxWidth: '600px', margin: '0 auto' }}>
+        <h1 style={{ fontWeight: 600, fontSize: '24px', margin: '0 0 6px 0' }}>{greeting}</h1>
+        <p style={{ ...LABEL_STYLES, marginBottom: '24px' }}>{deliveredLabel}</p>
+
+        <div style={{ borderTop: '1px solid #171d2c' }}>
+          {hasMessages ? (
+            messages.map(message => {
+              const toneColor =
+                message.tone === 'alert'
+                  ? '#f28b82'
+                  : message.tone === 'calm'
+                    ? '#8f9eb2'
+                    : '#e8edf4'
+              return (
+                <div
+                  key={message.id}
+                  style={{
+                    padding: '14px 0',
+                    borderBottom: '1px solid #171d2c',
+                  }}
+                >
+                  <p
                     style={{
-                      padding: '12px 0',
-                      borderBottom:
-                        index === messages.length - 1 ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                      margin: 0,
+                      fontSize: '15px',
+                      fontWeight: 500,
+                      lineHeight: '22px',
+                      color: toneColor,
                     }}
                   >
+                    {message.primary}
+                  </p>
+                  {message.supporting && (
                     <p
                       style={{
-                        margin: 0,
-                        fontSize: '16px',
-                        fontWeight: 500,
-                        lineHeight: '24px',
-                        color: toneColor,
-                      }}
-                    >
-                      {message.primary}
-                    </p>
-                    {message.supporting && (
-                      <p
-                        style={{
-                          margin: '4px 0 0',
-                          fontSize: '14px',
-                          color: '#a0a3ad',
-                          lineHeight: '20px',
-                        }}
-                      >
-                        {message.supporting}
-                      </p>
-                    )}
-                  </div>
-                )
-              })
-            ) : (
-              <div>
-                <p style={{ margin: 0, fontSize: '16px', fontWeight: 500 }}>
-                  no fresh hub updates yet.
-                </p>
-                <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#a0a3ad' }}>
-                  trigger a sync from the hub to populate this briefing.
-                </p>
-              </div>
-            )}
-            {actions.length > 0 && (
-              <div style={{ marginTop: '18px' }}>
-                <p style={{ ...STAT_STYLES, marginBottom: '10px' }}>quick actions</p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {actions.map(action => (
-                    <a
-                      key={action.id}
-                      href={action.href}
-                      style={{
-                        display: 'inline-block',
-                        padding: '8px 16px',
-                        borderRadius: '999px',
-                        border: '1px solid rgba(255,255,255,0.2)',
+                        margin: '4px 0 0',
                         fontSize: '13px',
-                        color: '#f5f5f7',
-                        textDecoration: 'none',
-                        background: 'rgba(255,255,255,0.03)',
+                        color: '#8f9eb2',
+                        lineHeight: '19px',
                       }}
                     >
-                      {action.label}
-                    </a>
-                  ))}
+                      {message.supporting}
+                    </p>
+                  )}
                 </div>
-              </div>
-            )}
-            {actions.length === 0 && (
-              <div style={{ marginTop: '18px' }}>
-                <p style={{ ...STAT_STYLES, marginBottom: '6px' }}>quick actions</p>
-                <a
-                  href={buildActionUrl(appBaseUrl)}
-                  style={{ fontSize: '13px', color: '#9fb4ff', textDecoration: 'underline' }}
-                >
-                  open the hub to trigger a sync
-                </a>
-              </div>
-            )}
-          </div>
-          <p style={{ margin: '20px 0 0', fontSize: '12px', color: '#6b6f7f' }}>
-            You are receiving this email because briefing emails are enabled. Update timing and
-            inbox preferences anytime from the hub settings.
-          </p>
+              )
+            })
+          ) : (
+            <div style={{ padding: '14px 0', borderBottom: '1px solid #171d2c' }}>
+              <p style={{ margin: 0, fontSize: '15px', fontWeight: 500 }}>
+                No new hub updates.
+              </p>
+              <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#8f9eb2' }}>
+                Sync from the hub to populate your briefing.
+              </p>
+            </div>
+          )}
         </div>
+
+        <div style={{ marginTop: '20px' }}>
+          {actions.length > 0 ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {actions.map(action => (
+                <a
+                  key={action.id}
+                  href={action.href}
+                  style={{
+                    display: 'inline-block',
+                    padding: '10px 16px',
+                    borderRadius: '10px',
+                    border: '1px solid #262e42',
+                    fontSize: '14px',
+                    color: '#e8edf4',
+                    textDecoration: 'none',
+                    backgroundColor: '#141926',
+                  }}
+                >
+                  {action.label}
+                </a>
+              ))}
+            </div>
+          ) : (
+            <a
+              href={buildActionUrl(appBaseUrl)}
+              style={{ fontSize: '14px', color: '#a584f3', textDecoration: 'underline' }}
+            >
+              Open hub
+            </a>
+          )}
+        </div>
+
+        <p style={{ margin: '24px 0 0', fontSize: '12px', color: '#758296' }}>
+          Manage briefing email settings in the Everything Assistant hub.
+        </p>
       </div>
     </div>
   )

@@ -8,7 +8,6 @@ const featurePages = [
 
   { url: '/features/vtop', changeFrequency: 'weekly' as const, priority: 0.9 },
   { url: '/features/vtop/attendance', changeFrequency: 'weekly' as const, priority: 0.8 },
-  { url: '/features/vtop/marks', changeFrequency: 'weekly' as const, priority: 0.8 },
   { url: '/features/vtop/timetable', changeFrequency: 'weekly' as const, priority: 0.8 },
   { url: '/features/vtop/grades', changeFrequency: 'weekly' as const, priority: 0.8 },
   { url: '/features/vtop/calendar', changeFrequency: 'weekly' as const, priority: 0.8 },
@@ -53,6 +52,24 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: currentDate,
       changeFrequency: 'monthly',
       priority: 0.8,
+    },
+    {
+      url: `${BASE_URL}/updates`,
+      lastModified: currentDate,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    },
+    {
+      url: `${BASE_URL}/guidelines/terms`,
+      lastModified: currentDate,
+      changeFrequency: 'yearly',
+      priority: 0.4,
+    },
+    {
+      url: `${BASE_URL}/guidelines/privacy`,
+      lastModified: currentDate,
+      changeFrequency: 'yearly',
+      priority: 0.4,
     },
   ]
 

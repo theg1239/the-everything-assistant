@@ -33,48 +33,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!course) {
     return {
-      title: 'Course Not Found | Past Papers',
+      title: 'course not found',
       description: 'The requested course was not found.',
     }
   }
 
-  const title = `${course.code} ${course.name} Past Papers | VIT Question Papers`
-  const description = `Download ${course.code} - ${course.name} previous year question papers, CAT papers, FAT papers, and quiz papers for VIT students. Free PDF access to help you prepare for exams.`
+  const title = `${course.code} ${course.name} past papers`
+  const description = `FAT, CAT, and quiz past papers for ${course.code} ${course.name}.`
 
   return {
     title,
     description,
-      keywords: [
-      course.code,
-      course.name,
-      `${course.code} past papers`,
-      `${course.code} question papers`,
-      `${course.code} VIT`,
-      `${course.name} exam papers`,
-      'VIT question papers',
-      'VIT past papers',
-      'CAT papers',
-      'FAT papers',
-      `VIT Vellore ${course.name} past papers`,
-      `${course.name} VIT Vellore past papers`,
-      `${course.name} previous year papers`,
-      `${course.code} CAT1 papers`,
-      `${course.code} CAT2 papers`,
-      `${course.code} FAT papers`,
-      `${course.name} CAT1 papers`,
-      `${course.name} CAT2 papers`,
-      `${course.name} FAT papers`,
-      `${course.name} CAT-1 papers`,
-      `${course.name} CAT-2 papers`,
-      `${course.code} CAT-1 papers`,
-      `${course.code} CAT-2 papers`,
-    ],
     openGraph: {
       title,
       description,
       type: 'website',
       url: `https://everything-assistant.com/features/past-papers/course/${code.toLowerCase()}`,
-      siteName: 'Everything Assistant',
+      siteName: 'the everything assistant',
     },
     twitter: {
       card: 'summary_large_image',

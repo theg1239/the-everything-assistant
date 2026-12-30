@@ -10,26 +10,23 @@
 
 ## Overview
 
-The Everything Assistant is an AI-native campus companion that blends chat, workflows, and campus tools. It ships a Next.js web experience, curated knowledge base + RAG stack, FFCS tooling, and proxy services that make university systems feel realtime.
+The Everything Assistant is a campus assistant with chat, VTOP tools, past papers, mess menus, and FFCS utilities built on Next.js and Cloudflare Workers.
 
 ### Core Features
 
-- **Conversational Interface**: Interact with the AI through a chat interface.
-- **Tool Handling**: Integrate and utilize external tools or services.
-- **Modular Structure**: Organized codebase with clear separation of concerns.
-- **Microservices**: Some tools are built as microservices.
-- **Chat-native feedback & KB contributions**: Anything you share in chat can be filed as GitHub feedback or knowledge-base updates without leaving the conversation.
+- **Chat**: Ask questions about courses, past papers, mess menus, and VTOP data.
+- **Tool Handling**: Connects to VTOP, paper archives, and external MCP servers.
+- **Modular Structure**: Separate web app, database layer, and companion services.
+- **Feedback and knowledge base**: File feedback or knowledge-base updates from chat.
 
 ## Technology Stack
 
-This project is built using modern web technologies:
-
 - **Framework**: Next.js with TypeScript
 - **UI**: Tailwind CSS
-- **AI Integration**: Vercel AI SDk
-- **Database**: Prisma ORM (with Neon)
+- **AI Integration**: Vercel AI SDK
+- **Database**: Prisma ORM
 - **Authentication**: NextAuth.js
-- **Deployment**: Cloudflare Workers, Heroku, Render
+- **Deployment**: Cloudflare Workers
 
 
 ### Prerequisites
@@ -87,9 +84,9 @@ pnpm seed:rag --fresh       # rebuild the corpus from scratch
 
 ## Companion Services
 
-- `services/proxy-service` – Authenticated proxy/MCP server for VTOP and protected university endpoints.
-- `services/ffcs-extension` – FFCS scheduling/draft planner (bundled web extension +  API shim).
-- `services/papers` – scripts and endpoints for paper ingestion + embeddings.
+- `services/proxy-service`: Authenticated proxy and MCP server for VTOP endpoints.
+- `services/ffcs-extension`: FFCS scheduling and draft planner (bundled web extension and API shim).
+- `services/papers`: Scripts and endpoints for paper ingestion and embeddings.
 
 Each service folder documents its own install/run steps; some rely on Heroku/Render/Workers, others run locally via `npm install && npm run dev`.
 

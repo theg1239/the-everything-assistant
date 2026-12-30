@@ -1,0 +1,191 @@
+diff --git a/cmd/proxy_command.go b/cmd/proxy_command.go
+index 560a0e8..7330baa 100644
+--- a/cmd/proxy_command.go
++++ b/cmd/proxy_command.go
+@@ -240,6 +240,8 @@ func dispatchProxyCommand(command string, flags map[string]string, cookies types
+ 
+ func executeFeatureCommand(command string, flags map[string]string, cookies types.Cookies, regNo string) error {
+ 	switch command {
++	case "leave-form", "nightslip-form":
++		return features.ProxyForm(command, regNo, cookies, flags)
+ 	case "profile":
+ 		features.Profile(cookies, regNo)
+ 	case "marks":
+diff --git a/cmd/session_test.go b/cmd/session_test.go
+index 2f2952e..dce3c94 100644
+--- a/cmd/session_test.go
++++ b/cmd/session_test.go
+@@ -34,6 +34,8 @@ func TestProxySession(t *testing.T) {
+ 	var captcha bytes.Buffer
+ 	jpeg.Encode(&captcha, image.NewRGBA(image.Rect(0, 0, 200, 40)), nil)
+ 	var logins atomic.Int32
++	var writes atomic.Int32
++	var readBack atomic.Bool
+ 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+ 		switch r.URL.Path {
+ 		case "/latest.json":
+@@ -65,7 +67,30 @@ func TestProxySession(t *testing.T) {
+ 			case "/vtop/courseSyllabusDownload1":
+ 				fmt.Fprint(w, "%PDF-1.4 sample")
+ 			case "/vtop/hostels/student/leave/1":
+-				fmt.Fprint(w, "Session Timed Out")
++				if readBack.Load() {
++					fmt.Fprint(w, "Session Timed Out")
++				}
++			case "/vtop/hostels/late/hour/student/request/1":
++			case "/vtop/hostels/late/hour/student/request/2":
++				fmt.Fprint(w, `<form id="LateHourRequestForm"><select name="costCentreId"><option value="CC1">Office</option></select></form>`)
++			case "/vtop/hostels/late/hour/student/request/3":
++				if r.FormValue("costCentreId") != "CC1" {
++					t.Error("missing cost centre")
++				}
++				fmt.Fprint(w, `<form id="LateHourRequestForm"><select name="appliedTo"><option value="AP1">Approver</option></select></form>`)
++			case "/vtop/hostels/student/leave/2":
++				fmt.Fprint(w, `<form id="LeaveRequestForm"><select name="leaveCode"><option value="HT1">HOME TOWN</option></select></form>`)
++			case "/vtop/hostels/student/leave/3":
++				if r.FormValue("reason") != "visit" || r.FormValue("leaveCode") != "HT1" {
++					t.Error("incorrect form")
++				}
++				writes.Add(1)
++			case "/vtop/hostels/student/leave/4":
++				if writes.Load() > 0 {
++					readBack.Store(true)
++					fmt.Fprint(w, `<table id="LeaveAppliedTable"><tbody><tr><td></td><td></td><td>home</td><td>visit</td><td>HOME TOWN</td><td>01/01/27</td><td>02/01/27</td><td>PENDING</td></tr></tbody></table>`)
++				}
++
+ 			default:
+ 				t.Errorf("unexpected path %s", r.URL.Path)
+ 			}
+@@ -81,6 +106,9 @@ func TestProxySession(t *testing.T) {
+ 	output, err := captureCommandOutput(func() error {
+ 		runSession(strings.NewReader(`{"username":"21BCE0001","password":"sample&only","command":"syllabus"}
+ {"command":"syllabus","args":["--course","1"]}
++{"command":"nightslip-form","args":["--cost-centre-id","CC1"]}
++{"command":"leave-form"}
++{"command":"leave","args":["--apply","true","--leave-code","HT1","--visiting-place","home","--reason","visit","--from-date","2027-01-01","--from-time","10:00","--to-date","2027-01-02","--to-time","10:00"]}
+ {"command":"leave"}
+ `))
+ 		return nil
+@@ -92,10 +120,10 @@ func TestProxySession(t *testing.T) {
+ 		}
+ 		return err
+ 	})
+-	if err != nil || files != 1 || logins.Load() != 1 {
++	if err != nil || writes.Load() != 1 || files != 1 || logins.Load() != 1 {
+ 		t.Fatalf("logins=%d files=%d err=%v", logins.Load(), files, err)
+ 	}
+-	for _, want := range []string{"selection_required", "session_expired", "Operating Systems"} {
++	for _, want := range []string{"selection_required", "session_expired", "Operating Systems", "Approver", "Office", "HT1", "PENDING"} {
+ 		if !strings.Contains(output, want) {
+ 			t.Errorf("missing %q in session response", want)
+ 		}
+diff --git a/docs/PROXY.md b/docs/PROXY.md
+index 3e3b867..dab7f06 100644
+--- a/docs/PROXY.md
++++ b/docs/PROXY.md
+@@ -19,3 +19,7 @@ Lines must be shorter than 64 KiB. An overlong line ends the session.
+ The process stops after 90 seconds of idle time or five minutes total.
+ On session_expired, start a new process. Replay only reads. A lost reply
+ does not mean a submission failed. Check the status before acting again.
++
++Use `leave-form` or `nightslip-form` to list available options as
++FIELD, VALUE and LABEL rows without submitting. Pass the selected values
++as flags (for example `--cost-centre-id CC1`) to load dependent choices.
+diff --git a/features/proxy_form.go b/features/proxy_form.go
+new file mode 100644
+index 0000000..2ac63a2
+--- /dev/null
++++ b/features/proxy_form.go
+@@ -0,0 +1,92 @@
++package features
++
++import (
++	"cli-top/helpers"
++	"cli-top/internal/nightsliputil"
++	"cli-top/types"
++	"github.com/PuerkitoBio/goquery"
++)
++
++// ProxyForm lists current portal choices without applying for leave or a night slip.
++func ProxyForm(name, reg string, cookies types.Cookies, flags map[string]string) error {
++	rows := [][]string{{"FIELD", "VALUE", "LABEL"}}
++	add := func(scope *goquery.Selection, field string) {
++		key := field
++		if key == "lateHourEventId" {
++			key = "eventId"
++		}
++		element := scope.Find("[name='" + field + "']").First()
++		options, _ := nightsliputil.CollectOptions(element)
++		for _, option := range options {
++			rows = append(rows, []string{key, option.Value, option.Label})
++		}
++		if v := element.Filter("input").AttrOr("value", ""); v != "" {
++			rows = append(rows, []string{key, v, v})
++		}
++	}
++	if name == "leave-form" {
++		if err := openLeaveMenu(reg, cookies); err != nil {
++			return err
++		}
++		body, err := fetchLeaveApplyPage(reg, cookies)
++		if err != nil {
++			return err
++		}
++		scope, err := parseLeaveScope(body)
++		if err != nil {
++			return err
++		}
++		add(scope, "leaveCode")
++	} else {
++		if err := openNightSlipMenu(reg, cookies); err != nil {
++			return err
++		}
++		body, err := fetchNightSlipApplyPage(reg, cookies)
++		if err != nil {
++			return err
++		}
++		scope, err := parseNightSlipScope(body)
++		if err != nil {
++			return err
++		}
++		for _, field := range []string{"costCentreId", "roomTypeId", "lateHourEventId"} {
++			add(scope, field)
++		}
++		input := NightSlipApplyInput{
++			CostCentreID:    flags["cost-centre-id"],
++			AppliedTo:       flags["applied-to"],
++			RoomTypeID:      flags["room-type-id"],
++			BuildingID:      flags["building-id"],
++			Venue:           flags["venue"],
++			LateHourEventID: flags["event-id"],
++			FromDate:        flags["from-date"],
++			FromTime:        flags["from-time"],
++			ToDate:          flags["to-date"],
++		}
++		for _, control := range []struct {
++			name   string
++			value  string
++			target string
++		}{
++			{"costCentreId", input.CostCentreID, "appliedTo"},
++			{"roomTypeId", input.RoomTypeID, "buildingId"},
++			{"buildingId", input.BuildingID, "venue"},
++			{"lateHourEventId", input.LateHourEventID, "fromTime"},
++			{"fromTime", input.FromTime, "toTime"},
++		} {
++			controlScope := scope
++			if control.value != "" {
++				controlScope, err = fetchNightSlipControlScope(scope, reg, cookies, input, control.name)
++				if err != nil {
++					return err
++				}
++			}
++			add(controlScope, control.target)
++			if control.name == "roomTypeId" && input.BuildingID == "" {
++				add(controlScope, "venue")
++			}
++		}
++	}
++	helpers.PrintTable(rows, 0)
++	return nil
++}

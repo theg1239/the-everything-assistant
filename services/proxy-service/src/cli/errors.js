@@ -27,6 +27,7 @@ const KINDS = {
   timeout: { status: 504, retryable: true, message: 'VTOP took too long to respond.' },
   busy: { status: 503, retryable: true, message: 'The VTOP proxy is busy. Please retry shortly.' },
   cli_unavailable: { status: 503, message: 'The VTOP client is unavailable on this server.' },
+  session_expired: { status: 409, retryable: true, message: 'VTOP ended the session.' },
   cli_crashed: { status: 502, retryable: true, message: 'The VTOP client crashed while handling the request.' },
   protocol_error: { status: 502, message: 'The VTOP client returned an unreadable response.' },
   execution_error: { status: 502, message: 'VTOP returned an error.' },

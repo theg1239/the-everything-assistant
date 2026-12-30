@@ -14,7 +14,7 @@ const MAX_RUNS_PER_REQUEST = 5
 // the table it returns is re-numbered (or partial), so the proxy re-runs for stable indices.
 const FILTERED_SELECTION = /^(multiple matches|no matches|no valid matches|invalid)/i
 const DEFAULT_SYNC = ['profile', 'timetable', 'attendance', 'marks', 'cgpa', 'exams', 'da']
-const RETRYABLE_KINDS = new Set(['vtop_unavailable', 'captcha_failed', 'cli_crashed'])
+const RETRYABLE_KINDS = new Set(['vtop_unavailable', 'captcha_failed', 'cli_crashed', 'session_expired'])
 const ID_RANGES = /^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/
 
 const stable = value => JSON.stringify(Object.keys(value).sort().map(key => [key, value[key]]))
@@ -151,6 +151,9 @@ class VtopService {
     if (error) {
       let kind
       switch (error.kind) {
+        case 'session_expired':
+          kind = 'session_expired'
+          break
         case 'auth_failed':
           kind = classifyAuthFailure(error.message, preamble)
           break
@@ -214,7 +217,7 @@ class VtopService {
         attempts++
         const inv = await attemptOnce()
         const retry =
-          !write && !signal?.aborted && (!sessionId || inv.error?.kind === 'cli_crashed') &&
+          !write && !signal?.aborted && (!sessionId || ['cli_crashed', 'session_expired'].includes(inv.error?.kind)) &&
           inv.kind === 'error' &&
           RETRYABLE_KINDS.has(inv.error.kind) &&
           attempts <= this.config.retryAttempts

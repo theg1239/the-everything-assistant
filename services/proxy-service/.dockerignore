@@ -6,3 +6,4 @@
 !services/proxy-service/public/**
 !services/proxy-service/index.js
 !services/proxy-service/binary
+!services/proxy-service/session/**

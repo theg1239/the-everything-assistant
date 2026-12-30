@@ -1,64 +1,10 @@
-# 04 · Multi-Channel & Companion Services
+# 04 · Companion Services
 
-Besides the main Next.js app, the repo contains several standalone services and clients that extend the assistant into other channels or provide specialized backends. This doc summarizes what each service does, how it talks to the core app, and how to run or extend it.
-
----
-
-## 1. WhatsApp Bot (`services/wa-bot`)
-
-### Overview
-
-- Express server (`server.js`) wrapping `whatsapp-web.js`. Handles QR login, reconnection, chunked message streaming, and a health monitor.
-- Includes `whatsapp-service.js` (business logic) and `api-client.js` (forwarding requests to the main app via `MAIN_APP_URL` + `MAIN_APP_API_KEY`).
-
-### Key Endpoints
-
-| Route                             | Purpose                                                            |
-| --------------------------------- | ------------------------------------------------------------------ |
-| `GET /health`                     | Service heartbeat (uptime, WhatsApp readiness, memory usage).      |
-| `GET /api/whatsapp/status`        | Connection info (ready flag, active chats, client metadata).       |
-| `POST /api/whatsapp/send`         | Send outbound messages (requires body `{ phoneNumber, message }`). |
-| `POST /api/webhook`               | Receive broadcasts/system messages from the core app.              |
-| `GET /api/whatsapp/conversations` | Inspect active chat sessions.                                      |
-| `POST /api/whatsapp/restart`      | Reinitialize the WhatsApp client.                                  |
-| `POST /api/whatsapp/test`         | Trigger a test ping to a phone number.                             |
-
-### Security & Rate Limits
-
-- CORS + Helmet + configurable rate limiter (`RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX_REQUESTS`).
-- Requests to `/api/webhook` or `/api/whatsapp/send` should include the `WEBHOOK_SECRET` or API key header.
-- Message replay/back-pressure is controlled via `activeChats` maps and `processingTimeMs`.
-
-### Integration with Core App
-
-- All inbound messages are relayed to `/api/whatsapp-bot` (main app). That route handles API key validation, bootstraps a pseudo-user (email derived from phone/user ID), and invokes `rateLimitedAI` with proper memories/preferences.
+Besides the main Next.js app, the repo contains standalone services and clients that provide specialized backends for the web app. This doc summarizes what each active service does, how it talks to the core app, and how to run or extend it.
 
 ---
 
-## 2. Discord Bot (`services/discord`)
-
-### Features
-
-- Built with `discord.js` v14 and Express. Supports:
-  - Slash commands (`/ask`, `/status`, `/help`) registered globally and per guild.
-  - Owner-only commands (context analysis, `@everyone` tagging) flagged by `BOT_OWNER_ID`.
-  - Automatic rate limiting per user, context storage, DM forwarding, “smart routing” (long replies go to DM unless owner overrides).
-  - Health endpoints mirroring the WhatsApp service (`GET /health`, `GET /api/discord/status`, etc.).
-
-### Flow
-
-1. Discord messages arrive via `discord-service.ts`, which builds conversation context (up to `maxMessages` per channel).
-2. When the bot needs AI, it calls the main app through `api-client.ts` (same signature as WhatsApp).
-3. Responses get chunked, optionally sent as embeds with attachments. Owner privileges allow mass pings or context analysis.
-
-### Deployment
-
-- Configure `DISCORD_TOKEN`, `BOT_OWNER_ID`, `MAIN_APP_URL`, `MAIN_APP_API_KEY`.
-- Use `npm run dev` / `npm start` or wrap with PM2. Slash commands auto-register on startup.
-
----
-
-## 3. VTOP Proxy Service (`services/proxy-service`)
+## 1. VTOP Proxy Service (`services/proxy-service`)
 
 ### Purpose
 
@@ -91,18 +37,7 @@ Besides the main Next.js app, the repo contains several standalone services and 
 
 ---
 
-## 4. Reddit Deep Search (`services/deep-search`)
-
-See §5 in `03-tools-and-integrations.md` for data flow. Operational notes:
-
-- Node/Express app with verbose logging (request + response bodies).
-- `AgenticRAGService` and `RAGService` share the same `knowledge-base/knowledge-base` for direct vector lookups and fallback full-text search.
-- Scrapers support image OCR + Gemini Vision for memes/screenshots.
-- You can run `node cli.js scrape` to populate the DB, `node api-server.js` to serve endpoints, and `npm run test:schema` / `npm run test:video` for debugging.
-
----
-
-## 5. Papers Portal (`services/papers`)
+## 2. Papers Portal (`services/papers`)
 
 ### What It Is
 
@@ -125,7 +60,7 @@ See §5 in `03-tools-and-integrations.md` for data flow. Operational notes:
 
 ---
 
-## 6. FFCS Chrome Extension (`services/ffcs-extension`)
+## 3. FFCS Chrome Extension (`services/ffcs-extension`)
 
 - Minimal MV3 extension that injects `content.js` into `vtop.vit.ac.in` pages.
 - Popup (`popup.html` + `popup.js`) offers a “Scrape” button. On click:
@@ -136,26 +71,20 @@ See §5 in `03-tools-and-integrations.md` for data flow. Operational notes:
 
 ---
 
-## 8. Running Everything Together
+## 4. Running Everything Together
 
 | Service            | Default Port         | Start Command                                   | Depends On                                                                                  |
 | ------------------ | -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Main Next.js app   | 3000                 | `npm run dev`                                   | CockroachDB (`DATABASE_URL`), Redis, Google OAuth, VTOP proxy (optional), Resend (optional) |
-| WhatsApp bot       | 3001                 | `cd services/wa-bot && npm run dev`             | Chromium deps (`install-chrome-*.sh`), `MAIN_APP_API_KEY`, `MAIN_APP_URL`                   |
 | VTOP proxy         | 3001 (if standalone) | `cd services/proxy-service && npm run dev`      | VTOP CLI binary, `hub-capabilities.json`, OAuth envs                                        |
-| Discord bot        | 3002 (Express)       | `cd services/discord && npm run dev`            | Discord token, API key to main app                                                          |
-| Reddit deep-search | 3002                 | `cd services/deep-search && node api-server.js` | Postgres (`DATABASE_URL2_RAG`), Gemini API key                                              |
 | Papers portal      | 4000 (configurable)  | `cd services/papers && npm run dev`             | Cloudinary, Drizzle DB                                                                      |
-
-> Note: Ports overlap intentionally (WhatsApp vs proxy vs deep-search). Adjust `.env` or `Procfile` when co-running.
 
 ---
 
-## 9. Operational Tips
+## 5. Operational Tips
 
 - **Secrets**: each service ships with an `.env.example`; copy it before running anything.
-- **Logging**: deep-search logs verbosely. The VTOP proxy logs only method/path/status/duration and masked usernames (never credentials, argv or VTOP output); `PROXY_VERBOSE_LOGS=1` adds debug logs outside production.
-- **Health Checks**: expose `/health` endpoints to uptime monitors (WhatsApp, proxy, deep-search, Discord).
-- **Deployments**: host long-lived bots on Render/Heroku/PM2, but ensure `MAIN_APP_API_KEY` stays synced with the core app’s `WHATSAPP_BOT_API_KEY`.
+- **Logging**: the VTOP proxy logs only method/path/status/duration and masked usernames (never credentials, argv or VTOP output); `PROXY_VERBOSE_LOGS=1` adds debug logs outside production.
+- **Health Checks**: expose `/health` endpoints to uptime monitors.
 
 Use this doc whenever you need to extend a companion service, debug cross-channel messaging, or understand how the assistant stretches beyond the browser UI.

@@ -35,7 +35,7 @@
     },
     {
       "title": "External Services",
-      "purpose": "Overview of external microservices architecture including VTOP proxy, WhatsApp bot, Reddit scraper, and how they integrate with the main application",
+      "purpose": "Overview of external microservices architecture including the VTOP proxy and papers services, and how they integrate with the main application",
       "parent": "Architecture",
       "page_notes": [
         {
@@ -181,16 +181,6 @@
       ]
     },
     {
-      "title": "Reddit Knowledge Base",
-      "purpose": "Explain Reddit scraping, RAG service, and how community knowledge is made searchable",
-      "parent": "Tool System",
-      "page_notes": [
-        {
-          "content": ""
-        }
-      ]
-    },
-    {
       "title": "Other Data Tools",
       "purpose": "Document mess menu, placement info, faculty directory, and other utility tools",
       "parent": "Tool System",
@@ -222,26 +212,6 @@
     {
       "title": "OAuth & MCP Server",
       "purpose": "Explain the OAuth 2.0 server implementation, MCP protocol support, and how credentials are securely embedded in tokens",
-      "parent": "Background Services",
-      "page_notes": [
-        {
-          "content": ""
-        }
-      ]
-    },
-    {
-      "title": "WhatsApp Bot Service",
-      "purpose": "Document the WhatsApp bot architecture, message handling, conversation context, and integration with the main chat API",
-      "parent": "Background Services",
-      "page_notes": [
-        {
-          "content": ""
-        }
-      ]
-    },
-    {
-      "title": "Reddit Scraper Service",
-      "purpose": "Explain Reddit scraping, embedding generation, vector storage, and the agentic RAG service",
       "parent": "Background Services",
       "page_notes": [
         {

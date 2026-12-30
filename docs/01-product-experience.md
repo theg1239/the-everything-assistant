@@ -47,7 +47,7 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
 
 ### Tools Dropdown (`components/tools-dropdown.tsx`)
 
-- Provides a user-facing selector for curated contexts: general chat, live web search, Reddit KB, VTOP access, past papers, mess menu. Selecting a tool updates `useChatStore.selectedTool`, influencing placeholder copy and enabling targeted prompts on the model side.
+- Provides a user-facing selector for curated contexts: general chat, live web search, VTOP access, past papers, mess menu. Selecting a tool updates `useChatStore.selectedTool`, influencing placeholder copy and enabling targeted prompts on the model side.
 
 ### Credential Flow (`components/vtop-tool-handler.tsx`)
 
@@ -88,7 +88,7 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
 
 - Slides up via `vaul` drawer with controls for closing, sync status, and linking.
 - Relies on `HubStoreProvider` for cross-panel state (selected snapshot, sync progress, quick actions).
-- Panels live under `components/hub/panels` (VTOP quick cards, Reddit feed, placement stats, past papers, mess menu, syllabi).
+- Panels live under `components/hub/panels` (VTOP quick cards, placement stats, past papers, mess menu, faculty, syllabi).
 
 ### Snapshot Sources
 
@@ -133,14 +133,6 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
   - **API key & rate-limit health** (`components/api-key-mgmt.tsx`, `/api/(mgmt)/rate-limit-status`).
   - **System stats** (`components/system-statistics.tsx`, `components/system-health.tsx`) showing Redis/env validation warnings, active broadcasts, etc.
 - Note: `lib/stats.ts:getToolCallStats` is currently a stub; the admin UI hides the widget gracefully, but filling it would let you visualize per-tool invocation counts.
-
----
-
-## 7. WhatsApp & Discord Entry Points (UI Hooks)
-
-Although the bots run as separate services (see `04-multi-channel-and-services.md`), the main app exposes `/api/whatsapp-bot` for secure ingress. The chat UI itself doesn’t reference these endpoints, but administrators can trigger WhatsApp broadcasts through the webhook interface (`services/wa-bot/server.js`).
-
-Discord and WhatsApp conversations ultimately create standard `User`, `Chat`, `Message`, and `Memory` rows, so everything you see in the product surface applies to those channels once the bot forwards content to `/api/chat`.
 
 ---
 

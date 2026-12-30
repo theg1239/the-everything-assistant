@@ -8,7 +8,7 @@ Every non-trivial capability surfaces to the models via `lib/tools.ts`. This doc
 
 `createVITTools(userId: string)` returns an object whose keys are tool names and whose values are `tool({...})` instances from the `ai` SDK. Tools cover six themes:
 
-1. **Knowledge & RAG** – retrieving curated VIT policies and Reddit intelligence.
+1. **Knowledge & RAG** – retrieving curated VIT policies and campus knowledge.
 2. **Memory** – saving personalized facts back to Prisma.
 3. **VTOP access** – executing CLI commands through the proxy service.
 4. **Academic resources** – past papers, syllabi, placements, FFCS datasets, faculty directories.
@@ -19,7 +19,6 @@ Additional web capabilities:
 
 - **Parallel Web search & extract** (`webSearch`, `webExtract`) – live web search and focused page extraction powered by `@parallel-web/ai-sdk-tools` (requires `PARALLEL_API_KEY`).
 - **OpenAI hosted web search** (`web_search`) – Responses API search with inline citations, exposed by `@ai-sdk/openai`.
-- **VTOP MCP OAuth** – WhatsApp users authorize via `/api/whatsapp/oauth/callback`, exchanging the `code` from the proxy and persisting tokens in user preferences.
 
 All tools share the rate-limited AI clients defined in `lib/rate-limited-ai.ts`, so they automatically respect API key rotation and user-level throttling.
 
@@ -39,11 +38,6 @@ All tools share the rate-limited AI clients defined in `lib/rate-limited-ai.ts`,
   - Runs a DOT-product nearest-neighbor query over `vit_rag_chunks`.
   - Returns structured chunks with metadata and explicit instructions (“You must now provide a comprehensive answer…”).
 - The assistant is instructed (in `lib/prompts.ts`) to always call `knowledgeBase` before giving up on policy questions.
-
-### Reddit Agentic RAG
-
-- `lib/tools.ts` includes helper functions (`searchRedditKnowledge`, `searchRedditRaw`, `getTrendingRedditTopics`, `getRedditOverview`) that target the deep-search service (see §5).
-- The tool returns consolidated answers plus transparency data (sources, refined queries).
 
 ---
 
@@ -88,21 +82,7 @@ All of these tools return structured JSON that the assistant can render as markd
 
 ---
 
-## 5. Reddit Knowledge System (`services/deep-search`)
-
-The deep-search microservice (port 3002 by default) powers all Reddit-related tools:
-
-- **`api-server.js`** exposes `/health`, `/api/search`, `/api/ask`, `/api/stats`, `/api/trending`.
-- **Agentic pipeline**: `knowledge-base/agentic-rag-service` retrieves candidates (pgvector + Postgres full-text, fused by reciprocal rank), judges relevance with one OpenAI Decisions API call per pass (`knowledge-base/relevance-judge.js`, `relevanceScore` = P(relevant)), refines the query with the chat model when too few results pass, then answers with the chat model. No keyword scoring. See `services/deep-search/AGENTIC_RAG.md`.
-- **Database**: `knowledge-base/knowledge-base` uses Postgres with `reddit_posts`, `reddit_comments`, vector embeddings, and optional image/video analysis via an OpenAI vision model (`scrapers/image-analyzer.js`).
-- **Scrapers** live in `scrapers/` and can process posts, comments, plus OCR on screenshots.
-- **Configuration** documented in `services/deep-search/README.md` + `AGENTIC_RAG.md` (env vars, intervals, thresholds).
-
-`lib/tools.ts` hits this service via `REDDIT_API_URL` (falling back to `http://localhost:3002` in dev).
-
----
-
-## 6. VTOP & Hub Capabilities
+## 5. VTOP & Hub Capabilities
 
 ### Command Metadata
 

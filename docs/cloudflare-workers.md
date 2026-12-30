@@ -19,8 +19,8 @@ Use `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG
 - `ASSETS` serves public files, including datasets used by server tools.
 - `UPLOADS` stores public chat files in the existing `the-everything-assistant` R2 bucket. The Worker returns URLs under `cdn.everything-assistant.com` by default. Only Node development uses S3 credentials.
 - `NEXT_INC_CACHE_R2_BUCKET` reserves `the-everything-assistant-next-cache` for future shared caching. Leave it out of `WORKER_OPTIONAL_BINDINGS` until a cache adapter needs it. The base port uses no shared route cache.
-- Codex on Workers requires `CODEX_PROXY_URL` and `CODEX_PROXY_AUTH_TOKEN`. Local binary settings apply only on Node. Set `PAPERS_SERVICE_URL` for the papers integration.
-- Redis calls have a 2.5 second deadline and no automatic retries. Keep the store available for quotas, MFA, feedback and WhatsApp OAuth state. The embedding, mess menu and Codex status caches can fall back to their upstream sources.
+- Set `PAPERS_SERVICE_URL` for the papers integration.
+- Redis calls have a 2.5 second deadline and no automatic retries. Keep the store available for quotas, MFA and feedback. The embedding and mess menu caches can fall back to their upstream sources.
 
 ## Hyperdrive setup
 

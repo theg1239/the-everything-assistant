@@ -2,7 +2,7 @@
 
 _Last reviewed: 17 November 2025 (repo commit state at `stable`)._
 
-The Everything Assistant is a Next.js + Prisma stack that powers a VIT-centric agentic assistant with a web chat UI, personal hub, RAG search, exam tooling, and companion services (WhatsApp, Discord, proxy microservices, Reddit knowledge base, etc.).  
+The Everything Assistant is a Next.js + Prisma stack that powers a VIT-centric agentic assistant with a web chat UI, personal hub, RAG search, exam tooling, and companion services (VTOP proxy, papers portal, FFCS extension, etc.).  
 This folder collects living documentation so you can find capabilities quickly without spelunking through the entire tree.
 
 ## How to Use These Docs
@@ -20,7 +20,7 @@ Each document links back to the relevant source files (paths are repo-relative, 
 1. [`01-product-experience.md`](./01-product-experience.md) – chat UX, hub, onboarding, admin UI.
 2. [`02-platform-architecture.md`](./02-platform-architecture.md) – routing, APIs, auth/MFA, database, rate limiting, workflows.
 3. [`03-tools-and-integrations.md`](./03-tools-and-integrations.md) – `lib/tools`, hub capabilities, scrapers, RAG assets, placements/mess/course data.
-4. [`04-multi-channel-and-services.md`](./04-multi-channel-and-services.md) – WhatsApp + Discord bots, VTOP proxy, Reddit deep-search, papers portal, FFCS extension, template apps.
+4. [`04-multi-channel-and-services.md`](./04-multi-channel-and-services.md) – VTOP proxy, papers portal, FFCS extension, and companion services.
 5. [`05-operations-and-data.md`](./05-operations-and-data.md) – context data, scripts, seeding, broadcasts, telemetry, environment + known gaps.
 
 ## Keeping This Folder Fresh

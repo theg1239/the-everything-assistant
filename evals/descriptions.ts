@@ -1,6 +1,6 @@
 const school = 'School acronym: smec mechanical, score IT, scope CS, sbst biosciences, sce civil, scheme chemical, select electrical, sense electronics.'
 const courseQuery = 'Part of an official course title or code.'
-const issue = 'Creates a public GitHub issue attributed to the signed-in account. Submit only on request. Omit contact details. Share the returned issue URL.'
+const issue = 'Creates a potentially public GitHub issue with a submitter reference. Submit only on request. Omit contact details. Share the returned issue URL.'
 
 export const descriptions = {
   knowledgeBase: {
@@ -61,9 +61,9 @@ export const descriptions = {
     facultyName: 'Part of the listed name.', includeCourses: 'Include FFCS courses when requested.',
   },
   getPlacementInfo: {
-    description: 'Retrieve campus placement statistics and company offers. Report the season and filters. Keep CTC distinct from take-home pay.',
-    year: 'Academic year in YYYY-YY format.', companyFilter: 'Part of a company name.',
-    combineWitch: 'Include WITCH offers if requested. Default false.', campus: 'Requested campus. Use Vellore for local questions.',
+    description: 'Retrieve placement statistics and company offers. A year label alone does not verify the season. Keep CTC distinct from take-home pay.',
+    year: 'Requested year label only. Does not filter rows.', companyFilter: 'Part of a company name.',
+    combineWitch: 'Include WITCH offers. Campus filtering also includes them.', campus: 'Campus filter, also retains rows without a campus.',
   },
   getSyllabus: {
     description: 'Find a public syllabus PDF. Link the matching entry or ask which candidate if ambiguous.',
@@ -76,7 +76,7 @@ export const descriptions = {
   getMessMenu: {
     description: 'Fetch a hostel menu. Use the request or saved preferences for hostel and mess. Ask only for missing details before lookup.',
     hostelType: 'Hostel category, mens or ladies.', messType: 'Meal plan, special, veg or nonveg.',
-    date: 'IST date YYYY-MM-DD. Omit for today.', mealType: 'Requested meal. Omit for the full day.',
+    date: 'Supply the IST date YYYY-MM-DD, including for today.', mealType: 'Requested meal. Omit for the full day.',
   },
   queryVTOP: {
     description: 'Use VTOP for the signed-in student’s own portal records and actions, including current attendance, timetable and course files. Report automatic selections and link returned files. Ask about ambiguous choices. For needs_confirmation, show the summary and wait for explicit agreement before submitting. Restart expired continuations. For requiresCredentials, direct the student to the dialog.',

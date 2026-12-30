@@ -10,6 +10,7 @@ import {
 } from '@/lib/server-vtop-credentials'
 import type { VTOPCredentials } from '@/lib/vtop-credential-store'
 import { mapWithConcurrency } from '@/lib/concurrency'
+import { readHubSnapshots } from '@/lib/hub/snapshots'
 import { getHubCapability } from '@/lib/hub/capabilities'
 import { vtopResultSchema, type VTOPFormattedResult } from '@/lib/hub/vtop-result'
 import {
@@ -23,7 +24,7 @@ import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
 import { callVtopSync, vtopProxyHeaders } from '@/lib/vtop-proxy'
 import { saveTokenUsage } from '@/lib/db'
 import { normalizeTokenUsage } from '@/lib/token-usage'
-import { listVTOPSnapshots, upsertVTOPSnapshot } from '@/lib/vtop-snapshots'
+import { upsertVTOPSnapshot } from '@/lib/vtop-snapshots'
 import { isRecord, toJsonValue } from '@/lib/json'
 import { requiresVtopCredentials, STALE_CREDENTIAL_ERROR_KINDS } from '@/lib/vtop-errors'
 import { getModelConfig } from '@/lib/model-registry'
@@ -33,7 +34,6 @@ import {
   type HubVTOPCommand,
   type HubVTOPRefreshResult,
   type PersonalHubState,
-  type PersonalHubSnapshot,
 } from '@/types/hub'
 
 /** Lenient read of a VTOP tool/proxy payload: wrong-typed fields become undefined. */
@@ -77,9 +77,6 @@ const parseProxySyncResults = (value: unknown) => {
   })
 }
 
-/** Snapshot rows store a `VTOPFormattedResult`; tolerate partial/legacy rows. */
-const storedSnapshotSchema = vtopResultSchema.partial()
-
 const isHubVTOPCommand = (
   command: string,
   commands: readonly HubVTOPCommand[]
@@ -117,31 +114,6 @@ async function buildHubState(userId: string): Promise<PersonalHubState> {
     readHubSnapshots(userId),
   ])
   return { isLinked: linked, ...data }
-}
-
-async function readHubSnapshots(userId: string) {
-  const rows = await listVTOPSnapshots(userId)
-  const snapshots: PersonalHubSnapshot[] = rows.map(row => {
-    const parsed = storedSnapshotSchema.safeParse(row.data)
-    const data = parsed.success ? parsed.data : null
-    return {
-      command: row.command,
-      title: data?.title || row.command,
-      summary: data?.summary || 'no summary available',
-      formatted_content: data?.formatted_content,
-      structured_data: toJsonValue(data?.structured_data),
-      meta: data?.meta || null,
-      fetchedAt: row.fetchedAt.toISOString(),
-    }
-  })
-  const lastSyncedAt = rows.reduce<Date | null>(
-    (latest, row) => (!latest || row.fetchedAt > latest ? row.fetchedAt : latest),
-    null
-  )
-  return {
-    lastSyncedAt: lastSyncedAt ? lastSyncedAt.toISOString() : null,
-    snapshots,
-  }
 }
 
 /** The user's server-stored VTOP credentials (plaintext password, sent to the proxy as-is). */

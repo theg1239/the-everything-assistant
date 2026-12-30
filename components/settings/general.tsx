@@ -6,7 +6,7 @@ import { Loader2, Trash2 } from 'lucide-react'
 import { usePreferenceEditor } from '@/hooks/use-preferences'
 import { useMemorySettings } from '@/hooks/use-memories'
 import { errorMessage } from '@/components/narrow'
-import { readApiMessage } from '@/lib/http'
+import { sendBriefing } from '@/app/actions/briefing'
 import { useMFA } from '@/contexts/mfa-context'
 import { clearLegacyVTOPClientState } from '@/lib/vtop-credentials'
 import { Button } from '@/components/ui/button'
@@ -25,12 +25,9 @@ export default function GeneralSettings() {
   const handleSendTestBriefing = async () => {
     setSendingTestBriefing(true)
     try {
-      const response = await fetch('/api/hub/daily-briefing-email/test', {
-        method: 'POST',
-      })
-      if (!response.ok) {
-        const { error } = await readApiMessage(response)
-        throw new Error(error || 'Failed to send test briefing')
+      const result = await sendBriefing({})
+      if (!result.ok) {
+        throw new Error(result.code === 'limited' ? 'Try again in an hour.' : 'Failed to send test briefing')
       }
       toast.success('briefing sent')
     } catch (error) {

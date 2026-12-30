@@ -237,6 +237,19 @@ index 0000000..159b06d
 +		t.Fatalf("logins=%d writes=%d files=%d %v %s", logins.Load(), writes.Load(), files, err, output)
 +	}
 +}
+diff --git a/features/da.go b/features/da.go
+index 3b97fca..df25124 100644
+--- a/features/da.go
++++ b/features/da.go
+@@ -347,7 +347,7 @@ func PrintAllDAs(regNo string, cookies types.Cookies, courseName string, assignm
+ 			}
+ 
+ 			baseURL := "https://vtop.vit.ac.in/vtop/examinations/doDownloadQuestion/"
+-			cleanCSRF := strings.Trim(os.Getenv("CSRF"), "\"")
++			cleanCSRF := cookies.CSRF
+ 			payloadMap := map[string]string{
+ 				"_csrf":         cleanCSRF,
+ 				"authorizedID":  regNo,
 diff --git a/features/proxy_form.go b/features/proxy_form.go
 new file mode 100644
 index 0000000..3b35c95

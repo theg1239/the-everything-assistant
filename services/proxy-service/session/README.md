@@ -1,6 +1,6 @@
-# Optional session binary
+# Session binary
 
-Run `./build.sh /tmp/cli-top-build` with Go 1.25 or later. It checks out the pinned ACM-VIT/cli-top source, applies the patch, runs a loopback test and produces a Linux amd64 executable. Point BINARY_PATH at the executable to opt in. The distributed binary remains unchanged until the owner selects a build.
+Run `./build.sh /tmp/cli-top-build` with Go 1.25 or later. It checks out the pinned ACM-VIT/cli-top source, applies the patch, runs a loopback test and produces a Linux amd64 executable. Copy cli-top to ../binary and source.tar.gz here. The container ships 2.12.2+tea.session.1. BINARY_PATH also accepts the original one-run client.
 
 The modifications dated 2026-12-30 add a private stdin protocol and read-only form discovery. They are licensed under GNU GPL version 3 like upstream. When distributing the binary, provide the complete patched source tree from the output, this script, patch, notice and LICENSE alongside it under the same terms. Keep upstream copyright and licence notices.
 

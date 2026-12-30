@@ -140,7 +140,7 @@ function decodeEntities(value: string): string {
  * Relative, protocol-relative and scheme-less URLs are rejected: the content is
  * rendered on our origin and has no legitimate reason to link inside it.
  */
-export function safeUrl(raw: string, protocols: ReadonlySet<string> = LINK_PROTOCOLS): string | null {
+function safeUrl(raw: string, protocols: ReadonlySet<string> = LINK_PROTOCOLS): string | null {
   // Browsers ignore ASCII whitespace/control chars inside schemes ("java\tscript:").
   // eslint-disable-next-line no-control-regex
   const cleaned = decodeEntities(raw).replace(/[\u0000- \u007f-\u009f]+/g, '')

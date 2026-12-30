@@ -148,7 +148,7 @@ export function cachedUiMessagesToLegacyMessages(messages: AppUIMessage[]): Lega
 const legacyMessageCache = new WeakMap<AppUIMessage, LegacyMessage>()
 
 /** Memoized `uiMessageToLegacyMessage`: the same UI message object yields the same legacy object. */
-export function cachedUiMessageToLegacyMessage(message: AppUIMessage): LegacyMessage {
+function cachedUiMessageToLegacyMessage(message: AppUIMessage): LegacyMessage {
   const cached = legacyMessageCache.get(message)
   if (cached) return cached
   const legacy = uiMessageToLegacyMessage(message)
@@ -226,7 +226,7 @@ export function uiMessageToLegacyMessage(message: AppUIMessage): LegacyMessage {
   return legacy
 }
 
-export function extractTextFromParts(
+function extractTextFromParts(
   parts: UIMessagePart<UIDataTypes, AppUITools>[] | undefined
 ): string {
   if (!Array.isArray(parts)) return ''

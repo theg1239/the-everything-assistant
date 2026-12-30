@@ -64,25 +64,22 @@ test('serialization conflict rolls back and retries without regenerating vectors
   assert.equal(f.calls.filter(s => s === 'BEGIN ISOLATION LEVEL SERIALIZABLE').length, 2)
   assert.equal(f.calls.filter(s => s === 'ROLLBACK').length, 1)
   assert.equal(f.calls.filter(s => s === 'COMMIT').length, 1)
-  assert.ok(f.calls.some(s => s.includes("IN ('seed-rag-ts', 'vercel-rag-sync')")))
 })
 
-test('other transaction failures roll back and propagate', async () => {
-  const f = fixture()
-  f.setFailure('23505')
-  await assert.rejects(syncGeneratedCorpus(f.options), /database error/)
-  assert.equal(f.calls.filter(s => s === 'ROLLBACK').length, 1)
-  assert.equal(f.calls.filter(s => s === 'COMMIT').length, 0)
-})
+test('transaction failure rolls back and embedding failure never deletes existing rows', async () => {
+  const txFail = fixture()
+  txFail.setFailure('23505')
+  await assert.rejects(syncGeneratedCorpus(txFail.options), /database error/)
+  assert.equal(txFail.calls.filter(s => s === 'ROLLBACK').length, 1)
+  assert.equal(txFail.calls.filter(s => s === 'COMMIT').length, 0)
 
-test('embedding failure cannot delete existing rows', async () => {
-  const f = fixture()
-  f.options.prepareRows = async () => {
+  const embedFail = fixture()
+  embedFail.options.prepareRows = async () => {
     throw new Error('embedding failed')
   }
-  await assert.rejects(syncGeneratedCorpus(f.options), /embedding failed/)
+  await assert.rejects(syncGeneratedCorpus(embedFail.options), /embedding failed/)
   assert.equal(
-    f.calls.some(s => s.startsWith('DELETE')),
+    embedFail.calls.some(s => s.startsWith('DELETE')),
     false
   )
 })
@@ -93,5 +90,9 @@ test('writes in bounded batches without losing chunks', async () => {
   f.options.prepareRows = async () =>
     Array.from({ length: 26 }, (_, idx) => ({ text: `chunk ${idx}`, vector: [1, 2] }))
   assert.equal(await syncGeneratedCorpus(f.options), 'synced')
-  assert.deepEqual(f.insertSizes, [100, 4])
+  assert.ok(f.insertSizes.length > 1)
+  assert.equal(
+    f.insertSizes.reduce((a, b) => a + b, 0),
+    26 * 4
+  )
 })

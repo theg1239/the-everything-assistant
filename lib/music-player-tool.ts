@@ -22,7 +22,7 @@ const MAX_SEARCH_RESULTS = 10
  * Case-insensitive substring search over the loaded tracks' title and artist. Returns every
  * candidate in queue order; the model picks one by id (nothing is chosen here).
  */
-export function searchTracks(tracks: readonly PlayerTrack[], query: string): PlayerTrack[] {
+function searchTracks(tracks: readonly PlayerTrack[], query: string): PlayerTrack[] {
   const needle = query.trim().toLowerCase()
   if (!needle) return []
   return tracks.filter(

@@ -77,7 +77,7 @@ const LEGACY_COOKIE_MAX_AGE_WITH_SKEW = LEGACY_VTOP_COOKIE_MAX_AGE_MS + LEGACY_C
  * 90-day expiry (or in the future) is forged or corrupt. Callers must additionally never import
  * into an account that already has credentials.
  */
-export function isPlausibleLegacyImport({
+function isPlausibleLegacyImport({
   savedAt,
   userCreatedAt,
   now,

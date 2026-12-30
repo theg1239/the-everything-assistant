@@ -54,14 +54,14 @@ const subtle = () => globalThis.crypto.subtle
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
 
-export function bytesToBase64(bytes: Uint8Array): string {
+function bytesToBase64(bytes: Uint8Array): string {
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)
   return btoa(binary)
 }
 
 /** Strict standard-alphabet base64 decode; throws on anything else. */
-export function base64ToBytes(value: string): Uint8Array<ArrayBuffer> {
+function base64ToBytes(value: string): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length % 4 !== 0) {
     throw new TypeError('invalid base64')
   }

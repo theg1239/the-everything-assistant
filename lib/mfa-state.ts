@@ -43,7 +43,7 @@ export type SessionMfaVerification = z.infer<typeof sessionVerificationSchema>
 export const MFA_STEP_UP_MAX_AGE_MS = 10 * 60 * 1000
 
 /** Fallback TTL when the session's expiry is unknown (next-auth's default `maxAge`). */
-export const DEFAULT_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
+const DEFAULT_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 
 /** Session records are bound to a hash of the session cookie, never the raw token. */
 export function hashSessionToken(sessionToken: string): string {
@@ -135,7 +135,7 @@ function attemptScope(input: { userId: string; ip: string }) {
 }
 
 /** Code-guessing limits: per user and IP, plus a per-user ceiling across all IPs. */
-export const VERIFICATION_ATTEMPT_LIMITS = {
+const VERIFICATION_ATTEMPT_LIMITS = {
   perUserAndIp: { max: 5, windowSeconds: 15 * 60 },
   perUser: { max: 20, windowSeconds: 15 * 60 },
 } satisfies Record<string, RateLimit>

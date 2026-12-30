@@ -411,7 +411,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
   const history = (
     <nav aria-label="chat history" className="chat-history">
       <div className="flex min-h-12 items-center justify-between pb-1 pl-2.5">
-        <span className="text-[1.4375rem] tracking-[-.035em]">the everything assistant</span>
+        <span className="text-[1.375rem] tracking-[-.035em]">the everything assistant</span>
         {phone && (
           <Dialog.Close className="chat-icon" aria-label="close sidebar">
             <X size={18} />

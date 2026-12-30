@@ -71,7 +71,7 @@ export default defineConfig(({ mode }) => ({
     name: 'the-everything-assistant',
     entrypoint: './worker/index.ts',
     compatibilityDate: '2026-12-17',
-    compatibilityFlags: ['nodejs_compat'],
+    compatibilityFlags: ['nodejs_compat', 'global_fetch_strictly_public'],
     triggers: [triggers.scheduled({ schedule: '*/5 * * * *' })],
     limits: { cpuMs: 30000 },
     assets: { notFoundHandling: 'none' },

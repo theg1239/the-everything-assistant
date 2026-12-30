@@ -1,0 +1,128 @@
+import { extractTool, searchTool } from '@parallel-web/ai-sdk-tools'
+import { prisma } from '../prisma'
+import { campusFacts } from '../campus/facts'
+import type { CampusState } from '../campus/types'
+import { memoryService } from '../memory/memory-service'
+import { getMessMenu } from '../scrapers/mess-menu-scraper'
+import { searchPapers } from '../papers/search'
+import { searchKnowledgeBase } from '../knowledge-tools'
+import { fetchAsset, memoizeAsync } from '../static-data'
+import type { Evidence, Reader } from './agent'
+
+export const indiaDay = (now: Date) => new Date(+now + 330 * 60000).toISOString().slice(0, 10)
+export const atTime = (day: string, time: string) => new Date(day + 'T' + time + ':00+05:30')
+
+const syllabi = memoizeAsync(async () => {
+  const files: unknown = await (await fetchAsset('/syllabi.json')).json()
+  return Array.isArray(files) ? files.filter((f): f is string => typeof f === 'string') : []
+})
+
+export function reader(userId: string, day: string): Reader {
+  return async (query, abortSignal) => {
+    const tools = { toolCallId: crypto.randomUUID(), messages: [], context: {}, abortSignal }
+    switch (query.kind) {
+      case 'conversation':
+        if (!(await memoryService.isMemoryEnabled(userId))) return null
+        return prisma.message.findMany({
+          where: {
+            chatId: query.chatId,
+            chat: { userId, archived: false },
+            role: { in: ['user', 'assistant'] },
+          },
+          orderBy: { created_at: 'desc' },
+          take: 12,
+          select: { role: true, content: true, created_at: true },
+        })
+      case 'menu':
+        return (await getMessMenu(query.hostel, query.mess, day, undefined, abortSignal)).data
+          ?.todayMenu
+      case 'knowledge':
+        return (await searchKnowledgeBase({ query: query.name }, { abortSignal })).chunks
+      case 'web':
+        return searchTool.execute!({ search_queries: [query.name], mode: 'fast' }, tools)
+      case 'syllabus': {
+        const file = (await syllabi()).find(f => f.startsWith(query.code + '_'))
+        if (!file) return null
+        const url = 'https://storage.googleapis.com/examcooker/syllabi/' + encodeURIComponent(file)
+        return extractTool.execute!(
+          { urls: [url], objective: 'course units, concepts and learning objectives' },
+          tools
+        )
+      }
+      case 'papers': {
+        const { papers } = await searchPapers(query.code, undefined, undefined, abortSignal)
+        const urls = papers
+          .filter(p => p.courseCode === query.code && p.url.startsWith('https://'))
+          .slice(0, 3)
+          .map(p => p.url)
+        if (!urls.length) return null
+        const questions = await Promise.resolve(
+          extractTool.execute!(
+            { urls, objective: 'actual questions, tasks and marks in each paper' },
+            tools
+          )
+        ).catch(() => null)
+        return { questions, papers: papers.slice(0, 6) }
+      }
+    }
+  }
+}
+
+async function personalContext(userId: string): Promise<Evidence['personal']> {
+  const settings = await memoryService.getUserMemorySettings(userId)
+  if (!settings.isEnabled) return null
+  const [questions, memories] = await Promise.all([
+    prisma.message.findMany({
+      where: {
+        role: 'user',
+        chat: { userId, archived: false },
+        created_at: { gte: new Date(Date.now() - 14 * 86400000) },
+      },
+      orderBy: { created_at: 'desc' },
+      take: 16,
+      select: { chatId: true, content: true, created_at: true },
+    }),
+    memoryService.getMemoriesForPrompt(userId, 40),
+  ])
+  return {
+    autoSave: settings.autoSave,
+    questions: questions.map(q => ({
+      chatId: q.chatId,
+      content: q.content.slice(0, 600),
+      date: indiaDay(q.created_at),
+    })),
+    memories: memories.map(({ id, content }) => ({ id, content })),
+  }
+}
+
+export async function context(
+  userId: string,
+  state: CampusState,
+  now: Date,
+  wish: string,
+  facts = campusFacts(state, now)
+): Promise<Evidence> {
+  const [personal, mail] = await Promise.all([
+    personalContext(userId),
+    prisma.dream.findMany({
+      where: { userId, sentAt: { not: null } },
+      orderBy: { day: 'desc' },
+      take: 4,
+      select: { email: true, feedback: true },
+    }),
+  ])
+  return {
+    day: indiaDay(now),
+    time: now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' }),
+    facts,
+    personal,
+    mail,
+    wish,
+    pages: state.pages.slice(0, 10).map(page => ({ ...page, body: page.body.slice(0, 8000) })),
+    changed: state.changes
+      .filter(c => +now - Date.parse(c.at) < 2 * 86400000)
+      .slice(0, 32)
+      .map(c => c.text),
+    courses: state.courses,
+  }
+}

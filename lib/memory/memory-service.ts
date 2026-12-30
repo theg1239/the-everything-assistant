@@ -76,7 +76,7 @@ export class MemoryService {
     const skip = (page - 1) * pageSize
 
     const rows = await prisma.memory.findMany({
-      where: { userId },
+      where: { userId, retiredAt: null },
       orderBy: [{ importance: 'desc' }, { lastUsedAt: 'desc' }, { id: 'desc' }],
       skip,
       take: pageSize,
@@ -105,7 +105,7 @@ export class MemoryService {
     limit: number
   ): Promise<Array<{ id: string; content: string; updatedAt: Date }>> {
     return prisma.memory.findMany({
-      where: { userId },
+      where: { userId, retiredAt: null },
       orderBy: [{ importance: 'desc' }, { lastUsedAt: 'desc' }, { id: 'desc' }],
       take: limit,
       select: { id: true, content: true, updatedAt: true },
@@ -156,7 +156,7 @@ export class MemoryService {
   ): Promise<Memory | null> {
     const { content, tags, importance } = memorySchema.partial().parse(patch)
     const [updated] = await prisma.memory.updateManyAndReturn({
-      where: { id: memoryId, userId },
+      where: { id: memoryId, userId, retiredAt: null },
       data: {
         ...(content !== undefined ? { content } : {}),
         ...(tags !== undefined ? { tags } : {}),
@@ -175,7 +175,9 @@ export class MemoryService {
 
   /** One of the user's memories whose stored content is exactly `content` (trimmed), if any. */
   async findMemoryWithContent(userId: string, content: string): Promise<Memory | null> {
-    const row = await prisma.memory.findFirst({ where: { userId, content: content.trim() } })
+    const row = await prisma.memory.findFirst({
+      where: { userId, retiredAt: null, content: content.trim() },
+    })
     return row ? toMemory(row) : null
   }
 }

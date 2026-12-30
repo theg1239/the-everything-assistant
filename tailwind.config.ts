@@ -38,6 +38,10 @@ const config = {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
+        edge: 'hsl(var(--edge))',
+        warning: 'hsl(var(--warning))',
+        well: 'hsl(var(--well))',
+        workspace: 'hsl(var(--workspace))',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         primary: {
@@ -78,6 +82,11 @@ const config = {
           border: 'hsl(var(--sidebar-border))',
           ring: 'hsl(var(--sidebar-ring))',
         },
+      },
+      boxShadow: {
+        lift: 'var(--shadow-lift)',
+        float: 'var(--shadow-float)',
+        press: 'var(--shadow-press)',
       },
       borderRadius: {
         lg: 'var(--radius)',

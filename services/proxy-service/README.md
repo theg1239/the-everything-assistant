@@ -1,8 +1,8 @@
 # VTOP Proxy Service
 
-Authenticated HTTP + MCP service that runs [cli-top](https://cli-top.acmvit.in) (v2.12.1, Linux
-build committed as `./binary`) on behalf of the Everything Assistant app, the WhatsApp/Discord
-bots (via MCP) and MCP clients.
+The Everything Assistant calls this authenticated HTTP service for VTOP. The service runs
+[cli-top](https://cli-top.acmvit.in) v2.12.1 (Linux amd64, committed as `./binary`).
+The Cloudflare image disables the optional bot MCP and OAuth server.
 
 It talks to cli-top **only through its machine-facing proxy protocol**
 (`cli-top proxy <username> <password> <command> [flags]`, see `cmd/proxy_command.go` in the
@@ -19,6 +19,100 @@ npm run check           # node --check every JS file
 
 For local development on macOS/Windows point `BINARY_PATH` at your own cli-top build (or at
 `test/fixtures/fake-cli-top.js`).
+
+## Run the Cloudflare build locally
+
+Start in `services/proxy-service` with Docker and a current Node LTS. The image needs the
+repository root as its build context for `hub-capabilities.json`. Docker follows
+`Dockerfile.dockerignore` to the service's allow-list. It copies only the runtime files.
+
+```sh
+npm ci
+npm run check && npm test
+bash scripts/smoke-container.sh
+cd cloudflare
+npm ci
+umask 077
+test -e .dev.vars || (
+  echo "PROXY_API_KEY=$(openssl rand -hex 32)"
+  echo "PROXY_TOKEN_SECRET=$(openssl rand -hex 32)"
+) > .dev.vars
+npx cf deploy --dry-run --secrets-file .dev.vars
+npx cf dev -- --host 127.0.0.1 --port 8789 --strictPort
+```
+
+In a second shell in `services/proxy-service/cloudflare`, run
+`node --env-file=.dev.vars smoke.mjs`. It checks concurrent startup, authentication,
+closed bot routes, invalid file signatures and input validation without submitting a login.
+Stop the server with Ctrl+C. The Docker smoke script removes its own image and container.
+The CLI can leave local build images behind. On Apple Silicon, leave `DOCKER_DEFAULT_PLATFORM`
+unset for [cf dev](https://developers.cloudflare.com/containers/guides/local-dev/).
+The service image uses amd64, while the local network helper needs the host architecture.
+
+## Deploy the HTTP proxy
+
+1. Use Workers Paid with Containers enabled, Docker running and an authenticated Cloudflare
+   CLI environment. From `services/proxy-service/cloudflare`, run `npm ci` to install the
+   pinned `cf` 1.4.0 and Vite plugin.
+2. Set `PROXY_PUBLIC_URL` in [cloudflare.config.ts](cloudflare/cloudflare.config.ts) to the
+   public HTTPS origin that will serve signed links. The previous hostname in the file
+   requires a separate domain cutover. To launch without DNS changes, use
+   `https://vtop-proxy.<account-subdomain>.workers.dev`. Set `ALLOWED_ORIGINS` to the
+   app's HTTPS origin (comma-separated for multiple origins). Omit trailing slashes.
+3. Prepare a private JSON file **outside the checkout** with only `PROXY_API_KEY` and
+   `PROXY_TOKEN_SECRET`. Use distinct random secrets of at least 32 bytes each, encoded
+   as hex. Keep them stable across releases. Never reuse the local smoke-test secrets.
+   Set `SECRETS_FILE` to its absolute path.
+4. Run `npx cf deploy --dry-run --secrets-file "$SECRETS_FILE"`. Check for both hidden
+   bindings and the `VtopProxy` container. Then run
+   `npx cf deploy --secrets-file "$SECRETS_FILE"` once. The
+   [programmatic configuration](https://developers.cloudflare.com/cf/projects/cloudflare-config/)
+   declares the image and its SQLite-backed Durable Object. No separate database setup is needed.
+5. On the published origin, check that `GET /health` reports `binary: true` and
+   `auth: "shared-secret"`, `POST /vtop` without a key returns 401, and `GET /stats`
+   with the key returns 200. Check that `/mcp` and `/oauth/authorize` return 404.
+6. Set the main app's `VTOP_PROXY_URL` to that origin and `VTOP_PROXY_API_KEY` to the
+   same value as `PROXY_API_KEY`. Redeploy the app. Verify a permitted account's data and
+   a signed download before announcing availability.
+
+The [Durable Object scheduling policy](https://developers.cloudflare.com/containers/configuration/scheduling-policy/)
+starts the configured image on demand. An already-running container keeps its old image and
+environment. For subsequent releases, drain traffic and let it sleep before switching secrets
+or expecting a new image. Frequent health checks keep it running. A future private Worker
+service binding could carry app requests while the public Worker serves signed downloads.
+That would require a main-app change.
+
+### State and cost
+
+All requests use the same fixed Durable Object name. This limits the Worker to one container.
+The current scheduling policy has no `maxInstances` field. The `basic` instance provides
+1 GiB of RAM, 0.25 vCPU and 4 GB of disk for four concurrent CLI processes and the 2 GiB
+file quota. The [75-minute idle timeout](https://developers.cloudflare.com/containers/api/durable-object-container/#setinactivitytimeout)
+outlasts one-hour signed links. Only startup uses short readiness probes. The Worker streams
+responses and never retries the original request.
+
+Sleep clears downloads, ZIP indexes, temporary runs, queues, caches, rate counters and the
+upstream copy. The first request pays startup cost and may need a fresh login. A crash,
+forced replacement or file quota eviction can break a link early. Rerun the command for a
+new link. Sealed 15-minute workflows survive replacement with the same `PROXY_TOKEN_SECRET`.
+The HTTP-only image creates no MCP sessions, OAuth clients or tokens.
+
+At [current Container rates](https://developers.cloudflare.com/containers/platform/pricing/),
+150 running hours in a 30-day month cost about $1.23 beyond Workers Paid if the account
+has all included usage available and active CPU stays within 375 vCPU-minutes. That is
+125 extra GiB-hours at $0.009 plus 400 extra GB-hours at $0.000252. At 720 hours, RAM and
+disk cost about $6.93. Add $0.072 per extra active vCPU-hour and any egress, Worker and
+Durable Object overages. Budget for Containers separately from Worker and Durable Object caps.
+
+### What a healthy process proves
+
+The proxy refreshes the upstream owner's `latest.json` every five minutes. With no usable
+copy it leaves `CLI_TOP_LATEST_JSON_URL` unset so cli-top checks upstream directly.
+On a fresh container, HTTP 503 left `cli.cached` false. One real v2.12.1 profile call
+with fake credentials returned `invalid_credentials` in 2.8 seconds. The binary proceeded
+to login. A 200 health response alone cannot establish login or download availability.
+Keep the upstream check intact. If the owner disables this version, use an approved update
+or wait for upstream recovery.
 
 ---
 
@@ -63,7 +157,7 @@ HTTP (/vtop, /vtop/continue, /sync, legacy /vtop-interactive*)      MCP (/mcp, o
 - **Downloads** are written to `$HOME/Downloads/CLI-TOP Downloads/...`; the envelope carries no paths (except lines like `File saved to: …`). The proxy gives each run its own `HOME`, collects regular files afterwards (symlinks ignored), moves them to the file store and scrubs server paths from output.
 - **Session reuse is not possible** with v2.12.1: the `proxy` subcommand always performs a fresh login + captcha. `JSESSIONID`/`SERVERID`/`CSRF` are only read by the *interactive* commands from the cli-top config file, and those commands print no machine-readable output in proxy mode. The proxy therefore optimises around logins (cache, de-duplication, `sync` batching) instead.
 - **Credentials** are read only from argv in proxy mode (`args[0]`, `args[1]`); `VTOP_USERNAME`/`PASSWORD`/`KEY` are only used by the interactive commands' encrypted config file. See *Security*.
-- Every cli-top start blocks on `GET https://cli-top.acmvit.in/latest.json` (kill switch, 5 s timeout) unless `CLI_TOP_LATEST_JSON_URL` is set; the proxy points it at its own cached copy.
+- Each cli-top start checks the upstream kill switch. The proxy provides a loopback URL only while it has a usable upstream copy.
 
 ---
 
@@ -294,6 +388,9 @@ and the store is wiped at startup; total size is capped by `FILE_STORE_MAX_BYTES
 
 ## MCP (`/mcp`)
 
+This section applies to standalone deployments with MCP enabled. The Cloudflare image sets
+`MCP_ENABLED=false` and `MCP_OAUTH_ENABLED=false`. Both HTTP layers reject bot routes.
+
 Tools (all results are `structuredContent` with the shape above, `isError: true` on failures, file
 URLs absolute):
 
@@ -306,7 +403,8 @@ URLs absolute):
 
 Tool descriptions tell the model to call **without** selection flags first, pick from
 `step.options` itself, and continue with option ids only. With OAuth enabled (default)
-credentials come from the bearer token; with `MCP_OAUTH_ENABLED=false` every tool also takes
+credentials come from the bearer token. In development, or with explicit `MCP_ENABLED=true`,
+`MCP_OAUTH_ENABLED=false` lets every tool take
 `username`/`password` and `/mcp` requires the `PROXY_API_KEY` instead.
 
 ### OAuth
@@ -372,8 +470,8 @@ before and after the rewrite):
 - **Child isolation**: private run directory (cwd/HOME/XDG/TMPDIR, 0700, deleted after the run),
   stable UUID seeded in the run's config (no per-call analytics registrations), allow-listed
   environment (no proxy secrets or DB URLs), stdin closed, stdout capped.
-- **Logs**: method/path/status/duration and masked usernames only — never credentials, argv or
-  VTOP output.
+- Request logs contain method, route template, status, request ID and duration. Keep request
+  bodies, URLs, credentials, child output and argv out of log collectors.
 - **Tokens/files**: see above. Cache keys include an HMAC of username + password, so a wrong
   password never reads another session's cache.
 

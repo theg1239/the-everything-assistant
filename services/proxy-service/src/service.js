@@ -432,7 +432,7 @@ class VtopService {
       const selection = inv.selection
       const step = this.catalog.stepFor(entry, selection.subject)
       if (!step) {
-        this.logger.warn(`[service] ${entry.command}: unmapped selection subject "${selection.subject}"`)
+        this.logger.warn(`[service] ${entry.command}: unmapped selection subject`)
         return this.completedResult(entry, inv, state)
       }
       const current = state.flags[step.param]
@@ -631,7 +631,7 @@ class VtopService {
 // ---------------------------------------------------------------- small helpers
 function toProxyError(error, logger) {
   if (error instanceof ProxyError || error instanceof ValidationError) return error
-  logger.error('[service] unexpected error:', error)
+  logger.error('[service] unexpected error')
   return new ProxyError('internal_error')
 }
 

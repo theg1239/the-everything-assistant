@@ -76,9 +76,13 @@ jobs:
           # Runs on Bun in production, but typechecking only needs @types/bun, not the runtime.
           - service: codex-proxy
             check: npx tsc --noEmit
-          # Exercises the proxy against a fake cli-top that replays the proxy-mode protocol.
+          # The fixture suite and image smoke test never submit a VTOP login.
           - service: proxy-service
-            check: npm test
+            check: >-
+              npm run check && npm test &&
+              npm ci --prefix cloudflare --no-audit --no-fund &&
+              npm --prefix cloudflare run build &&
+              bash scripts/smoke-container.sh
           # Relevance selection/fusion logic with a stubbed decision model (no network or DB).
           - service: deep-search
             check: npm test

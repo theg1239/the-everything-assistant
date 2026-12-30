@@ -15,11 +15,4 @@ function createLogger(config, sink = console) {
   }
 }
 
-/** "21BCE0001" -> "21***01" */
-function maskUser(value) {
-  if (typeof value !== 'string' || !value) return 'unknown'
-  if (value.length <= 4) return '***'
-  return `${value.slice(0, 2)}***${value.slice(-2)}`
-}
-
-module.exports = { createLogger, maskUser }
+module.exports = { createLogger }

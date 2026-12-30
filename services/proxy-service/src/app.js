@@ -20,7 +20,7 @@ const { VtopService } = require('./service')
 const { resolvePassword } = require('./credentials')
 const { requireApiKey } = require('./http/auth')
 const { startLegacyWorkflow, continueLegacyWorkflow } = require('./workflows/course-page')
-const { createLogger, maskUser } = require('./logger')
+const { createLogger } = require('./logger')
 const { absolutize } = require('./http/respond')
 
 const requestContext = new AsyncLocalStorage()
@@ -127,7 +127,7 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
   app.use((req, res, next) => {
     const started = Date.now()
     req.id = randomUUID().slice(0, 8)
-    res.on('finish', () => logger.info(`[http:${req.id}] ${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms`))
+    res.on('finish', () => logger.info(`[http:${req.id}] ${req.method} ${req.route?.path || '-'} ${res.statusCode} ${Date.now() - started}ms`))
     next()
   })
 
@@ -155,12 +155,11 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
       const { status, body } = finalize(result, baseUrlFor(config, req))
       res.status(status).json(body)
     } catch (error) {
-      if (!(error instanceof ProxyError || error instanceof ValidationError)) logger.error(`[http:${req.id}] unhandled`, error)
+      if (!(error instanceof ProxyError || error instanceof ValidationError)) logger.error(`[http:${req.id}] unhandled`)
       const { status, body } = errorBody(error)
       res.status(status).json(body)
     }
   }
-  const logRun = (req, command, username) => logger.info(`[http:${req.id}] command=${command} user=${maskUser(username)}`)
 
   // ------------------------------------------------------------------ public
   app.get('/health', (req, res) => {
@@ -240,7 +239,6 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
         }
       }
       const creds = credentialsFrom(body)
-      logRun(req, body.command, creds.username)
       return service.execute({
         command: body.command,
         ...creds,
@@ -280,7 +278,6 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
       const { status, body: payload } = errorBody(error)
       return res.status(status).json(payload)
     }
-    logRun(req, 'sync', creds.username)
     const base = baseUrlFor(config, req)
     const signal = abortOnClose(req, res)
     if (!stream) {
@@ -322,7 +319,6 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
     handle(async req => {
       const body = req.body || {}
       const creds = credentialsFrom(body)
-      logRun(req, 'course-page(legacy)', creds.username)
       return startLegacyWorkflow(service, { ...creds, flags: body.flags })
     })
   )
@@ -348,22 +344,25 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
   app.get('/stats', auth, (req, res) => res.json({ ...service.stats(), cli: latestJson.status() }))
 
   // ------------------------------------------------------------------ MCP (OAuth-protected)
-  const { setupMcpOAuth } = require('./oauth')
-  const oauth = setupMcpOAuth(app)
-  const mcp = require('./mcp/server').createMcpHandlers({ service, catalog, config, logger, requestContext, baseUrlFor })
-  const protectMcp = oauth && oauth.authMiddleware ? [oauth.authMiddleware] : config.authDisabled ? [] : [auth]
-  app.all('/mcp', ...protectMcp, (req, res) =>
-    requestContext.run({ baseUrl: baseUrlFor(config, req) }, () => mcp.handleMcpRequest(req, res)).catch(error => {
-      logger.error('[mcp] handler error', error)
-      if (!res.headersSent) res.status(500).json({ error: 'MCP handler failed' })
-    })
-  )
-  app.post('/mcp/messages', ...protectMcp, (req, res) =>
-    requestContext.run({ baseUrl: baseUrlFor(config, req) }, () => mcp.handleSseMessagePost(req, res)).catch(error => {
-      logger.error('[mcp] SSE message error', error)
-      if (!res.headersSent) res.status(500).send('SSE message handler failed')
-    })
-  )
+  let mcp
+  if (config.mcpEnabled) {
+    const { setupMcpOAuth } = require('./oauth')
+    const oauth = setupMcpOAuth(app)
+    mcp = require('./mcp/server').createMcpHandlers({ service, catalog, config, logger, requestContext, baseUrlFor })
+    const protectMcp = oauth && oauth.authMiddleware ? [oauth.authMiddleware] : config.authDisabled ? [] : [auth]
+    app.all('/mcp', ...protectMcp, (req, res) =>
+      requestContext.run({ baseUrl: baseUrlFor(config, req) }, () => mcp.handleMcpRequest(req, res)).catch(() => {
+        logger.error('[mcp] handler error')
+        if (!res.headersSent) res.status(500).json({ error: 'MCP handler failed' })
+      })
+    )
+    app.post('/mcp/messages', ...protectMcp, (req, res) =>
+      requestContext.run({ baseUrl: baseUrlFor(config, req) }, () => mcp.handleSseMessagePost(req, res)).catch(() => {
+        logger.error('[mcp] SSE message error')
+        if (!res.headersSent) res.status(500).send('SSE message handler failed')
+      })
+    )
+  }
 
   app.get('/', (req, res) => res.sendFile('index.html', { root: path.join(__dirname, '..', 'public') }))
 
@@ -374,7 +373,7 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
     if (err && err.type === 'entity.too.large') {
       return res.status(413).json({ success: false, error: 'Request body too large', errorKind: 'invalid_input' })
     }
-    logger.error('Unhandled error', err)
+    logger.error('Unhandled error')
     res.status(500).json({ success: false, error: 'Internal server error', errorKind: 'internal_error' })
   })
   app.use((req, res) => res.status(404).json({ success: false, error: 'Not found', message: `Path ${req.path} not found` }))
@@ -386,7 +385,7 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
     latestJson,
     files,
     scheduler,
-    closeMcpSessions: () => mcp.closeMcpSessions(),
+    closeMcpSessions: () => mcp ? mcp.closeMcpSessions() : Promise.resolve(0),
     setShuttingDown() {
       shuttingDown = true
     },

@@ -43,6 +43,22 @@ describe('authentication', () => {
 })
 
 describe('authentication fails closed', () => {
+  it('leaves MCP and OAuth unmounted in production with OAuth disabled, even for key holders', async () => {
+    const p = await startProxy({ NODE_ENV: 'production', MCP_OAUTH_ENABLED: 'false' })
+    try {
+      for (const path of ['/mcp', '/mcp/messages', '/oauth/token', '/register', '/oauth/consent']) {
+        assert.equal((await p.post(path, {})).status, 404, path)
+      }
+      for (const path of ['/mcp', '/authorize', '/oauth/authorize', '/.well-known/oauth-authorization-server']) {
+        assert.equal((await p.get(path)).status, 404, path)
+      }
+      assert.equal(await p.proxy.closeMcpSessions(), 0)
+      assert.equal(p.spawns(), 0)
+    } finally {
+      await p.close()
+    }
+  })
+
   it('answers 503 when no key is configured', async () => {
     const p = await startProxy({ PROXY_API_KEY: '' })
     try {

@@ -283,7 +283,7 @@ function createMcpHandlers({ service, catalog, config, logger, requestContext })
     const results = await Promise.allSettled(open.map(transport => transport.close()))
     results
       .filter(result => result.status === 'rejected')
-      .forEach(result => logger.warn('[mcp] error closing session during shutdown:', result.reason))
+      .forEach(() => logger.warn('[mcp] error closing session during shutdown'))
     return open.length
   }
 

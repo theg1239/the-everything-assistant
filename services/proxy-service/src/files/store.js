@@ -271,7 +271,7 @@ class FileStore {
         await writeZip(res, files.map(file => ({ ...file, absPath: path.join(this.dir, file.id) })))
         res.end()
       } catch (error) {
-        this.logger.warn('[files] bundle stream failed:', error.message)
+        this.logger.warn('[files] bundle stream failed')
         res.destroy(error)
       }
     }

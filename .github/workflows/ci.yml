@@ -55,7 +55,7 @@ jobs:
           wait
 
       - name: Tests
-        run: pnpm test
+        run: npm ci --prefix services/proxy-service --no-audit --no-fund && pnpm test
         env:
           CAMPUS_TEST_DATABASE_URL: postgresql://root@127.0.0.1:26257/campus?sslmode=disable
           DREAM_TEST_DATABASE_URL: postgresql://root@127.0.0.1:26257/dream?sslmode=disable

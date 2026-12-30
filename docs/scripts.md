@@ -31,7 +31,7 @@ Each needs its own empty database with the app's tables (`DATABASE_URL=... pnpm 
 | `DREAM_TEST_DATABASE_URL`  | A whole night, stopped and resumed at every step   |
 | `VTOP_TEST_DATABASE_URL`   | VTOP tasks, from the first question to the receipt |
 
-Set all three and run `pnpm test`.
+The VTOP one also starts the proxy, so run `npm ci` in `services/proxy-service` once. Then set all three and run `pnpm test`.
 
 ## Evals
 

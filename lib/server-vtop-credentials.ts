@@ -11,7 +11,6 @@ import {
 import {
   getVTOPCredentialStore,
   type LegacyImportResult,
-  type VTOPCredentials,
 } from './vtop-credential-store'
 
 /**
@@ -100,24 +99,6 @@ async function migrateLegacyCookies(userId: string): Promise<boolean> {
     return true
   } finally {
     await expireLegacyVTOPCookies()
-  }
-}
-
-/**
- * Decrypted credentials of `userId` (migrating this request's legacy cookies first if needed),
- * or null. For callers that already authenticated the request and hold the user id: it skips
- * the extra `auth()` (not memoised in route handlers / server actions). Never throws: failures
- * are logged without secrets. Server-side use only.
- */
-export async function getUserVTOPCredentials(userId: string): Promise<VTOPCredentials | null> {
-  try {
-    const store = getVTOPCredentialStore()
-    const stored = await store.get(userId)
-    if (stored) return stored
-    return (await migrateLegacyCookies(userId)) ? await store.get(userId) : null
-  } catch (error) {
-    logFailure('reading credentials', error)
-    return null
   }
 }
 

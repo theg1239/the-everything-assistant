@@ -136,7 +136,7 @@ export function classifyGuestChatError(
       reason: body.reason ?? 'guest',
       message:
         body.message ??
-        "you've used your free messages for today. sign in with google to keep chatting.",
+        "you've used your free messages for today. sign in with Google to keep chatting.",
       limit: body.limit,
       remaining: body.remaining ?? 0,
       resetAt: body.resetAt,
@@ -156,7 +156,7 @@ export function classifyGuestChatError(
       kind: 'unavailable',
       message:
         body?.message ??
-        'guest mode is temporarily unavailable. try again in a bit, or sign in with google.',
+        'guest mode is temporarily unavailable. try again in a bit, or sign in with Google.',
     }
   }
 
@@ -172,7 +172,7 @@ export function classifyGuestChatError(
   if (!isOnline || (status === undefined && !body && isLikelyNetworkError(error))) {
     return {
       kind: 'offline',
-      message: "you're offline — check your connection and try again.",
+      message: 'check your connection and try again — your message is still in the box.',
       midStream,
     }
   }

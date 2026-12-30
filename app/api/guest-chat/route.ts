@@ -179,7 +179,7 @@ export async function POST(req: Request) {
       return jsonResponse(
         {
           error: 'UNAVAILABLE',
-          message: 'guest mode is temporarily unavailable. sign in with google to continue.',
+          message: 'guest mode is temporarily unavailable. sign in with Google to continue.',
         },
         503
       )
@@ -253,7 +253,7 @@ export async function POST(req: Request) {
           return jsonResponse(
             {
               error: 'UNAVAILABLE',
-              message: 'guest mode is temporarily unavailable. sign in with google to continue.',
+              message: 'guest mode is temporarily unavailable. sign in with Google to continue.',
             },
             503
           )

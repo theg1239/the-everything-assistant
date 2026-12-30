@@ -1021,10 +1021,11 @@ function PureChatInterfaceComponent({
   const currentChatIdRef = useRef<string | undefined>(chatId)
   const guestFetchRef = useRef<typeof fetch | undefined>(undefined)
   const guestErrorHandlerRef = useRef<
-    ((error: unknown, opts?: { prompt?: string; midStream?: boolean }) => void) | undefined
+    ((error: unknown, opts?: { prompt?: string; midStream?: boolean }) => { midStream?: boolean }) | undefined
   >(undefined)
   const lastGuestPromptRef = useRef<string | undefined>(undefined)
   const guestStreamStartedRef = useRef(false)
+  const uiMessagesRef = useRef<MutableAppMessage[]>([])
   const autoRetryRef = useRef(0)
   const lastUserMessageIdRef = useRef<string | null>(null)
   // Latest committed transcript, for callbacks (useChat's onFinish, composer autocomplete).
@@ -1448,20 +1449,27 @@ function PureChatInterfaceComponent({
     },
     onError: err => {
       if (isGuest) {
-        const midStream = guestStreamStartedRef.current
+        const lastUi = uiMessagesRef.current.at(-1)
+        const hasPartialAssistantText =
+          lastUi?.role === 'assistant' &&
+          Array.isArray(lastUi.parts) &&
+          lastUi.parts.some(
+            p => typeof p === 'object' && p !== null && p.type === 'text' && typeof p.text === 'string' && p.text.trim().length > 0
+          )
+        const initialMidStream = guestStreamStartedRef.current || hasPartialAssistantText
         guestStreamStartedRef.current = false
-        // If the request failed before any assistant text streamed, remove the unsent optimistic
+        const classified = guestErrorHandlerRef.current?.(err, {
+          prompt: lastGuestPromptRef.current,
+          midStream: initialMidStream,
+        })
+        // If the request failed before any stream began, remove the unsent optimistic
         // user turn so the student's text stays cleanly in the composer without duplicate bubbles.
-        if (!midStream) {
+        if (!classified?.midStream) {
           setUiMessages(prev => {
             const last = prev.at(-1)
             return last?.role === 'user' ? prev.slice(0, -1) : prev
           })
         }
-        guestErrorHandlerRef.current?.(err, {
-          prompt: lastGuestPromptRef.current,
-          midStream,
-        })
         return
       }
 
@@ -1509,6 +1517,7 @@ function PureChatInterfaceComponent({
     },
   })
 
+  uiMessagesRef.current = uiMessages
   // Per-message cached conversion: unchanged UI messages keep their legacy object, so only the
   // streaming message gets a new object each throttled tick and memoized bubbles skip the rest.
   const messages = useMemo(() => cachedUiMessagesToLegacyMessages(uiMessages), [uiMessages])
@@ -2691,7 +2700,7 @@ function PureChatInterfaceComponent({
               {' '}
               <div
                 ref={contentRef}
-                className="w-full max-w-3xl shrink-0 min-h-full mx-auto px-4 space-y-6 pt-2 pb-6 md:pt-5 md:pb-0"
+                className="w-full max-w-3xl shrink-0 min-h-full mx-auto px-4 space-y-6 pt-3 pb-8 md:pt-5 md:pb-10"
               >
                 {!isGuest && guest.importBanner.status === 'failed' && guest.importBanner.message && (
                   <GuestImportRetryBanner
@@ -2770,19 +2779,9 @@ function PureChatInterfaceComponent({
           <div
             className={cn(
               'flex-shrink-0 sticky bottom-0 z-30',
-              isMobile ? 'input-area mobile-input-area' : 'input-area'
+              isMobile ? 'input-area mobile-input-area' : 'input-area bg-background/95 backdrop-blur-sm pt-2'
             )}
           >
-            {!isMobile && (
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background:
-                    'linear-gradient(to bottom, transparent 0%, hsl(var(--background) / 0.65) 60%, hsl(var(--background)) 100%)',
-                  borderTop: 'none',
-                }}
-              ></div>
-            )}
             {!maximizedArtifact && (
               <div className="relative z-10">
                 {/* Mobile only: show follow-up suggestions above input */}

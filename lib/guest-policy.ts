@@ -400,10 +400,10 @@ export function buildGuestQuotaHeaders(
 export function buildGuestLimitBody(reason: GuestQuotaReason, status: GuestQuotaStatus) {
   const message =
     reason === 'ip'
-      ? 'too many guest messages from this network today. sign in with google to continue.'
+      ? 'too many guest messages from this network today. sign in with Google to continue.'
       : reason === 'global'
-        ? 'guest mode is at capacity for today. sign in with google to continue right now.'
-        : `you've used your ${status.limit} free messages for today. sign in with google to keep chatting.`
+        ? 'guest mode is at capacity for today. sign in with Google to continue right now.'
+        : `you've used your ${status.limit} free messages for today. sign in with Google to keep chatting.`
   return {
     error: 'GUEST_LIMIT' as const,
     reason,

@@ -82,6 +82,7 @@ export function useGuestSession({
   const latestChatIdRef = useRef<string>(resolvedChatId)
   const latestQuotaRef = useRef<StoredGuestQuota | null>(quota)
   const pendingQuestionRef = useRef<string | null>(null)
+  const lastResponseWasStreamRef = useRef(false)
 
   latestMessagesRef.current = uiMessages
   latestChatIdRef.current = resolvedChatId
@@ -325,6 +326,7 @@ export function useGuestSession({
   // Custom fetch for DefaultChatTransport: attaches Turnstile token and reads authoritative quota headers.
   const guestFetch: typeof fetch = useCallback(
     async (input, init) => {
+      lastResponseWasStreamRef.current = false
       const headers = new Headers(init?.headers)
       if (!verified) {
         const token = turnstileTokenRef.current ?? (await waitForTurnstileToken(4500))
@@ -334,6 +336,11 @@ export function useGuestSession({
       }
 
       const response = await fetch(input, { ...init, headers })
+
+      const contentType = response.headers.get('content-type') ?? ''
+      if (response.ok && contentType.includes('text/event-stream')) {
+        lastResponseWasStreamRef.current = true
+      }
 
       const { quota: headerQuota, verified: headerVerified } = parseQuotaFromHeaders(
         response.headers
@@ -361,9 +368,11 @@ export function useGuestSession({
 
   const handleGuestError = useCallback(
     (error: unknown, options: { prompt?: string; midStream?: boolean } = {}) => {
+      const effectiveMidStream = Boolean(options.midStream || lastResponseWasStreamRef.current)
+      lastResponseWasStreamRef.current = false
       const classified = classifyGuestChatError(error, {
         isOnline: typeof window !== 'undefined' ? window.navigator.onLine : isOnline,
-        midStream: options.midStream,
+        midStream: effectiveMidStream,
       })
 
       if (classified.kind === 'guest_limit') {
@@ -386,7 +395,7 @@ export function useGuestSession({
       // and remember it for the inline retry button.
       if (options.prompt) {
         setLastFailedPrompt(options.prompt)
-        if (!options.midStream && !inputStore.getState().input.trim()) {
+        if (!effectiveMidStream && !inputStore.getState().input.trim()) {
           inputStore.getState().setInput(options.prompt)
         }
       }

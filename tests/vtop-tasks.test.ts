@@ -100,6 +100,9 @@ test(
     assert.equal(proxy.spawns(), 1)
     await link('locked')
     assert.equal((await startTask(ctx, { kind: 'materials' })).errorKind, 'account_locked')
+    const lockedCount = proxy.spawns()
+    assert.equal((await startTask(ctx, { kind: 'materials' })).errorKind, 'account_locked')
+    assert.equal(proxy.spawns(), lockedCount)
     await link('down')
     assert.equal((await startTask(ctx, { kind: 'materials' })).errorKind, 'vtop_unavailable')
     await link('samplepass')
@@ -153,7 +156,12 @@ test(
     }
     const review = await changeTask(ctx, start.taskId, start.revision, { action: 'review', fields })
     assert.equal(review?.status, 'review', JSON.stringify(review))
-    const edit = await changeTask(ctx, start.taskId, review!.revision, { action: 'edit' })
+    await prisma.vtopTask.update({
+      where: { id: start.taskId },
+      data: { updatedAt: new Date(Date.now() - 11 * 60000) },
+    })
+    const edit = await changeTask(ctx, start.taskId, review!.revision, { action: 'submit' })
+    assert.equal(edit?.status, 'form')
     assert.equal(
       (await changeTask(ctx, start.taskId, review!.revision, { action: 'submit' }))?.status,
       'form'
@@ -169,6 +177,15 @@ test(
     assert.match(card!.data!, /family visit/)
     await confirm()
     assert.equal(readFileSync(join(proxy.tmp, 'leave-receipt.count'), 'utf8'), '1')
+    const expired = await startTask(ctx, { kind: 'materials' })
+    await prisma.vtopTask.update({
+      where: { id: expired.taskId },
+      data: { expiresAt: new Date(0) },
+    })
+    assert.equal(
+      await changeTask(ctx, expired.taskId, expired.revision, { action: 'resume' }),
+      null
+    )
     const draft = await startTask(ctx, { kind: 'leave' })
     assert.equal(
       (await changeTask(ctx, draft.taskId, draft.revision, { action: 'cancel' }))?.status,

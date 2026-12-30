@@ -289,6 +289,16 @@ export async function callVtopProxy(
   body: VtopRunRequest | VtopContinueRequest,
   options: { timeoutMs?: number; signal?: AbortSignal } = {}
 ): Promise<VtopProxyResult> {
+  if (
+    typeof window === 'undefined' &&
+    'command' in body &&
+    !body.sessionId &&
+    body.listing !== undefined
+  ) {
+    const { currentSession } = await import('./vtop-session-id')
+    const sessionId = currentSession()
+    if (sessionId) body = { ...body, sessionId }
+  }
   const response = await postVtop(path, body, options)
   const payload: unknown = await response
     .text()

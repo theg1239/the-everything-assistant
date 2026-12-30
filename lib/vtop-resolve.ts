@@ -34,7 +34,8 @@ export async function resolveOptions(
   courses: Course[],
   request: string,
   signal?: AbortSignal,
-  pick = pickOption
+  pick = pickOption,
+  slots?: Map<string, Set<string>>
 ) {
   const course = 'course' in input && input.course ? courseMatch(courses, input.course) : undefined
   const topic = 'topic' in input ? input.topic : undefined
@@ -52,6 +53,17 @@ export async function resolveOptions(
     return options.length >= 2 ? options.slice(-2, -1) : []
   if (field === 'semester' && query === 'list') return []
   let candidates = options
+  if (field === 'faculty' && course && !('faculty' in input && input.faculty)) {
+    const enrolled = slots?.get(course.code)
+    if (enrolled && options.some(o => cell(o, 'slot')))
+      candidates = options.filter(o =>
+        cell(o, 'slot')
+          .toUpperCase()
+          .split(/[+, ]+/)
+          .some(s => enrolled.has(s))
+      )
+    if (!candidates.length) return []
+  }
   if (
     field === 'materials' &&
     'kind' in input &&

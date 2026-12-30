@@ -4,7 +4,8 @@ import { prisma } from './prisma'
 import { pauseLogin, withCampusLogin, type Login } from './campus/login'
 import { queryCampus } from './campus/query'
 import { readCampus } from './campus/store'
-import { campusPart } from './campus/normalize'
+import { listVTOPSnapshots } from './vtop-snapshots'
+import { campusPart, timetableSections } from './campus/normalize'
 import { dayMs } from './campus/time'
 import { intent, taskCard, type Intent, type TaskCard, type StudentAction } from './vtop-contract'
 import {
@@ -85,6 +86,9 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
   const flags: NonNullable<VtopRunRequest['flags']> = {}
   if ('semester' in input && input.semester) flags.semester = 'list'
   const courses = 'course' in input && input.course ? (await readCampus(ctx.userId)).courses : []
+  const slots = courses.length
+    ? timetableSections((await listVTOPSnapshots(ctx.userId, ['timetable']))[0]?.data)
+    : undefined
   const choices: NonNullable<TaskCard['choices']> = []
   for (let n = 0; n < 7; n++) {
     const download = !!(
@@ -128,7 +132,16 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
       ? prior.flatMap(p => options.filter(o => identity(o) === identity(p)))
       : change === field
         ? []
-        : await resolveOptions(field, options, input, courses, ctx.request ?? '', ctx.signal)
+        : await resolveOptions(
+            field,
+            options,
+            input,
+            courses,
+            ctx.request ?? '',
+            ctx.signal,
+            undefined,
+            slots
+          )
     if (
       !picked.length ||
       (prior && picked.length !== prior.length) ||
@@ -285,6 +298,11 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
       if (AUTH_REJECTED_ERROR_KINDS.has(result.errorKind ?? '')) {
         rejected = true
         await pauseLogin(login)
+        if (result.errorKind === 'account_locked')
+          await prisma.campusSync.updateMany({
+            where: { userId: ctx.userId, claimedAt: login.claimedAt },
+            data: { errors: { ...login.errors, login: 'account_locked' } },
+          })
       }
       return result
     }
@@ -294,6 +312,14 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
     return resolveRead(ctx, state, run, event?.action === 'change' ? event.field : undefined)
   })
   if (typeof outcome !== 'string') return outcome
+  if (!attempted && outcome === 'link') {
+    const sync = await prisma.campusSync.findUnique({ where: { userId: ctx.userId } })
+    if (
+      sync?.pausedAt &&
+      z.object({ login: z.literal('account_locked') }).safeParse(sync.errors).success
+    )
+      return failure('account_locked')
+  }
   return attempted
     ? { ...unknown, fields: card.fields }
     : failure(outcome === 'link' ? 'missing_credentials' : 'busy')

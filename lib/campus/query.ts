@@ -3,6 +3,7 @@ import { toJsonValue } from '@/lib/json'
 import { prisma } from '@/lib/prisma'
 import type { VtopProxyResult } from '@/lib/vtop-proxy'
 import type { CampusPart } from './types'
+import { whenFree } from './login'
 import { syncCampus } from './sync'
 import { normalizePart, snapshotCommand } from './normalize'
 import { outdated } from './pace'
@@ -13,6 +14,7 @@ export async function queryCampus(
   force?: boolean,
   signal?: AbortSignal
 ): Promise<VtopProxyResult> {
+  const asked = Date.now()
   const read = async (old = false) => {
     const row = await prisma.vTOPSnapshot.findFirst({
       where: {
@@ -25,8 +27,14 @@ export async function queryCampus(
     if (!row || (!old && outdated(part, row.fetchedAt, Date.now()))) return null
     const data = asRecord(row.data)
     if (!data || !normalizePart(part, data, row.fetchedAt)) return null
+    const minutes = Math.round((asked - +row.fetchedAt) / 60_000)
+    const message =
+      force && +row.fetchedAt < asked
+        ? `not refreshed: VTOP was already checked ${minutes < 1 ? 'less than a minute' : minutes + ' min'} ago and is read at most every 10 minutes. tell the student when this was read.`
+        : 'records ready'
     return {
       success: true,
+      message,
       data: asText(data.summary) ?? JSON.stringify(data.structured_data),
       structured_data: toJsonValue(data.structured_data),
       meta: { fetchedAt: row.fetchedAt.toISOString() },
@@ -36,7 +44,10 @@ export async function queryCampus(
     const cached = await read()
     if (cached) return cached
   }
-  const code = await syncCampus(userId, { parts: [part], force: true, signal })
+  const code = await whenFree(
+    () => syncCampus(userId, { parts: [part], force: true, signal }),
+    signal
+  )
   if (code === 'ok') {
     const stored = await read(true)
     if (stored) return stored

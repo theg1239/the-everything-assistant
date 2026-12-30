@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { asSchema, type ToolSet } from 'ai'
 import { descriptions, type ToolName } from '../lib/tool-descriptions'
-import { chatInstructions, memoryMessage, type Session } from '../lib/prompts'
+import { chatInstructions, referenceMessage, type Session } from '../lib/prompts'
 
 // Load only the tool schemas. The CLI runs fixture executors.
 const blocked =
@@ -42,7 +42,7 @@ export function promptFor(c: Context) {
     ? { guest: true }
     : { guest: false, linked: c.linked, memoryEnabled: !c.memoryOff }
   const notes = c.note ? [{ id: 'm1', content: c.note, updatedAt: '2026-12-01' }] : []
-  return { instructions: chatInstructions(session, now), notes: memoryMessage(session, notes) }
+  return { instructions: chatInstructions(session, now), notes: referenceMessage(session, notes) }
 }
 
 const registry: Partial<ToolSet> = createVITTools('fixture', { webEnabled: true })

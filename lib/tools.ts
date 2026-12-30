@@ -204,6 +204,12 @@ function organizeMenuByMealType(menuItems: Array<{ type: number; menu: string }>
 }
 
 /** Case-insensitive substring test; an empty needle matches nothing. */
+/** The parts of a name that identify someone, without titles. */
+const nameWords = (name: string) =>
+  (name.toLowerCase().match(/[a-z]+/g) ?? []).filter(
+    word => !['dr', 'prof', 'mr', 'mrs', 'ms'].includes(word)
+  )
+
 const containsText = (haystack: string | undefined, needle: string): boolean =>
   needle.length > 0 && (haystack ?? '').toLowerCase().includes(needle)
 
@@ -543,7 +549,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
 
           const results: FacultyResultEntry[] = []
           const deptFilter = department ? department.toLowerCase() : null
-          const facultyFilter = facultyName ? facultyName.toLowerCase() : null
+          const facultyFilter = facultyName ? nameWords(facultyName) : null
+          const similar = new Set<string>()
           const courseFilter = courseQuery ? courseQuery.toLowerCase() : null
           // Unfiltered course lookups visit every school; warm each school's (memoized) course
           // data in parallel instead of fetching them one by one inside the loop below.
@@ -574,7 +581,14 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
               for (const faculty of dept.faculty || []) {
                 const facultyNameValue = faculty.name
                 if (!facultyNameValue) continue
-                if (facultyFilter && !containsText(facultyNameValue, facultyFilter)) continue
+                if (facultyFilter) {
+                  const words = nameWords(facultyNameValue)
+                  const hits = facultyFilter.filter(part => words.some(word => word.startsWith(part)))
+                  if (hits.length < facultyFilter.length || !facultyFilter.length) {
+                    if (hits.some(part => part.length > 2)) similar.add(facultyNameValue)
+                    continue
+                  }
+                }
 
                 const facultyEntry: FacultyResultEntry = {
                   name: facultyNameValue,
@@ -637,6 +651,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             success: true,
             total: results.length,
             faculty: results,
+            ...(!results.length && similar.size && { similarNames: [...similar].slice(0, 6) }),
             message: results.length
               ? `Found ${results.length} faculty${department ? ' in ' + department : ''}${facultyName ? ' matching ' + facultyName : ''}${courseQuery ? ' teaching ' + courseQuery : ''}.`
               : 'No faculty found for these filters. Try a shorter or different substring of the name or department.',

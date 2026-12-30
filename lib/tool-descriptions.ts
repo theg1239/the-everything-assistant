@@ -56,7 +56,7 @@ export const descriptions = {
     school, courseQuery, slot: 'Exact slot, e.g. A1 or L1+L2.',
   },
   getFacultyInfo: {
-    description: 'Find staff contacts or profiles with at least one filter. For course slots use FFCS offerings. Use shorter substrings for spelling variations. If several match, show them.',
+    description: 'Find staff contacts or profiles with at least one filter. For course slots use FFCS offerings. Names match in any order. If several match, show them. similarNames are other people, so mention one only if the student probably misspelled it.',
     school, courseQuery, department: 'Part of a school or department name.',
     facultyName: 'Part of the listed name.', includeCourses: 'Include FFCS courses when requested.',
   },
@@ -78,7 +78,7 @@ export const descriptions = {
     hostelType: 'Hostel category, mens or ladies.', messType: 'Meal plan, special, veg or nonveg.',
     date: 'Supply the IST date YYYY-MM-DD, including for today.', mealType: 'Requested meal. Omit for the full day.',
   },
-  queryVTOP: { description: 'Read personal records, assignment deadlines (da), grades, leave status or class messages (msg). Use previous or a named semester directly. Omit semester for current. Use fresh only for explicit refresh.' },
+  queryVTOP: { description: 'Open VTOP for a record missing from the saved ones, an earlier semester, or a requested refresh. Covers personal records, assignment deadlines (da), grades, leave status and class messages (msg). Use previous or a named semester directly. Omit semester for current. Use fresh only for explicit refresh.' },
   getVTOPFiles: { description: 'Get enrolled course materials, assignment question papers or a syllabus. Pass the course as spoken. Use module for a module number, topic for a specific title. The card handles choices and files. Never list options or private URLs.' },
   requestVTOP: { description: 'Draft a leave, night slip or facility request. Fill only known details. Resolve dates in IST. The student reviews and submits in the card. Never claim submission or ask for fields separately.' },
   continueVTOP: { description: 'Read a task or pass the student’s own answer to an open file or record choice. Cannot submit. Leave forms and confirmation to the card.' },

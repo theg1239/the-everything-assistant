@@ -1,11 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { campusFacts } from '@/lib/campus/facts'
-import {
-  CAMPUS_PARTS,
-  type CampusState,
-  type CampusPart,
-  type SyncEvent,
-} from '@/lib/campus/types'
+import { CAMPUS_PARTS, type CampusState, type CampusPart, type SyncEvent } from '@/lib/campus/types'
 import { openStudyHub } from '@/app/hub/actions'
 
 export type Initial = { state: CampusState; now: number; overnight: boolean; wish: string }
@@ -39,6 +34,9 @@ export function factSource(fact: string): CampusPart | undefined {
 const needsSync = ({ sync }: CampusState) =>
   CAMPUS_PARTS.some(part => part !== 'lectures' && sync.parts[part].stale)
 
+/** A first page written without these would have to guess. */
+const firstPage: CampusPart[] = ['timetable', 'attendance', 'da', 'calendar', 'messages']
+
 async function* events(body: ReadableStream<Uint8Array>) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
@@ -62,6 +60,7 @@ export function useCampus(initial: Initial) {
   const [state, setState] = useState(initial.state)
   const [now, setNow] = useState(initial.now)
   const [busy, setBusy] = useState(false)
+  const [reading, setReading] = useState<ReadonlySet<CampusPart>>(new Set())
   const [error, setError] = useState('')
   const requested = useRef(false)
   const [ready, setReady] = useState(false)
@@ -75,6 +74,11 @@ export function useCampus(initial: Initial) {
     requested.current = true
     setBusy(true)
     setError('')
+    // Course pages are read overnight, never here.
+    const left = new Set(
+      CAMPUS_PARTS.filter(part => part !== 'lectures' && (force || current.sync.parts[part].stale))
+    )
+    setReading(new Set(left))
     try {
       const response = await fetch('/api/campus/sync', {
         method: 'POST',
@@ -84,12 +88,9 @@ export function useCampus(initial: Initial) {
       if (!response.ok || !response.body) throw new Error()
       for await (const event of events(response.body)) {
         if (event.type === 'part') {
-          if (
-            event.status.syncedAt &&
-            !event.status.error &&
-            ['timetable', 'attendance', 'exams', 'da', 'marks'].includes(event.part)
-          )
-            setReady(true)
+          left.delete(event.part)
+          setReading(new Set(left))
+          if (!firstPage.some(part => left.has(part))) setReady(true)
           setState(s => ({
             ...s,
             sync: { ...s.sync, parts: { ...s.sync.parts, [event.part]: event.status } },
@@ -113,6 +114,7 @@ export function useCampus(initial: Initial) {
     } finally {
       requested.current = false
       setBusy(false)
+      setReading(new Set())
     }
   }
 
@@ -171,5 +173,5 @@ export function useCampus(initial: Initial) {
     const timer = setInterval(() => refresh(), 5000)
     return () => clearInterval(timer)
   }, [state.sync.state, error])
-  return { state, facts, now, busy, error, sync, reload, ready }
+  return { state, facts, now, busy, reading, error, sync, reload, ready }
 }

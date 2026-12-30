@@ -133,7 +133,7 @@ export const registry = {
   Result: part(
     views.Result,
     schemas.Result,
-    'tool="findPastPapers" /> places this turn’s card once (also queryVTOP, getMessMenu)',
+    'tool="findPastPapers" /> places this turn’s card once (also getMessMenu)',
     p =>
       ({ queryVTOP: 'academic records', findPastPapers: 'past papers', getMessMenu: 'menu' })[
         p.tool

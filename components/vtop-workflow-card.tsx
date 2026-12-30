@@ -18,12 +18,13 @@ const icon =
 type Send = (event: StudentAction) => void
 type Body = { card: TaskCard; send: Send; head: ReactNode }
 
-/** The work sits in a recessed window. What to do next sits on the raised edge below it. */
 const Window = ({ children }: { children: ReactNode }) => (
-  <div className="overflow-hidden rounded-[20px] bg-well">{children}</div>
+  <div className="overflow-hidden">{children}</div>
 )
 const Tray = ({ children }: { children: ReactNode }) => (
-  <div className="flex min-h-[3.75rem] flex-wrap items-center gap-2 px-2.5 pt-1.5">{children}</div>
+  <div className="flex min-h-16 flex-wrap items-center gap-2 border-t border-foreground/[.07] px-4 py-2.5">
+    {children}
+  </div>
 )
 
 function Choices({ card, send, head }: Body) {
@@ -193,7 +194,9 @@ function Documents({ card, send }: { card: TaskCard; send: Send }) {
             <Paper size={30} strokeWidth={1.1} className="shrink-0" />
             <button
               type="button"
-              className={'min-h-12 min-w-0 flex-1 rounded-lg text-left text-[.9375rem] ' + focusRing}
+              className={
+                'min-h-12 min-w-0 flex-1 rounded-lg text-left text-[.9375rem] ' + focusRing
+              }
               onClick={() => {
                 if (pdf) {
                   addPdf({ id: pdf, url: pdf, title: file.name })
@@ -370,7 +373,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
   )
   const body = { card, send, head }
   return (
-    <section className="min-w-0 p-1.5 [overflow-wrap:anywhere]">
+    <section className="min-w-0 [overflow-wrap:anywhere]">
       <fieldset
         disabled={!!progress || !output}
         className={

@@ -1,4 +1,5 @@
 import { dayMs, indiaClock, timeLabel } from './time'
+import { keyDates } from '@/lib/data/academic-calendar'
 import type { CampusState, Fact } from './types'
 
 function duration(minutes: number): string {
@@ -40,7 +41,7 @@ function itemName(course: string, name: string, id: string) {
   return id === course + '/' + name && readable && readable.length <= 10 ? readable : shortId(id)
 }
 
-export function campusFacts(state: CampusState, now: Date): Fact[] {
+export function campusFacts(state: CampusState, now: Date, calendar = keyDates): Fact[] {
   const facts: Fact[] = []
   const names = new Set<string>()
   function add(name: string, value: Fact['value'] | null | undefined, about: string) {
@@ -63,6 +64,12 @@ export function campusFacts(state: CampusState, now: Date): Fact[] {
     return days === 0 ? 'today' : duration(days * 1440)
   }
   const holidays = new Set(state.daysOff.map(item => Date.parse(item.day) / dayMs))
+  const breaks = calendar.filter(date => /vacation|holidays/.test(date.name))
+  for (const { from, to } of breaks)
+    for (let day = Date.parse(from); day <= Date.parse(to); day += dayMs) holidays.add(day / dayMs)
+  const resting = breaks.find(
+    ({ from, to }) => Date.parse(from) / dayMs <= today && Date.parse(to) / dayMs >= today
+  )
   const classes = holidays.has(today)
     ? []
     : state.classes.filter(c => c.weekday === weekday).sort((a, b) => a.start - b.start)
@@ -106,6 +113,12 @@ export function campusFacts(state: CampusState, now: Date): Fact[] {
     add('next_class', next.title, 'next class')
     add('next_room', next.room, 'room for the next class')
     add('next_start', timeLabel(next.start), 'start of the next class')
+    const day = new Date((today + Math.floor((minute + wait) / 1440)) * dayMs)
+    add(
+      'next_day',
+      label(day.toISOString().slice(0, 10)),
+      resting ? 'day classes start again, after the ' + resting.name : 'day of the next class'
+    )
     add('next_in', duration(wait), 'time until the next class')
     add('next_minutes', wait, 'minutes until the next class')
   }
@@ -154,6 +167,17 @@ export function campusFacts(state: CampusState, now: Date): Fact[] {
     add('next_day_off', label(dayOff.day), 'next day off')
     add('next_day_off_name', dayOff.name, 'occasion for the next day off')
     add('next_day_off_in', until(dayOff.day, null), 'time until the next day off')
+  }
+  for (const { name, from, to } of calendar
+    .filter(d => Date.parse(d.to) / dayMs >= today)
+    .slice(0, 4)) {
+    const key = 'date_' + slug(name).slice(0, 18)
+    add(
+      key,
+      from === to ? label(from) : label(from) + ' to ' + label(to),
+      name + ', official calendar'
+    )
+    if (Date.parse(from) / dayMs >= today) add(key + '_in', until(from, null), 'time until ' + name)
   }
   add('library_dues', state.dues, 'library dues in rupees')
   add('cgpa', state.cgpa, 'cumulative grade point average')

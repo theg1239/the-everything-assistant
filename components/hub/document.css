@@ -112,19 +112,15 @@
   text-underline-offset: 0.2em;
 }
 .study-document .study-fact {
-  display: inline;
-  max-inline-size: 100%;
-  cursor: pointer;
-  color: hsl(var(--primary));
-  font-weight: inherit;
-  letter-spacing: inherit;
   overflow-wrap: anywhere;
-  text-align: inherit;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 150ms ease-out;
 }
+.study-document :is(p, li) .study-fact {font-weight: 500}
 .study-document .study-fact:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  color: hsl(var(--primary));
 }
 /* Anything a student can use sits on a raised card. */
 .study-document .study-stage {

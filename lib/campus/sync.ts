@@ -76,7 +76,10 @@ export async function syncSnapshots(
         await prisma.campusSync.update({ where: { userId, claimedAt }, data: { errors } })
         for (const part of parts) {
           pending.delete(proxyCommand(part)!)
-          options.onPart?.(part, partStatus(part, previous.get(part)?.fetchedAt, error, Date.now(), claimedAt))
+          options.onPart?.(
+            part,
+            partStatus(part, previous.get(part)?.fetchedAt, error, Date.now(), claimedAt)
+          )
         }
       }
 

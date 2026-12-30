@@ -1,0 +1,98 @@
+import { searchCourseCatalog } from '@/lib/course-map'
+import { keyDates } from '@/lib/data/academic-calendar'
+import { campusFacts } from './facts'
+import { CAMPUS_PARTS, type CampusState } from './types'
+import { dayMs, indiaDay, timeLabel } from './time'
+
+const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+
+/** VTOP lists courses by title. Only an exact title names a code, which papers and syllabi need. */
+export function codeOf(course: { code: string; title: string }) {
+  if (course.code !== course.title) return course.code
+  const exact = searchCourseCatalog(course.title, 25).results.filter(
+    entry => entry.name.toLowerCase() === course.title.toLowerCase()
+  )
+  return exact.length === 1 ? exact[0]!.code : undefined
+}
+
+/** Joins days off that only have a weekend between them. */
+function ranges(days: CampusState['daysOff']) {
+  const joined: { name: string; from: string; to: string }[] = []
+  for (const { day, name } of days) {
+    const last = joined.at(-1)
+    if (last?.name === name && Date.parse(day) - Date.parse(last.to) <= 3 * dayMs) last.to = day
+    else joined.push({ name, from: day, to: day })
+  }
+  return joined
+}
+
+const at = (time: number | null) => (time === null ? undefined : timeLabel(time))
+const some = <T>(items: T[]) => (items.length ? items : undefined)
+
+/** What the assistant already knows, so a chat rarely needs to open VTOP. */
+export function campusBrief(state: CampusState, now: Date) {
+  const { parts } = state.sync
+  const read = CAMPUS_PARTS.filter(part => parts[part].syncedAt)
+  if (!read.length) return null
+  const today = indiaDay(now)
+  const facts = new Map(campusFacts(state, now).map(fact => [fact.name, fact.value]))
+  const known = (part: (typeof CAMPUS_PARTS)[number], items: unknown[]) =>
+    parts[part].syncedAt ? (items.length ? items : 'none listed') : undefined
+  return {
+    readAt: Object.fromEntries(read.map(part => [part, parts[part].syncedAt])),
+    notRead: some(CAMPUS_PARTS.filter(part => !parts[part].syncedAt)),
+    today: facts.get('today_classes'),
+    nextClass: facts.has('next_class')
+      ? {
+          title: facts.get('next_class'),
+          day: facts.get('next_day'),
+          start: facts.get('next_start'),
+          room: facts.get('next_room'),
+        }
+      : undefined,
+    week: weekdays.flatMap((day, weekday) => {
+      const classes = state.classes
+        .filter(slot => slot.weekday === weekday)
+        .map(slot => [timeLabel(slot.start), slot.title, slot.room].filter(Boolean).join(' '))
+      return classes.length ? [{ day, classes }] : []
+    }),
+    courses: state.courses.map(course => ({
+      title: course.title,
+      code: codeOf(course),
+      faculty: course.faculty ?? undefined,
+      attendance: course.attendance ?? undefined,
+      marks: some(course.marks.map(({ name, scored, max }) => `${name} ${scored ?? '-'}/${max}`)),
+      topics: some(
+        state.lectures
+          .filter(lecture => lecture.course === course.code)
+          .slice(0, 15)
+          .map(lecture => lecture.topic)
+      ),
+    })),
+    assignments: known(
+      'da',
+      state.deadlines
+        .filter(item => !item.done)
+        .map(({ course, title, day, time }) => ({ course, title, due: day, time: at(time) }))
+    ),
+    exams: known(
+      'exams',
+      state.exams.map(({ title, kind, day, time, venue, seat }) => ({
+        title,
+        kind,
+        day,
+        time: at(time),
+        venue: venue ?? undefined,
+        seat: seat ?? undefined,
+      }))
+    ),
+    daysOff: some(ranges(state.daysOff.filter(item => item.day >= today)).slice(0, 8)),
+    calendar: keyDates.filter(date => date.to >= today).slice(0, 6),
+    messages: some(
+      state.messages.slice(0, 5).map(({ course, text }) => ({ course, text: text.slice(0, 300) }))
+    ),
+    libraryDues: state.dues,
+    cgpa: state.cgpa,
+    leave: some((state.leave ?? []).slice(0, 5)),
+  }
+}

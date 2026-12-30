@@ -1,7 +1,7 @@
 import { nanoid } from 'nanoid'
 import { z } from 'zod'
 import { prisma } from './prisma'
-import { pauseLogin, withCampusLogin, type Login } from './campus/login'
+import { pauseLogin, whenFree, withCampusLogin, type Login } from './campus/login'
 import { queryCampus } from './campus/query'
 import { readCampus } from './campus/store'
 import { listVTOPSnapshots } from './vtop-snapshots'
@@ -331,7 +331,7 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
       if (result.success)
         return {
           status: 'completed',
-          message: 'records ready',
+          message: result.message ?? 'records ready',
           data: result.data,
           structured_data: result.structured_data,
         }
@@ -340,7 +340,7 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
         : failure(result.errorKind)
     }
   }
-  const outcome = await withCampusLogin(ctx.userId, async (login: Login): Promise<View> => {
+  const visit = async (login: Login): Promise<View> => {
     if (state.account && state.account !== login.credentials.username)
       return { status: 'cancelled', message: 'account changed. start a new request.' }
     state.account = login.credentials.username
@@ -367,7 +367,8 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
     if ('kind' in input && ['leave', 'nightslip', 'facility'].includes(input.kind))
       return draft(state, run, event)
     return resolveRead(ctx, state, run, event?.action === 'change' ? event.field : undefined)
-  })
+  }
+  const outcome = await whenFree(() => withCampusLogin(ctx.userId, visit), ctx.signal)
   if (typeof outcome !== 'string') return outcome
   if (attempted) return { ...unknown, fields: card.fields }
   return outcome === 'link' ? loginIssue(ctx.userId) : failure('busy')

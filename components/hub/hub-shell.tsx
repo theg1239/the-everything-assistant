@@ -5,11 +5,20 @@ import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { savePreferences } from '@/app/actions/preferences'
 import dynamic from 'next/dynamic'
-import { ArrowUp, ChevronDown, Ellipsis, Plus, Search, Undo, X } from '@/components/icons'
-import { CAMPUS_PARTS } from '@/lib/campus/types'
+import {
+  ArrowUp,
+  ChevronDown,
+  Ellipsis,
+  Plus,
+  Search,
+  Undo,
+  WindowIcon,
+  X,
+} from '@/components/icons'
+import { askWait } from '@/lib/campus/pace'
 import { setHubWish } from '@/app/actions/hub-pages'
 import { noteVisit } from '@/app/hub/actions'
-import { Entry, field, iconButton, primary, Sheet } from '../settings/controls'
+import { Entry, field, iconButton, primary, Sheet, Toggle } from '../settings/controls'
 import { Page, PageBar } from '../space'
 import { Bones, Busy, Thinking } from '../ui/pending'
 import { Facade } from '../buildings'
@@ -17,6 +26,7 @@ import { Street } from './street'
 import type { Tool } from './lookups'
 import { VTOPCredentialsDialog } from '../vtop-credentials-dialog'
 import { LearnedLine } from './learned'
+import { SyncBuilding } from './sync-building'
 import { age, factSource, useCampus, type Initial } from './use-campus'
 import { usePages } from './use-pages'
 
@@ -28,15 +38,15 @@ const width = 'mx-auto w-full max-w-[45rem] px-6'
 const quiet = 'min-h-11 text-[.8125rem] text-muted-foreground hover:text-foreground'
 const heading =
   'text-[clamp(2.125rem,1.65rem+2vw,3rem)] font-light leading-[1.2] tracking-[-.03em] text-balance'
-const firstWish = 'write my first study page using my courses and what is available so far.'
+const firstWish = 'show me where i stand and what i should do next.'
 const topicsWish =
-  'add a short practice example from the available course topics. upload dates do not tell you when a topic was taught. keep the rest of this page and its controls.'
+  'add one practice question for the course that needs it most, using its topics. say which course it is for. keep the rest of this page and its controls.'
 
 type Layer =
   'wish' | 'pages' | 'lookups' | 'sync' | 'link' | 'rename' | { fact: string } | { tool: Tool }
 export function StudyHub({ initial }: { initial: Initial }) {
   const router = useRouter()
-  const { state, facts, now, busy, error, sync, reload, ready } = useCampus(initial)
+  const { state, facts, now, busy, reading, error, sync, reload, ready } = useCampus(initial)
   const book = usePages(initial.state.pages)
   const { page, writing } = book
   const [layer, setLayer] = useState<Layer>()
@@ -125,16 +135,13 @@ export function StudyHub({ initial }: { initial: Initial }) {
       setCreate(false)
     }
   }
-  async function enableOvernight() {
+  async function setMornings(on: boolean) {
     setEnabling(true)
     setEnableFailed(false)
-    const result = await savePreferences({ dailyBriefing: { overnight: true } }).catch(() => null)
+    const result = await savePreferences({ dailyBriefing: { overnight: on } }).catch(() => null)
     setEnabling(false)
-    if (!result?.ok || !result.data.dailyBriefing?.overnight) {
-      setEnableFailed(true)
-      return
-    }
-    setOvernight(true)
+    if (!result?.ok) return setEnableFailed(true)
+    setOvernight(!!result.data.dailyBriefing?.overnight)
     void queries.invalidateQueries({ queryKey: ['preferences'] })
   }
   async function saveWish() {
@@ -146,6 +153,39 @@ export function StudyHub({ initial }: { initial: Initial }) {
   const tool = typeof layer === 'object' && 'tool' in layer ? layer.tool : undefined
   const source = fact ? factSource(fact) : undefined
   const live = fact ? facts.get(fact) : undefined
+  const [problem, fix, solve]: [string, string, () => void] | [] = paused
+    ? ['VTOP didn’t accept your login', 'relink', () => setLayer('link')]
+    : book.unsaved
+      ? ['your marks aren’t saved yet', 'save again', () => void book.flush()]
+      : book.error
+        ? [book.error, 'try again', book.retry]
+        : []
+  const notice = problem && (
+    <p role="status" className="text-sm text-muted-foreground">
+      {problem}{' '}
+      <button className="min-h-11 px-1 font-medium text-primary" onClick={solve}>
+        {fix}
+      </button>
+    </p>
+  )
+  const weakest = state.courses
+    .filter(course => course.attendance)
+    .sort((a, b) => a.attendance!.percent - b.attendance!.percent)[0]
+  const starts: [string, () => void][] = [
+    ['where do i stand?', () => void book.write(firstWish, true)],
+    ['plan my week', () => void book.write('plan my next seven days around my classes.', true)],
+    ...(weakest
+      ? [
+          [
+            'practise ' + weakest.title.toLowerCase(),
+            () => void book.write('give me practice for ' + weakest.title + '.', true),
+          ] as [string, () => void],
+        ]
+      : []),
+    ...(overnight
+      ? []
+      : [['a new page every morning', () => setLayer('wish')] as [string, () => void]]),
+  ]
   const composer = (
     <div
       className={
@@ -154,50 +194,26 @@ export function StudyHub({ initial }: { initial: Initial }) {
           : 'rise w-full max-w-[40rem]'
       }
     >
-      {(book.error || book.unsaved) && (
-        <p role="alert" className="text-sm text-warning">
-          {book.unsaved ? (
-            <button className="min-h-11" onClick={() => book.flush()}>
-              marks not saved · retry
-            </button>
+      {book.body && (paused || writing || book.undo || book.error || book.unsaved) && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          {notice}
+          {writing ? (
+            <span className="flex min-h-11 items-center text-sm">
+              <Thinking>writing</Thinking>
+            </span>
           ) : (
-            book.error
+            book.undo && (
+              <button
+                className={quiet + ' ml-auto flex items-center gap-2'}
+                onClick={() => book.revert()}
+              >
+                <Undo size={15} />
+                undo
+              </button>
+            )
           )}
-        </p>
+        </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
-        {paused && (
-          <button className={quiet + ' text-left'} onClick={() => setLayer('link')}>
-            VTOP didn’t accept your login · <span className="text-primary">relink</span>
-          </button>
-        )}
-        {state.linked && !paused && (
-          <button className={quiet + ' flex items-center gap-1'} onClick={() => setLayer('sync')}>
-            {status}
-            <ChevronDown size={13} />
-          </button>
-        )}
-        {writing ? (
-          <span className="flex min-h-11 items-center">
-            <Thinking>writing</Thinking>
-          </span>
-        ) : (
-          book.undo && (
-            <button
-              className="ml-auto flex min-h-11 items-center gap-2 text-primary"
-              onClick={() => book.revert()}
-            >
-              <Undo size={15} />
-              undo{' '}
-              {book.undo.type === 'remove'
-                ? 'removal'
-                : book.undo.type === 'rename'
-                  ? 'rename'
-                  : 'edit'}
-            </button>
-          )
-        )}
-      </div>
       <form
         className="flex items-center gap-1 rounded-[20px] border bg-popover p-2 shadow-lift transition-colors duration-150 focus-within:border-primary dark:bg-card"
         onSubmit={e => {
@@ -276,6 +292,23 @@ export function StudyHub({ initial }: { initial: Initial }) {
           </div>
         }
       >
+        {state.linked && !paused && (
+          <button
+            aria-label={'sync, ' + status}
+            title={status}
+            className="sync-mark"
+            data-look={
+              busy || state.sync.state === 'syncing'
+                ? 'reading'
+                : error || ages.some(p => p.error)
+                  ? 'failed'
+                  : undefined
+            }
+            onClick={() => setLayer('sync')}
+          >
+            <WindowIcon size={18} />
+          </button>
+        )}
         <button aria-label="lookups" onClick={() => setLayer('lookups')}>
           <Search size={18} />
         </button>
@@ -310,7 +343,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
                       if (await book.write(topicsWish, false)) setEnriched(true)
                     }}
                   >
-                    add practice from course topics
+                    add a practice question
                   </button>
                 )}
               {page?.writtenBy === 'dream' && <LearnedLine notes={state.learned} />}
@@ -341,26 +374,22 @@ export function StudyHub({ initial }: { initial: Initial }) {
                 for your courses and marks
               </p>
             )}
-            {!writing && state.linked && !paused && !overnight && (
-              <div className="rise text-center">
-                <button
-                  type="button"
-                  className={primary}
-                  aria-describedby="overnight-use"
-                  aria-busy={enabling}
-                  disabled={enabling}
-                  onClick={enableOvernight}
-                >
-                  <Busy on={enabling}>write my page overnight</Busy>
-                </button>
-                <p id="overnight-use" className="mt-2 text-sm text-muted-foreground">
-                  uses your chats, memories and VTOP records.
-                </p>
-                {enableFailed && (
-                  <p role="alert">could not turn on overnight writing. try again.</p>
-                )}
-              </div>
-            )}
+            {!writing &&
+              !unlinked &&
+              (notice || (
+                <div className="flex max-w-[40rem] flex-wrap justify-center gap-2">
+                  {starts.map(([label, run], i) => (
+                    <button
+                      key={label}
+                      className="rise min-h-9 rounded-full border px-4 text-sm text-muted-foreground transition-colors duration-150 hover:border-muted-foreground/50 hover:bg-secondary hover:text-foreground max-md:min-h-11"
+                      style={{ animationDelay: 60 + i * 35 + 'ms' }}
+                      onClick={run}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ))}
           </div>
           <Street busy={writing} open={tool => setLayer({ tool })} />
         </div>
@@ -384,7 +413,11 @@ export function StudyHub({ initial }: { initial: Initial }) {
               </Entry>
             ))}
           </div>
-          {overnight && <Entry onClick={() => setLayer('wish')}>what to include overnight</Entry>}
+          {state.linked && (
+            <Entry onClick={() => setLayer('wish')}>
+              {overnight ? 'what to include every morning' : 'a new page every morning'}
+            </Entry>
+          )}
           <button
             className={primary}
             disabled={writing}
@@ -399,27 +432,37 @@ export function StudyHub({ initial }: { initial: Initial }) {
         </Sheet>
       )}
       {layer === 'wish' && (
-        <Sheet title="overnight" close={close}>
-          <form
-            className="grid gap-4"
-            onSubmit={e => {
-              e.preventDefault()
-              void saveWish()
-            }}
-          >
-            <label className="grid gap-2">
-              what should tomorrow’s page include?
-              <textarea
-                className={field}
-                rows={3}
-                value={preference}
-                onChange={e => setPreference(e.target.value)}
-                maxLength={1200}
-              />
-            </label>
-            {wishError && <p role="alert">could not save. try again.</p>}
-            <button className={primary}>save</button>
-          </form>
+        <Sheet title="every morning" close={close}>
+          <Toggle
+            label="write a new page overnight"
+            note="uses your chats, memories and VTOP records"
+            checked={overnight}
+            disabled={enabling}
+            onChange={setMornings}
+          />
+          {enableFailed && <p role="alert">could not save. try again.</p>}
+          {overnight && (
+            <form
+              className="grid gap-4"
+              onSubmit={e => {
+                e.preventDefault()
+                void saveWish()
+              }}
+            >
+              <label className="grid gap-2">
+                what should tomorrow’s page include?
+                <textarea
+                  className={field}
+                  rows={3}
+                  value={preference}
+                  onChange={e => setPreference(e.target.value)}
+                  maxLength={1200}
+                />
+              </label>
+              {wishError && <p role="alert">could not save. try again.</p>}
+              <button className={primary}>save</button>
+            </form>
+          )}
         </Sheet>
       )}
       {layer === 'rename' && page && (
@@ -463,21 +506,12 @@ export function StudyHub({ initial }: { initial: Initial }) {
       )}
       {layer === 'sync' && (
         <Sheet title="sync" close={close}>
-          <dl className="divide-y divide-border text-sm">
-            {CAMPUS_PARTS.map(part => {
-              const p = state.sync.parts[part]
-              return (
-                <div key={part} className="flex flex-wrap justify-between gap-2 py-3">
-                  <dt>{part === 'da' ? 'assignments' : part.replace('-', ' ')}</dt>
-                  <dd className={p.error ? 'text-warning' : 'text-muted-foreground'}>
-                    {p.error ? 'could not update · ' : ''}
-                    {age(p.syncedAt, now)}
-                  </dd>
-                </div>
-              )
-            })}
-          </dl>
-          <button className={primary} disabled={paused || busy} onClick={() => sync(true)}>
+          <SyncBuilding state={state} reading={reading} now={now} />
+          <button
+            className={primary}
+            disabled={paused || busy || askWait(state.sync.visitedAt, now) > 0}
+            onClick={() => sync(true)}
+          >
             <Busy on={busy}>refresh</Busy>
           </button>
         </Sheet>

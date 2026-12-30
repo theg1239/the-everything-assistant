@@ -57,6 +57,10 @@ export const ChevronUp = /* @__PURE__ */ draw({ line: 'M6.5 14.5L12 9l5.5 5.5' }
 export const ArrowLeft = /* @__PURE__ */ draw({ line: 'M20 12H4.5M10.5 5.5L4 12l6.5 6.5' })
 export const ArrowRight = /* @__PURE__ */ draw({ line: 'M4 12h15.5M13.5 5.5L20 12l-6.5 6.5' })
 export const ArrowUp = /* @__PURE__ */ draw({ line: 'M12 20V4.5M5.5 10.5L12 4l6.5 6.5' })
+export const WindowIcon = /* @__PURE__ */ draw({
+  lit: 'M6 11h6v5H6zM12 6.2a6 6 0 0 1 6 4.8h-6z',
+  line: 'M6 19v-8a6 6 0 0 1 12 0v8M12 5v14M6 11h12M6 16h12M4 19.5h16',
+})
 export const Undo = /* @__PURE__ */ draw({
   line: 'M8.5 5L4 9.5 8.5 14M4 9.5h10a5 5 0 0 1 0 10h-3.5',
 })

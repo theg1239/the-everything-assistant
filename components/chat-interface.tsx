@@ -17,7 +17,7 @@ import { DefaultChatTransport } from 'ai'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
-import { ChevronDown, Download, Share, Sliders } from '@/components/icons'
+import { ChevronDown, Download, Share } from '@/components/icons'
 import { SelectionMenu } from './selection-menu'
 import { Button } from '@/components/ui/button'
 import { SuggestedQuestions } from '@/components/suggested-questions'
@@ -55,6 +55,7 @@ import { mapWithConcurrency } from '@/components/concurrency'
 
 // Rarely-opened, client-only overlays: loaded on first open instead of with the chat route.
 const loadShare = () => import('@/components/share-modal').then(mod => mod.ShareModal)
+const CampusTower = dynamic(() => import('./campus-tower').then(mod => mod.CampusTower))
 const ShareModal = dynamic(loadShare)
 const OnboardingDialog = dynamic(
   () => import('@/components/onboarding-dialog').then(mod => mod.OnboardingDialog),
@@ -737,7 +738,7 @@ function PureChatInterfaceComponent({
     const content = contentRef.current
     const view = content?.parentElement
     if (!content || !view) return
-    const check = () => setIsAtBottom(view.scrollHeight - view.clientHeight - view.scrollTop <= 64)
+    const check = () => setIsAtBottom(view.scrollHeight - view.clientHeight - view.scrollTop <= 120)
     const observer = new ResizeObserver(check)
     observer.observe(view)
     observer.observe(content)
@@ -1037,7 +1038,7 @@ function PureChatInterfaceComponent({
   }, [])
 
   const signInButton = isGuest && !guestLimitReached && (
-    <Button variant="ghost" onClick={() => guest.signIn()} className="ml-auto min-h-11 px-3">
+    <Button onClick={() => guest.signIn()} className="ml-auto min-h-10 rounded-xl px-4 !bg-primary !text-primary-foreground">
       sign in
     </Button>
   )
@@ -1176,9 +1177,9 @@ function PureChatInterfaceComponent({
             <>
               <PageBar>{signInButton}</PageBar>
               {importNotice}
-              <div className="home-stage">
+              <div className="home-stage" data-guest={isGuest || undefined}>
                 {isGuest ? (
-                  <h1 className="rise text-center text-3xl font-light tracking-tight sm:text-4xl">
+                  <h1 className="rise px-4 text-balance text-center text-4xl font-light tracking-tight md:text-5xl">
                     the everything assistant
                   </h1>
                 ) : (
@@ -1194,6 +1195,7 @@ function PureChatInterfaceComponent({
                 ) : (
                   <SuggestedQuestions onQuestionClick={submitQuestion} />
                 )}
+                {isGuest && <CampusTower className="campus-foot" />}
               </div>
             </>
           ) : (

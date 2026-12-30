@@ -147,6 +147,8 @@
     background: rgba(100, 116, 139, 0.4);
   }
 
+  html {scrollbar-color: hsl(var(--muted-foreground) / .3) transparent}
+
   ::selection {
     background: hsl(var(--primary) / 0.2);
     color: hsl(var(--foreground));
@@ -158,7 +160,7 @@
   }
 
   /* Streamdown table styles */
-  [data-streamdown="unordered-list"], [data-streamdown="ordered-list"] {list-style-position: outside; padding-left: 1.4em}
+  .streamdown-content :is([data-streamdown="unordered-list"], [data-streamdown="ordered-list"]) {list-style-position: outside; padding-left: 1.4em}
   [data-streamdown="table-wrapper"] {
     width: 100%;
     overflow-x: auto;
@@ -585,6 +587,20 @@
   overflow: hidden auto;
   padding: 1.5rem .5rem 12dvh;
 }
+.home-stage[data-guest] {position: relative; justify-content: safe flex-start; gap: 2rem; padding: 14dvh .5rem 0}
+.home-stage[data-guest] > * {position: relative; z-index: 1}
+.home-stage[data-guest] > .campus-foot {
+  position: absolute;
+  z-index: 0;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: auto;
+  max-width: none;
+  height: min(38dvh, max(24vw, 32dvh));
+  pointer-events: none;
+}
+@media (max-height: 640px) {.home-stage[data-guest] > .campus-foot {display: none}}
 .chat-bar {
   display: flex;
   align-items: center;
@@ -629,6 +645,7 @@
   scrollbar-width: thin;
   scrollbar-gutter: stable both-edges;
   overflow-anchor: none;
+  mask-image: linear-gradient(to top, transparent, #000 1.25rem);
 }
 .chat-thread, .chat-compose {
   width: min(44.375rem, 100% - 2rem);
@@ -649,6 +666,7 @@
   background-color: hsl(var(--popover));
   box-shadow: var(--shadow-lift);
 }
+@media (max-width: 48rem) {.chat-latest {right: 50%; translate: 50% 0}}
 .chat-form {width: 100%}
 .home-composer {
   position: relative;
@@ -892,6 +910,99 @@
   animation: shimmer 1.9s linear infinite;
 }
 @keyframes shimmer {to {background-position: -60% 0}}
+
+input[type=checkbox].accent-primary {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  border: 1.5px solid hsl(var(--muted-foreground) / .7);
+  border-radius: .375rem;
+  transition: background-color .15s ease-out;
+}
+input[type=checkbox].accent-primary::before {
+  content: '';
+  width: .6875rem;
+  height: .375rem;
+  border: solid hsl(var(--primary-foreground));
+  border-width: 0 0 2px 2px;
+  rotate: -45deg;
+  translate: 0 -.0625rem;
+  opacity: 0;
+}
+input[type=checkbox].accent-primary:checked {border-color: hsl(var(--primary)); background: hsl(var(--primary))}
+input[type=checkbox].accent-primary:checked::before {opacity: 1}
+input[type=range].accent-primary {appearance: none}
+input[type=range].accent-primary::-webkit-slider-runnable-track {height: .25rem; border-radius: 1rem; background: hsl(var(--muted-foreground) / .35)}
+input[type=range].accent-primary::-moz-range-track {height: .25rem; border-radius: 1rem; background: hsl(var(--muted-foreground) / .35)}
+input[type=range].accent-primary::-webkit-slider-thumb {appearance: none; width: 1.25rem; height: 1.25rem; margin-top: -.5rem; border-radius: 50%; background: hsl(var(--primary))}
+input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25rem; border: 0; border-radius: 50%; background: hsl(var(--primary))}
+/* The sync button is one window. Its light breathes while records are read. */
+.sync-mark {--lit: hsl(var(--primary))}
+.sync-mark[data-look=reading] svg {color: hsl(var(--primary)); animation: breathe .9s ease-in-out infinite alternate}
+.sync-mark[data-look=failed] {--lit: hsl(var(--warning)); color: hsl(var(--warning)) !important}
+/* A building with one window for each record the sync reads. */
+.sync-building {--wall: hsl(var(--primary) / .38)}
+.sync-building .roof {
+  display: block;
+  position: relative;
+  height: 1.75rem;
+  margin: 0 .5rem;
+  border-bottom: 5px solid var(--wall);
+}
+.sync-building .roof::before, .sync-building .roof::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 14%;
+  width: 22%;
+  height: 1.25rem;
+  border: 1px solid var(--wall);
+  border-bottom: 0;
+}
+.sync-building .roof::after {left: auto; right: 20%; width: 9%; height: .75rem}
+.sync-building ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: .75rem .625rem;
+  margin: 0 1rem;
+  padding: .875rem .75rem;
+  border: 1px solid var(--wall);
+  border-width: 0 1px;
+}
+.sync-building li {
+  display: grid;
+  align-content: end;
+  min-height: 4.25rem;
+  padding: .5rem .625rem;
+  border: 1px solid var(--wall);
+  border-bottom-width: 4px;
+  font-size: .75rem;
+  line-height: 1.35;
+  color: hsl(var(--muted-foreground));
+  transition: background-color .5s ease-out;
+}
+.sync-building b {font-size: .8125rem; font-weight: 500}
+.sync-building small {font-size: .75rem}
+.sync-building [data-look=lit] {background: hsl(var(--primary) / .2)}
+.sync-building [data-look=lit] b {color: hsl(var(--foreground))}
+.sync-building [data-look=failed] {border-color: hsl(var(--warning) / .6)}
+.sync-building [data-look=failed] b, .sync-building [data-look=failed] small {color: hsl(var(--warning))}
+.sync-building [data-look=reading] {animation: window 1.4s ease-in-out infinite alternate}
+.sync-building [data-look=reading]:nth-child(3n + 2) {animation-delay: -.5s}
+.sync-building [data-look=reading]:nth-child(3n) {animation-delay: -.95s}
+.sync-building p {
+  padding-top: .75rem;
+  border-top: 1px solid var(--wall);
+  font-size: .8125rem;
+  color: hsl(var(--muted-foreground));
+}
+@keyframes window {to {background-color: hsl(var(--primary) / .28)}}
+@media (prefers-reduced-motion: reduce) {.sync-building [data-look=reading] {animation: none}}
+@media (max-width: 26rem) {
+  .sync-building ul {margin: 0 .5rem; padding-inline: .5rem; gap: .625rem .5rem}
+  .sync-building li {padding-inline: .5rem}
+}
+@media (max-width: 21rem) {.sync-building ul {grid-template-columns: 1fr 1fr}}
 
 /* Things arrive from where they belong. */
 :root {--glide: 260ms cubic-bezier(.2,.8,.25,1); interpolate-size: allow-keywords}

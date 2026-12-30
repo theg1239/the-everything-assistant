@@ -6,6 +6,18 @@ const fallStart = '2026-07-06'
 const winterStart = '2026-12-02'
 const summerBoundary = '2027-05-10'
 
+/** The dates students plan around, from the same circular as the text below. */
+export const keyDates = [
+  { name: 'winter vacation', from: '2026-12-20', to: '2027-01-03' },
+  { name: 'pongal holidays', from: '2027-01-15', to: '2027-01-17' },
+  { name: 'CAT 1', from: '2027-01-24', to: '2027-01-31' },
+  { name: 'riviera', from: '2027-02-11', to: '2027-02-14' },
+  { name: 'course withdrawal', from: '2027-02-22', to: '2027-02-24' },
+  { name: 'CAT 2', from: '2027-03-07', to: '2027-03-14' },
+  { name: 'last theory class', from: '2027-04-16', to: '2027-04-16' },
+  { name: 'theory FAT begins', from: '2027-04-19', to: '2027-04-19' },
+]
+
 export function semesterStart(day: string) {
   if (day < fallStart || day >= summerBoundary) return null
   return day < winterStart ? fallStart : winterStart

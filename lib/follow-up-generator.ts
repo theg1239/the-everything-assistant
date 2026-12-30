@@ -31,7 +31,10 @@ export async function generateFollowUpSuggestions(
         capabilities: Object.keys(descriptions),
         history: conversationHistory
           ?.slice(-6)
-          .map(({ role, content }) => ({ role, content: (role === 'assistant' ? answerText(content) : content).slice(0, 500) })),
+          .map(({ role, content }) => ({
+            role,
+            content: (role === 'assistant' ? answerText(content) : content).slice(0, 500),
+          })),
         user: userMessage,
         answer: answerText(assistantMessage),
       }),
@@ -48,7 +51,15 @@ export async function generateFollowUpSuggestions(
     const suggestions = result.text
       .split('\n')
       .filter((line: string) => line.trim().length > 0)
-      .map((line: string) => line.trim().replace(/^[-•*]\s*/, ''))
+      .map((line: string) =>
+        line
+          .trim()
+          .replace(/^[-•*]\s*/, '')
+          .replace(
+            /^(?:What|Which|When|Where|Who|Why|How|Can|Could|Should|Will|Is|Are|Do|Does|Show|Tell|Give|Make|Help|Find|Explain|Compare|Plan)\b/,
+            word => word.toLowerCase()
+          )
+      )
       .slice(0, 3)
 
     if (suggestions.length < 2 || suggestions.some((s: string) => s.length < 5)) {

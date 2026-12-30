@@ -69,7 +69,7 @@ export async function readCampus(userId: string): Promise<CampusState> {
       SELECT id FROM dreams WHERE "userId"=${userId} ORDER BY day DESC LIMIT 1
     )
     SELECT EXISTS (SELECT 1 FROM vtop_credentials WHERE "userId"=${userId}) AS linked,
-      s."claimedAt",s."pausedAt",s.errors,
+      s."claimedAt",s."pausedAt",s.errors,s."updatedAt" AS "visitedAt",
       (SELECT jsonb_agg(jsonb_build_object('command',command,'data',data,'at',"fetchedAt"))
         FROM vtop_snapshots WHERE "userId"=${userId} AND command IN (${Prisma.join(CAMPUS_PARTS.map(snapshotCommand))})) AS snapshots,
       (SELECT jsonb_agg(jsonb_build_object('id',id,'at',at,'kind',kind,'course',course,'text',text) ORDER BY at DESC,id)
@@ -107,7 +107,8 @@ export async function readCampus(userId: string): Promise<CampusState> {
         : user.claimedAt && +user.claimedAt > now - claimMs
           ? 'syncing'
           : 'idle',
-      visitedAt: user.visitedAt?.toISOString() ?? null,
+      // Linking again sets the epoch, which means not visited since.
+      visitedAt: user.visitedAt && +user.visitedAt ? user.visitedAt.toISOString() : null,
       parts,
     },
     ...joinCampus(data),

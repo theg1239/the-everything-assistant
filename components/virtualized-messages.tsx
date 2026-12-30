@@ -187,6 +187,7 @@ export const VirtualizedMessages = memo(
                   lastAssistantIndex === visibleMessages.length - 1 &&
                   showFollowUpSuggestions &&
                   !isLoading &&
+                  !/^<Ask>/m.test(lastAssistantMessage ?? '') &&
                   onSuggestionClick &&
                   onDismissSuggestions && (
                     <div className="mt-2">

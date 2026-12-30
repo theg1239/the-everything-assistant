@@ -191,6 +191,8 @@ function fixture(student: Student, state: CampusState, history: boolean): Eviden
     lectures: state.lectures,
     messages: state.messages,
     daysOff: state.daysOff,
+    calendar: [],
+    notRead: [],
     assignments: state.deadlines.map(({ id, course, title }) => ({ id, course, title })),
     changed: student.change ? [student.change] : [],
     personal:

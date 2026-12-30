@@ -28,6 +28,9 @@ export const visitGap = 3 * hour
 /** Between visits the student asks for. */
 export const askGap = 10 * 60_000
 
+export const askWait = (visited: string | null, now: number) =>
+  visited ? Math.max(0, Date.parse(visited) + askGap - now) : 0
+
 export function outdated(part: CampusPart, at: Date | null | undefined, now: number) {
   return !at || now - +at >= keepFor[part]
 }
@@ -38,6 +41,6 @@ export function shouldRead(
   now: number
 ) {
   const since = (time: Date | null | undefined) => (time ? now - +time : Infinity)
-  if (read.asked) return since(read.at) >= askGap && (!!read.at || since(read.visited) >= askGap)
+  if (read.asked) return Math.min(since(read.at), since(read.visited)) >= askGap
   return outdated(part, read.at, now) && since(read.visited) >= visitGap
 }

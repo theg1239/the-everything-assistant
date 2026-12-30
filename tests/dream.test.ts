@@ -13,6 +13,8 @@ const evidence: Evidence = {
   lectures: [],
   messages: [],
   daysOff: [],
+  calendar: [],
+  notRead: [],
   assignments: [],
   courses: [{ code: 'BCSE303L', title: hostile, faculty: null, marks: [], attendance: null }],
   personal: {

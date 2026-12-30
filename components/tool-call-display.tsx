@@ -148,6 +148,34 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
   )
 }
 
+function foundNothing(tool: ToolCallInput) {
+  if (!tool.result || tool.state === 'error' || tool.state === 'output-error') return false
+  const result = getArtifactConfig(
+    tool.result,
+    tool.toolName ?? '',
+    tool.toolCallId,
+    commandOf(tool)
+  )
+  return (
+    (result?.type === 'general' || result?.type === 'records') &&
+    !result.data.rows.length &&
+    !result.data.tables?.length &&
+    !('downloads' in result && result.downloads)
+  )
+}
+
+/** A record the assistant looked up for itself. The answer says what it found. */
+function readQuietly(tool: ToolCallInput) {
+  const result = asRecord(tool.result)
+  if (foundNothing(tool)) return true
+  return (
+    tool.toolName === 'queryVTOP' &&
+    !!result?.taskId &&
+    ['completed', 'error', 'cancelled'].includes(readString(result.status) ?? '') &&
+    !(Array.isArray(result.files) && result.files.length)
+  )
+}
+
 export const ToolCallDisplay = memo(function ToolCallDisplay({
   toolCalls,
   ...actions
@@ -162,11 +190,29 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
     calls.set(key, tool)
   }
   if (!calls.size) return null
+  const quiet = [...calls.values()].filter(readQuietly)
+  const read = new Set(
+    quiet
+      .filter(
+        tool => tool.toolName !== 'queryVTOP' || asRecord(tool.result)?.status === 'completed'
+      )
+      .map(tool => lookupLabel(tool.toolName ?? '', commandOf(tool)))
+  )
+  // One request to link the account is enough for the whole answer.
+  const links = [...calls].filter(([, tool]) => asRecord(tool.result)?.status === 'link').slice(1)
+  for (const [key] of links) calls.delete(key)
   return (
     <div className="min-w-0 space-y-2">
-      {Array.from(calls, ([key, tool]) => (
-        <Lookup key={key} tool={tool} {...actions} />
-      ))}
+      {!!read.size && (
+        <p className="flex items-center gap-2 py-1 text-sm text-muted-foreground">
+          <Checklist size={17} className="shrink-0" aria-hidden />
+          checked {[...read].join(', ')}
+        </p>
+      )}
+      {Array.from(
+        calls,
+        ([key, tool]) => !quiet.includes(tool) && <Lookup key={key} tool={tool} {...actions} />
+      )}
     </div>
   )
 })

@@ -36,6 +36,16 @@ export async function withCampusLogin<T>(
   }
 }
 
+/** One visit at a time per student. Whatever asks second waits for the first to finish. */
+export async function whenFree<T>(work: () => Promise<T | 'busy'>, signal?: AbortSignal) {
+  const until = Date.now() + 75_000
+  for (;;) {
+    const result = await work()
+    if (result !== 'busy' || Date.now() > until || signal?.aborted) return result
+    await new Promise(resolve => setTimeout(resolve, 1500))
+  }
+}
+
 export async function pauseLogin({ userId, claimedAt }: Login) {
   await prisma.campusSync.updateMany({
     where: { userId, claimedAt },

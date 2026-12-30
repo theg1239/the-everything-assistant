@@ -84,8 +84,17 @@ test(
       await prisma.$disconnect()
     })
     const parts = ['marks', 'attendance'] as const
-    const manual = () => syncCampus(userId, { parts, force: true })
-    const results = await Promise.all([manual(), manual()])
+    const ask = () => syncCampus(userId, { parts, force: true })
+    // Moves every record and the last visit into the past, as if time had gone by.
+    const wait = async (minutes: number) => {
+      await prisma.$executeRaw`UPDATE vtop_snapshots SET "fetchedAt"="fetchedAt" - ${minutes + ' minutes'}::interval WHERE "userId"=${userId}`
+      await prisma.$executeRaw`UPDATE campus_syncs SET "updatedAt"="updatedAt" - ${minutes + ' minutes'}::interval WHERE "userId"=${userId}`
+    }
+    const manual = async () => {
+      await wait(11)
+      return ask()
+    }
+    const results = await Promise.all([ask(), ask()])
     assert.deepEqual(results.sort(), ['busy', 'ok'])
     assert.equal(calls.length, 1)
     const baseline = await readCampus(userId)
@@ -96,14 +105,14 @@ test(
     assert.equal(baseline.courses[0]?.marks[0]?.scored, 42)
     assert.equal(await syncCampus(userId, { parts }), 'ok')
     assert.equal(calls.length, 1)
-    await prisma.vTOPSnapshot.updateMany({
-      where: { userId },
-      data: { fetchedAt: new Date(Date.now() - 40 * 60000) },
-    })
+    assert.equal(await ask(), 'ok')
+    assert.equal(calls.length, 1, 'refreshing twice reads once')
+    await wait(13 * 60)
     assert.equal(await syncCampus(userId, { parts }), 'ok')
     assert.deepEqual(calls[1], ['attendance'])
     score = '44'
     mode = 'fail'
+    await wait(11)
     const lines: SyncEvent[] = (await campusStream(userId, { parts, force: true }).text())
       .trim()
       .split('\n')
@@ -115,14 +124,14 @@ test(
     const partial = await readCampus(userId)
     assert.equal(partial.courses[0]?.attendance?.attended, 30)
     assert.ok(partial.sync.parts.attendance.error)
+    assert.equal(partial.sync.parts.attendance.stale, false, 'a failure is not retried at once')
     assert.equal(partial.changes.length, 1)
     assert.match(partial.changes[0]!.text, /42\/50 to 44\/50/)
     mode = 'empty'
-    assert.equal(await manual(), 'unavailable')
-    assert.equal(
-      (await readCampus(userId)).sync.parts.marks.syncedAt,
-      partial.sync.parts.marks.syncedAt
-    )
+    await wait(11)
+    const { syncedAt } = (await readCampus(userId)).sync.parts.marks
+    assert.equal(await ask(), 'unavailable')
+    assert.equal((await readCampus(userId)).sync.parts.marks.syncedAt, syncedAt)
     score = '45'
     mode = 'drop'
     assert.equal(await manual(), 'unavailable')
@@ -143,6 +152,7 @@ test(
     await link()
     mode = 'ok'
     await prisma.campusSync.update({ where: { userId }, data: { claimedAt: new Date(0) } })
+    await wait(11)
     const scope = new RequestLifetime()
     const reader = lifetime
       .run(scope, () => campusStream(userId, { parts, force: true }))
@@ -158,6 +168,7 @@ test(
     assert.equal(final.changes.length, 2)
     assert.equal(calls.length, count + 1)
     score = '46'
+    await wait(11)
     assert.equal((await queryCampus(userId, 'marks', true)).success, true)
     assert.equal((await readCampus(userId)).courses[0]?.marks[0]?.scored, 46)
     assert.deepEqual(calls.at(-1), ['marks'])

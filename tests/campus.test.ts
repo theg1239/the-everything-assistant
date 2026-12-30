@@ -109,7 +109,7 @@ test('facts use India midnight, merge overlapping classes for breaks and keep sa
     { dues: 0 },
   ])
   assert.equal(data.deadlines[0]?.day, '2026-12-31')
-  const facts = campusFacts(data as CampusState, now)
+  const facts = campusFacts(data as CampusState, now, [])
   const values = Object.fromEntries(facts.map(f => [f.name, f.value]))
   assert.equal(Object.keys(values).length, facts.length)
   assert.ok(facts.every(f => /^[a-z][a-z0-9_]{0,31}$/.test(f.name)))
@@ -163,7 +163,7 @@ test('a holiday removes that day’s classes and keeps the next class in India t
     table('calendar', ['DATE', 'OCCASION'], ['2026-12-28', 'Holiday']),
   ])
   const facts = Object.fromEntries(
-    campusFacts(state as CampusState, now).map(f => [f.name, f.value])
+    campusFacts(state as CampusState, now, []).map(f => [f.name, f.value])
   )
   assert.equal(facts.today_count, 0)
   assert.equal(facts.next_day_off_in, 'today')

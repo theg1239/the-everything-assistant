@@ -19,6 +19,7 @@ export function usePages(initial: HubPage[]) {
   const saving = useRef(Promise.resolve())
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const editing = useRef(false)
+  const last = useRef<() => Promise<void>>(undefined)
 
   function flush() {
     clearTimeout(timer.current)
@@ -74,6 +75,7 @@ export function usePages(initial: HubPage[]) {
   async function edit(run: () => Promise<void>) {
     if (editing.current) return false
     editing.current = true
+    last.current = run
     setError('')
     setWriting(true)
     try {
@@ -82,7 +84,7 @@ export function usePages(initial: HubPage[]) {
       await run()
       return true
     } catch {
-      setError('could not change the page. try again.')
+      setError('that didn’t work.')
       return false
     } finally {
       setDraft(undefined)
@@ -168,6 +170,7 @@ export function usePages(initial: HubPage[]) {
     undo,
     revert,
     error,
+    retry: () => last.current && void edit(last.current),
     unsaved,
     flush,
   }

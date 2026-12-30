@@ -78,20 +78,20 @@ export type CampusChange = {
   text: string
 }
 
-/** What sync can refresh. Each part has its own age and its own failure. */
+/** What sync can refresh, most useful first. Each part has its own age and its own failure. */
 export const CAMPUS_PARTS = [
   'timetable',
   'attendance',
   'da',
+  'calendar',
+  'messages',
   'exams',
   'marks',
-  'profile',
   'cgpa',
-  'library-dues',
   'leave',
+  'library-dues',
+  'profile',
   'lectures',
-  'messages',
-  'calendar',
 ] as const
 export type CampusPart = (typeof CAMPUS_PARTS)[number]
 

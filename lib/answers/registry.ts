@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { evaluate, figure } from './formula'
 
 const text = z.string().trim().min(1).max(500)
 const label = text.max(120)
@@ -19,9 +20,15 @@ const question = z
 function part<T extends object>(
   schema: z.ZodType<T>,
   description: string,
-  plain: (data: T) => string
+  plain: (data: NoInfer<T>, inputs: ReadonlyMap<string, number>) => string
 ) {
-  return { schema, description, plain }
+  function parse(raw: unknown) {
+    const parsed = schema.safeParse(raw)
+    if (!parsed.success) return
+    const data = parsed.data
+    return { data, plain: (inputs: ReadonlyMap<string, number>) => plain(data, inputs) }
+  }
+  return { schema, description, parse }
 }
 
 const inputText = ({ label, value }: { label: string; value: number }) => `${label}: ${value}`
@@ -59,7 +66,7 @@ export const registry = {
       })
       .refine(p => (p.value === undefined) !== (p.formula === undefined)),
     'label="attendance" formula="29/(37+x)*100" unit="%" warn="< 75" /> or value instead of formula',
-    p => `${p.label}: ${p.value ?? p.formula}${p.unit ?? ''}`
+    (p, inputs) => `${p.label}: ${figure(p.value ?? evaluate(p.formula!, inputs), p.unit)}`
   ),
   Columns: part(z.strictObject({}), '>2 or 3 parts</Columns>', () => ''),
   Chart: part(

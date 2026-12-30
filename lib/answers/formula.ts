@@ -73,7 +73,7 @@ export function evaluate(source: string, inputs: ReadonlyMap<string, number>): n
   }
   try {
     const result = parse()
-    if (at === tokens.length && Number.isFinite(result)) return result
+    return at === tokens.length && Number.isFinite(result) ? result : undefined
   } catch {
     return undefined
   }

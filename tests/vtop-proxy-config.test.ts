@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
-import { vtopProxyBaseUrl, vtopProxyHeaders } from '../lib/vtop-proxy'
+import { createServer } from 'node:http'
+import { callVtopSync, vtopProxyBaseUrl, vtopProxyHeaders } from '../lib/vtop-proxy'
 
 const original = process.env.VTOP_PROXY_URL
 afterEach(() => {
@@ -35,4 +36,25 @@ test('production requires an HTTPS proxy and its dedicated API key', () => {
   } finally {
     process.env = env
   }
+})
+
+test('sync refuses a redirect without forwarding credentials', async t => {
+  const paths: string[] = []
+  const server = createServer((request, response) => {
+    paths.push(request.url ?? '')
+    if (request.url === '/sync') response.writeHead(307, { Location: '/other' })
+    response.end('{}')
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => {
+    server.close()
+  })
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  process.env.VTOP_PROXY_URL = `http://127.0.0.1:${address.port}`
+  await assert.rejects(
+    callVtopSync({ username: 'student', password: 'test' }, ['marks'], vtopProxyHeaders()),
+    /redirect/
+  )
+  assert.deepEqual(paths, ['/sync'])
 })

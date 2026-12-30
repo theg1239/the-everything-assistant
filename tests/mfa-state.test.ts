@@ -396,3 +396,61 @@ test('setup and login share the send quota and never send when the store fails',
   assert.equal(send.mock.callCount(), EMAIL_CODE_SEND_LIMIT.max)
   assert.match(send.mock.calls[0]?.arguments[0]?.html ?? '', /&lt;student&amp;&gt;/)
 })
+
+test('a failed resend keeps the delivered code, allows retry and counts toward the limit', async t => {
+  const env = process.env
+  process.env = { ...env, RESEND_API_KEY: 'test', MFA_BACKUP_CODE_PEPPER: 'test' }
+  t.after(() => {
+    process.env = env
+  })
+  const { resendClient } = await import('../lib/email/resend')
+  const { sendMfaEmail } = await import('../lib/mfa-email')
+  assert.ok(resendClient)
+  let fail = false
+  t.mock.method(resendClient.emails, 'send', async () =>
+    fail ? { error: { message: 'offline' } } : { data: { id: 'ok' }, error: null }
+  )
+  const { kv, advance } = fakeStore()
+  const send = () => sendMfaEmail(kv, { id: USER, email: 'a@example.test', name: null }, 'login')
+  const first = await send()
+  assert.ok(typeof first === 'object')
+  advance(EMAIL_CODE_RESEND_COOLDOWN_MS)
+  fail = true
+  for (let i = 1; i < EMAIL_CODE_SEND_LIMIT.max; i++) assert.equal(await send(), 'unavailable')
+  assert.equal(await send(), 'rate_limited')
+  assert.equal(await consumeEmailLoginCode(kv, { userId: USER, codeHash: first.codeHash }), true)
+})
+
+test('a late provider failure cannot undo a newer delivery', async t => {
+  const env = process.env
+  process.env = { ...env, RESEND_API_KEY: 'test', MFA_BACKUP_CODE_PEPPER: 'test' }
+  t.after(() => {
+    process.env = env
+  })
+  const { resendClient } = await import('../lib/email/resend')
+  const { sendMfaEmail } = await import('../lib/mfa-email')
+  assert.ok(resendClient)
+  const started = Promise.withResolvers<void>()
+  const stalled = Promise.withResolvers<never>()
+  let first = true
+  t.mock.method(resendClient.emails, 'send', async () => {
+    if (!first) return { data: { id: 'ok' }, error: null }
+    first = false
+    started.resolve()
+    return stalled.promise
+  })
+  const { kv, advance } = fakeStore()
+  const send = () => sendMfaEmail(kv, { id: USER, email: 'a@example.test', name: null }, 'login')
+  const delayed = send()
+  await started.promise
+  advance(EMAIL_CODE_RESEND_COOLDOWN_MS)
+  const delivered = await send()
+  assert.ok(typeof delivered === 'object')
+  stalled.reject(new Error('offline'))
+  assert.equal(await delayed, 'unavailable')
+  assert.equal(await send(), 'cooldown')
+  assert.equal(
+    await consumeEmailLoginCode(kv, { userId: USER, codeHash: delivered.codeHash }),
+    true
+  )
+})

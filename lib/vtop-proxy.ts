@@ -239,7 +239,7 @@ export function vtopProxyHeaders(): Record<string, string> {
 async function postVtop(
   path: '/vtop' | '/vtop/continue' | '/sync',
   body: VtopRunRequest | VtopContinueRequest | (VtopCredentialFields & { commands: readonly string[] }),
-  { headers, timeoutMs = 330_000 }: { headers?: Record<string, string>; timeoutMs?: number }
+  { headers, timeoutMs = 330_000, signal }: { headers?: Record<string, string>; timeoutMs?: number; signal?: AbortSignal }
 ) {
   let response: Response
   try {
@@ -248,7 +248,7 @@ async function postVtop(
       headers: headers ?? vtopProxyHeaders(),
       redirect: 'manual',
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
     })
   } catch (error) {
     throw new VtopProxyUnavailableError(
@@ -280,7 +280,7 @@ export function callVtopSync(
 export async function callVtopProxy(
   path: '/vtop' | '/vtop/continue',
   body: VtopRunRequest | VtopContinueRequest,
-  options: { timeoutMs?: number } = {}
+  options: { timeoutMs?: number; signal?: AbortSignal } = {}
 ): Promise<VtopProxyResult> {
   const response = await postVtop(path, body, options)
   const { payload } = response

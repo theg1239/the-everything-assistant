@@ -1,29 +1,22 @@
+import { descriptions } from '../tool-descriptions'
 import { tool } from 'ai'
 import * as z from 'zod'
 import { memoryService } from './memory-service'
 
 export function createMemoryTool(userId: string) {
   const saveMemoryInputSchema = z.object({
-    memoryContent: z.string().describe('The content of the memory to save.'),
-    memoryId: z
-      .string()
-      .optional()
-      .describe(
-        'Exact id of an existing memory (the id attribute in the saved <memories> list) to replace with memoryContent. Omit to create a new memory.'
-      ),
-    importance: z
-      .number()
-      .optional()
-      .describe('The importance of the memory, from 1 (least important) to 5 (most important).'),
-    tags: z.array(z.string()).optional().describe('Tags to help categorize the memory.'),
+    memoryContent: z.string().describe(descriptions.saveMemory.memoryContent),
+    memoryId: z.string().optional().describe(descriptions.saveMemory.memoryId),
+    importance: z.number().optional().describe(descriptions.saveMemory.importance),
+    tags: z.array(z.string()).optional().describe(descriptions.saveMemory.tags),
   })
 
   return {
     saveMemory: tool({
-      description:
-        'Save a memory to the knowledge base. Use this to remember important information about the user, their preferences, or key facts from the conversation. Use it when the user explicitly asks to remember something, or when you infer a piece of information is important for future interactions. Check the saved memories first: if one already covers this fact, pass its memoryId with the full updated content instead of creating a duplicate.',
+      description: descriptions.saveMemory.description,
       inputSchema: saveMemoryInputSchema,
-      execute: async ({ memoryContent, memoryId, importance, tags }) => {
+      execute: async ({ memoryContent, memoryId, importance, tags }, { abortSignal }) => {
+        abortSignal?.throwIfAborted()
         try {
           if (memoryId) {
             const updated = await memoryService.updateOwnedMemory(userId, memoryId, {
@@ -56,6 +49,7 @@ export function createMemoryTool(userId: string) {
             }
           }
 
+          abortSignal?.throwIfAborted()
           const memory = await memoryService.createMemory(userId, {
             content: memoryContent.trim(),
             importance,

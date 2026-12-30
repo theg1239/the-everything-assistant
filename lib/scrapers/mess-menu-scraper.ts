@@ -82,7 +82,7 @@ const menuMemoryCache = new Map<string, { data: MessMenuData; expiresAt: number 
 
 async function loadMenuData(
   endpoint: string,
-  init: { headers: Record<string, string>; timeoutMs: number }
+  init: { headers: Record<string, string>; timeoutMs: number; signal?: AbortSignal }
 ): Promise<MessMenuData | null> {
   const now = Date.now()
   const memo = menuMemoryCache.get(endpoint)
@@ -90,7 +90,7 @@ async function loadMenuData(
 
   const response = await fetch(endpoint, {
     headers: init.headers,
-    signal: AbortSignal.timeout(init.timeoutMs),
+    signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(init.timeoutMs)]) : AbortSignal.timeout(init.timeoutMs),
   })
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}: ${response.statusText}`)
@@ -106,7 +106,8 @@ export async function getMessMenu(
   hostelType?: 'mens' | 'ladies',
   messType?: 'special' | 'veg' | 'nonveg',
   requestedDate?: string,
-  mealType?: 'breakfast' | 'lunch' | 'snacks' | 'dinner'
+  mealType?: 'breakfast' | 'lunch' | 'snacks' | 'dinner',
+  signal?: AbortSignal
 ): Promise<MessMenuResponse> {
   try {
     const selectedHostel = hostelType || 'mens'
@@ -126,6 +127,7 @@ export async function getMessMenu(
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
       },
       timeoutMs: 10000,
+      signal,
     })
 
     if (!menuData) {

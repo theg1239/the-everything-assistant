@@ -58,13 +58,13 @@ function resolveCourse(course: string): Pick<PaperQuery, 'codes' | 'terms'> {
 }
 
 /** Searches every source at once. A source that fails is named in `unavailable`. */
-export async function searchPapers(course: string, examType?: string, year?: string) {
+export async function searchPapers(course: string, examType?: string, year?: string, abortSignal?: AbortSignal) {
   const query = { ...resolveCourse(course), examType, year }
   if (!query.codes.length) return { codes: [], papers: [], sources: [], unavailable: [] }
   const results = await Promise.all(
     Object.entries(sources).map(async ([name, search]) => ({
       name,
-      papers: await withTimeout(signal => search(query, signal)).catch(() => null),
+      papers: await withTimeout(signal => search(query, abortSignal ? AbortSignal.any([signal, abortSignal]) : signal)).catch(() => null),
     }))
   )
   const papers = new Map<string, Paper>()

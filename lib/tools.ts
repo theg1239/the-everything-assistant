@@ -1,12 +1,12 @@
+import { descriptions } from './tool-descriptions'
 import { tool } from 'ai'
 import { searchTool, extractTool } from '@parallel-web/ai-sdk-tools'
 import * as z from 'zod'
 import { searchPapers } from './papers/search'
 import { EXAM_TYPES } from './scrapers/exam-type'
-import { scrapePlacementInfo } from './scrapers/placement-scraper'
+import { parsePlacementData, scrapePlacementInfo } from './scrapers/placement-scraper'
 import { getMessMenu, formatMenuItems, getAvailableDateRange } from './scrapers/mess-menu-scraper'
 import {
-  DEFAULT_COURSE_SEARCH_LIMIT,
   MAX_COURSE_SEARCH_LIMIT,
   getCourseByCode,
   normalizeCourseCode,
@@ -38,11 +38,6 @@ import type {
   JsonValue,
   SyllabusEntry,
 } from '@/types/tools'
-
-type ParsedPlacementData = {
-  formatted_content: string
-  summary: string
-}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -159,6 +154,7 @@ const loadSyllabusEntries = memoizeAsync(async (): Promise<SyllabusEntry[]> => {
 })
 
 type VITToolsOptions = {
+  webEnabled?: boolean
   channel?: 'web' | 'guest' | 'hub' | string
   sessionUser?: { name?: string | null; email?: string | null; isGuest?: boolean }
   musicPlayerState?: MusicPlayerToolState | null
@@ -312,10 +308,25 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
   const sessionUser = options.sessionUser
 
   const webTools =
-    process.env.PARALLEL_API_KEY && process.env.PARALLEL_API_KEY.trim().length > 0
+    options.webEnabled ?? Boolean(process.env.PARALLEL_API_KEY?.trim())
       ? {
-          webSearch: searchTool,
-          webExtract: extractTool,
+          webSearch: tool({
+            execute: searchTool.execute!,
+            description: descriptions.webSearch.description,
+            inputSchema: z.object({
+              search_queries: z.array(z.string()).min(1).max(3).describe(descriptions.webSearch.search_queries),
+              objective: z.string().nullish().describe(descriptions.webSearch.objective),
+              mode: z.enum(['turbo','fast','basic','advanced']).nullable().default('advanced').describe(descriptions.webSearch.mode),
+            }),
+          }),
+          webExtract: tool({
+            execute: extractTool.execute!,
+            description: descriptions.webExtract.description,
+            inputSchema: z.object({
+              urls: z.array(z.string()).min(1).describe(descriptions.webExtract.urls),
+              objective: z.string().nullish().describe(descriptions.webExtract.objective),
+            }),
+          }),
         }
       : {}
 
@@ -325,24 +336,24 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       .trim()
       .min(2)
       .max(100)
-      .describe('Course code, or words from the official title. Spell out nicknames, e.g. "operating systems" for OS.'),
+      .describe(descriptions.findPastPapers.course),
     examType: z
       .enum(EXAM_TYPES)
       .optional()
-      .describe('Exam type filter. Omit for all exam types.'),
+      .describe(descriptions.findPastPapers.examType),
     year: z
       .string()
       .regex(/^\d{4}$/, 'year must be four digits, e.g. 2023')
       .optional()
-      .describe('Calendar year filter, e.g. "2023". Omit for all years.'),
+      .describe(descriptions.findPastPapers.year),
   })
 
-  const sendIssue = async (input: unknown, message: string) => {
+  const sendIssue = async (input: unknown, message: string, signal?: AbortSignal) => {
     if (sessionUser?.isGuest || !userId)
       return { success: false, error: 'Sign in to submit feedback.' }
     const parsed = feedbackRequestSchema.safeParse(input)
     if (!parsed.success) return { success: false, error: 'Invalid submission.' }
-    const result = await submitFeedback(userId, parsed.data)
+    const result = await submitFeedback(userId, parsed.data, signal)
     if (!result.ok)
       return {
         success: false,
@@ -357,121 +368,36 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     ...createKnowledgeTools(),
     ...createMemoryTool(userId),
     ...createMusicPlayerTool(options.musicPlayerState),
-    // Disabled. To re-enable, import `generateImage` from 'ai', `imageModel` from './ai'
-    // and `enforceUserRateLimit` from './user-rate-limiter'.
-    // generateImage: tool({
-    //   description:
-    //     'Generate an image based on a text prompt using OpenAI GPT Image 2. Use this when users ask you to create, generate, draw, or make an image, picture, illustration, artwork, or visual content. The generated image will be returned as base64 data.',
-    //   inputSchema: z.object({
-    //     prompt: z
-    //       .string()
-    //       .min(3, 'Provide a description of the image you want to generate')
-    //       .describe('A detailed description of the image to generate. Be specific about style, colors, composition, and subject matter for best results.'),
-    //     aspectRatio: z
-    //       .enum(['1:1', '16:9', '9:16', '4:3', '3:4'])
-    //       .optional()
-    //       .describe('Aspect ratio of the generated image. Defaults to 1:1 (square).'),
-    //   }),
-    //   execute: async ({ prompt, aspectRatio }) => {
-    //     try {
-    //       const startTime = Date.now()
-
-    //       await enforceUserRateLimit(userId)
-    //       const result = await generateImage({
-    //         model: imageModel(),
-    //         prompt,
-    //         aspectRatio,
-    //       })
-
-    //       const duration = Date.now() - startTime
-    //       console.log(`[generateImage] API call completed in ${duration}ms`)
-
-    //       if (!result.image || !result.image.base64) {
-    //         console.log('[generateImage] No image returned from API')
-    //         return {
-    //           success: false,
-    //           error: 'No image was generated',
-    //           message: 'The image generation model did not return an image. Please try again with a different prompt.',
-    //         }
-    //       }
-
-    //       console.log('[generateImage] Image generated successfully')
-    //       console.log('[generateImage] Image count:', result.images?.length || 1)
-    //       console.log('[generateImage] Primary image MIME type:', result.image.mediaType || 'image/png')
-
-    //       return {
-    //         success: true,
-    //         image: {
-    //           base64: result.image.base64,
-    //           mimeType: result.image.mediaType || 'image/png',
-    //         },
-    //         images: result.images?.map(img => ({
-    //           base64: img.base64,
-    //           mimeType: img.mediaType || 'image/png',
-    //         })) || [{ base64: result.image.base64, mimeType: result.image.mediaType || 'image/png' }],
-    //         prompt,
-    //         aspectRatio: aspectRatio || '1:1',
-    //         message: `Successfully generated image for: "${prompt}"`,
-    //       }
-    //     } catch (error) {
-    //       const errorMessage = getErrorMessage(error) || 'Unknown error occurred'
-    //       console.error('[generateImage] Error occurred:', errorMessage)
-    //       console.error('[generateImage] Full error:', error)
-
-    //       if (errorMessage.includes('rate limit') || errorMessage.includes('quota')) {
-    //         console.log('[generateImage] Rate limit error detected')
-    //         return {
-    //           success: false,
-    //           error: 'Rate limit exceeded',
-    //           message: 'Image generation rate limit reached. Please try again in a few moments.',
-    //         }
-    //       }
-
-    //       if (errorMessage.includes('safety') || errorMessage.includes('blocked') || errorMessage.includes('policy')) {
-    //         console.log('[generateImage] Content policy violation detected')
-    //         return {
-    //           success: false,
-    //           error: 'Content policy violation',
-    //           message: 'The prompt was blocked due to content safety policies. Please try a different prompt.',
-    //         }
-    //       }
-
-    //       console.error('[generateImage] Unhandled error type')
-    //       return {
-    //         success: false,
-    //         error: errorMessage,
-    //         message: 'Failed to generate image. Please try again with a different prompt.',
-    //       }
-    //     }
-    //   },
-    // }),
     submitFeedback: tool({
-      description:
-        'file product feedback, feature requests, or bug reports directly from chat; creates a GitHub issue for maintainers.',
-      inputSchema: feedbackRequestSchema.options[0].omit({ type: true }),
-      execute: async ({ title, body }) =>
-        sendIssue({ type: 'feedback', title, body }, 'feedback submitted to GitHub issues'),
+      description: descriptions.submitFeedback.description,
+      inputSchema: z.object({
+        title: feedbackRequestSchema.options[0].shape.title.describe(descriptions.submitFeedback.title),
+        body: feedbackRequestSchema.options[0].shape.body.describe(descriptions.submitFeedback.body),
+      }),
+      execute: async ({ title, body }, { abortSignal }) =>
+        sendIssue({ type: 'feedback', title, body }, 'feedback submitted to GitHub issues', abortSignal),
     }),
     contributeKnowledge: tool({
-      description:
-        'capture knowledge-base contributions or corrections from the user and open a GitHub issue so maintainers can review.',
-      inputSchema: feedbackRequestSchema.options[1].shape.contribution,
-      execute: async ({ title, body }) =>
+      description: descriptions.contributeKnowledge.description,
+      inputSchema: z.object({
+        title: feedbackRequestSchema.options[1].shape.contribution.shape.title.describe(descriptions.contributeKnowledge.title),
+        body: feedbackRequestSchema.options[1].shape.contribution.shape.body.describe(descriptions.contributeKnowledge.body),
+      }),
+      execute: async ({ title, body }, { abortSignal }) =>
         sendIssue(
           {
             type: 'contribution',
             contribution: { title: title || 'knowledge update', body },
           },
-          'knowledge contribution logged for review'
+          'knowledge contribution logged for review', abortSignal
         ),
     }),
     findPastPapers: tool({
-      description:
-        'Find past exam papers by course code or name. A name that fits several courses returns papers for the likely ones, so there is no need to look up or ask for a code first. `unavailable` names sources that did not answer, so more papers may exist.',
+      description: descriptions.findPastPapers.description,
       inputSchema: findPastPapersInputSchema,
-      execute: async ({ course, examType, year }) => {
+      execute: async ({ course, examType, year }, { abortSignal }) => {
         try {
-          const { codes, papers, unavailable } = await searchPapers(course, examType, year)
+          const { codes, papers, unavailable } = await searchPapers(course, examType, year, abortSignal)
           const byCourse = Map.groupBy(papers, paper => paper.courseCode)
           const shown = codes.filter(code => byCourse.has(code))
           const perCourse = shown.length > 1 ? 5 : 20
@@ -504,21 +430,20 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       },
     }),
     searchCourseCatalog: tool({
-      description:
-'List courses whose title contains every word of `query`, or whose code contains it. Closest titles come first. Nicknames are not expanded. Papers and syllabus lookups accept a name directly, so use this only when the codes themselves are needed.',
+      description: descriptions.searchCourseCatalog.description,
       inputSchema: z.object({
         query: z
           .string()
           .trim()
           .min(1, 'Provide part of a course title or code.')
-          .describe('Words from the official title, or part of a code.'),
+          .describe(descriptions.searchCourseCatalog.query),
         limit: z
           .number()
           .int()
           .min(1)
           .max(MAX_COURSE_SEARCH_LIMIT)
           .optional()
-          .describe(`Maximum candidates to return (default ${DEFAULT_COURSE_SEARCH_LIMIT}).`),
+          .describe(descriptions.searchCourseCatalog.limit),
       }),
       execute: async ({ query, limit }) => {
         const { total, results } = searchCourseCatalog(query, limit)
@@ -527,10 +452,9 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     lookupCourseCode: tool({
-      description:
-        'Exact lookup of one VIT course code in the course catalog. Returns `{ found: true, code, name }`, or `{ found: false, code }` when the catalog does not list the code (the code may still be valid; the catalog is not exhaustive).',
+      description: descriptions.lookupCourseCode.description,
       inputSchema: z.object({
-        code: z.string().trim().min(1).describe('Exact course code, e.g. BCSE302L.'),
+        code: z.string().trim().min(1).describe(descriptions.lookupCourseCode.code),
       }),
       execute: async ({ code }) => {
         const course = getCourseByCode(code)
@@ -541,23 +465,20 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     getCourseInfo: tool({
-      description:
-        'Look up course offerings (faculty, slot, type) in one school\'s FFCS dataset. `courseQuery` is a case-insensitive substring of the course code or title; `slot` is an exact slot. Returns `{ success, results: [{ code, title, faculty, slot, type }] }` (empty `results` when nothing matches).',
+      description: descriptions.getCourseInfo.description,
       inputSchema: z.object({
         school: z
           .enum(['smec', 'score', 'scope', 'sbst', 'sce', 'scheme', 'select', 'sense'])
-          .describe(
-            'The school to search within. Examples: smec (mechanical), score (information tech), scope (computer science), sbst (biosciences and technology), sce (civil), scheme (chemical engineering), select (electrical engineering), sense (electronics and communication engineering'
-          ),
+          .describe(descriptions.getCourseInfo.school),
         courseQuery: z
           .string()
           .trim()
           .min(1)
-          .describe('Substring of the course code or official title, e.g. "BCSE302" or "database".'),
+          .describe(descriptions.getCourseInfo.courseQuery),
         slot: z
           .string()
           .optional()
-          .describe('An optional exact slot to filter by (e.g., "A1", "L1+L2").'),
+          .describe(descriptions.getCourseInfo.slot),
       }),
       execute: async ({ school, courseQuery, slot }) => {
         try {
@@ -607,37 +528,34 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     getFacultyInfo: tool({
-      description:
-        'Look up VIT faculty from the faculty directory. Filters (combine as needed; at least one is expected, never list the whole directory): `school` (exact school acronym), `department` (case-insensitive substring of the school or department name as listed, e.g. "computer science"), `facultyName` (case-insensitive substring of the name as listed, e.g. "anuj kumar"), `courseQuery` (substring of a course code/title the faculty teaches in FFCS). Returns `{ success, total, faculty: [{ name, department, school, email, profileUrl, courses? }] }`; when several people match, show them and let the user pick. No spelling correction is applied: if nothing matches, try a shorter or different substring.',
+      description: descriptions.getFacultyInfo.description,
       inputSchema: z.object({
         department: z
           .string()
           .trim()
           .min(1)
           .optional()
-          .describe('Substring of the school or department name as listed, e.g. "mechanical".'),
+          .describe(descriptions.getFacultyInfo.department),
         facultyName: z
           .string()
           .trim()
           .min(1)
           .optional()
-          .describe('Substring of the faculty member\'s name as listed in the directory.'),
+          .describe(descriptions.getFacultyInfo.facultyName),
         includeCourses: z
           .boolean()
           .optional()
-          .describe('If true, also return courses the faculty teaches.'),
+          .describe(descriptions.getFacultyInfo.includeCourses),
         school: z
           .enum(['smec', 'score', 'scope', 'sbst', 'sce', 'scheme', 'select', 'sense'])
           .optional()
-          .describe(
-            'Only faculty of this school (smec mechanical, score information technology, scope computer science, sbst biosciences, sce civil, scheme chemical, select electrical, sense electronics).'
-          ),
+          .describe(descriptions.getFacultyInfo.school),
         courseQuery: z
           .string()
           .trim()
           .min(1)
           .optional()
-          .describe('Substring of a course code or title; keeps only faculty teaching a matching course.'),
+          .describe(descriptions.getFacultyInfo.courseQuery),
       }),
       execute: async ({ department, facultyName, includeCourses = false, school, courseQuery }) => {
         try {
@@ -754,56 +672,47 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     getPlacementInfo: tool({
-      description:
-        'Get latest placement statistics and company information. Use this for any questions about placements, highest packages, company offers, salary stats, or recruitment.',
+      description: descriptions.getPlacementInfo.description,
       inputSchema: z.object({
-        year: z.string().optional().describe('Academic year, e.g., 2024-25'),
+        year: z.string().optional().describe(descriptions.getPlacementInfo.year),
         companyFilter: z
           .string()
           .optional()
-          .describe('Filter results by a specific company. Can be a partial name.'),
+          .describe(descriptions.getPlacementInfo.companyFilter),
         combineWitch: z
           .boolean()
           .optional()
           .default(false)
-          .describe(
-            'Whether to include WITCH (e.g., TCS, Cognizant) offers in the results. Defaults to false.'
-          ),
+          .describe(descriptions.getPlacementInfo.combineWitch),
         campus: z
           .enum(['Vellore', 'Chennai', 'Amaravati', 'Bhopal'])
           .optional()
-          .describe('Filter results by campus. Can be Vellore, Chennai or Amaravati.'),
+          .describe(descriptions.getPlacementInfo.campus),
       }),
-      execute: async ({ year, companyFilter, combineWitch, campus }) => {
+      execute: async ({ year, companyFilter, combineWitch, campus }, { abortSignal }) => {
         const raw = await scrapePlacementInfo(year, companyFilter, combineWitch, campus)
-        try {
-          const { parsePlacementData } = await import('../lib/scrapers/placement-scraper')
-          const parsed: ParsedPlacementData = await parsePlacementData(raw, '', userId)
-          return {
-            ...raw,
-            campus,
-            formatted_content: parsed.formatted_content,
-            summary: parsed.summary,
-            message: parsed.summary || parsed.formatted_content,
-          }
-        } catch (err) {
-          return {
-            ...raw,
-            campus,
-          }
+        if (!raw.success) return { ...raw, campus }
+        abortSignal?.throwIfAborted()
+        const parsed = await parsePlacementData(raw, companyFilter, abortSignal)
+        if (!parsed.success) return { ...raw, campus }
+        return {
+          ...raw,
+          campus,
+          formatted_content: parsed.formatted_content,
+          summary: parsed.summary,
+          message: parsed.summary || parsed.formatted_content,
         }
       },
     }),
 
     getSyllabus: tool({
-      description:
-        'Find the syllabus PDF for a VIT course in the syllabus index. Pass an exact course code, or a substring of the course title/filename. An exact code match, or a single substring match, returns `{ success: true, filename, code, title, url }`; several substring matches return `{ success: true, ambiguous: true, matches: [{ filename, code, title, url }] }` for you to choose from (ask the user if the request does not decide it); none returns `success: false`.',
+      description: descriptions.getSyllabus.description,
       inputSchema: z.object({
         query: z
           .string()
           .trim()
           .min(1, 'Provide a course code or part of the course title.')
-          .describe('Exact course code (e.g. ACXC101N) or a substring of the course title (e.g. "art of advertising").'),
+          .describe(descriptions.getSyllabus.query),
       }),
       execute: async ({ query }) => {
         try {
@@ -864,33 +773,26 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     getMessMenu: tool({
-      description:
-        "get mess menu for VIT hostels (both men's and ladies' hostels). Use this when users ask about mess menu, today's food, what's for lunch/dinner/breakfast/snacks, tomorrow's menu, etc. Covers special mess, veg mess, and non-veg mess for both hostels. IMPORTANT: Do NOT ask for hostelType and messType if you are already aware of the user's preference through memory, populate them from memory.",
+      description: descriptions.getMessMenu.description,
       inputSchema: z.object({
         hostelType: z
           .enum(['mens', 'ladies'])
-          .describe(
-            "REQUIRED: type of hostel: mens (men's hostel) or ladies (ladies' hostel). Must be specified by user."
-          ),
+          .describe(descriptions.getMessMenu.hostelType),
         messType: z
           .enum(['special', 'veg', 'nonveg'])
-          .describe(
-            'REQUIRED: type of mess: special (premium food), veg (vegetarian), or non-veg (non-vegetarian). Must be specified by user.'
-          ),
+          .describe(descriptions.getMessMenu.messType),
         date: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')
           .optional()
-          .describe(
-            'Menu date as YYYY-MM-DD (work it out from the current date in your instructions, e.g. for "tomorrow"). Omit for today.'
-          ),
+          .describe(descriptions.getMessMenu.date),
         mealType: z
           .enum(['breakfast', 'lunch', 'snacks', 'dinner'])
           .optional()
-          .describe('specific meal type to filter. If not provided, returns all meals for the day'),
+          .describe(descriptions.getMessMenu.mealType),
       }),
-      execute: async ({ hostelType, messType, date, mealType }) => {
-        const result = await getMessMenu(hostelType, messType, date, mealType)
+      execute: async ({ hostelType, messType, date, mealType }, { abortSignal }) => {
+        const result = await getMessMenu(hostelType, messType, date, mealType, abortSignal)
 
         if (result.success && result.data?.todayMenu) {
           const organizedTodayMenu = organizeMenuByMealType(result.data.todayMenu.menu)
@@ -923,11 +825,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     queryVTOP: tool({
-      description:
-        "Access the student's PERSONAL VTOP (VIT portal) data and actions through their linked VTOP account: grades, marks, attendance, timetable, today/tomorrow's classes and skip budget, exams, calendar/holidays, CGPA, hostel, receipts, library dues, class messages, events, leave and night-slip status or applications, digital assignments, facility registration, syllabus PDFs, course materials (course-page) and course allocation. Not for general VIT information.\n" +
-        'Multi-step commands (course-page, da, syllabus, facility, calendar, ...): call with just the command (and semester if known). The result has `status`: "completed" (data in `data`/`structured_data`, downloads in `files` with signed expiring links: share them as links), or "needs_selection" / "needs_input" / "needs_confirmation" with `step: { id, kind, label, prompt, multiple, options: [{ id, label, description }] }` (every option VTOP offered), `continuation`, `progress` (choices made so far; `auto: true` when VTOP offered a single option), `autoSelected` (steps already resolved from the latest user message, with what was picked: mention these to the user) and `nextAction`. To continue, call queryVTOP again with the same command, `continuation`, and `choice` = the option id(s) you pick from step.options for what the user asked; ask the user only when their request does not determine the option.\n' +
-        'Write actions (leave/nightslip apply=true, facility registration) always stop at needs_confirmation: answer choice true only after the user explicitly agrees in this conversation.\n' +
-        'Errors: `success: false` with `errorKind` (e.g. "invalid_input" with `field` and `validIds` for a choice that is not an offered id, "token_invalid" when the continuation expired (start the command again), "invalid_credentials"/"login_failed" when the linked account was rejected, "busy"/"vtop_unavailable"/"timeout" with `retryable: true`) and `requiresCredentials: true` when the account must be (re)linked: the app then shows a secure dialog, so never ask for credentials in chat.',
+      description: descriptions.queryVTOP.description,
       inputSchema: queryVTOPInputSchema,
       execute: async (input, { messages, abortSignal }) => {
         const { command } = input
@@ -947,6 +845,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         const isWrite = Boolean(input.apply || continuation)
         const { flags, ignored } = buildVtopFlags(input)
 
+        abortSignal?.throwIfAborted()
         const credentials = await getVTOPCredentialsForUser(userId).catch(() => null)
         if (!credentials) return VTOP_CREDENTIALS_REQUIRED(command)
 
@@ -954,15 +853,16 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         let last: ReturnType<typeof toQueryVTOPResult> | null = null
         for (let attempt = 1; attempt <= attempts; attempt++) {
           try {
+            abortSignal?.throwIfAborted()
             const firstResult =
               continuation !== undefined && choice !== undefined
-                ? await callVtopProxy('/vtop/continue', { ...credentials, continuation, choice })
+                ? await callVtopProxy('/vtop/continue', { ...credentials, continuation, choice }, { signal: abortSignal })
                 : await callVtopProxy('/vtop', {
                     ...credentials,
                     command,
                     flags,
                     ...(input.fresh ? { fresh: true } : {}),
-                  })
+                  }, { signal: abortSignal })
             // Resolve selection steps the user's own message already determines with one fast
             // Decisions call each, instead of a chat-model round trip per step.
             const { result, decided } = await autoAdvanceSelections({
@@ -970,7 +870,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
               request: latestUserText(messages),
               command,
               continueWith: (next, nextChoice) =>
-                callVtopProxy('/vtop/continue', { ...credentials, continuation: next, choice: nextChoice }),
+                callVtopProxy('/vtop/continue', { ...credentials, continuation: next, choice: nextChoice }, { signal: abortSignal }),
               abortSignal,
             })
             last = {
@@ -997,11 +897,9 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     getCampusInfo: tool({
-      description: `Get information about VIT-Vellore campus blocks (SJT, TT, SMV, MB, etc.).  
-  Use it to answer: “where is TT?”, “what is GDN used for?”, “which departments sit in Gandhi Block?”.  
-  The tool returns a concise description, typical usage, and a quick location cue.`,
+      description: descriptions.getCampusInfo.description,
       inputSchema: z.object({
-        block: z.string().describe('Block / building code: e.g. SJT, TT, SMV, MB'),
+        block: z.string().describe(descriptions.getCampusInfo.block),
       }),
       execute: async ({ block }) => {
         const maps = (q: string) =>
@@ -1061,7 +959,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             usage:
               'Chemical, Biotechnology & Food-Tech classrooms and labs, along with a few postgraduate offices.',
             location: "Opposite the Woody's entrance and a minute's walk from Foodys junction.",
-            note: 'Every side looks the same—easy to get disoriented at first!',
+            note: 'every side looks the same.',
             mapsUrl: maps('SMV Block'),
           },
 
@@ -1092,7 +990,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             usage:
               'Chancellor, Registrar, Admissions, Finance and first year mechanical engineering classes.',
             location: 'Immediately through the main gate, facing the fountain round-about.',
-            note: 'All official paperwork starts here—carry your ID.',
+            note: 'bring your ID for paperwork.',
             mapsUrl: maps('Main Building VIT'),
           },
 

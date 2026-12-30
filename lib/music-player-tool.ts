@@ -1,3 +1,4 @@
+import { descriptions } from './tool-descriptions'
 import { tool } from 'ai'
 import * as z from 'zod'
 
@@ -26,21 +27,15 @@ function searchTracks(tracks: readonly PlayerTrack[], query: string): PlayerTrac
   const needle = query.trim().toLowerCase()
   if (!needle) return []
   return tracks.filter(
-    track => track.title.toLowerCase().includes(needle) || track.artist.toLowerCase().includes(needle)
+    track =>
+      track.title.toLowerCase().includes(needle) || track.artist.toLowerCase().includes(needle)
   )
 }
 
 export function createMusicPlayerTool(playerState?: MusicPlayerToolState | null) {
   return {
     musicPlayer: tool({
-      description: `Control and query the mini music player. Use this tool to:
-- Get information about what song is currently playing
-- Search for songs in the user's library
-- Play, pause, skip to next/previous track
-- Play a specific song: first call action "search" (case-insensitive substring match on title/artist, returns candidates with ids), choose the right candidate yourself, then call action "playTrack" with that exact trackId. If several candidates fit and the user's request doesn't decide it, ask the user.
-- Toggle shuffle, loop modes
-
-The music player plays YouTube videos as audio with an optional video view. The user can minimize it to a floating bubble.`,
+      description: descriptions.musicPlayer.description,
       inputSchema: z.object({
         action: z
           .enum([
@@ -56,23 +51,13 @@ The music player plays YouTube videos as audio with an optional video view. The 
             'toggleLoop',
             'setLoopMode',
           ])
-          .describe(
-            'Action to perform: getStatus (current playback info), search (find songs), play/pause/togglePlay (playback control), next/previous (skip tracks), playTrack (play the track with the exact trackId), toggleShuffle, toggleLoop, setLoopMode'
-          ),
-        query: z
-          .string()
-          .optional()
-          .describe(
-            'Search text for the "search" action: matched as a case-insensitive substring of track titles and artists.'
-          ),
-        trackId: z
-          .string()
-          .optional()
-          .describe('Exact track id to play (required for playTrack); take it from search results or the current status.'),
+          .describe(descriptions.musicPlayer.action),
+        query: z.string().optional().describe(descriptions.musicPlayer.query),
+        trackId: z.string().optional().describe(descriptions.musicPlayer.trackId),
         loopMode: z
           .enum(['none', 'all', 'current'])
           .optional()
-          .describe('Loop mode to set: none (no loop), all (loop playlist), current (loop single track)'),
+          .describe(descriptions.musicPlayer.loopMode),
       }),
       execute: async ({ action, query, trackId, loopMode }) => {
         switch (action) {
@@ -83,7 +68,8 @@ The music player plays YouTube videos as audio with an optional video view. The 
                 action: 'getStatus',
                 clientAction: 'GET_STATUS',
                 status: 'unknown',
-                message: 'Music player state is not available. Open the music player to load tracks.',
+                message:
+                  'Music player state is not available. Open the music player to load tracks.',
               }
             }
 
@@ -150,9 +136,10 @@ The music player plays YouTube videos as audio with an optional video view. The 
               clientAction: 'SEARCH',
               searchResults: results.slice(0, MAX_SEARCH_RESULTS),
               totalResults: results.length,
-              message: results.length > 0 
-                ? `Found ${results.length} track${results.length > 1 ? 's' : ''} matching "${query}"`
-                : `No tracks found matching "${query}"`,
+              message:
+                results.length > 0
+                  ? `Found ${results.length} track${results.length > 1 ? 's' : ''} matching "${query}"`
+                  : `No tracks found matching "${query}"`,
             }
           }
 

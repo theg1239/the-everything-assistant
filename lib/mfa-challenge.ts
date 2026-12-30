@@ -4,6 +4,7 @@ import {
   verifyAuthenticationResponse,
   type AuthenticatorTransport,
 } from '@simplewebauthn/server'
+import { readTotpSecret, encryptTotpSecret } from './mfa-secret'
 import { prisma } from '@/lib/prisma'
 import { authAllowingPendingMfa, type SessionAllowingPendingMfa } from '@/lib/auth'
 import { findBackupCode, getMfaPepper, hashEmailCode, logSecurityEvent, matchTOTP } from '@/lib/mfa'
@@ -133,15 +134,24 @@ async function verifyCodeFactor(
 ): Promise<FactorOutcome> {
   if (user.mfaMethod === 'authenticator') {
     if (!user.mfaSecret) return { ok: false, error: 'Authenticator is not set up' }
-    const match = matchTOTP(code, user.mfaSecret)
+    const secret = await readTotpSecret(user.id, user.mfaSecret)
+    const match = matchTOTP(code, secret)
     if (!match) return { ok: false, error: 'Invalid verification code' }
     const fresh = await claimTotpTimeStep(kv, {
       userId: user.id,
-      secret: user.mfaSecret,
+      secret,
       timeStep: match.timeStep,
     })
     if (!fresh) {
       return { ok: false, error: 'This code was already used. Wait for the next code.' }
+    }
+    if (secret === user.mfaSecret && process.env.MFA_SECRETS_KEY) {
+      const encrypted = await encryptTotpSecret(user.id, secret)
+      const changed = await prisma.user.updateMany({
+        where: { id: user.id, mfaEnabled: true, mfaMethod: 'authenticator', mfaSecret: secret },
+        data: { mfaSecret: encrypted },
+      })
+      if (!changed.count) return { ok: false, error: 'Authenticator changed. Please try again.' }
     }
     return { ok: true, factor: 'authenticator', message: 'MFA verification successful' }
   }

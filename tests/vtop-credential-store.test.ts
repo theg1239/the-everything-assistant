@@ -1,9 +1,8 @@
+import { base64ToBytes, bytesToBase64 } from '../lib/secret-crypto'
 import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
 import CryptoJS from 'crypto-js'
 import {
-  base64ToBytes,
-  bytesToBase64,
   createVTOPKeyring,
   decryptVTOPPassword,
   encryptVTOPPassword,

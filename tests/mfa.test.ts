@@ -231,3 +231,22 @@ test('generateEmailCode returns 6-digit codes from the CSPRNG', () => {
   for (const code of codes) assert.match(code, /^[1-9]\d{5}$/)
   assert.ok(new Set(codes).size > 190, 'codes should not repeat much')
 })
+
+test('authenticator secrets support legacy rows and reject a ciphertext moved to another user', async () => {
+  const { encryptTotpSecret, readTotpSecret } = await import('../lib/mfa-secret')
+  const original = process.env.MFA_SECRETS_KEY
+  try {
+    process.env.MFA_SECRETS_KEY = Buffer.alloc(32, 7).toString('base64')
+    const secret = await readTotpSecret('a', LEGACY_10_BYTE_SECRET)
+    const stored = await encryptTotpSecret('a', secret)
+    assert.match(stored, /^enc1\$/)
+    assert.ok(!stored.includes(secret))
+    assert.equal(await readTotpSecret('a', stored), LEGACY_10_BYTE_SECRET)
+    await assert.rejects(readTotpSecret('b', stored))
+    delete process.env.MFA_SECRETS_KEY
+    await assert.rejects(encryptTotpSecret('a', secret))
+  } finally {
+    if (original === undefined) delete process.env.MFA_SECRETS_KEY
+    else process.env.MFA_SECRETS_KEY = original
+  }
+})

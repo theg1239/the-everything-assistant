@@ -31,7 +31,7 @@ export async function generateFollowUpSuggestions(
         student: userMessage,
         answer: answerText(assistantMessage),
       }),
-      maxOutputTokens: 150,
+      maxOutputTokens: 250,
       providerOptions: await providerOptions('followUps'),
     })
 

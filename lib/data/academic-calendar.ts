@@ -4,6 +4,11 @@ const fallStart = '2026-07-06'
 const winterStart = '2026-12-02'
 const summerBoundary = '2027-05-10'
 
+const terms = [
+  { name: 'Fall 2026-27', from: fallStart, to: '2026-12-01' },
+  { name: 'Winter 2026-27', from: winterStart, to: '2027-05-09' },
+]
+
 export const keyDates = [
   { name: 'winter vacation', from: '2026-12-20', to: '2027-01-03' },
   { name: 'pongal holidays', from: '2027-01-15', to: '2027-01-17' },
@@ -26,6 +31,31 @@ export const daysOff = [
 export function semesterStart(day: string) {
   if (day < fallStart || day >= summerBoundary) return null
   return day < winterStart ? fallStart : winterStart
+}
+
+const longDay = (day: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(Date.parse(day))
+const span = ({ name, from, to }: { name: string; from: string; to: string }) =>
+  `${name} ${from === to ? longDay(from) : `${longDay(from)} to ${longDay(to)}`}`
+
+export function termNow(today: string) {
+  const term = terms.find(({ from, to }) => from <= today && today <= to)
+  if (!term) return ''
+  const dates = [...keyDates, ...daysOff].sort((a, b) => a.from.localeCompare(b.from))
+  const current = dates.filter(({ from, to }) => from <= today && today <= to)
+  const next = dates.filter(({ from }) => from > today)
+  return [
+    `current semester: ${term.name}, which began ${longDay(term.from)}.`,
+    current.length && `right now: ${current.map(span).join(', ')}.`,
+    next.length && `coming up: ${next.map(span).join(', ')}.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 export const academicCalendar: ContextData = {
@@ -62,8 +92,8 @@ Source: Dean of Academics circular VIT/VLR/Acad/2026/011, dated September 7, 202
 
 Minimum 75% attendance is required to appear for CATs and FATs. Check subsequent official notices for changes and individual exam schedules.
 
-## Registration notes
-The October 26 mock-registration notice sets the October 28 window at 09:00–19:00 and says the course/slot/faculty allocation report will be in VTOP on October 27. Its stated exclusions are HOTS, V-SPARC, V-Sign, VAIAL, MSW and BBS (seniors); the calendar itself labels the mock as for freshers.
+## Registration notes for Winter 2026-27 (registration and add/drop are over)
+The October 26 mock-registration notice sets the October 28 window at 09:00–19:00 and said the course/slot/faculty allocation report would be in VTOP on October 27. Its stated exclusions are HOTS, V-SPARC, V-Sign, VAIAL, MSW and BBS (seniors); the calendar itself labels the mock as for freshers.
 
 The October 30 course-registration guidelines confirm November 1 and December 2–4. Their registration scope covers current and timed-out students, except BSc Agri, BSc Hospitality and Hotel Administration, BDes, MArch, BArch, BSc Multimedia, BSc Visual Communication, MDes, MSW, and BTech Computer Science and Business System (2023 and 2024). These are registration exclusions, not replacements for the calendar's programme scope. Personal registration slots are available through VTOP/VITian; individual slots are not specified here. Add/drop permits Audit, Grade Improvement, Additional and Honour courses, and guide change is enabled.
 

@@ -1,5 +1,5 @@
 export const VIT_COMPREHENSIVE_KNOWLEDGE = `
-## VIT VELLORE COMPREHENSIVE KNOWLEDGE BASE - 2024 EDITION
+## VIT VELLORE COMPREHENSIVE KNOWLEDGE BASE
 
 ## UNIVERSITY OVERVIEW & RANKINGS
 vit vellore (vellore institute of technology) established 1984, deemed university status 2001
@@ -93,7 +93,7 @@ international partnerships: 50+ universities
 - duration: 2 hours 30 minutes
 - total questions: 125 (physics: 40, chemistry: 40, mathematics: 40, english: 5)
 - marking scheme: +1 for correct, -1 for incorrect, 0 for unanswered
-- exam dates: april 15 - may 15, 2024
+- exam dates in 2024: april 15 - may 15, 2024
 - application period: october 2023 - february 2024
 - application fee: ₹1,150 (general), ₹575 (sc/st/pwd)
 - admit card: march 2024
@@ -109,22 +109,22 @@ international partnerships: 50+ universities
 - improvement candidates: eligible
 
 ### admission categories & fee structure 2024-25
-category 1 (viteee rank 1-20,000):
+category 1 (viteee rank 1-20,000), 2024-25 figures:
 - tuition fee: ₹2,05,000/year
 - total program cost: ₹8,20,000 (4 years)
 - seats: 40% of total intake
 
-category 2 (viteee rank 20,001-50,000):
+category 2 (viteee rank 20,001-50,000), 2024-25 figures:
 - tuition fee: ₹3,25,000/year  
 - total program cost: ₹13,00,000 (4 years)
 - seats: 35% of total intake
 
-category 3 (viteee rank 50,001+):
+category 3 (viteee rank 50,001+), 2024-25 figures:
 - tuition fee: ₹4,95,000/year
 - total program cost: ₹19,80,000 (4 years)
 - seats: 20% of total intake
 
-category 4 (management quota):
+category 4 (management quota), 2024-25 figures:
 - tuition fee: ₹5,50,000/year
 - total program cost: ₹22,00,000 (4 years)
 - seats: 5% of total intake
@@ -162,8 +162,8 @@ category 4 (management quota):
 
 ## semester info
 
-- VIT has two main semesters, Fall Semester and Winter Semester, these follow the regular academic calendar, with the Fall Semester starting in August and ending in December, and the Winter Semester starting in late December/January and ending in May.
-- There is also a Weekend Intra semester that runs during these semesters where students can register courses that they have a backlog (F/N grade) in, and they can clear these backlogs by attending classes and writing the Mid Term exam and the FAT exam.
+- VIT has two main semesters, Fall Semester and Winter Semester, with the Fall Semester starting in July and its final exams ending by early December, and the Winter Semester starting in December and ending in late April or May. Exact dates are in the academic calendar.
+- There is also a Weekend Intra semester (WEI) that runs during these semesters where students can register courses that they have a backlog in. Which grades qualify is set each time: Fall WEI 2026-27 took N grades only. They clear these backlogs by attending classes and writing the Mid Term exam and the FAT exam.
 - Apart from that, there is also a Summer Semester that runs during the summer vacation, where students can register courses that they have a backlog (F/N grade) in, and they can clear these backlogs by attending classes and writing the Mid Term exam and the FAT exam.
 
 ### gpa calculation
@@ -179,7 +179,7 @@ there are three exams throughout a regular semester, two continuous assessment t
 
 ### continuous assessment tests (cat)
 cat 1:
-- timing: weeks 4-5 of semester
+- timing: set by the academic calendar each semester
 - duration: 1.5 hours
 - format: descriptive
 - weightage: 15% of total marks
@@ -187,12 +187,12 @@ cat 1:
 - question pattern: 5 questions + sub questions, 10 marks each (max marks: 50)
 
 cat 2:
-- timing: weeks 9-10 of semester  
+- timing: set by the academic calendar each semester
 - duration: 1.5 hours
 - format: descriptive (open book), you can bring handwritten notes and textbooks but not printouts of course page material (slides)
 - weightage: 15% of total marks
 - syllabus: next 40% of course content
-- question pattern: 5 questions + sub questions, 10 marks each (max marks: 50)s
+- question pattern: 5 questions + sub questions, 10 marks each (max marks: 50)
 - open book exam
  
 ### digital assignments (da)
@@ -203,7 +203,7 @@ cat 2:
 - plagiarism check: mandatory through turnitin
 
 ### final assessment test (fat)
-- timing: weeks 15-16 of semester
+- timing: set by the academic calendar each semester
 - duration: 3 hours
 - format: descriptive
 - weightage: 50% of total marks
@@ -290,7 +290,7 @@ asia-pacific (100+):
 ### hostels & accommodation
 total hostels: 32 blocks
 capacity: 28,000 students
-types:
+room types, with prices from an older year (check VTOP or the hostel office for this year's):
 - ac rooms: ₹2,85,000/year (single), ₹2,25,000/year (twin sharing)
 - non-ac rooms: ₹1,65,000/year (single), ₹1,35,000/year (twin sharing)
 - special ac: ₹3,50,000/year (premium single rooms)

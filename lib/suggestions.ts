@@ -28,10 +28,12 @@ export function followUpLines(text: string) {
       line
         .trim()
         .replace(/^(?:[-•*]|\d+[.)])\s+/, '')
+        .replace(/^new:\s*/i, '')
         .replace(/^[“"](.*)[”"]$/, '$1')
     )
     .filter(
       line =>
+        !/^said:/i.test(line) &&
         line.split(/\s+/).length <= 12 &&
         (line.match(/\p{L}{3,}/gu)?.length ?? 0) >= 2 &&
         !/^(?:can|could|would) you\b|^please\b|^i can\b/i.test(line)

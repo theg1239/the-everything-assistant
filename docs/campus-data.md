@@ -17,7 +17,7 @@ Then [sync the knowledge base](#sync-the-knowledge-base) and release. Menus and 
 
 ## Dates and events
 
-`lib/data` has one file each for the calendar, exams, holidays, working Saturdays, events and the current status. See its [readme](../lib/data/README.md).
+`lib/data` has one file each for the calendar, exams, holidays and working Saturdays. Which semester it is and what comes next is worked out from the calendar for every message. See its [readme](../lib/data/README.md).
 
 - Copy dates from the official notice and name it in the text.
 - Write full dates. "Next week" is wrong a week later.

@@ -8,7 +8,7 @@ export const examSchedule: ContextData = {
   content: `
 VIT Vellore. Dates are inclusive and local (Asia/Kolkata).
 
-## Fall 2026-27
+## Fall 2026-27 (over since December 5, 2026)
 The revised Controller of Examinations FAT schedule VIT/CoE/2026/26017, dated October 8, supersedes the August 28 schedule VIT/CoE/2026/26013. The August schedule already included slots through December 5, refining the March calendar’s November 12–December 1 window. The October revision moved B2 from November 16 to 15, C1 from November 17 to 18, C2 from November 18 to 19, D1 from November 19 to 20, and D2 from November 20 to 22; other dates were unchanged. Theory FAT runs November 12–December 5 across listed slots, 09:30–12:30, closed book. Main A–G/tutorial slots finish December 1; W/X/Y/Z combinations run December 2–5. November 16–17 have no listed exams due to the NBA visit; they are not designated holidays by this notice. The published Winter commencement is December 2, overlapping some Fall FAT slots. Do not silently shift either date; affected students should consult CoE/VTOP for their individual schedule.
 
 

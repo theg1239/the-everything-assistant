@@ -80,5 +80,11 @@ test('follow-ups drop lines no student would send', () => {
     ),
     ['quiz me on deadlocks', 'which other courses are close to 75%?']
   )
+  assert.deepEqual(
+    followUpLines(
+      'new: quiz me on deadlocks\nsaid: which course is lowest?\nnew: get the syllabus'
+    ),
+    ['quiz me on deadlocks', 'get the syllabus']
+  )
   for (const nothing of ['', 'none', 'None.']) assert.deepEqual(followUpLines(nothing), [])
 })

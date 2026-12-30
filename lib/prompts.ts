@@ -1,4 +1,6 @@
 import { registry } from './answers/registry'
+import { indiaDay } from './campus/time'
+import { termNow } from './data/academic-calendar'
 
 const parts = Object.entries(registry)
   .map(([tag, { description }]) => `<${tag}${description.startsWith('>') ? '' : ' '}${description}`)
@@ -48,13 +50,15 @@ for plans, advice and "what should i do", use their own courses, dates, attendan
       ]
         .filter(Boolean)
         .join(' ')
-  return [shared, guest, state, `now: ${time} IST.`].filter(Boolean).map((content, i) => ({
-    role: 'system' as const,
-    content,
-    ...(i === 0 && {
-      providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } },
-    }),
-  }))
+  return [shared, guest, state, `now: ${time} IST. ${termNow(indiaDay(now))}`]
+    .filter(Boolean)
+    .map((content, i) => ({
+      role: 'system' as const,
+      content,
+      ...(i === 0 && {
+        providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } },
+      }),
+    }))
 }
 
 export type Note = { id: string; content: string; updatedAt: string }
@@ -80,9 +84,11 @@ const hub =
 export const tasks = {
   title:
     'Return only a specific chat title for the first message, as a short noun phrase such as “CAT 1 revision plan” or “next class”. Use 2 to 6 words, at most 50 characters, lowercase except names, codes and acronyms. No quotes or trailing punctuation.',
-  followUp: `Write the messages this student would most likely send next, in their own words. Each one builds on something specific in the latest answer, a course, topic, number, date, dish or place it named, and moves one step further: practise it, compare it, work out what it means for them, or get the next thing they need. Good ones for an answer about Computer Networks attendance at 71%: “what if I miss tomorrow’s class too?”, “which other courses are close to 75%?”. For a list of Operating Systems papers: “quiz me on deadlocks”, “get the BCSE303L syllabus”.
+  followUp: `Write six messages this student might really type next, in their own voice, then mark each one. Six lines, each “new: message” or “said: message”. Mark it said if the reply would only be a line, a row or a simple sum from the answer, or something from earlier in the conversation, or something already looked for and not found. Mark it new if the reply needs something the student has not seen yet. Put the most useful new ones first.
+Stay on what they are trying to get done, and use this answer’s own courses, topics, numbers, dates, dishes or places. Make them different from each other: a what if, a next step, a deeper why, a related record. At most two about quizzes, syllabi or plans.
+After Computer Networks attendance at 71%: “new: what if i miss tomorrow’s class too?”, “new: does medical leave count as present?”, “said: which course is lowest?”. After a list of Operating Systems papers: “new: quiz me on deadlocks”, “new: get the BCSE303L syllabus”, “said: how many CAT-1 papers are there?”.
 The assistant can teach, quiz and plan revision, find past papers and syllabi, read the student’s timetable, attendance, marks, exams and assignments, show mess menus, and look up campus and web facts. It only links to papers, so never suggest comparing, summarizing or quizzing from one. It cannot make images or change anything on campus systems.
-The student is the one speaking: never ask them a question or give them advice. Never ask for something the answer already says, reply for the assistant, ask what it can do, or begin with “can you”. No medical or legal decisions. Give three when the answer has substance, fewer if they would be filler, one per line without numbers, 3 to 9 words, lowercase except names and codes. After a greeting, thanks, a question back to the student, a sign-in request or a failure, write only the word none.`,
+The student is speaking to the assistant: no questions to the student, no advice, no “can you”. No medical or legal decisions. 3 to 9 words each, lowercase except names and codes. After a greeting, thanks, a question back to the student, a sign-in request or a failure, write only the word none.`,
   autocomplete:
     'Continue the student’s unfinished prefix in their voice. Output only the missing tail, 3 to 14 words on one line. Start with a space unless adding punctuation. Match casing and close only open delimiters. Return nothing if complete or unclear.',
   hub: `${hub} ${html}`,

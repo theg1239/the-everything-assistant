@@ -1,0 +1,147 @@
+.study-document {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  gap: 1.25rem;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.study-document :where(.study-prose) > * {
+  margin: 0;
+}
+.study-document .study-prose > * + * {
+  margin-block-start: 1em;
+}
+.study-document .study-prose :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.study-document .study-prose :is(h1, h2) {
+  font-size: 1.5rem;
+}
+.study-document .study-prose :is(h1, h2, h3):not(:first-child) {
+  margin-top: 1.6em;
+}
+.study-document > .study-prose:first-child > h1:first-child,
+.study-document > .study-prose:only-child > p:only-child {
+  font-size: clamp(2rem, 1.6rem + 2.65vw, 3.375rem);
+  line-height: 1.09;
+  font-weight: 600;
+  letter-spacing: -0.047em;
+  text-wrap: balance;
+  margin-bottom: 1.5rem;
+}
+@container (max-width: 18rem) {
+  .study-document > .study-prose:first-child > h1:first-child,
+  .study-document > .study-prose:only-child > p:only-child {
+    font-size: 1.375rem;
+    hyphens: auto;
+  }
+}
+.study-document .study-prose :is(ul, ol) {
+  padding-inline-start: 1.4em;
+  list-style: revert;
+}
+.study-document .study-prose li + li {
+  margin-top: 0.44em;
+}
+.study-document .study-prose :is(ul, ol) li::marker {
+  color: hsl(var(--muted-foreground));
+}
+.study-document .study-prose blockquote {
+  border-inline-start: 2px solid hsl(var(--primary));
+  padding-inline-start: 1.1em;
+  color: hsl(var(--foreground));
+}
+.study-document .study-prose :is(pre, :not(pre) > code) {
+  background: hsl(var(--secondary));
+  border-radius: 0.35rem;
+  font-size: 0.9em;
+  padding: 0.14em 0.3em;
+}
+.study-document .study-prose pre {
+  padding: 1rem;
+  overflow-x: auto;
+  border-radius: 0.7rem;
+}
+.study-document .study-prose table {
+  width: 100%;
+  text-align: start;
+  font-size: 0.94em;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.study-document .study-prose :is(th, td) {
+  border-bottom: 1px solid hsl(var(--border));
+  text-align: start;
+  padding: 0.65em 0.9em 0.65em 0;
+  min-width: min(8rem, 38vw);
+}
+.study-document .study-prose tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: hsl(var(--background));
+  max-width: 40vw;
+}
+.study-document .study-prose a {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.study-document .study-fact {
+  display: inline;
+  cursor: pointer;
+  color: inherit;
+  font-weight: 600;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted hsl(var(--primary) / 0.6) 0.07em;
+  text-underline-offset: 0.15em;
+}
+.study-document .study-fact:hover {
+  color: hsl(var(--primary));
+}
+.study-document > .answer-part:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.study-document .answer-part {
+  min-inline-size: 0;
+}
+.study-document .answer-part > legend {
+  padding-block-start: 1rem;
+}
+.study-document .answer-part input {
+  min-width: 0;
+}
+.study-document .answer-part output {
+  font-size: clamp(1.75rem, 9vw, 2.75rem);
+}
+.study-document .answer-part,
+.study-document .answer-part > *,
+.study-document .answer-part button,
+.study-document .answer-columns,
+[data-study] footer {
+  border-color: hsl(var(--border));
+}
+.study-document .study-prose h1 .study-fact {
+  font-weight: inherit;
+}
+.study-document .study-fact {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study-document[aria-busy='true'] > :last-child {
+    animation: study-enter 175ms ease-out;
+  }
+  @keyframes study-enter {
+    from {
+      opacity: 0.5;
+      transform: translateY(3px);
+    }
+  }
+}

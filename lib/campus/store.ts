@@ -100,7 +100,8 @@ export async function readCampus(userId: string): Promise<CampusState> {
   for (const part of CAMPUS_PARTS) {
     const saved = user.snapshots?.find(s => s.command === snapshotCommand(part))
     const at = saved && new Date(saved.at + 'Z')
-    const parsed = saved && at && normalizePart(part, saved.data, at)
+    const parsed =
+      saved && at && normalizePart(part, saved.data, part === 'lectures' ? new Date(now) : at)
     if (parsed) data.push(parsed)
     parts[part] = partStatus(
       part,

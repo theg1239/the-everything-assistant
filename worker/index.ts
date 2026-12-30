@@ -1,9 +1,11 @@
 import handler from 'vinext/server/app-router-entry'
 import type { env } from 'cloudflare:workers'
-import { securityHeaders, contentSecurityPolicy } from '../lib/security-headers'
-import { runBriefingBatch } from '../lib/hub/scheduled-briefing'
+import { exports as workerExports } from 'cloudflare:workers'
+import { securityHeaders, contentSecurityPolicy, sketchPolicy } from '../lib/security-headers'
+import { startDue } from '../lib/dream/schedule'
 import { lifetime, RequestLifetime } from './lifetime'
 
+export { Overnight } from './dream'
 export { AccessState } from './access-state'
 
 type Context = {
@@ -12,12 +14,11 @@ type Context = {
 }
 
 export default {
-  async scheduled(_event: unknown, bindings: typeof env) {
-    if (!bindings.EMAIL || !process.env.EMAIL_DAILY_LIMIT) return
+  async scheduled() {
     const scope = new RequestLifetime()
     await lifetime.run(scope, async () => {
       try {
-        await runBriefingBatch(new Date())
+        await startDue(new Date(), workerExports.Overnight)
       } finally {
         await scope.finish()
       }
@@ -44,7 +45,11 @@ export default {
         // Assets bypass this handler. Dynamic pages, RSC payloads and APIs are private.
         const headers = new Headers(response.headers)
         for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value)
-        headers.set('Content-Security-Policy', policy)
+        const sketch =
+          new URL(request.url).pathname === '/hub/sketch' &&
+          response.headers.get('Content-Security-Policy') === sketchPolicy
+        headers.set('Content-Security-Policy', sketch ? sketchPolicy : policy)
+        if (sketch) headers.set('X-Frame-Options', 'SAMEORIGIN')
         headers.set('Cache-Control', 'private, no-store, max-age=0')
         headers.set('CDN-Cache-Control', 'no-store')
         headers.set('Cloudflare-CDN-Cache-Control', 'no-store')

@@ -14,7 +14,6 @@ export default function MgmtLayout({ title = 'mgmt', subtitle, nav, children }: 
   return (
     <div
       className="flex flex-col h-screen bg-transparent text-foreground overflow-hidden"
-      data-allow-touch-scroll
     >
       <header className="flex-shrink-0 bg-black/30 backdrop-blur-md border-b border-border/40">
         <div className="container mx-auto px-4 max-w-7xl">
@@ -46,10 +45,9 @@ export default function MgmtLayout({ title = 'mgmt', subtitle, nav, children }: 
         </div>
       </header>
 
-      <div className="flex-1 overflow-hidden" data-allow-touch-scroll>
+      <div className="flex-1 overflow-hidden">
         <div
           className="h-full overflow-y-auto"
-          data-allow-touch-scroll
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           <div className="container mx-auto px-4 max-w-7xl py-6">{children}</div>

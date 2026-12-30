@@ -1,6 +1,8 @@
 import * as z from 'zod'
 
 export const dailyBriefingSchema = z.object({
+  overnight: z.boolean().optional(),
+  wish: z.string().trim().max(1200).optional(),
   dismissTime: z.string().optional(),
   emailEnabled: z.boolean().optional(),
   emailTime: z.string().optional(),

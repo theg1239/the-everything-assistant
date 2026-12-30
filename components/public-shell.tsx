@@ -10,7 +10,6 @@ export function PublicShell({ children }: PublicShellProps) {
   return (
     <div
       className="min-h-[100dvh] bg-background text-foreground overflow-y-auto"
-      data-allow-touch-scroll
     >
       <header className="flex min-h-[58px] flex-wrap items-center justify-between gap-3 px-4 py-1.5">
         <Link

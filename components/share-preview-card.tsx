@@ -28,7 +28,6 @@ export function SharePreviewCard({ messages }: { messages: LegacyMessage[] }) {
   return (
     <div
       className="min-h-0 overflow-y-auto overscroll-contain rounded-[20px] bg-card p-4"
-      data-allow-touch-scroll
       role="region"
       tabIndex={0}
       aria-label="shared messages"

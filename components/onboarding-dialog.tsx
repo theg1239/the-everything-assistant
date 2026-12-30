@@ -104,7 +104,7 @@ export function OnboardingDialog({ isOpen, onClose }: OnboardingDialogProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={open => !open && completeAndClose()} modal={true}>
-      <DialogContent data-allow-touch-scroll className="space-sheet max-h-[85dvh] w-[calc(100vw-32px)] max-w-[480px] overflow-y-auto rounded-[24px] border-0 bg-popover p-6 text-foreground shadow-float [&>button]:size-11">
+      <DialogContent className="space-sheet max-h-[85dvh] w-[calc(100vw-32px)] max-w-[480px] overflow-y-auto rounded-[24px] border-0 bg-popover p-6 text-foreground shadow-float [&>button]:size-11">
         <div className="space-y-4">
           <div className="flex items-center justify-between pr-8">
             <span className="text-[.8125rem] text-muted-foreground tabular-nums">

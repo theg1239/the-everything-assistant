@@ -14,7 +14,7 @@ import dynamic from 'next/dynamic'
 import { useStore } from 'zustand'
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport } from 'ai'
-import { useRouter, usePathname, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useSession, signIn } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
 import {
@@ -33,10 +33,6 @@ import { SuggestedQuestions } from '@/components/suggested-questions'
 import { ChatHeader } from '@/components/chat-header'
 import { PdfDockButton } from '@/components/pdf-dock'
 import { MultimodalInput } from '@/components/multimodal-input'
-import type { HubActionHandlers } from '@/components/hub/hub'
-import { HubStoreProvider } from '@/components/hub/hub-store'
-import { HUB_COMMANDS } from '@/types/hub'
-import type { PersonalHubState, HubVTOPCommand } from '@/types/hub'
 import { cn, extractTitleFromContent, generateUUID } from '@/lib/utils'
 import { classifyChatError } from '@/lib/chat-errors'
 import type { AppUIMessage } from '@/lib/ai-message-conversion'
@@ -55,12 +51,6 @@ import { GuestSuggestions } from '@/components/guest-welcome'
 import { GuestTurnstile } from '@/components/guest-turnstile'
 import { useVTOPCredentialBootstrap } from '@/lib/vtop-credentials'
 import { useGuestSession } from '@/hooks/use-guest-session'
-import {
-  HUB_BRIEFING_ACTION_EVENT,
-  HUB_BRIEFING_ACTION_PARAM,
-  HUB_BRIEFING_TRIGGER_PARAM,
-  HUB_BRIEFING_TRIGGER_VALUE,
-} from '@/lib/hub/constants'
 import { useChatStore } from '@/hooks/use-chat-store'
 import { useMiniPlayerStore, formatTime } from '@/lib/stores/useMiniPlayerStore'
 import type { Attachment } from '@/types/attachment'
@@ -73,8 +63,6 @@ import { mapWithConcurrency } from '@/components/concurrency'
 
 // Rarely-opened, client-only overlays: loaded on first open instead of with the chat route.
 const ShareModal = dynamic(() => import('@/components/share-modal').then(mod => mod.ShareModal))
-const loadHub = () => import('@/components/hub/hub')
-const Hub = dynamic(loadHub, { ssr: false })
 const OnboardingDialog = dynamic(
   () => import('@/components/onboarding-dialog').then(mod => mod.OnboardingDialog),
   { ssr: false }
@@ -134,34 +122,12 @@ const isTranscriptMessage = (msg: LegacyMessage): boolean => {
   return true
 }
 
-const EMPTY_HUB_STATE_PROMISE: Promise<PersonalHubState> = Promise.resolve({
-  isLinked: false,
-  snapshots: [],
-  lastSyncedAt: null,
-})
-
-const HUB_COMMAND_LOOKUP: ReadonlySet<string> = new Set<HubVTOPCommand>(HUB_COMMANDS)
-const isHubCommand = (value: string): value is HubVTOPCommand => HUB_COMMAND_LOOKUP.has(value)
-
-const areHubActionsEqual = (a?: HubActionHandlers, b?: HubActionHandlers) => {
-  if (a === b) return true
-  if (!a || !b) return false
-  return (
-    a.refreshState === b.refreshState &&
-    a.syncBatch === b.syncBatch &&
-    a.refreshVTOP === b.refreshVTOP &&
-    a.runTool === b.runTool
-  )
-}
-
 interface ChatInterfaceProps {
   /** The newest persisted messages (a page of {@link CHAT_HISTORY_PAGE_SIZE}), oldest first. */
   initialMessages?: LegacyMessage[]
   /** Whether older persisted messages exist beyond `initialMessages`. */
   hasEarlierMessages?: boolean
   chatId?: string
-  /** Link status streams with the page. The drawer requests snapshots on first open. */
-  hubActions?: HubActionHandlers
   chatTitle?: string
 }
 
@@ -375,7 +341,6 @@ function PureChatInterfaceComponent({
   initialMessages = [],
   hasEarlierMessages = false,
   chatId,
-  hubActions,
   chatTitle,
 }: ChatInterfaceProps) {
   // Composer text lives in a per-instance store (subscribed by MultimodalInput) so typing doesn't
@@ -396,40 +361,6 @@ function PureChatInterfaceComponent({
   const setThinkHarder = useChatStore(state => state.setThinkHarder)
   const resetChatStore = useChatStore(state => state.reset)
   const { isOpen: sidebarOpen, toggle: toggleSidebar } = useSidebar()
-  const [hubOpen, setHubOpen] = useState(false)
-  const [pendingBriefingAction, setPendingBriefingAction] = useState<HubVTOPCommand | null>(null)
-  const [loadedHub, setLoadedHub] = useState<Promise<PersonalHubState>>()
-  const hubStatePromise = hubActions ? loadedHub : EMPTY_HUB_STATE_PROMISE
-  const requestedHub = useRef(false)
-  useEffect(() => {
-    if (!hubOpen) {
-      requestedHub.current = false
-      return
-    }
-    if (!hubActions || requestedHub.current) return
-    requestedHub.current = true
-    setLoadedHub(
-      hubActions
-        .refreshState()
-        .then(result => (result.ok ? result.data : EMPTY_HUB_STATE_PROMISE))
-        .catch(() => EMPTY_HUB_STATE_PROMISE)
-    )
-  }, [hubOpen, hubActions])
-
-  const hubActionHandlers = useMemo<HubActionHandlers>(() => {
-    if (hubActions) return hubActions
-    const unavailable = async () => ({ ok: false, code: 'unauthorized' }) as const
-    return {
-      refreshState: unavailable,
-      syncBatch: unavailable,
-      refreshVTOP: async () => ({
-        ok: false,
-        requiresCredentials: true,
-        error: 'Sign in to use the hub.',
-      }),
-      runTool: unavailable,
-    }
-  }, [hubActions])
   const [linkOpen, setLinkOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
@@ -450,8 +381,6 @@ function PureChatInterfaceComponent({
   const [quotedText, setQuotedText] = useState<string | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
   const [resolvedChatId, setResolvedChatId] = useState(() => chatId ?? generateUUID())
   const shared = initialMessages[0]?.metadata?.sharedHistory === true
   const [persisted, setPersisted] = useState(initialMessages.length > 0 && !shared)
@@ -463,11 +392,6 @@ function PureChatInterfaceComponent({
   const { clearRateLimitError, checkForRateLimitError } = useRateLimit()
   const { data: session } = useSession()
   const isGuest = !session?.user
-  useEffect(() => {
-    const open = () => setHubOpen(true)
-    window.addEventListener('openChatHub', open)
-    return () => window.removeEventListener('openChatHub', open)
-  }, [])
   useVTOPCredentialBootstrap(!isGuest)
   const shareableChatId = !isGuest && persisted ? resolvedChatId : undefined
   const { showOnboarding, closeOnboarding } = useOnboarding()
@@ -500,17 +424,6 @@ function PureChatInterfaceComponent({
       window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
       window.removeEventListener('appinstalled', onAppInstalled)
     }
-  }, [])
-
-  useEffect(() => {
-    const handleShare = (event: Event) => {
-      const text = readString(customEventDetail(event)?.text)
-      if (!text) return
-      setShowFullChat(true)
-      setInput(text)
-    }
-    window.addEventListener('hubShareToChat', handleShare)
-    return () => window.removeEventListener('hubShareToChat', handleShare)
   }, [])
 
   useEffect(() => {
@@ -551,48 +464,6 @@ function PureChatInterfaceComponent({
     window.addEventListener('chatTitleUpdated', handleTitleUpdate)
     return () => window.removeEventListener('chatTitleUpdated', handleTitleUpdate)
   }, [resolvedChatId])
-
-  useEffect(() => {
-    if (!searchParams) return
-    const trigger = searchParams.get(HUB_BRIEFING_TRIGGER_PARAM)
-    const actionValue = searchParams.get(HUB_BRIEFING_ACTION_PARAM)
-    const shouldOpen = trigger === HUB_BRIEFING_TRIGGER_VALUE || Boolean(actionValue)
-    if (!shouldOpen) return
-    setHubOpen(true)
-    if (actionValue && isHubCommand(actionValue)) {
-      setPendingBriefingAction(actionValue)
-    }
-    const params = new URLSearchParams(searchParams.toString())
-    params.delete(HUB_BRIEFING_TRIGGER_PARAM)
-    params.delete(HUB_BRIEFING_ACTION_PARAM)
-    const next = params.toString()
-    const nextUrl = next ? `${pathname}?${next}` : pathname
-    window.history.replaceState(null, '', nextUrl)
-  }, [searchParams, pathname])
-
-  useEffect(() => {
-    if (!pendingBriefingAction || !hubOpen || !hubStatePromise) return
-    let cancelled = false
-    let timeout: number | undefined
-    // Wait for the drawer and its snapshots before dispatching a briefing command.
-    Promise.all([loadHub().catch(() => undefined), hubStatePromise.catch(() => undefined)]).then(
-      () => {
-        if (cancelled) return
-        timeout = window.setTimeout(() => {
-          window.dispatchEvent(
-            new CustomEvent(HUB_BRIEFING_ACTION_EVENT, {
-              detail: { command: pendingBriefingAction },
-            })
-          )
-          setPendingBriefingAction(null)
-        }, 400)
-      }
-    )
-    return () => {
-      cancelled = true
-      window.clearTimeout(timeout)
-    }
-  }, [pendingBriefingAction, hubOpen, hubStatePromise])
 
   const handleInstallClick = async () => {
     if (deferredPrompt) {
@@ -1096,8 +967,8 @@ function PureChatInterfaceComponent({
   })
 
   const createCanvasFromMessage = useCallback((_content: string) => {
-    setHubOpen(true)
-  }, [])
+    router.push('/hub')
+  }, [router])
 
   const handleLoginClick = useCallback(() => {
     if (isGuest) {
@@ -1119,8 +990,6 @@ function PureChatInterfaceComponent({
 
   const handleClearQuote = useCallback(() => setQuotedText(null), [])
   const handleDismissFollowUps = useCallback(() => setShowFollowUpSuggestions(false), [])
-  const handleCloseHub = useCallback(() => setHubOpen(false), [])
-
   // Older history paged in by "show earlier messages". Display-only: it's kept out of `useChat`
   // state, so what the model sees doesn't depend on how far the user has scrolled back.
   const [earlierMessages, setEarlierMessages] = useState<LegacyMessage[]>([])
@@ -1149,8 +1018,6 @@ function PureChatInterfaceComponent({
   const conversationHistory = useMemo(() => toConversationHistory(messages), [messages])
 
   // Lazy overlays mount on first use and stay mounted so their close animations still play.
-  const [hubMounted, setHubMounted] = useState(false)
-  if (hubOpen && !hubMounted) setHubMounted(true)
   const [onboardingMounted, setOnboardingMounted] = useState(false)
   if (showOnboarding && !onboardingMounted) setOnboardingMounted(true)
 
@@ -1284,24 +1151,16 @@ function PureChatInterfaceComponent({
   )
 
   return (
-    <HubStoreProvider initialState={hubStatePromise}>
+    <>
       <VTOPProvider output={(tool,toolCallId,output)=>{void addToolOutput({tool,toolCallId,output})}}>
         <VTOPCredentialsDialog isOpen={linkOpen} onClose={()=>setLinkOpen(false)} onSubmit={()=>setLinkOpen(false)} />
         {!isGuest && onboardingMounted && (
           <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />
         )}
-        {!isGuest && hubMounted && (
-          <Hub
-            isOpen={hubOpen}
-            actions={hubActionHandlers}
-            onLink={handleLoginClick}
-            onClose={handleCloseHub}
-          />
-        )}
         {!showFullChat ? (
           <div
             className={cn(
-              'flex flex-col h-[100dvh] bg-transparent text-foreground relative overflow-hidden mobile-viewport-fix transition-[padding] duration-200 ease-in-out',
+              'flex flex-col h-[100dvh] bg-transparent text-foreground relative overflow-hidden transition-[padding] duration-200 ease-in-out',
               sidebarOpen && 'md:pl-[280px] md:pr-10'
             )}
             style={{ height: 'var(--app-height, 100dvh)', overflowX: 'hidden' }}
@@ -1419,7 +1278,6 @@ function PureChatInterfaceComponent({
               </div>
               <div
                 className="chat-scroll"
-                data-allow-touch-scroll
                 role="region"
                 aria-label="conversation"
                 tabIndex={0}
@@ -1491,7 +1349,7 @@ function PureChatInterfaceComponent({
           title={currentChatTitle}
         />
       )}
-    </HubStoreProvider>
+    </>
   )
 }
 
@@ -1500,7 +1358,6 @@ export const ChatInterface = memo(
     initialMessages = [],
     hasEarlierMessages,
     chatId,
-    hubActions,
     chatTitle,
   }: ChatInterfaceProps) => {
     return (
@@ -1509,7 +1366,6 @@ export const ChatInterface = memo(
             initialMessages={initialMessages}
             hasEarlierMessages={hasEarlierMessages}
             chatId={chatId}
-            hubActions={hubActions}
             chatTitle={chatTitle}
           />
       </RateLimitProvider>
@@ -1520,7 +1376,6 @@ export const ChatInterface = memo(
       prevProps.chatId === nextProps.chatId &&
       prevProps.hasEarlierMessages === nextProps.hasEarlierMessages &&
       prevProps.chatTitle === nextProps.chatTitle &&
-      areHubActionsEqual(prevProps.hubActions, nextProps.hubActions) &&
       prevProps.initialMessages?.length === nextProps.initialMessages?.length &&
       (prevProps.initialMessages?.every(
         (msg, index) => msg.id === nextProps.initialMessages?.[index]?.id

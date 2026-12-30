@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { campusFacts } from '../lib/campus/facts'
-import { joinCampus, normalizePart } from '../lib/campus/normalize'
+import { joinCampus, lectureRows, normalizePart } from '../lib/campus/normalize'
 import { campusChanges } from '../lib/campus/changes'
 import type { CampusPart, CampusState } from '../lib/campus/types'
 
@@ -169,4 +169,39 @@ test('a holiday removes that day’s classes and keeps the next class in India t
   assert.equal(facts.next_day_off_in, 'today')
   assert.equal(facts.next_minutes, 1440 + 479)
   assert.equal(facts.next_room, '101')
+})
+
+test('course pages preserve the outline without dating copied or bulk uploads', () => {
+  const raw = {
+    structured_data: {
+      tables: [
+        {
+          headers: ['INDEX', 'DATE', 'MODULE', 'TOPIC', 'REF COUNT'],
+          rows: [
+            ['1', '27-12-2025', '10', 'Last_year', '1'],
+            ['2', '27-12-2026', '3', 'scheduling', '1'],
+            ['3', '27-12-2026', '3', 'scheduling', '1'],
+            ['4', '27-12-2026', '3', 'scheduling', '1'],
+            ['5', '27-12-2026', '2', 'critical_section', '1'],
+            ['6', '04-12-2026', '1', 'Process__management', '2'],
+            ['7', '26-12-2026', '4', 'scheduling', '0'],
+            ['8', '01-12-2026', '1', 'Before term', '1'],
+          ],
+        },
+      ],
+    },
+  }
+  const lectures = lectureRows('CSE1001', raw, now)
+  assert.deepEqual(
+    lectures.map(l => [l.topic, l.day]),
+    [
+      ['scheduling', '2026-12-26'],
+      ['Process management', '2026-12-04'],
+      ['Before term', null],
+      ['critical section', null],
+      ['scheduling', null],
+      ['Last year', null],
+    ]
+  )
+  assert.deepEqual(normalizePart('lectures', { structured_data: { lectures } }, now), { lectures })
 })

@@ -36,20 +36,30 @@ export function useLayerHistory(depth: number, back: () => void, nested = false)
     }
   }, [nested])
   useEffect(() => {
-    if (depth < level.current) history.go(depth - level.current)
-    for (let i = level.current + 1; i <= depth; i++)
-      history.pushState({ ...history.state, spaceDepth: base.current + i }, '')
-    level.current = depth
+    // Strict Mode rehearses mount and cleanup before the first real history entry.
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      if (depth < level.current) history.go(depth - level.current)
+      for (let i = level.current + 1; i <= depth; i++)
+        history.pushState({ ...history.state, spaceDepth: base.current + i }, '')
+      level.current = depth
+    })
+    return () => {
+      active = false
+    }
   }, [depth])
 }
 
 export function Toggle({
   label,
+  note,
   checked,
   disabled,
   onChange,
 }: {
   label: string
+  note?: string
   checked: boolean
   disabled?: boolean
   onChange: (checked: boolean) => void
@@ -61,7 +71,10 @@ export function Toggle({
       disabled={disabled}
       onCheckedChange={onChange}
     >
-      {label}
+      <span>
+        {label}
+        {note && <span className="block text-sm text-muted-foreground">{note}</span>}
+      </span>
       <span className="flex h-[23px] w-[38px] shrink-0 items-center rounded-full border border-muted-foreground bg-muted-foreground/20 p-[3px] group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary">
         <Switch.Thumb className="size-[15px] rounded-full bg-muted-foreground motion-safe:transition-transform data-[state=checked]:translate-x-[15px] data-[state=checked]:bg-primary-foreground" />
       </span>
@@ -124,7 +137,6 @@ export function Sheet({
             if (opener.current instanceof HTMLElement) opener.current.focus()
           }}
           className="fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[480px] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
-          data-allow-touch-scroll
         >
           <div className="flex items-center justify-between gap-2">
             <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>

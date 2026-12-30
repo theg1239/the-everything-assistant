@@ -127,7 +127,7 @@ function loadConfig(env = process.env) {
     perUserLimit: int(env.VTOP_USER_LIMIT, 15),
     perUserWindowMs: int(env.VTOP_USER_WINDOW_MS, 5 * 60_000),
 
-    usernamePattern: new RegExp(env.VTOP_USERNAME_PATTERN || '^[0-9]{2}[A-Za-z]{2,4}[0-9]{3,5}$'),
+    usernamePattern: new RegExp(env.VTOP_USERNAME_PATTERN || '^[A-Za-z0-9_][A-Za-z0-9._@-]{1,63}$'),
 
     allowedOrigins: env.ALLOWED_ORIGINS
       ? env.ALLOWED_ORIGINS.split(',').map(origin => origin.trim())

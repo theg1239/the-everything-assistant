@@ -18,7 +18,7 @@ export default function Preferences() {
             <button
               key={value}
               aria-pressed={theme === value}
-              className="min-h-[44px] rounded-[11px] text-[.9375rem] font-medium aria-pressed:bg-popover aria-pressed:text-primary dark:aria-pressed:bg-card"
+              className="min-h-[2.75rem] rounded-[11px] text-[.9375rem] font-medium aria-pressed:bg-popover aria-pressed:text-primary dark:aria-pressed:bg-card"
               onClick={() => setTheme(value)}
             >
               {value}

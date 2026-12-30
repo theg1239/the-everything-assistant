@@ -553,7 +553,7 @@ const PureMessageBubble = ({
             </div>
           </form>
         ) : (
-          <div className="flex min-h-[44px] min-w-0 items-center justify-end gap-1">
+          <div className="flex min-h-[2.75rem] min-w-0 items-center justify-end gap-1">
             {onRevise && (
               <button
                 className="chat-icon chat-edit"
@@ -563,7 +563,7 @@ const PureMessageBubble = ({
                 <Pencil size={16} />
               </button>
             )}
-            <p className="max-w-[86%] whitespace-pre-wrap rounded-[18px] rounded-br-[6px] bg-secondary px-[15px] py-2.5 text-[.9375rem] leading-normal [overflow-wrap:anywhere]">
+            <p className="max-w-[86%] whitespace-pre-wrap rounded-[18px] rounded-br-[6px] bg-secondary px-[.9375rem] py-2.5 text-[.9375rem] leading-normal [overflow-wrap:anywhere]">
               {message.content}
             </p>
           </div>
@@ -607,7 +607,7 @@ const PureMessageBubble = ({
                 href={att.url}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-border/40 bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all max-w-[280px]"
+                className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-border/40 bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all max-w-[17.5rem]"
               >
                 <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-secondary flex items-center justify-center">
                   <Paper className="h-4 w-4 text-foreground" />

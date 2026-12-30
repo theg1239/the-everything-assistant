@@ -22,7 +22,7 @@ export const plain = (s: string) => {
 export const focusRing =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 const pill =
-  'min-h-11 rounded-full px-5 text-[15px] transition-transform active:scale-[.97] motion-reduce:transition-none ' +
+  'min-h-11 rounded-full px-5 text-[.9375rem] transition-transform active:scale-[.97] motion-reduce:transition-none ' +
   focusRing
 export const primary = pill + ' bg-primary font-medium text-primary-foreground disabled:opacity-40'
 export const secondary = pill + ' bg-foreground/[.08] hover:bg-foreground/[.12]'
@@ -93,7 +93,7 @@ export function RequestPass({ fields }: { fields: Field[] }) {
         <p className="text-balance text-[2rem] font-light leading-[1.15] tracking-[-.03em]">
           {text('visitingPlace') || text('venue') || text('facility')}
         </p>
-        <p className="mt-1.5 text-[15px] text-muted-foreground">
+        <p className="mt-1.5 text-[.9375rem] text-muted-foreground">
           {about.filter(Boolean).join(' · ')}
         </p>
       </div>
@@ -102,7 +102,7 @@ export function RequestPass({ fields }: { fields: Field[] }) {
           <Sky legs={legs} />
           <div className="flex justify-between gap-3 px-5 pt-2">
             {legs.map((leg, i) => (
-              <p key={leg.name} className={'text-[17px] leading-snug ' + (i ? 'text-right' : '')}>
+              <p key={leg.name} className={'text-[1.0625rem] leading-snug ' + (i ? 'text-right' : '')}>
                 <span className="sr-only">{leg.name} </span>
                 {sameDay ? clock(leg.time) : dayLabel(leg.day)}
                 <span className="block text-sm text-muted-foreground">
@@ -129,7 +129,7 @@ export function RequestPass({ fields }: { fields: Field[] }) {
 }
 
 const row =
-  'flex min-h-[3.25rem] items-center justify-between gap-5 border-t border-foreground/[.07] px-5 text-[15px]'
+  'flex min-h-[3.25rem] items-center justify-between gap-5 border-t border-foreground/[.07] px-5 text-[.9375rem]'
 const hints: Record<string, string> = {
   visitingPlace: 'where to',
   venue: 'where',
@@ -235,7 +235,7 @@ export function RequestForm({ card, send }: { card: TaskCard; send: Send }) {
               placeholder={hints[f.name]}
               autoComplete="off"
               maxLength={['reason', 'details'].includes(f.name) ? 500 : 150}
-              className="min-h-11 w-full min-w-0 bg-transparent text-right text-base placeholder:text-muted-foreground focus:outline-none sm:text-[15px]"
+              className="min-h-11 w-full min-w-0 bg-transparent text-right text-base placeholder:text-muted-foreground focus:outline-none sm:text-[.9375rem]"
             />
           </label>
         )

@@ -163,7 +163,7 @@ function AsciiCow({ small = false }: { small?: boolean }) {
 function Marquee({ text }: { text: string }) {
   return (
     <div className="relative mx-auto mt-4 w-full overflow-hidden rounded-md border border-dashed border-muted-foreground/30 bg-card/60 py-1">
-      <div className="ticker flex gap-8 px-4 text-[11px] sm:text-xs lowercase text-muted-foreground">
+      <div className="ticker flex gap-8 px-4 text-[.75rem] sm:text-xs lowercase text-muted-foreground">
         <span>{text}</span>
         <span>{text}</span>
         <span>{text}</span>
@@ -199,7 +199,7 @@ function BigButton({
     <Cmp href={href} className={`${base} ${variants[variant]}`}>
       <div className="flex min-w-0 flex-col">
         <span className="truncate font-semibold">{label}</span>
-        {subtitle ? <span className="truncate text-[11px] opacity-80">{subtitle}</span> : null}
+        {subtitle ? <span className="truncate text-[.75rem] opacity-80">{subtitle}</span> : null}
       </div>
       <span aria-hidden className="ml-3 text-xl transition group-hover:scale-110">
         🪄
@@ -213,11 +213,11 @@ function CRTPanel({ title, lines }: { title: string; lines: string[] }) {
     <div className="crt rounded-lg border border-red-500/40 bg-red-500/10 p-4 text-red-200 shadow-[0_0_30px_rgba(239,68,68,0.15)]">
       <div className="mb-2 flex items-center justify-between">
         <span className="text-xs font-semibold">{title}</span>
-        <span aria-hidden className="text-[10px]">
+        <span aria-hidden className="text-[.75rem]">
           ● ● ●
         </span>
       </div>
-      <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-[11px] leading-5">
+      <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-[.75rem] leading-5">
         {lines.join('\n')}
       </pre>
     </div>
@@ -285,7 +285,7 @@ function Wall({
             <span aria-hidden>💥</span>
             <span aria-hidden>👾</span>
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">
+          <p className="mt-2 text-[.75rem] text-muted-foreground">
             results: **unhinged**. proceed with sparkles.
           </p>
         </WobbleCard>
@@ -330,14 +330,14 @@ function Wall({
       </section>
 
       {footer ? (
-        <p className="mt-4 px-4 text-center text-[11px] text-muted-foreground lowercase">
+        <p className="mt-4 px-4 text-center text-[.75rem] text-muted-foreground lowercase">
           {footer}
         </p>
       ) : null}
 
       <footer className="mt-8 w-full max-w-4xl rounded-md border border-dashed border-muted-foreground/30 bg-card/70 p-3">
         <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
-          <div className="text-[11px] lowercase text-muted-foreground">
+          <div className="text-[.75rem] lowercase text-muted-foreground">
             disclaimer: all cows depicted are professionals on a closed course. 🐄
           </div>
           <div className="flex items-center gap-2 text-lg" aria-hidden>

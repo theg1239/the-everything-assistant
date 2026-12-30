@@ -67,7 +67,7 @@ export default function MgmtTabBar({ active, onChange }: MgmtTabBarProps) {
               size="sm"
               onClick={() => onChange?.(t.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`${base} ${isActive ? activeClasses : inactiveClasses} px-3 py-2 min-w-[96px] sm:min-w-[120px]`}
+              className={`${base} ${isActive ? activeClasses : inactiveClasses} px-3 py-2 min-w-[6rem] sm:min-w-[7.5rem]`}
             >
               <Icon className={'w-4 h-4 ' + (isActive ? 'text-white' : 'text-muted-foreground')} />
 

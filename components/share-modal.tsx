@@ -64,7 +64,7 @@ export function ShareModal({ chatId, onOpenChange, title }: ShareModalProps) {
     <Dialog.Root open onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[65] bg-black/[.47]" />
-        <Dialog.Content className="space-sheet fixed inset-x-0 bottom-0 z-[70] mx-auto flex max-h-[85dvh] max-w-[480px] flex-col gap-3 rounded-t-[26px] bg-popover px-5 pb-6 pt-4 shadow-float min-[761px]:bottom-auto min-[761px]:top-1/2 min-[761px]:-translate-y-1/2 min-[761px]:rounded-[24px]">
+        <Dialog.Content className="space-sheet fixed inset-x-0 bottom-0 z-[70] mx-auto flex max-h-[85dvh] max-w-[30rem] flex-col gap-3 rounded-t-[26px] bg-popover px-5 pb-6 pt-4 shadow-float min-[761px]:bottom-auto min-[761px]:top-1/2 min-[761px]:-translate-y-1/2 min-[761px]:rounded-[24px]">
           <div className="flex shrink-0 items-center gap-2">
             <Dialog.Title className="min-w-0 flex-1 truncate text-lg font-semibold" title={title}>
               {title}

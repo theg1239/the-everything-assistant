@@ -54,7 +54,8 @@ import { CHAT_HISTORY_PAGE_SIZE, chatHistoryPageResponseSchema } from '@/lib/cha
 import { mapWithConcurrency } from '@/components/concurrency'
 
 // Rarely-opened, client-only overlays: loaded on first open instead of with the chat route.
-const ShareModal = dynamic(() => import('@/components/share-modal').then(mod => mod.ShareModal))
+const loadShare = () => import('@/components/share-modal').then(mod => mod.ShareModal)
+const ShareModal = dynamic(loadShare)
 const OnboardingDialog = dynamic(
   () => import('@/components/onboarding-dialog').then(mod => mod.OnboardingDialog),
   { ssr: false }
@@ -1208,29 +1209,15 @@ function PureChatInterfaceComponent({
                   </button>
                 )}
                 {signInButton}
-                {!isGuest && (
-                  <div className="chat-notch">
-                    <svg aria-hidden="true" viewBox="0 0 48 42" width="48" height="42">
-                      <path d="M0 .5C26 .5 18 40 48 40V0H0Z" fill="hsl(var(--sidebar))" />
-                      <path d="M0 .5C26 .5 18 40 48 40" stroke="hsl(var(--edge))" fill="none" />
-                    </svg>
-                    {!shared && (
-                      <button
-                        aria-label="share chat"
-                        onClick={() => setShareOpen(true)}
-                        disabled={!persisted || isLoading}
-                      >
-                        <Share size={18} />
-                      </button>
-                    )}
-                    <button
-                      aria-label="open settings"
-                      className="desktop-control"
-                      onClick={() => window.dispatchEvent(new Event('openChatSettings'))}
-                    >
-                      <Sliders size={18} />
-                    </button>
-                  </div>
+                {!isGuest && !shared && (
+                  <button
+                    aria-label="share chat"
+                    onPointerEnter={() => void loadShare().catch(() => {})}
+                    onClick={() => setShareOpen(true)}
+                    disabled={!persisted || isLoading}
+                  >
+                    <Share size={18} />
+                  </button>
                 )}
               </PageBar>
               <div className="chat-scroll" role="region" aria-label="conversation" tabIndex={0}>

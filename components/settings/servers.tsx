@@ -155,7 +155,7 @@ export function MCPServers() {
             ))}
             <button
               type="button"
-              className="min-h-[44px] text-primary"
+              className="min-h-[2.75rem] text-primary"
               onClick={() => setHeaders([...headers, ['', '']])}
             >
               add header

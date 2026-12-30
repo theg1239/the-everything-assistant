@@ -54,7 +54,7 @@ export default function BroadcastForm({
               placeholder="Text content"
               value={slide.text}
               onChange={e => handleSlideChange(index, 'text', e.target.value)}
-              className="w-full bg-slate-800/50 border border-slate-700 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[80px]"
+              className="w-full bg-slate-800/50 border border-slate-700 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[5rem]"
             />
             <input
               type="text"

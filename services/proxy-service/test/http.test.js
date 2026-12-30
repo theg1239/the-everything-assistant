@@ -104,7 +104,7 @@ describe('input validation and argv safety', () => {
     return res
   }
 
-  it('rejects usernames that are not registration numbers (incl. flag-looking ones)', async () => {
+  it('rejects unsafe usernames (incl. flag-looking ones)', async () => {
     await bad({ command: 'profile', username: '-s', password: 'pw' }, 'username')
     await bad({ command: 'profile', username: '--debug', password: 'pw' }, 'username')
     await bad({ command: 'profile', username: '21BCE0001 --x', password: 'pw' }, 'username')
@@ -152,6 +152,11 @@ describe('input validation and argv safety', () => {
     await p.post('/vtop', { command: 'calendar', ...creds('21BCE0009'), flags: { semester: '2', classGroup: 1 } })
     const [entry] = p.readLog()
     assert.deepEqual(entry.argv, ['proxy', '21BCE0009', '[hidden]', 'calendar', '--semester', '2', '--class-group', '1'])
+  })
+
+  it('accepts a username the student picked', async () => {
+    const res = await p.post('/vtop', { command: 'profile', username: 'campus.friend_7', password: 'pw' })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
   })
 })
 

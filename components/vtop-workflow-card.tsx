@@ -63,14 +63,14 @@ function Choices({ card, send, head }: Body) {
         )}
         <div className="max-h-[min(50dvh,26rem)] overflow-y-auto overscroll-contain px-2 pb-2">
           {!visible.length && (
-            <p role="status" className="px-3 py-4 text-[15px] text-muted-foreground">
+            <p role="status" className="px-3 py-4 text-[.9375rem] text-muted-foreground">
               no matches. try another name.
             </p>
           )}
           {Array.from(groups, ([title, items]) => (
             <fieldset key={title} className="min-w-0">
               {title && (
-                <legend className="px-3 pb-1 pt-4 text-[13px] text-muted-foreground">
+                <legend className="px-3 pb-1 pt-4 text-[.8125rem] text-muted-foreground">
                   {title}
                 </legend>
               )}
@@ -82,7 +82,7 @@ function Choices({ card, send, head }: Body) {
                     type="button"
                     key={o.id}
                     aria-pressed={card.multiple ? selected : undefined}
-                    className="flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-[15px] hover:bg-foreground/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                    className="flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-[.9375rem] hover:bg-foreground/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                     onClick={() =>
                       card.multiple
                         ? set(selected ? picked.filter(id => id !== o.id) : [...picked, o.id])
@@ -93,7 +93,7 @@ function Choices({ card, send, head }: Body) {
                       <span
                         aria-hidden
                         className={
-                          'grid size-[22px] shrink-0 place-items-center rounded-full ' +
+                          'grid size-[1.375rem] shrink-0 place-items-center rounded-full ' +
                           (selected
                             ? 'bg-primary text-primary-foreground'
                             : 'shadow-[inset_0_0_0_1.5px_hsl(var(--muted-foreground)/.5)]')
@@ -104,7 +104,7 @@ function Choices({ card, send, head }: Body) {
                     )}
                     <span className="min-w-0 flex-1">{plain(o.label)}</span>
                     {detail && (
-                      <span className="max-w-[45%] shrink-0 text-right text-[13px] text-muted-foreground">
+                      <span className="max-w-[45%] shrink-0 text-right text-[.8125rem] text-muted-foreground">
                         {plain(detail)}
                       </span>
                     )}
@@ -193,7 +193,7 @@ function Documents({ card, send }: { card: TaskCard; send: Send }) {
             <Paper size={30} strokeWidth={1.1} className="shrink-0" />
             <button
               type="button"
-              className={'min-h-12 min-w-0 flex-1 rounded-lg text-left text-[15px] ' + focusRing}
+              className={'min-h-12 min-w-0 flex-1 rounded-lg text-left text-[.9375rem] ' + focusRing}
               onClick={() => {
                 if (pdf) {
                   addPdf({ id: pdf, url: pdf, title: file.name })
@@ -202,7 +202,7 @@ function Documents({ card, send }: { card: TaskCard; send: Send }) {
               }}
             >
               {file.name}
-              <small className="block text-[13px] text-muted-foreground">
+              <small className="block text-[.8125rem] text-muted-foreground">
                 {formatBytes(file.size)}
               </small>
             </button>
@@ -342,7 +342,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
           {card.command === 'nightslip' ? 'night slip' : plain(card.command)}
         </p>
       ) : (
-        message('text-[15px] font-medium')
+        message('text-[.9375rem] font-medium')
       )}
       {!request && stop}
       {active && !progress && (
@@ -387,7 +387,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
             {card.status === 'form' && <RequestForm key={card.revision} card={card} send={send} />}
             {request && <RequestPass fields={card.fields!} />}
             {card.data && card.status !== 'submitted' && (
-              <p className="max-h-72 overflow-auto whitespace-pre-wrap px-5 pb-5 text-[15px] leading-relaxed">
+              <p className="max-h-72 overflow-auto whitespace-pre-wrap px-5 pb-5 text-[.9375rem] leading-relaxed">
                 {card.data}
               </p>
             )}
@@ -396,7 +396,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
         )}
       </fieldset>
       {error && (
-        <p role="alert" className="px-3.5 pb-1 pt-3 text-[15px] text-destructive">
+        <p role="alert" className="px-3.5 pb-1 pt-3 text-[.9375rem] text-destructive">
           {error}
         </p>
       )}
@@ -407,7 +407,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
               <Check size={17} strokeWidth={2} />
             </span>
           )}
-          {message(card.status === 'review' && !progress ? 'sr-only' : 'py-2 pl-2 text-[15px]')}
+          {message(card.status === 'review' && !progress ? 'sr-only' : 'py-2 pl-2 text-[.9375rem]')}
           {stop}
           {retry}
           {card.status === 'review' && !progress && (
@@ -479,7 +479,7 @@ export function VTOPWorkflowCard({ data }: { data: unknown }) {
     )
   const old = vtopStepSchema.safeParse(raw?.step)
   return (
-    <div className="space-y-2 p-6 text-[15px]">
+    <div className="space-y-2 p-6 text-[.9375rem]">
       {old.success && (
         <>
           <p>{plain(old.data.label)}</p>

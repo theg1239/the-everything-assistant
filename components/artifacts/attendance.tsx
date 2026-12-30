@@ -6,7 +6,7 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
   return (
     <>
       {total <= 200 && (
-        <div aria-hidden className="my-2 flex h-[26px]" style={{ gap: `min(2px, ${55 / total}%)` }}>
+        <div aria-hidden className="my-2 flex h-[1.625rem]" style={{ gap: `min(2px, ${55 / total}%)` }}>
           {Array.from({ length: total }, (_, i) => (
             <span
               key={i}

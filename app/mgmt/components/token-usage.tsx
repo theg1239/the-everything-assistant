@@ -105,7 +105,7 @@ export default function TokenUsage({
                 </div>
               )}
               {usage?.summaryAllTime && (
-                <div className="text-[11px] md:text-xs text-muted-foreground/80 lowercase">
+                <div className="text-[.75rem] md:text-xs text-muted-foreground/80 lowercase">
                   all time: {usage.summaryAllTime.totalTokens.toLocaleString()} tokens ·{' '}
                   {usage.summaryAllTime.count || 0} events
                 </div>

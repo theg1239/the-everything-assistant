@@ -91,7 +91,7 @@ export default function Memories({
           onChange={e => setQuery(e.target.value)}
         />
         <button
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl border px-3"
+          className="flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center gap-2 rounded-xl border px-3"
           aria-label="new memory"
           onClick={() => setEditing('new')}
         >
@@ -132,7 +132,7 @@ export default function Memories({
       </div>
       {list.hasNextPage && (
         <button
-          className="min-h-[44px] text-primary"
+          className="min-h-[2.75rem] text-primary"
           disabled={list.isFetching}
           onClick={() => list.fetchNextPage()}
         >

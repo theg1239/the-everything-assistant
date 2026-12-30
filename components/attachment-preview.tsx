@@ -46,7 +46,7 @@ const PureAttachmentPreview = ({
         )}
 
         {label && !isUploading && (
-          <div className="absolute inset-x-0 bottom-0 truncate bg-black/75 px-1 py-0.5 text-[10px] text-white">
+          <div className="absolute inset-x-0 bottom-0 truncate bg-black/75 px-1 py-0.5 text-[.75rem] text-white">
             {label}
           </div>
         )}

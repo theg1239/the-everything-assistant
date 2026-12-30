@@ -115,7 +115,7 @@ function Tour({ close }: { close: () => void }) {
             <X size={18} />
           </button>
         </div>
-        <div className="flex h-[372px] max-h-[62%] flex-col px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-7 sm:h-auto sm:max-h-none sm:min-h-0 sm:flex-1 sm:px-9 sm:pb-4 sm:pt-6">
+        <div className="flex h-[23.25rem] max-h-[62%] flex-col px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-7 sm:h-auto sm:max-h-none sm:min-h-0 sm:flex-1 sm:px-9 sm:pb-4 sm:pt-6">
           <div key={at} className="tour-step min-h-0 flex-1 overflow-y-auto">
             <Dialog.Title className="text-[1.625rem] font-light leading-tight tracking-[-.025em] text-balance">
               {step.title}
@@ -154,7 +154,7 @@ function Tour({ close }: { close: () => void }) {
             <button
               type="button"
               onClick={() => (last ? finish() : go(at + 1))}
-              className="min-h-[52px] w-full rounded-2xl bg-primary px-5 font-medium sm:min-h-11 sm:w-auto sm:rounded-xl sm:text-sm text-primary-foreground"
+              className="min-h-[3.25rem] w-full rounded-2xl bg-primary px-5 font-medium sm:min-h-11 sm:w-auto sm:rounded-xl sm:text-sm text-primary-foreground"
             >
               {last ? 'get started' : 'next'}
             </button>

@@ -91,7 +91,7 @@ export function CoursePapersClient({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/features/past-papers"
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] px-2 -ml-2 text-[0.875rem] text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground"
+          className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-[10px] px-2 -ml-2 text-[0.875rem] text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           past papers
@@ -99,7 +99,7 @@ export function CoursePapersClient({
         <button
           type="button"
           onClick={handleAskInChat}
-          className="inline-flex min-h-[44px] items-center rounded-[10px] border border-edge px-3.5 text-[0.875rem] font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
+          className="inline-flex min-h-[2.75rem] items-center rounded-[10px] border border-edge px-3.5 text-[0.875rem] font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
         >
           ask in chat
         </button>
@@ -125,7 +125,7 @@ export function CoursePapersClient({
             <button
               type="button"
               onClick={() => void fetchPapers()}
-              className="inline-flex min-h-[44px] items-center rounded-[10px] px-2.5 font-medium text-primary hover:bg-secondary"
+              className="inline-flex min-h-[2.75rem] items-center rounded-[10px] px-2.5 font-medium text-primary hover:bg-secondary"
             >
               retry
             </button>
@@ -137,7 +137,7 @@ export function CoursePapersClient({
             <p>no papers found for {courseCode || courseName}.</p>
             <Link
               href="/features/past-papers"
-              className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline underline-offset-2"
+              className="inline-flex min-h-[2.75rem] items-center font-medium text-primary hover:underline underline-offset-2"
             >
               all courses
             </Link>

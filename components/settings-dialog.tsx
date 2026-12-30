@@ -217,9 +217,9 @@ function Settings({
             inert={phone && !!page}
             data-behind={(phone && !!page) || undefined}
             className={
-              'settings-rail flex min-w-0 flex-col px-[20px] pb-[max(18px,env(safe-area-inset-bottom))] pt-4 min-[761px]:w-[min(368px,39vw)] min-[761px]:px-0 min-[761px]:pl-[17px] min-[761px]:pt-7 ' +
+              'settings-rail flex min-w-0 flex-col px-[1.25rem] pb-[max(18px,env(safe-area-inset-bottom))] pt-4 min-[761px]:w-[min(368px,39vw)] min-[761px]:px-0 min-[761px]:pl-[1.0625rem] min-[761px]:pt-7 ' +
               (phone && page
-                ? 'w-full overflow-hidden bg-sidebar !px-[28px]'
+                ? 'w-full overflow-hidden bg-sidebar !px-[1.75rem]'
                 : 'w-full overflow-y-auto')
             }
           >
@@ -241,20 +241,20 @@ function Settings({
                 'relative z-10 min-w-0 rounded-[20px] min-[761px]:mr-8 ' +
                 (phone && page
                   ? 'my-4 [&_div]:truncate'
-                  : 'mt-5 bg-popover p-[18px] shadow-lift min-[761px]:mt-7 min-[761px]:bg-card dark:min-[761px]:bg-popover min-[761px]:shadow-none')
+                  : 'mt-5 bg-popover p-[1.125rem] shadow-lift min-[761px]:mt-7 min-[761px]:bg-card dark:min-[761px]:bg-popover min-[761px]:shadow-none')
               }
             >
               <div className="text-[1.0625rem] font-semibold">{name}</div>
               <div className="text-sm text-muted-foreground">{user?.email}</div>
             </div>
-            <nav className="-mt-5 rounded-b-3xl bg-card px-[20px] pb-3 pt-9 min-[761px]:space-y-1 min-[761px]:bg-transparent min-[761px]:px-0">
+            <nav className="-mt-5 rounded-b-3xl bg-card px-[1.25rem] pb-3 pt-9 min-[761px]:space-y-1 min-[761px]:bg-transparent min-[761px]:px-0">
               {nav.map(([key, Icon, status]) => (
                 <button
                   key={key}
                   data-page={key}
                   aria-current={!index && section === key ? 'page' : undefined}
                   onClick={() => navigate(key)}
-                  className="flex min-h-[64px] w-full items-center gap-[10px] text-left font-medium outline-offset-[-2px] border-border max-[760px]:[&:nth-child(3)]:border-b max-[760px]:[&:nth-child(5)]:border-b min-[761px]:min-h-[52px] min-[761px]:rounded-l-[14px] min-[761px]:py-3 min-[761px]:pl-4 min-[761px]:pr-8 min-[761px]:hover:bg-secondary min-[761px]:aria-[current]:bg-popover min-[761px]:aria-[current]:text-primary dark:min-[761px]:aria-[current]:bg-card"
+                  className="flex min-h-[4rem] w-full items-center gap-[.625rem] text-left font-medium outline-offset-[-2px] border-border max-[760px]:[&:nth-child(3)]:border-b max-[760px]:[&:nth-child(5)]:border-b min-[761px]:min-h-[3.25rem] min-[761px]:rounded-l-[14px] min-[761px]:py-3 min-[761px]:pl-4 min-[761px]:pr-8 min-[761px]:hover:bg-secondary min-[761px]:aria-[current]:bg-popover min-[761px]:aria-[current]:text-primary dark:min-[761px]:aria-[current]:bg-card"
                 >
                   <Icon className="shrink-0" size={19} />
                   <span className="flex flex-1 flex-wrap items-center justify-between gap-x-2">
@@ -268,14 +268,14 @@ function Settings({
             </nav>
             <div className="mx-4 mt-2 flex flex-wrap gap-x-6 text-sm font-medium text-muted-foreground min-[761px]:mr-8 min-[761px]:mt-auto min-[761px]:justify-between">
               <button
-                className="min-h-[44px]"
+                className="min-h-[2.75rem]"
                 data-page="feedback"
                 onClick={() => navigate('feedback')}
               >
                 feedback
               </button>
               <button
-                className="min-h-[44px]"
+                className="min-h-[2.75rem]"
                 onClick={() => {
                   close()
                   if (tutorial) tutorial()
@@ -290,7 +290,7 @@ function Settings({
             hidden={index}
             className="settings-page relative z-10 flex min-w-0 flex-1 flex-col rounded-[28px] bg-popover shadow-float dark:bg-card max-[760px]:absolute max-[760px]:inset-0 max-[760px]:top-[min(140px,19dvh)] max-[760px]:rounded-b-none [@container(max-width:19rem)]:!top-0 [@media(max-height:480px)]:!top-0 [&[hidden]]:hidden"
           >
-            <div className="flex shrink-0 items-center gap-1 px-2 py-[12px] min-[761px]:gap-3 min-[761px]:pl-9 min-[761px]:pr-6 min-[761px]:pt-6">
+            <div className="flex shrink-0 items-center gap-1 px-2 py-[.75rem] min-[761px]:gap-3 min-[761px]:pl-9 min-[761px]:pr-6 min-[761px]:pt-6">
               {canBack && (
                 <button ref={backButton} className={iconButton} onClick={back} aria-label="back">
                   <ArrowLeft size={18} />
@@ -303,7 +303,7 @@ function Settings({
             </div>
             <div
               ref={scroll}
-              className="min-h-0 overflow-y-auto overscroll-contain px-[20px] pb-[max(32px,env(safe-area-inset-bottom))] pt-2 min-[761px]:px-9"
+              className="min-h-0 overflow-y-auto overscroll-contain px-[1.25rem] pb-[max(32px,env(safe-area-inset-bottom))] pt-2 min-[761px]:px-9"
             >
               <div key={active} className="rise">
                 {!index && active === 'preferences' && <Preferences />}

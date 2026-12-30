@@ -81,7 +81,7 @@ export default function UserMessages({ user, onClose }: UserMessagesProps) {
           <div key={m.id} className="rounded-md border border-border/30 p-3 bg-black/10">
             <div className="flex items-center justify-between mb-1">
               <div className="text-xs text-muted-foreground">{m.role || 'message'}</div>
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-[.75rem] text-muted-foreground">
                 {new Date(m.createdAt).toLocaleString?.() || ''}
               </div>
             </div>

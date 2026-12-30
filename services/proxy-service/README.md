@@ -450,7 +450,7 @@ before and after the rewrite):
 - **API auth**: shared secret compared with `crypto.timingSafeEqual` over SHA-256 digests;
   fail-closed when unset.
 - **Argv injection**: commands and flags are allow-listed per command, values type-checked and
-  never allowed to start with `-`; usernames must match `VTOP_USERNAME_PATTERN` (VIT reg-no).
+  never allowed to start with `-`; usernames must match `VTOP_USERNAME_PATTERN` (people can choose their own).
   Only canonical `--flag value` pairs are generated.
 - **Password exposure** applies to stock binaries. Process arguments are visible to other processes with sufficient privileges. Keep the fallback isolated in a dedicated container. The packaged session build takes the password once over stdin.
 - **Child isolation**: private run directory (cwd/HOME/XDG/TMPDIR, 0700, deleted after the run),

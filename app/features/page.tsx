@@ -93,7 +93,7 @@ export default function FeaturesPage() {
           <Link
             key={feature.href}
             href={feature.href}
-            className="flex min-h-[68px] items-center justify-between gap-3 py-3 transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
+            className="flex min-h-[4.25rem] items-center justify-between gap-3 py-3 transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
           >
             <span className="min-w-0 flex-1">
               <span className="block text-[1rem] font-medium leading-[1.4] text-foreground">
@@ -110,14 +110,14 @@ export default function FeaturesPage() {
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-primary px-5 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90"
+          className="inline-flex min-h-[2.75rem] items-center justify-center rounded-[10px] bg-primary px-5 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90"
         >
           open chat
         </Link>
 
         <Link
           href="/updates"
-          className="inline-flex min-h-[44px] items-center text-[0.875rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
+          className="inline-flex min-h-[2.75rem] items-center text-[0.875rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
         >
           updates
         </Link>

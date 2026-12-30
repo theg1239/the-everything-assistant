@@ -81,7 +81,7 @@ export function Mess() {
           )
         })}
       </div>
-      <div className="min-h-[330px]">
+      <div className="min-h-[20.625rem]">
         {menu ? (
           <dl
             key={usual.hostel + usual.mess + day}

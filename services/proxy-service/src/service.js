@@ -43,7 +43,7 @@ class VtopService {
   // ---------------------------------------------------------------- helpers
   validateCredentials(username, password) {
     if (typeof username !== 'string' || !this.config.usernamePattern.test(username.trim())) {
-      throw new ValidationError('username must be a VTOP registration number (e.g. 21BCE0001)', 'username')
+      throw new ValidationError('username is not a valid VTOP username', 'username')
     }
     if (typeof password !== 'string' || !password || password.length > 128 || /[\u0000\r\n]/.test(password)) {
       throw new ProxyError('missing_credentials', 'A valid VTOP password is required.')

@@ -749,7 +749,7 @@ const PureMultimodalInput = ({
               'flex flex-wrap items-center gap-1 text-muted-foreground',
               !inChat &&
                 (isSignedIn
-                  ? 'border-t border-border/30 px-2.5 py-1.5 sm:px-3 sm:py-0.5'
+                  ? 'border-t border-border/30 p-1.5 sm:p-2'
                   : 'absolute bottom-1 right-2')
             )}
           >
@@ -805,7 +805,7 @@ const PureMultimodalInput = ({
                   !isLoading && (!safeInput.trim() || disabled || !!uploadingAttachments.length)
                 }
                 onClick={isLoading ? stop : undefined}
-                className="chat-send grid size-[44px] place-items-center rounded-full bg-primary text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
+                className="chat-send grid size-[2.75rem] place-items-center rounded-full bg-primary text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
                 aria-label={isLoading ? 'Stop generating' : 'Send message'}
               >
                 {isLoading ? <Stop size={16} fill="currentColor" /> : <ArrowUp size={21} />}

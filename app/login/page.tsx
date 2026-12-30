@@ -38,12 +38,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-sidebar text-foreground">
-      <footer className="flex justify-center gap-[22px] px-4 pt-2 sm:justify-end sm:px-7 sm:pt-3.5">
+      <footer className="flex justify-center gap-[1.375rem] px-4 pt-2 sm:justify-end sm:px-7 sm:pt-3.5">
         {FOOTER_LINKS.map(([href, label]) => (
           <Link
             key={href}
             href={href}
-            className="inline-flex min-h-[44px] items-center text-[0.8125rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
+            className="inline-flex min-h-[2.75rem] items-center text-[0.8125rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
           >
             {label}
           </Link>

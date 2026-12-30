@@ -7,10 +7,10 @@ import * as z from 'zod'
  */
 
 /**
- * VIT registration number (e.g. `21BCE0001`, `21BCE10001`). Mirrors the proxy service's default
+ * VTOP lets people pick their own username, so this only keeps out unsafe input. Mirrors the proxy's
  * `usernamePattern` (services/proxy-service/src/config.js), which rejects anything else anyway.
  */
-export const VTOP_USERNAME_PATTERN = /^[0-9]{2}[A-Za-z]{2,4}[0-9]{3,5}$/
+export const VTOP_USERNAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9._@-]{1,63}$/
 
 /** Upper bound on the stored password; VTOP's own limit is far lower. */
 export const VTOP_PASSWORD_MAX_LENGTH = 128
@@ -18,13 +18,13 @@ export const VTOP_PASSWORD_MAX_LENGTH = 128
 export const vtopUsernameSchema = z
   .string()
   .trim()
-  .regex(VTOP_USERNAME_PATTERN, 'Enter your VIT registration number (e.g. 21BCE0001).')
+  .regex(VTOP_USERNAME_PATTERN, 'check your VTOP username.')
 
 export const vtopPasswordSchema = z
   .string()
-  .min(1, 'Enter your VTOP password.')
-  .max(VTOP_PASSWORD_MAX_LENGTH, `Password must be at most ${VTOP_PASSWORD_MAX_LENGTH} characters.`)
-  .refine(value => value.trim().length > 0, 'Enter your VTOP password.')
+  .min(1, 'enter your VTOP password.')
+  .max(VTOP_PASSWORD_MAX_LENGTH, `password must be at most ${VTOP_PASSWORD_MAX_LENGTH} characters.`)
+  .refine(value => value.trim().length > 0, 'enter your VTOP password.')
 
 /** Input to the link action. The password is deliberately not trimmed. */
 export const vtopCredentialInputSchema = z.object({

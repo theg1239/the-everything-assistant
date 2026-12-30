@@ -20,7 +20,7 @@ function messageForError(code?: string): string | null {
 }
 
 const buttonClass =
-  'inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-[14px] px-[22px] text-[1rem] font-medium transition-colors duration-150'
+  'inline-flex min-h-[3.25rem] items-center justify-center gap-2.5 rounded-[14px] px-[1.375rem] text-[1rem] font-medium transition-colors duration-150'
 
 interface LoginFormProps {
   callbackUrl?: string
@@ -62,7 +62,7 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
         the everything assistant
       </h1>
 
-      <div className="mt-8 flex w-full max-w-[340px] flex-col gap-3 sm:mt-9 sm:w-auto sm:max-w-none sm:flex-row sm:gap-3.5">
+      <div className="mt-8 flex w-full max-w-[21.25rem] flex-col gap-3 sm:mt-9 sm:w-auto sm:max-w-none sm:flex-row sm:gap-3.5">
         <button
           type="button"
           onClick={() => void handleGoogleSignIn()}
@@ -96,7 +96,7 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
         <Link
           href="/"
           inert={signingIn}
-          className={`${buttonClass} bg-white text-foreground shadow-lift hover:bg-[#f7f6fb] dark:bg-[#34405f] dark:hover:bg-[#3d4a6d]`}
+          className={`${buttonClass} bg-popover text-foreground shadow-lift hover:bg-secondary dark:bg-[#34405f] dark:hover:bg-[#3d4a6d]`}
         >
           try without an account
         </Link>

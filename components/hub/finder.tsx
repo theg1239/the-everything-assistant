@@ -153,7 +153,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
         </div>
       )}
       {args && (
-        <div className="-mx-4 min-h-[280px] tabular-nums">
+        <div className="-mx-4 min-h-[17.5rem] tabular-nums">
           {isFetching && !data ? (
             <Bones of="results" widths={[52, 88, 74, 82, 60]} className="px-4 pt-4" />
           ) : error || !data || missing ? (

@@ -410,8 +410,8 @@ export function Sidebar({ isOpen }: SidebarProps) {
 
   const history = (
     <nav aria-label="chat history" className="chat-history">
-      <div className="flex min-h-11 items-center justify-between pl-2.5">
-        <span className="tracking-tight">the everything assistant</span>
+      <div className="flex min-h-12 items-center justify-between pb-1 pl-2.5">
+        <span className="text-[1.4375rem] tracking-[-.035em]">the everything assistant</span>
         {phone && (
           <Dialog.Close className="chat-icon" aria-label="close sidebar">
             <X size={18} />
@@ -426,7 +426,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
           type="search"
           value={query}
           onChange={event => setQuery(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-sm"
+          className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-[.9375rem]"
           placeholder="search chats"
         />
       </label>

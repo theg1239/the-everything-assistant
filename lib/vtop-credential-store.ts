@@ -275,7 +275,7 @@ export function getVTOPCredentialStore(): VTOPCredentialStore {
   return defaultStore
 }
 
-/** Validates (VIT registration number, bounded non-empty password), encrypts, stores. */
+/** Validates (username, bounded non-empty password), encrypts, stores. */
 export function saveVTOPCredentials(
   userId: string,
   credentials: { username: string; password: string }

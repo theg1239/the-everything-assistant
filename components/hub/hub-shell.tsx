@@ -24,7 +24,7 @@ const StudyDocument = dynamic(() => import('./document').then(mod => mod.StudyDo
 const Lookups = dynamic(() => import('./lookups'), {
   loading: () => <Bones of="lookups" widths={[42, 78, 60]} />,
 })
-const width = 'mx-auto w-full max-w-[720px] px-6'
+const width = 'mx-auto w-full max-w-[45rem] px-6'
 const quiet = 'min-h-11 text-[.8125rem] text-muted-foreground hover:text-foreground'
 const heading =
   'text-[clamp(2.125rem,1.65rem+2vw,3rem)] font-light leading-[1.2] tracking-[-.03em] text-balance'
@@ -151,7 +151,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
       className={
         book.body
           ? width + ' shrink-0 pb-[max(16px,env(safe-area-inset-bottom))]'
-          : 'rise w-full max-w-[640px]'
+          : 'rise w-full max-w-[40rem]'
       }
     >
       {(book.error || book.unsaved) && (
@@ -199,7 +199,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
         )}
       </div>
       <form
-        className="flex items-center gap-1 rounded-[20px] border bg-white p-2 shadow-lift transition-colors duration-150 focus-within:border-primary dark:bg-card"
+        className="flex items-center gap-1 rounded-[20px] border bg-popover p-2 shadow-lift transition-colors duration-150 focus-within:border-primary dark:bg-card"
         onSubmit={e => {
           e.preventDefault()
           void submit()

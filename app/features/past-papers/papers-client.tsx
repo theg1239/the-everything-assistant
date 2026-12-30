@@ -228,14 +228,14 @@ export function PastPapersClient() {
               onChange={event => setSearchQuery(event.target.value)}
               placeholder="BCSE302L or database systems"
               autoComplete="off"
-              className={`min-h-[48px] w-full rounded-[10px] border-0 bg-well px-3 py-2.5 text-[1rem] font-normal text-foreground placeholder:text-muted-foreground shadow-press [&::-webkit-search-cancel-button]:hidden ${searchQuery ? 'pr-11' : ''}`}
+              className={`min-h-[3rem] w-full rounded-[10px] border-0 bg-well px-3 py-2.5 text-[1rem] font-normal text-foreground placeholder:text-muted-foreground shadow-press [&::-webkit-search-cancel-button]:hidden ${searchQuery ? 'pr-11' : ''}`}
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={handleClear}
                 aria-label="clear search"
-                className="absolute right-0 top-0 inline-flex h-full min-w-[44px] items-center justify-center rounded-[10px] text-muted-foreground transition-colors duration-150 hover:text-foreground"
+                className="absolute right-0 top-0 inline-flex h-full min-w-[2.75rem] items-center justify-center rounded-[10px] text-muted-foreground transition-colors duration-150 hover:text-foreground"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -246,7 +246,7 @@ export function PastPapersClient() {
         <button
           type="submit"
           disabled={!searchQuery.trim() || state.status === 'loading'}
-          className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-[10px] bg-primary px-5 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-default disabled:opacity-55"
+          className="inline-flex min-h-[3rem] shrink-0 items-center justify-center rounded-[10px] bg-primary px-5 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-default disabled:opacity-55"
         >
           search
         </button>
@@ -272,7 +272,7 @@ export function PastPapersClient() {
                   key={candidate.code}
                   type="button"
                   onClick={() => handlePickCandidate(candidate)}
-                  className="flex min-h-[68px] w-full items-center justify-between gap-3 py-2.5 text-left transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
+                  className="flex min-h-[4.25rem] w-full items-center justify-between gap-3 py-2.5 text-left transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-[1rem] font-medium leading-[1.4] text-foreground break-words">
@@ -308,7 +308,7 @@ export function PastPapersClient() {
             <button
               type="button"
               onClick={handleClear}
-              className="inline-flex min-h-[44px] items-center rounded-[10px] px-2 font-medium text-primary hover:bg-secondary"
+              className="inline-flex min-h-[2.75rem] items-center rounded-[10px] px-2 font-medium text-primary hover:bg-secondary"
             >
               all courses
             </button>
@@ -324,7 +324,7 @@ export function PastPapersClient() {
             <button
               type="button"
               onClick={() => void runSearch(state.query)}
-              className="inline-flex min-h-[44px] items-center rounded-[10px] px-2.5 font-medium text-primary hover:bg-secondary"
+              className="inline-flex min-h-[2.75rem] items-center rounded-[10px] px-2.5 font-medium text-primary hover:bg-secondary"
             >
               retry
             </button>
@@ -342,7 +342,7 @@ export function PastPapersClient() {
                   key={course.code}
                   href={`/features/past-papers/course/${course.code.toLowerCase()}`}
                   prefetch={false}
-                  className="flex min-h-[68px] items-center justify-between gap-3 py-2.5 transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
+                  className="flex min-h-[4.25rem] items-center justify-between gap-3 py-2.5 transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-[1rem] font-medium leading-[1.4] text-foreground break-words">

@@ -46,7 +46,7 @@ export default function PdfDock() {
         <Dialog.Content
           data-paper-reader=""
           aria-describedby={undefined}
-          className="fixed inset-0 z-[60] flex flex-col gap-3 bg-background p-4 min-[1000px]:inset-[14px_14px_14px_auto] min-[1000px]:w-[calc(min(38vw,600px)-28px)] min-[1000px]:rounded-[24px] min-[1000px]:bg-popover min-[1000px]:p-[22px] min-[1000px]:shadow-float"
+          className="fixed inset-0 z-[60] flex flex-col gap-3 bg-background p-4 min-[1000px]:inset-[14px_14px_14px_auto] min-[1000px]:w-[calc(min(38vw,600px)-28px)] min-[1000px]:rounded-[24px] min-[1000px]:bg-popover min-[1000px]:p-[1.375rem] min-[1000px]:shadow-float"
           onOpenAutoFocus={() => {
             opener.current =
               document.activeElement instanceof HTMLElement ? document.activeElement : null

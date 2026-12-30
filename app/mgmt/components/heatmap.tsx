@@ -34,11 +34,11 @@ export default function Heatmap({ rows = [], max = 0 }: { rows: HeatmapRow[]; ma
 
       <div ref={containerRef} className="overflow-auto">
 
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground mb-1">
+        <div className="flex items-center gap-2 text-[.75rem] text-muted-foreground mb-1">
           <div className="w-20">day</div>
           <div className="flex-1 grid grid-cols-24 gap-[2px]">
             {Array.from({ length: 24 }).map((_, i) => (
-              <div key={i} className="text-center text-[11px]">
+              <div key={i} className="text-center text-[.75rem]">
                 {i}
               </div>
             ))}
@@ -97,7 +97,7 @@ export default function Heatmap({ rows = [], max = 0 }: { rows: HeatmapRow[]; ma
           <div className="font-medium">
             {tip.day} • {tip.hour}:00
           </div>
-          <div className="text-[11px]">{tip.tokens.toLocaleString()} tokens</div>
+          <div className="text-[.75rem]">{tip.tokens.toLocaleString()} tokens</div>
         </div>
       )}
     </div>

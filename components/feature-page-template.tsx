@@ -34,7 +34,7 @@ export function FeaturePageTemplate({
         <nav aria-label="Breadcrumb">
           <Link
             href={backHref}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] px-2 -ml-2 text-[0.875rem] text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground"
+            className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-[10px] px-2 -ml-2 text-[0.875rem] text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {backLabel}
@@ -57,7 +57,7 @@ export function FeaturePageTemplate({
               key={query}
               type="button"
               onClick={() => handleQueryClick(query)}
-              className="flex min-h-[56px] w-full items-center justify-between gap-3 py-3 text-left text-[1rem] leading-[1.45] text-foreground transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
+              className="flex min-h-[3.5rem] w-full items-center justify-between gap-3 py-3 text-left text-[1rem] leading-[1.45] text-foreground transition-colors duration-150 hover:bg-secondary/60 focus-visible:outline-offset-[-2px]"
             >
               <span>{query}</span>
             </button>
@@ -68,14 +68,14 @@ export function FeaturePageTemplate({
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-primary px-5 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90"
+          className="inline-flex min-h-[2.75rem] items-center justify-center rounded-[10px] bg-primary px-5 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90"
         >
           open chat
         </Link>
 
         <Link
           href="/features"
-          className="inline-flex min-h-[44px] items-center text-[0.875rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
+          className="inline-flex min-h-[2.75rem] items-center text-[0.875rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
         >
           all features
         </Link>

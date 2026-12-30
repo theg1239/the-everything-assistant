@@ -82,10 +82,10 @@ interface MfaChallengeCardProps {
 }
 
 const primaryBtnClass =
-  'inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-primary px-4 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-default disabled:opacity-55'
+  'inline-flex min-h-[3rem] w-full items-center justify-center rounded-[10px] bg-primary px-4 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-default disabled:opacity-55'
 
 const subtleBtnClass =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-3 text-[0.875rem] font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground disabled:cursor-default disabled:opacity-55'
+  'inline-flex min-h-[2.75rem] items-center justify-center rounded-[10px] px-3 text-[0.875rem] font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground disabled:cursor-default disabled:opacity-55'
 
 /**
  * The challenge itself (security key, authenticator/email code, or backup code). Every
@@ -271,7 +271,7 @@ function MfaChallengeCard({
     <div
       className={
         title
-          ? 'w-full max-w-[410px] rounded-[24px] bg-popover p-6 text-popover-foreground shadow-lift sm:p-8'
+          ? 'w-full max-w-[25.625rem] rounded-[24px] bg-popover p-6 text-popover-foreground shadow-lift sm:p-8'
           : 'w-full'
       }
     >
@@ -311,7 +311,7 @@ function MfaChallengeCard({
                 placeholder={isBackupMode ? 'enter backup code' : '000000'}
                 value={code}
                 onChange={e => setCode(e.target.value)}
-                className="min-h-[48px] w-full rounded-[10px] border-0 bg-well px-3 py-2.5 text-center text-[1rem] tracking-widest text-foreground placeholder:text-muted-foreground shadow-press tabular-nums"
+                className="min-h-[3rem] w-full rounded-[10px] border-0 bg-well px-3 py-2.5 text-center text-[1rem] tracking-widest text-foreground placeholder:text-muted-foreground shadow-press tabular-nums"
                 maxLength={isBackupMode ? 20 : 6}
                 autoComplete="one-time-code"
                 disabled={isLoading}
@@ -402,7 +402,7 @@ function useMfaStatus() {
 
 function StatusError({ retry }: { retry: () => void }) {
   return (
-    <div className="w-full max-w-[410px] rounded-[24px] bg-popover p-6 text-popover-foreground shadow-lift sm:p-8 space-y-4">
+    <div className="w-full max-w-[25.625rem] rounded-[24px] bg-popover p-6 text-popover-foreground shadow-lift sm:p-8 space-y-4">
       <p role="alert" className="text-[0.9375rem] text-foreground">
         could not load verification.
       </p>

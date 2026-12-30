@@ -95,7 +95,7 @@ test('store encrypts at rest with a fresh IV, never exposes password in status, 
   assert.notEqual(rows.get('u1')?.iv, firstIv)
   assert.deepEqual(await store.get('u1'), { username: '21BCE0001', password: ' pw ' })
   await assert.rejects(
-    store.save('u1', { username: 'not-a-regno', password: 'x' }),
+    store.save('u1', { username: '--debug', password: 'x' }),
     VTOPCredentialValidationError
   )
   await assert.rejects(
@@ -272,7 +272,7 @@ test('legacy import skips cookies that cannot belong to this account or are inva
     ['predates account', legacyCookies('21BCE0001', 'pw', NOW - 31 * DAY), 'implausible'],
     ['too old', legacyCookies('21BCE0001', 'pw', NOW - 91 * DAY), 'implausible'],
     ['future', legacyCookies('21BCE0001', 'pw', NOW + DAY), 'implausible'],
-    ['bad username', legacyCookies('admin', 'pw', NOW - DAY), 'invalid'],
+    ['bad username', legacyCookies('not a name', 'pw', NOW - DAY), 'invalid'],
     [
       'wrong key',
       { ...legacyCookies('21BCE0001', 'pw', NOW - DAY), masterKeyCookie: 'f'.repeat(64) },

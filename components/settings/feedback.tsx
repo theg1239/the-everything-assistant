@@ -219,14 +219,14 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
                 />
               </label>
               <button
-                className="min-h-[44px] text-destructive"
+                className="min-h-[2.75rem] text-destructive"
                 onClick={() => handleRemoveNewChunk(i)}
               >
                 remove suggestion
               </button>
             </div>
           ))}
-          <button className="min-h-[44px] text-primary" onClick={handleAddChunk}>
+          <button className="min-h-[2.75rem] text-primary" onClick={handleAddChunk}>
             add suggestion
           </button>
         </>

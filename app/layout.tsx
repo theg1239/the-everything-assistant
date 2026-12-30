@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from 'react'
 import type { Metadata } from 'next'
-import { Geist } from 'next/font/google'
+import { geistSans } from './font'
 import '@/styles/globals.css'
 import { ThemeProvider } from '@/providers/theme-provider'
 import { SessionProvider } from '@/providers/session-provider'
@@ -26,12 +26,6 @@ import { SidebarWrapper } from '@/components/sidebar-wrapper'
 import { NewChatHotkey } from '@/components/new-chat-hotkey'
 import { ChatHistoryDialog } from '@/components/chat-history-dialog'
 import { getLatestBroadcast } from '@/lib/broadcast'
-
-const geistSans = Geist({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-sans',
-})
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://www.everything-assistant.com'),
@@ -108,7 +102,7 @@ export const viewport = {
   viewportFit: 'cover' as const,
   interactiveWidget: 'resizes-content' as const,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f3f8' },
+    { media: '(prefers-color-scheme: light)', color: '#dfdde7' },
     { media: '(prefers-color-scheme: dark)', color: '#080d19' },
   ],
 }

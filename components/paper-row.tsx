@@ -297,7 +297,7 @@ export function PaperCard({
             aria-label="year"
             value={activeYear ?? ''}
             onChange={event => updateYear(event.target.value || null)}
-            className="min-h-[44px] rounded-[10px] border-0 bg-transparent px-2 text-[0.875rem] text-muted-foreground hover:bg-secondary/60 hover:text-foreground cursor-pointer tabular-nums"
+            className="min-h-[2.75rem] rounded-[10px] border-0 bg-transparent px-2 text-[0.875rem] text-muted-foreground hover:bg-secondary/60 hover:text-foreground cursor-pointer tabular-nums"
           >
             <option value="">all years</option>
             {years.map(year => (
@@ -321,7 +321,7 @@ export function PaperCard({
             aria-selected={activeExam === null}
             onClick={() => updateExam(null)}
             className={cn(
-              'min-h-[44px] min-w-[44px] inline-flex items-center justify-center border-b-2 text-[0.8125rem] font-medium transition-colors duration-150',
+              'min-h-[2.75rem] min-w-[2.75rem] inline-flex items-center justify-center border-b-2 text-[0.8125rem] font-medium transition-colors duration-150',
               activeExam === null
                 ? 'border-primary text-primary'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -337,7 +337,7 @@ export function PaperCard({
               aria-selected={activeExam === exam}
               onClick={() => updateExam(exam === activeExam ? null : exam)}
               className={cn(
-                'min-h-[44px] min-w-[44px] inline-flex items-center justify-center border-b-2 text-[0.8125rem] font-medium transition-colors duration-150',
+                'min-h-[2.75rem] min-w-[2.75rem] inline-flex items-center justify-center border-b-2 text-[0.8125rem] font-medium transition-colors duration-150',
                 activeExam === exam
                   ? 'border-primary text-primary'
                   : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -388,7 +388,7 @@ export function PaperCard({
             <button
               type="button"
               onClick={clearFilters}
-              className="mt-1 inline-flex min-h-[44px] items-center text-[0.875rem] font-medium text-primary hover:underline underline-offset-2"
+              className="mt-1 inline-flex min-h-[2.75rem] items-center text-[0.875rem] font-medium text-primary hover:underline underline-offset-2"
             >
               clear filters
             </button>
@@ -407,7 +407,7 @@ export function PaperCard({
               aria-label="previous papers"
               disabled={currentPage === 0}
               onClick={() => setPage(p => Math.max(0, p - 1))}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
+              className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -416,7 +416,7 @@ export function PaperCard({
               aria-label="next papers"
               disabled={currentPage >= maxPage}
               onClick={() => setPage(p => Math.min(maxPage, p + 1))}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
+              className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>

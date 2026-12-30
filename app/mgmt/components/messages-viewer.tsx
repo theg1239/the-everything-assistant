@@ -76,7 +76,7 @@ export default function MessagesViewerDialog({
                   >
                     {m.role}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-[.75rem] text-muted-foreground">
                     {new Date(m.createdAt).toLocaleString?.() || ''}
                   </span>
                 </div>

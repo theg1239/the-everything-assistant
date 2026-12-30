@@ -112,7 +112,7 @@ export default function PastBroadcasts({
                         placeholder="Text content"
                         value={slide.text}
                         onChange={e => handleEditSlideChange(index, 'text', e.target.value)}
-                        className="w-full bg-slate-900/50 border border-slate-600 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[60px]"
+                        className="w-full bg-slate-900/50 border border-slate-600 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[3.75rem]"
                       />
                       <input
                         type="text"

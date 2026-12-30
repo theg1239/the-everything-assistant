@@ -7,13 +7,13 @@ import { approach } from '@/lib/motion'
 import { Busy } from '@/components/ui/pending'
 
 export const row =
-  'flex w-full min-h-[56px] items-center gap-3 py-2 text-left font-medium max-[760px]:min-h-[60px]'
+  'flex w-full min-h-[3.5rem] items-center gap-3 py-2 text-left font-medium max-[760px]:min-h-[3.75rem]'
 export const field =
   'min-w-0 max-w-full rounded-[10px] bg-well dark:md:bg-background px-3 py-2 shadow-press text-base'
 export const iconButton =
-  'grid size-[44px] shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground'
+  'grid size-[2.75rem] shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground'
 export const primary =
-  'rounded-xl bg-primary text-primary-foreground min-h-[44px] px-4 text-sm font-medium disabled:opacity-60'
+  'rounded-xl bg-primary text-primary-foreground min-h-[2.75rem] px-4 text-sm font-medium disabled:opacity-60'
 
 // Match browser Back to the visible layers without changing the app route.
 export function useLayerHistory(depth: number, back: () => void, nested = false) {
@@ -77,8 +77,8 @@ export function Toggle({
         {label}
         {note && <span className="block text-sm text-muted-foreground">{note}</span>}
       </span>
-      <span className="flex h-[23px] w-[38px] shrink-0 items-center rounded-full border border-muted-foreground bg-muted-foreground/20 p-[3px] group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary">
-        <Switch.Thumb className="size-[15px] rounded-full bg-muted-foreground motion-safe:transition-transform data-[state=checked]:translate-x-[15px] data-[state=checked]:bg-primary-foreground" />
+      <span className="flex h-[1.4375rem] w-[2.375rem] shrink-0 items-center rounded-full border border-muted-foreground bg-muted-foreground/20 p-[3px] group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary">
+        <Switch.Thumb className="size-[.9375rem] rounded-full bg-muted-foreground motion-safe:transition-transform data-[state=checked]:translate-x-[15px] data-[state=checked]:bg-primary-foreground" />
       </span>
     </Switch.Root>
   )
@@ -141,12 +141,12 @@ export function Sheet({
             e.preventDefault()
             if (opener.current instanceof HTMLElement) opener.current.focus()
           }}
-          className="fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[480px] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 [--ground:hsl(var(--popover))] dark:bg-card dark:[--ground:hsl(var(--card))] pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
+          className="fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[30rem] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 [--ground:hsl(var(--popover))] dark:bg-card dark:[--ground:hsl(var(--card))] pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
         >
           <div
             className={
               art
-                ? '-mx-5 flex items-end gap-3 border-b border-primary/40 pl-5 pr-[68px]'
+                ? '-mx-5 flex items-end gap-3 border-b border-primary/40 pl-5 pr-[4.25rem]'
                 : 'flex items-center justify-between gap-2'
             }
           >
@@ -220,7 +220,7 @@ export function Confirm({
         <Sheet title={label} close={() => setOpen(false)}>
           <p>{children}</p>
           <div className="flex flex-wrap justify-end gap-3">
-            <Dialog.Close className="min-h-[44px] px-3">cancel</Dialog.Close>
+            <Dialog.Close className="min-h-[2.75rem] px-3">cancel</Dialog.Close>
             <button
               className={primary + (danger ? ' !bg-destructive !text-destructive-foreground' : '')}
               onClick={confirm}

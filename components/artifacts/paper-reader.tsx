@@ -43,7 +43,7 @@ export function PaperReader() {
         event.currentTarget.returnValue = ''
         setUrl(undefined)
       }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col gap-3 bg-popover p-4 text-foreground shadow-float open:flex backdrop:bg-transparent min-[1000px]:m-3.5 min-[1000px]:ml-auto min-[1000px]:h-[calc(100dvh-28px)] min-[1000px]:w-[min(38vw,600px)] min-[1000px]:rounded-3xl min-[1000px]:p-[22px]"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col gap-3 bg-popover p-4 text-foreground shadow-float open:flex backdrop:bg-transparent min-[1000px]:m-3.5 min-[1000px]:ml-auto min-[1000px]:h-[calc(100dvh-28px)] min-[1000px]:w-[min(38vw,600px)] min-[1000px]:rounded-3xl min-[1000px]:p-[1.375rem]"
     >
       {url && (
         <>

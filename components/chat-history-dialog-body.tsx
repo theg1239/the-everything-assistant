@@ -109,7 +109,7 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
                 placeholder="search chats, or press Enter for a new one"
                 className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
-              <kbd className="pointer-events-none hidden select-none rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline">
+              <kbd className="pointer-events-none hidden select-none rounded bg-muted px-1.5 py-0.5 text-[.75rem] font-medium text-muted-foreground sm:inline">
                 esc
               </kbd>
             </div>
@@ -125,7 +125,7 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
 
               <CommandPrimitive.Group
                 heading="actions"
-                className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
+                className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[.75rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
               >
                 <CommandPrimitive.Item
                   value="__new_chat__"
@@ -134,14 +134,14 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
                 >
                   <Plus className="h-4 w-4" aria-hidden />
                   <span>start new chat</span>
-                  <span className="ml-auto text-[11px] text-muted-foreground">⇧⌘O</span>
+                  <span className="ml-auto text-[.75rem] text-muted-foreground">⇧⌘O</span>
                 </CommandPrimitive.Item>
               </CommandPrimitive.Group>
 
               {chats.length > 0 && (
                 <CommandPrimitive.Group
                   heading="recent"
-                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
+                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[.75rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
                 >
                   {chats.map(chat => {
                     const path = chat.path || `/chat/${chat.id}`
@@ -157,7 +157,7 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
                       >
                         <Chat className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                         <span className="truncate">{title}</span>
-                        <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
+                        <span className="ml-auto shrink-0 text-[.75rem] text-muted-foreground">
                           {formatRelative(chat.updatedAt || chat.createdAt)}
                         </span>
                       </CommandPrimitive.Item>
@@ -167,7 +167,7 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
               )}
             </CommandPrimitive.List>
 
-            <div className="flex items-center justify-between border-t border-border/60 px-3 py-2 text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between border-t border-border/60 px-3 py-2 text-[.75rem] text-muted-foreground">
               <div className="flex items-center gap-3">
                 <span>
                   <kbd className="rounded bg-muted px-1 py-0.5">↑</kbd>

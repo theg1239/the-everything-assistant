@@ -222,7 +222,7 @@ export function Quiz({ data, quiz }: Props<'Quiz'>) {
         {choices.map((choice, i) => (
           <button
             type="button"
-            className={`flex min-h-[52px] items-center gap-3 border-b py-1 text-left text-[.9375rem] ${picked === undefined ? 'hover:text-primary' : i === answer ? 'text-primary' : picked === i ? 'text-warning' : ''}`}
+            className={`flex min-h-[3.25rem] items-center gap-3 border-b py-1 text-left text-[.9375rem] ${picked === undefined ? 'hover:text-primary' : i === answer ? 'text-primary' : picked === i ? 'text-warning' : ''}`}
             key={i}
             disabled={picked !== undefined}
             aria-pressed={picked === i}

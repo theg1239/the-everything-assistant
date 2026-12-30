@@ -1,457 +1,177 @@
-'use client'
-
-import React, { useState } from 'react'
-import { useSession } from 'next-auth/react'
-import { motion } from 'framer-motion'
-import { createMemory, editMemory, deleteMemory } from '@/app/actions/memory'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Loader2, Trash2, Edit, Save, X, Plus, Search, Star, Calendar, Tag } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { createMemory, editMemory, deleteMemory } from '@/app/actions/memory'
+import { useMemorySettings } from '@/hooks/use-memories'
 import { readJson } from '@/lib/http'
-import { memoriesResponseSchema, type MemoryResponse as Memory } from '@/types/api/memory'
-import { errorMessage } from '@/components/narrow'
+import { memoriesResponseSchema, type MemoryResponse } from '@/types/api/memory'
+import { Confirm, field, primary, Sheet, Toggle } from './controls'
 
-type View = 'list' | 'edit' | 'new'
-
-function MemoryManagement() {
-  const { data: session } = useSession()
-  const [view, setView] = useState<View>('list')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [busy, setBusy] = useState(false)
-  const client = useQueryClient()
-  const queryKey = ['memories', session?.user?.id]
-
-  const [editingMemory, setEditingMemory] = useState<Memory | null>(null)
-  const [memoryContent, setMemoryContent] = useState('')
-  const [memoryImportance, setMemoryImportance] = useState<1 | 2 | 3 | 4 | 5>(3)
-  const [memoryTags, setMemoryTags] = useState('')
-  const [deletingMemoryId, setDeletingMemoryId] = useState<string | null>(null)
-
-  const {
-    data: memories = [],
-    isLoading: fetching,
-    error: loadError,
-    refetch,
-  } = useQuery({
-    queryKey,
-    queryFn: async ({ signal }) => {
-      const response = await fetch('/api/memories', { signal })
-      if (!response.ok) throw new Error('Failed to fetch memories')
+export function useSavedMemories(id?: string) {
+  return useInfiniteQuery({
+    queryKey: ['memories', id],
+    enabled: !!id,
+    initialPageParam: 1,
+    queryFn: async ({ signal, pageParam }) => {
+      const response = await fetch('/api/memories?pageSize=100&page=' + pageParam, { signal })
+      if (!response.ok) throw new Error('could not load memories')
       return readJson(response, memoriesResponseSchema)
     },
-    enabled: !!session?.user?.id,
-    staleTime: 300000,
+    getNextPageParam: (last, pages) => (last.length === 100 ? pages.length + 1 : undefined),
+    select: data => data.pages.flat(),
   })
-  const error = loadError?.message
-  const isLoading = fetching || busy
-  const query = searchQuery.trim().toLowerCase()
-  const filteredMemories = memories.filter(
-    memory =>
-      memory.content.toLowerCase().includes(query) ||
-      memory.tags.some(tag => tag.toLowerCase().includes(query))
+}
+
+export default function Memories({
+  list,
+  memory,
+}: {
+  list: ReturnType<typeof useSavedMemories>
+  memory: ReturnType<typeof useMemorySettings>
+}) {
+  const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState<MemoryResponse | 'new' | null>(null)
+  const [busy, setBusy] = useState(false)
+  const current = editing === 'new' ? null : editing
+  const matches = list.data?.filter(item =>
+    [item.content, ...item.tags].some(text =>
+      text.toLowerCase().includes(query.trim().toLowerCase())
+    )
   )
-
-  const handleDeleteMemory = async (id: string) => {
-    if (deletingMemoryId === id) {
-      try {
-        setBusy(true)
-        const response = await deleteMemory(id)
-        if (!response.ok) {
-          throw new Error('Failed to delete memory')
-        }
-
-        toast.success('Memory deleted')
-        setDeletingMemoryId(null)
-        await client.cancelQueries({ queryKey })
-        client.setQueryData<Memory[]>(queryKey, current =>
-          current?.filter(memory => memory.id !== id)
-        )
-      } catch (err) {
-        toast.error(errorMessage(err))
-      } finally {
-        setBusy(false)
-      }
-    } else {
-      setDeletingMemoryId(id)
-      setTimeout(() => {
-        setDeletingMemoryId(null)
-      }, 3000)
-    }
-  }
-
-  const handleEditMemory = (memory: Memory) => {
-    setEditingMemory(memory)
-    setMemoryContent(memory.content)
-    setMemoryImportance(memory.importance)
-    setMemoryTags(memory.tags.join(', '))
-    setView('edit')
-  }
-
-  const handleNewMemory = () => {
-    setEditingMemory(null)
-    setMemoryContent('')
-    setMemoryImportance(3)
-    setMemoryTags('')
-    setView('new')
-  }
-
-  const handleSaveMemory = async () => {
-    if (!memoryContent.trim()) {
-      toast.error('Memory content cannot be empty')
-      return
-    }
-
-    const memoryData = {
-      content: memoryContent,
-      importance: memoryImportance,
-      tags: memoryTags
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    const patch = {
+      content: String(form.get('content')).trim(),
+      importance: Number(form.get('importance')),
+      tags: String(form.get('tags'))
         .split(',')
-        .map(tag => tag.trim())
+        .map(s => s.trim())
         .filter(Boolean),
     }
-
+    if (!patch.content) return void toast.error('enter a memory')
+    if (patch.tags.length > 50 || patch.tags.some(tag => tag.length > 100))
+      return void toast.error('up to 50 tags, 100 characters each')
+    setBusy(true)
     try {
-      setBusy(true)
-      const response = editingMemory
-        ? await editMemory({ id: editingMemory.id, patch: memoryData })
-        : await createMemory(memoryData)
-      if (!response.ok) {
-        throw new Error(editingMemory ? 'Failed to update memory' : 'Failed to create memory')
-      }
-
-      toast.success(editingMemory ? 'Memory updated' : 'Memory saved')
-      setView('list')
-      const saved = response.data
-      await client.cancelQueries({ queryKey })
-      client.setQueryData<Memory[]>(queryKey, (current = []) =>
-        [saved, ...current.filter(memory => memory.id !== saved.id)].sort(
-          (a, b) => b.importance - a.importance || b.lastUsedAt.localeCompare(a.lastUsedAt)
-        )
-      )
-    } catch (err) {
-      toast.error(errorMessage(err))
+      const result = current
+        ? await editMemory({ id: current.id, patch })
+        : await createMemory(patch)
+      if (!result.ok) throw new Error()
+      setEditing(null)
+      await list.refetch()
+      toast.success('memory saved')
+    } catch {
+      toast.error('could not save memory')
     } finally {
       setBusy(false)
     }
   }
-
-  const renderStars = (
-    importance: number,
-    interactive = false,
-    onClick?: (level: number) => void
-  ) => {
-    return Array(5)
-      .fill(0)
-      .map((_, i) => (
-        <Star
-          key={i}
-          className={`w-4 h-4 transition-colors ${
-            i < importance
-              ? 'fill-yellow-400 text-yellow-400'
-              : 'text-gray-300 hover:text-yellow-300'
-          } ${interactive ? 'cursor-pointer' : ''}`}
-          onClick={() => interactive && onClick && onClick(i + 1)}
+  return (
+    <>
+      {memory.error ? (
+        <p role="alert">could not load memory settings</p>
+      ) : (
+        <Toggle
+          label="remember chats"
+          checked={memory.enabled}
+          disabled={memory.disabled}
+          onChange={memory.toggle}
         />
-      ))
-  }
-
-  const getImportanceLabel = (level: number) => {
-    const labels = {
-      1: 'very low',
-      2: 'low',
-      3: 'medium',
-      4: 'high',
-      5: 'very high',
-    }
-    return labels[level as keyof typeof labels]
-  }
-
-  if (view === 'list') {
-    return (
-      <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.2 }}
-          className="space-y-6"
+      )}
+      <div className="my-4 flex gap-3">
+        <input
+          aria-label="search memories"
+          type="search"
+          placeholder="search memories or tags"
+          className={field + ' flex-1'}
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+        />
+        <button
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl border px-3"
+          aria-label="new memory"
+          onClick={() => setEditing('new')}
         >
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-semibold">your memories</h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                manage your personal knowledge and important information
-              </p>
-            </div>
-            <Button
-              onClick={handleNewMemory}
-              className="w-full sm:w-auto flex items-center justify-center gap-2"
+          <Plus size={18} />
+          <span className="hidden md:inline">new</span>
+        </button>
+      </div>
+      {list.isPending ? (
+        <p role="status">loading memories…</p>
+      ) : list.isError ? (
+        <button onClick={() => list.refetch()}>could not load memories. retry</button>
+      ) : !matches?.length ? (
+        <p>{query ? 'no matches' : 'no memories yet'}</p>
+      ) : null}
+      <div className="divide-y divide-border">
+        {matches?.map(item => (
+          <div className="flex items-center gap-2" key={item.id}>
+            <button className="flex-1 py-4 text-left" onClick={() => setEditing(item)}>
+              {item.content}
+              <span className="mt-1 block text-sm text-muted-foreground">
+                {[...item.tags, 'importance ' + item.importance].join(' · ')}
+              </span>
+            </button>
+            <Confirm
+              label="delete memory"
+              icon={<Trash2 size={18} />}
+              action={async () => {
+                const result = await deleteMemory(item.id)
+                if (!result.ok) throw new Error()
+                await list.refetch()
+                toast.success('memory deleted')
+              }}
             >
-              <Plus className="w-4 h-4" />
-              <span className="hidden xs:inline">new memory</span>
-              <span className="xs:hidden">new</span>
-            </Button>
+              permanently delete “{item.content}”?
+            </Confirm>
           </div>
-
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="search memories and tags..."
-              className="pl-10 bg-background/30"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-            />
-          </div>
-
-          {isLoading ? (
-            <div className="flex justify-center py-12">
-              <div className="flex flex-col items-center gap-3">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="text-sm text-muted-foreground">loading memories...</p>
-              </div>
-            </div>
-          ) : error ? (
-            <div className="flex justify-center py-12">
-              <div className="text-center">
-                <p className="text-sm text-destructive mb-2">{error}</p>
-                <Button variant="outline" size="sm" onClick={() => void refetch()}>
-                  try again
-                </Button>
-              </div>
-            </div>
-          ) : filteredMemories.length === 0 ? (
-            <div className="flex justify-center py-12">
-              <div className="text-center max-w-md">
-                <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-muted flex items-center justify-center">
-                  <Star className="w-8 h-8 text-muted-foreground" />
-                </div>
-                <h3 className="font-medium mb-2">
-                  {searchQuery ? 'no matching memories found' : 'no memories yet'}
-                </h3>
-                <p className="text-sm text-muted-foreground mb-4">
-                  {searchQuery
-                    ? 'try adjusting your search terms or browse all memories'
-                    : 'create your first memory to start building your personal knowledge base'}
-                </p>
-                {searchQuery ? (
-                  <Button variant="outline" size="sm" onClick={() => setSearchQuery('')}>
-                    show all memories
-                  </Button>
-                ) : (
-                  <Button size="sm" onClick={handleNewMemory}>
-                    <Plus className="w-4 h-4 mr-2" />
-                    create memory
-                  </Button>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">
-                  {filteredMemories.length} of {memories.length} memories
-                </p>
-              </div>
-
-              <div className="grid gap-4 max-h-none md:max-h-[60vh] md:overflow-y-auto pr-2">
-                {filteredMemories.map(memory => (
-                  <motion.div
-                    key={memory.id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="border border-border/50 rounded-lg p-4 sm:p-6 bg-background/30 hover:bg-background/50 transition-all duration-200"
-                  >
-                    <div className="flex flex-col gap-4">
-                      <div className="flex-1">
-                        <p className="text-sm sm:text-base leading-relaxed whitespace-pre-wrap">
-                          {memory.content}
-                        </p>
-                      </div>
-
-                      {memory.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {memory.tags.map(tag => (
-                            <span
-                              key={tag}
-                              className="inline-flex items-center gap-1 text-xs bg-muted px-2 py-1 rounded-full"
-                            >
-                              <Tag className="w-3 h-3" />
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="flex flex-col xs:flex-row xs:items-center xs:justify-between gap-3 pt-2 border-t border-border/50">
-                        <div className="flex flex-col xs:flex-row xs:items-center gap-3">
-                          <div className="flex items-center gap-2">
-                            <div className="flex">{renderStars(memory.importance)}</div>
-                            <span className="text-xs text-muted-foreground">
-                              {getImportanceLabel(memory.importance)}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Calendar className="w-3 h-3" />
-                            {new Date(memory.updatedAt).toLocaleDateString()}
-                          </div>
-                        </div>
-
-                        <div className="flex gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEditMemory(memory)}
-                            className="flex items-center gap-2"
-                          >
-                            <Edit className="h-4 w-4" />
-                            <span className="hidden xs:inline">edit</span>
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeleteMemory(memory.id)}
-                            className={`flex items-center gap-2 ${
-                              deletingMemoryId === memory.id
-                                ? 'bg-destructive/10 border-destructive/30 text-destructive'
-                                : 'text-destructive hover:text-destructive'
-                            }`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                            <span className="hidden xs:inline">
-                              {deletingMemoryId === memory.id ? 'confirm?' : 'delete'}
-                            </span>
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
+        ))}
+      </div>
+      {list.hasNextPage && (
+        <button
+          className="min-h-[44px] text-primary"
+          disabled={list.isFetching}
+          onClick={() => list.fetchNextPage()}
+        >
+          load more memories
+        </button>
+      )}
+      {editing && (
+        <Sheet title={current ? 'edit memory' : 'new memory'} close={() => setEditing(null)}>
+          <form className="space-y-4 [&_label]:grid [&_label]:gap-1.5" onSubmit={save}>
+            <label>
+              memory
+              <textarea
+                className={field}
+                defaultValue={current?.content}
+                required
+                name="content"
+                rows={4}
+                maxLength={1000}
+              />
+            </label>
+            <label>
+              tags, separated by commas
+              <input className={field} name="tags" defaultValue={current?.tags.join(', ')} />
+            </label>
+            <label>
+              importance
+              <select className={field} name="importance" defaultValue={current?.importance ?? 3}>
+                {['very low', 'low', 'medium', 'high', 'very high'].map((text, i) => (
+                  <option key={text} value={i + 1}>
+                    {i + 1} · {text}
+                  </option>
                 ))}
-              </div>
-            </div>
-          )}
-        </motion.div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-      <motion.div
-        initial={{ opacity: 0, x: 20 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.2 }}
-        className="space-y-6"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-semibold">
-              {editingMemory ? 'edit memory' : 'new memory'}
-            </h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              {editingMemory
-                ? 'update your memory content and settings'
-                : 'add a new piece of information to remember'}
-            </p>
-          </div>
-          <Button
-            variant="ghost"
-            onClick={() => setView('list')}
-            className="w-full sm:w-auto flex items-center justify-center gap-2"
-          >
-            <X className="w-4 h-4" />
-            cancel
-          </Button>
-        </div>
-
-        <div className="space-y-6">
-          <div className="space-y-3">
-            <Label htmlFor="content" className="text-sm font-medium">
-              content
-            </Label>
-            <Textarea
-              id="content"
-              value={memoryContent}
-              onChange={e => setMemoryContent(e.target.value)}
-              placeholder="what would you like me to remember..."
-              className="min-h-[120px] bg-background/30 text-sm sm:text-base resize-y"
-              rows={6}
-            />
-          </div>
-
-          <div className="space-y-3">
-            <Label className="text-sm font-medium">importance level</Label>
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="flex">
-                  {renderStars(memoryImportance, true, level =>
-                    setMemoryImportance(level as 1 | 2 | 3 | 4 | 5)
-                  )}
-                </div>
-                <span className="text-sm text-muted-foreground">
-                  {getImportanceLabel(memoryImportance)}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                higher importance memories will be prioritized when recalling information
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <Label htmlFor="tags" className="text-sm font-medium">
-              tags
-            </Label>
-            <Input
-              id="tags"
-              value={memoryTags}
-              onChange={e => setMemoryTags(e.target.value)}
-              placeholder="e.g., personal, work, important"
-              className="bg-background/30 text-sm sm:text-base"
-            />
-            <p className="text-xs text-muted-foreground">
-              separate tags with commas
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col xs:flex-row gap-3 pt-6 border-t border-border">
-          <Button
-            onClick={handleSaveMemory}
-            disabled={!memoryContent.trim() || isLoading}
-            className="w-full xs:w-auto flex items-center justify-center gap-2"
-          >
-            {isLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : editingMemory ? (
-              <Save className="h-4 w-4" />
-            ) : (
-              <Plus className="h-4 w-4" />
-            )}
-            {editingMemory ? 'update memory' : 'save memory'}
-          </Button>
-
-          <Button variant="outline" onClick={() => setView('list')} className="w-full xs:w-auto">
-            cancel
-          </Button>
-        </div>
-      </motion.div>
-    </div>
-  )
-}
-
-export default function MemorySettingsSection() {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg md:text-xl font-semibold mb-4">memory management</h3>
-        <div className="border border-border/60 rounded-lg p-4 bg-background">
-          <MemoryManagement />
-        </div>
-      </div>
-    </div>
+              </select>
+            </label>
+            <button className={primary} disabled={busy}>
+              {busy ? 'saving…' : 'save'}
+            </button>
+          </form>
+        </Sheet>
+      )}
+    </>
   )
 }

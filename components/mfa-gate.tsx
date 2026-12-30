@@ -33,7 +33,7 @@ function MFAGateInner({ children }: { children: React.ReactNode }) {
   }, [needsChallenge])
 
   // With the server session seeded into SessionProvider this is resolved during SSR.
-  if (status === 'loading') {
+  if (!session && status === 'loading') {
     return <MFASplash />
   }
 

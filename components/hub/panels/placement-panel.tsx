@@ -70,7 +70,7 @@ export default function PlacementPanel() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="any">any</SelectItem>
-                <SelectItem value="Vellore">vellore</SelectItem>
+                <SelectItem value="Vellore">main</SelectItem>
                 <SelectItem value="Chennai">chennai</SelectItem>
                 <SelectItem value="Amaravati">amaravati</SelectItem>
                 <SelectItem value="Bhopal">bhopal</SelectItem>

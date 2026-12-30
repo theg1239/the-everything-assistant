@@ -1,0 +1,148 @@
+import { useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Eye, EyeOff } from 'lucide-react'
+import { toast } from 'sonner'
+import { VTOP_PASSWORD_MAX_LENGTH, vtopCredentialInputSchema } from '@/lib/vtop-credential-schema'
+import {
+  linkVTOPCredentials,
+  unlinkVTOPCredentials,
+  refreshVTOPCredentialStatus,
+  useVTOPCredentialStatus,
+  VTOPCredentialsRequestError,
+} from '@/lib/vtop-credentials'
+import { Confirm, Entry, field, iconButton, primary, Sheet } from './controls'
+
+function LinkForm({ done }: { done: () => void }) {
+  const status = useVTOPCredentialStatus()
+  const [visible, setVisible] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function link(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (busy) return
+    const input = vtopCredentialInputSchema.safeParse(
+      Object.fromEntries(new FormData(e.currentTarget))
+    )
+    if (!input.success) return setError(input.error.issues[0]?.message ?? 'check your credentials')
+    setBusy(true)
+    setError('')
+    try {
+      const linked = await linkVTOPCredentials(input.data.username, input.data.password)
+      window.dispatchEvent(
+        new CustomEvent('vtopCredentialsLinked', {
+          detail: { username: linked.username ?? input.data.username },
+        })
+      )
+      toast.success('VTOP linked')
+      done()
+    } catch (err) {
+      setError(err instanceof VTOPCredentialsRequestError ? err.message : 'could not link VTOP')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form className="space-y-4" onSubmit={link}>
+      <label className="grid gap-1.5">
+        VTOP username
+        <input
+          className={field}
+          required
+          name="username"
+          defaultValue={status?.linked ? status.username : ''}
+          autoComplete="username"
+          autoCapitalize="characters"
+          spellCheck={false}
+        />
+      </label>
+      <div>
+        <label htmlFor="link-password">VTOP password</label>
+        <div className="relative mt-1.5">
+          <input
+            className={field + ' w-full pr-12'}
+            id="link-password"
+            name="password"
+            required
+            autoComplete="current-password"
+            type={visible ? 'text' : 'password'}
+            maxLength={VTOP_PASSWORD_MAX_LENGTH}
+          />
+          <button
+            className={iconButton + ' absolute inset-y-0 right-0 my-auto'}
+            type="button"
+            aria-label={visible ? 'hide password' : 'show password'}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        your password is stored encrypted on our server. unlink VTOP in settings to remove it.
+      </p>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+      <button className={primary} disabled={busy}>
+        {busy ? 'linking…' : 'link VTOP'}
+      </button>
+    </form>
+  )
+}
+
+export function LinkDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: () => void }) {
+  return (
+    <Sheet title="link VTOP" close={onClose}>
+      <LinkForm
+        done={() => {
+          onClose()
+          onSubmit()
+        }}
+      />
+    </Sheet>
+  )
+}
+
+export function Vtop() {
+  const link = useVTOPCredentialStatus()
+  const check = useQuery({
+    queryKey: ['vtop', 'link-check'],
+    queryFn: refreshVTOPCredentialStatus,
+    retry: false,
+    gcTime: 0,
+  })
+  if (check.isError)
+    return <Entry onClick={() => check.refetch()}>could not check VTOP. retry</Entry>
+  if (!link || check.isPending) return <p role="status">checking VTOP…</p>
+  if (!link.linked) return <LinkForm done={() => void check.refetch()} />
+  return (
+    <div className="divide-y divide-border">
+      <div className="py-4">
+        {link.username}
+        <small className="block text-muted-foreground">linked</small>
+      </div>
+      <Entry
+        disabled={check.isFetching}
+        onClick={async () => {
+          const result = await check.refetch()
+          if (result.isSuccess && result.data.linked)
+            toast.success('credentials saved. VTOP checks them on your next request.')
+        }}
+      >
+        test connection
+      </Entry>
+      <Confirm
+        label="unlink VTOP"
+        action={async () => {
+          await unlinkVTOPCredentials()
+          window.dispatchEvent(new CustomEvent('vtopCredentialsUnlinked'))
+          toast.success('VTOP unlinked')
+        }}
+      >
+        attendance, timetable and marks will stop syncing.
+      </Confirm>
+    </div>
+  )
+}

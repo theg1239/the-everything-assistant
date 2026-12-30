@@ -1,0 +1,200 @@
+import * as Dialog from '@radix-ui/react-dialog'
+import * as Switch from '@radix-ui/react-switch'
+import { ChevronRight, X } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
+
+export const row =
+  'flex w-full min-h-[56px] items-center gap-3 py-2 text-left font-medium max-[760px]:min-h-[60px]'
+export const field =
+  'min-w-0 max-w-full rounded-[10px] bg-well dark:md:bg-background px-3 py-2 shadow-press text-base'
+export const iconButton =
+  'grid size-[44px] shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground'
+export const primary =
+  'rounded-xl bg-primary text-primary-foreground min-h-[44px] px-4 text-sm font-medium disabled:opacity-60'
+
+// Match browser Back to the visible layers without changing the app route.
+export function useLayerHistory(depth: number, back: () => void, nested = false) {
+  const base = useRef(nested ? (history.state?.spaceDepth ?? 0) : 0)
+  const level = useRef(0)
+  const dismiss = useEffectEvent(back)
+  useEffect(() => {
+    if (!nested && history.state?.spaceDepth)
+      history.replaceState({ ...history.state, spaceDepth: 0 }, '')
+    function pop() {
+      if (level.current + base.current > (history.state?.spaceDepth ?? 0)) {
+        level.current--
+        dismiss()
+      }
+    }
+    window.addEventListener('popstate', pop)
+    return () => {
+      window.removeEventListener('popstate', pop)
+      if (level.current && history.state?.spaceDepth === level.current + base.current)
+        history.go(-level.current)
+      level.current = 0
+    }
+  }, [nested])
+  useEffect(() => {
+    if (depth < level.current) history.go(depth - level.current)
+    for (let i = level.current + 1; i <= depth; i++)
+      history.pushState({ ...history.state, spaceDepth: base.current + i }, '')
+    level.current = depth
+  }, [depth])
+}
+
+export function Toggle({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  disabled?: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <Switch.Root
+      className={row + ' group justify-between disabled:opacity-60'}
+      checked={checked}
+      disabled={disabled}
+      onCheckedChange={onChange}
+    >
+      {label}
+      <span className="flex h-[23px] w-[38px] shrink-0 items-center rounded-full border border-muted-foreground bg-muted-foreground/20 p-[3px] group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary">
+        <Switch.Thumb className="size-[15px] rounded-full bg-muted-foreground motion-safe:transition-transform data-[state=checked]:translate-x-[15px] data-[state=checked]:bg-primary-foreground" />
+      </span>
+    </Switch.Root>
+  )
+}
+
+export function Entry({
+  id,
+  children,
+  onClick,
+  danger = false,
+  disabled = false,
+}: {
+  id?: string
+  children: ReactNode
+  onClick: () => void
+  danger?: boolean
+  disabled?: boolean
+}) {
+  return (
+    <button
+      id={id}
+      className={
+        row + ' hover:bg-secondary disabled:opacity-60 ' + (danger ? 'text-destructive' : '')
+      }
+      onClick={onClick}
+      disabled={disabled}
+    >
+      {children}
+      <ChevronRight className="ml-auto size-4 shrink-0" />
+    </button>
+  )
+}
+
+export function Sheet({
+  title,
+  children,
+  close,
+}: {
+  title: string
+  children: ReactNode
+  close: () => void
+}) {
+  const opener = useRef(document.activeElement)
+  useLayerHistory(1, close, true)
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={open => {
+        if (!open) close()
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[66] bg-black/[.47]" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          onCloseAutoFocus={e => {
+            e.preventDefault()
+            if (opener.current instanceof HTMLElement) opener.current.focus()
+          }}
+          className="fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[480px] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
+          data-allow-touch-scroll
+        >
+          <div className="flex items-center justify-between gap-2">
+            <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
+            <Dialog.Close className={iconButton} aria-label="close">
+              <X size={18} />
+            </Dialog.Close>
+          </div>
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+export function Confirm({
+  label,
+  children,
+  action,
+  danger = true,
+  icon,
+}: {
+  label: string
+  children: ReactNode
+  action: () => Promise<unknown> | void
+  danger?: boolean
+  icon?: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  async function confirm() {
+    setOpen(false)
+    setBusy(true)
+    try {
+      await action()
+    } catch {
+      toast.error('could not complete this action. try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      {icon ? (
+        <button
+          aria-label={label}
+          className={iconButton}
+          disabled={busy}
+          onClick={() => setOpen(true)}
+        >
+          {icon}
+        </button>
+      ) : (
+        <Entry onClick={() => setOpen(true)} disabled={busy} danger={danger}>
+          {busy ? 'working…' : label}
+        </Entry>
+      )}
+      {open && (
+        <Sheet title={label} close={() => setOpen(false)}>
+          <p>{children}</p>
+          <div className="flex flex-wrap justify-end gap-3">
+            <Dialog.Close className="min-h-[44px] px-3">cancel</Dialog.Close>
+            <button
+              className={primary + (danger ? ' !bg-destructive !text-destructive-foreground' : '')}
+              onClick={confirm}
+            >
+              {label}
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  )
+}

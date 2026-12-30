@@ -1,338 +1,143 @@
-'use client'
-
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSession } from 'next-auth/react'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { RotateCcw, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   archiveAllChats,
   deleteActiveChats,
   deleteArchivedChats,
+  deleteChat,
   restoreChat,
 } from '@/app/actions/chats'
-import { useState } from 'react'
-import { Archive, Loader2, Trash2 } from 'lucide-react'
 import { readJson } from '@/lib/http'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
-import { toast } from 'sonner'
-import { chatSummariesResponseSchema, type ChatSummary } from '@/types/api/chats'
+import { chatSummariesResponseSchema } from '@/types/api/chats'
+import { Confirm, Entry, iconButton } from './controls'
 
-export default function DataSettings({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [isArchiving, setIsArchiving] = useState(false)
-  const [showArchivedChats, setShowArchivedChats] = useState(false)
-  const { data: session } = useSession()
-  const client = useQueryClient()
-  const queryKey = ['archivedChats', session?.user?.id]
-  const {
-    data: archivedChats = [],
-    isLoading: loadingArchived,
-    error,
-  } = useQuery({
-    queryKey,
-    enabled: showArchivedChats,
-    queryFn: async ({ signal }) => {
-      const response = await fetch('/api/chats?archived=true&limit=50', { signal })
-      if (!response.ok) throw new Error('Failed to load archived chats')
+export function useArchives(id?: string) {
+  return useInfiniteQuery({
+    queryKey: ['archivedChats', id],
+    enabled: !!id,
+    initialPageParam: 0,
+    queryFn: async ({ signal, pageParam }) => {
+      const response = await fetch('/api/chats?archived=true&limit=100&offset=' + pageParam, {
+        signal,
+      })
+      if (!response.ok) throw new Error('could not load archived chats')
       return readJson(response, chatSummariesResponseSchema)
     },
+    getNextPageParam: (last, pages) => (last.length === 100 ? pages.length * 100 : undefined),
+    select: data => data.pages.flat(),
   })
-  const [restoringChats, setRestoringChats] = useState<Set<string>>(new Set())
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [confirmArchive, setConfirmArchive] = useState(false)
-  const [confirmDeleteArchived, setConfirmDeleteArchived] = useState(false)
-  const [isDeletingArchived, setIsDeletingArchived] = useState(false)
-  const handleDeleteAllChats = async () => {
-    if (!confirmDelete) {
-      setConfirmDelete(true)
-      setTimeout(() => setConfirmDelete(false), 3000)
-      return
-    }
+}
 
-    setIsDeleting(true)
-    setConfirmDelete(false)
+export default function DataSettings({
+  list,
+  archives,
+  showArchives,
+  close,
+}: {
+  list: ReturnType<typeof useArchives>
+  archives: boolean
+  showArchives: () => void
+  close: () => void
+}) {
+  const [restoring, setRestoring] = useState(false)
+  async function bulk(action: typeof archiveAllChats, event?: string) {
+    const result = await action()
+    if (!result.ok) throw new Error()
+    if (event) {
+      window.dispatchEvent(new CustomEvent(event, { detail: { count: result.data } }))
+      close()
+    } else await list.refetch()
+    toast.success(result.data + ' chats ' + (event === 'chatsArchived' ? 'archived' : 'deleted'))
+  }
+  async function restore(id: string) {
+    setRestoring(true)
     try {
-      const response = await deleteActiveChats()
-      if (response.ok) {
-        window.dispatchEvent(new CustomEvent('chatsDeleted', { detail: { count: response.data } }))
-        toast.success(`${response.data} chats deleted`)
-        onOpenChange(false)
-      } else {
-        throw new Error('Failed to delete chats')
-      }
-    } catch (error) {
-      console.error('Error deleting chats:', error)
-      toast.error('Failed to delete chats.')
+      const result = await restoreChat(id)
+      if (!result.ok) throw new Error()
+      window.dispatchEvent(new CustomEvent('chatsArchived'))
+      await list.refetch()
+      toast.success('chat restored')
+    } catch {
+      toast.error('could not restore chat')
     } finally {
-      setIsDeleting(false)
+      setRestoring(false)
     }
   }
-  const handleArchiveAllChats = async () => {
-    if (!confirmArchive) {
-      setConfirmArchive(true)
-      setTimeout(() => setConfirmArchive(false), 3000)
-      return
-    }
-
-    setIsArchiving(true)
-    setConfirmArchive(false)
-    try {
-      const response = await archiveAllChats()
-      if (response.ok) {
-        window.dispatchEvent(new CustomEvent('chatsArchived', { detail: { count: response.data } }))
-        toast.success(`${response.data} chats archived`)
-        onOpenChange(false)
-      } else {
-        throw new Error('Failed to archive chats')
-      }
-    } catch (error) {
-      console.error('Error archiving chats:', error)
-      toast.error('Failed to archive chats.')
-    } finally {
-      setIsArchiving(false)
-    }
-  }
-
-  const handleRestoreChat = async (chatId: string) => {
-    setRestoringChats(prev => new Set([...prev, chatId]))
-    try {
-      const response = await restoreChat(chatId)
-      if (response.ok) {
-        client.setQueryData<ChatSummary[]>(queryKey, prev =>
-          prev?.filter(chat => chat.id !== chatId)
-        )
-        window.dispatchEvent(new CustomEvent('chatsArchived'))
-        toast.success('Chat restored')
-      } else {
-        throw new Error('Failed to restore chat')
-      }
-    } catch (error) {
-      console.error('Error restoring chat:', error)
-      toast.error('Failed to restore chat.')
-    } finally {
-      setRestoringChats(prev => {
-        const newSet = new Set(prev)
-        newSet.delete(chatId)
-        return newSet
-      })
-    }
-  }
-
-  const handleDeleteAllArchivedChats = async () => {
-    if (!confirmDeleteArchived) {
-      setConfirmDeleteArchived(true)
-      setTimeout(() => setConfirmDeleteArchived(false), 3000)
-      return
-    }
-
-    setIsDeletingArchived(true)
-    setConfirmDeleteArchived(false)
-    try {
-      const response = await deleteArchivedChats()
-      if (response.ok) {
-        client.setQueryData(queryKey, [])
-        toast.success(`${response.data} archived chats deleted`)
-      } else {
-        throw new Error('Failed to delete archived chats')
-      }
-    } catch (error) {
-      console.error('Error deleting archived chats:', error)
-      toast.error('Failed to delete archived chats.')
-    } finally {
-      setIsDeletingArchived(false)
-    }
-  }
-
-  return (
-    <div className={cn('space-y-6', showArchivedChats && 'h-full flex flex-col')}>
-      <div className={showArchivedChats ? 'flex-1 flex flex-col' : ''}>
-        <h3 className="text-lg md:text-xl font-semibold mb-4">data controls</h3>
-        <div className={cn('space-y-4', showArchivedChats && 'flex-1 flex flex-col')}>
-          {!showArchivedChats ? (
-            <>
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg border border-border">
-                <div className="flex items-start sm:items-center gap-3">
-                  <Archive className="w-4 h-4 flex-shrink-0 mt-0.5 sm:mt-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-sm md:text-base">archived chats</p>
-                    <p className="text-xs md:text-sm text-muted-foreground">
-                      restore or delete chats
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowArchivedChats(true)}
-                  className="w-full sm:w-auto flex-shrink-0"
-                >
-                  manage
-                </Button>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg border border-border">
-                <div className="flex items-start sm:items-center gap-3">
-                  <Archive className="w-4 h-4 flex-shrink-0 mt-0.5 sm:mt-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-sm md:text-base">archive all chats</p>
-                    <p className="text-xs md:text-sm text-muted-foreground">
-                      archive all active chats
-                    </p>
-                  </div>
-                </div>{' '}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleArchiveAllChats}
-                  disabled={isArchiving}
-                  className={cn(
-                    'w-full sm:w-auto flex-shrink-0',
-                    confirmArchive ? 'bg-orange-500/10 border-orange-500/30 text-orange-600' : ''
-                  )}
-                >
-                  {isArchiving ? (
-                    <>
-                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                      archiving...
-                    </>
-                  ) : confirmArchive ? (
-                    'confirm?'
-                  ) : (
-                    'archive all'
-                  )}
-                </Button>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg border border-destructive/20">
-                <div className="flex items-start sm:items-center gap-3">
-                  <Trash2 className="w-4 h-4 text-destructive flex-shrink-0 mt-0.5 sm:mt-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-sm md:text-base">delete all chats</p>
-                    <p className="text-xs md:text-sm text-muted-foreground">
-                      permanently delete unarchived chats
-                    </p>
-                  </div>
-                </div>{' '}
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={handleDeleteAllChats}
-                  disabled={isDeleting}
-                  className={cn(
-                    'w-full sm:w-auto flex-shrink-0',
-                    confirmDelete ? 'bg-red-600 hover:bg-red-700' : ''
-                  )}
-                >
-                  {isDeleting ? (
-                    <>
-                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                      deleting...
-                    </>
-                  ) : confirmDelete ? (
-                    'confirm?'
-                  ) : (
-                    'delete all'
-                  )}
-                </Button>
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-col h-full space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-border">
-                <h4 className="font-medium text-lg">archived chats</h4>
-                <div className="flex gap-2">
-                  {archivedChats.length > 0 && (
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={handleDeleteAllArchivedChats}
-                      disabled={isDeletingArchived}
-                      className={cn(
-                        'flex-shrink-0',
-                        confirmDeleteArchived ? 'bg-red-600 hover:bg-red-700' : ''
-                      )}
-                    >
-                      {isDeletingArchived ? (
-                        <>
-                          <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                          deleting...
-                        </>
-                      ) : confirmDeleteArchived ? (
-                        'confirm delete all?'
-                      ) : (
-                        <>
-                          <Trash2 className="w-3 h-3 mr-1" />
-                          delete all
-                        </>
-                      )}
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowArchivedChats(false)}
-                    className="flex-shrink-0"
-                  >
-                    back
-                  </Button>
-                </div>
-              </div>
-
-              {error ? (
-                <p role="alert">{error.message}</p>
-              ) : loadingArchived ? (
-                <div className="flex items-center justify-center flex-1 min-h-[200px]">
-                  <Loader2 className="w-6 h-6 animate-spin" />
-                </div>
-              ) : archivedChats.length === 0 ? (
-                <div className="flex items-center justify-center flex-1 min-h-[200px] text-muted-foreground">
-                  <div className="text-center">
-                    <Archive className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                    <p className="font-medium mb-1 text-sm md:text-base">no archived chats found</p>
-                    <p className="text-xs md:text-sm">archived conversations will appear here</p>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex-1 overflow-y-auto space-y-2 min-h-0">
-                  <div className="grid gap-2">
-                    {archivedChats.map(chat => (
-                      <div
-                        key={chat.id}
-                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-lg border border-border hover:bg-muted/30 transition-colors"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium truncate text-sm md:text-base mb-1">
-                            {chat.title}
-                          </p>
-                          <div className="flex items-center gap-4 text-xs md:text-sm text-muted-foreground">
-                            <span>Created: {new Date(chat.createdAt).toLocaleDateString()}</span>
-                            <span>Archived: {new Date(chat.updatedAt).toLocaleDateString()}</span>
-                          </div>
-                        </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleRestoreChat(chat.id)}
-                          disabled={restoringChats.has(chat.id)}
-                          className="w-full sm:w-auto flex-shrink-0"
-                        >
-                          {restoringChats.has(chat.id) ? (
-                            <>
-                              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                              restoring...
-                            </>
-                          ) : (
-                            'restore'
-                          )}
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+  if (!archives)
+    return (
+      <div className="divide-y divide-border">
+        <Entry id="open-archives" onClick={showArchives}>
+          archived chats{' '}
+          {list.data && (
+            <span className="text-sm text-muted-foreground">
+              {list.data.length}
+              {list.hasNextPage ? '+' : ''}
+            </span>
           )}
-        </div>
+        </Entry>
+        <Confirm
+          label="archive all chats"
+          danger={false}
+          action={() => bulk(archiveAllChats, 'chatsArchived')}
+        >
+          you can restore these chats from archived chats.
+        </Confirm>
+        <Confirm
+          label="delete all active chats"
+          action={() => bulk(deleteActiveChats, 'chatsDeleted')}
+        >
+          this permanently deletes every unarchived chat.
+        </Confirm>
       </div>
+    )
+  if (list.isPending) return <p role="status">loading archived chats…</p>
+  if (list.isError)
+    return <button onClick={() => list.refetch()}>could not load archived chats. retry</button>
+  if (!list.data.length) return <p>no archived chats</p>
+  return (
+    <div className="divide-y divide-border">
+      {list.data.map(chat => (
+        <div key={chat.id} className="flex flex-wrap items-center py-3">
+          <div className="flex-[1_1_8rem]">
+            {chat.title}
+            <small className="block text-muted-foreground">
+              {new Date(chat.updatedAt).toLocaleDateString()}
+            </small>
+          </div>
+          <button
+            className={iconButton}
+            aria-label={'restore ' + chat.title}
+            disabled={restoring}
+            onClick={() => restore(chat.id)}
+          >
+            <RotateCcw size={18} />
+          </button>
+          <Confirm
+            label="delete chat"
+            icon={<Trash2 size={18} />}
+            action={async () => {
+              if (!(await deleteChat(chat.id)).ok) throw new Error()
+              await list.refetch()
+            }}
+          >
+            permanently delete “{chat.title}”?
+          </Confirm>
+        </div>
+      ))}
+      {list.hasNextPage && (
+        <button
+          className="min-h-[44px] text-primary"
+          disabled={list.isFetching}
+          onClick={() => list.fetchNextPage()}
+        >
+          load more chats
+        </button>
+      )}
+      <Confirm label="delete archived chats" action={() => bulk(deleteArchivedChats)}>
+        all archived chats will be permanently deleted.
+      </Confirm>
     </div>
   )
 }

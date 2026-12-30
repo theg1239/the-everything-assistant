@@ -11,7 +11,7 @@
 }
 
 .tower .mass {
-  fill: hsl(var(--sidebar));
+  fill: var(--ground, hsl(var(--sidebar)));
   stroke-opacity: 0.85;
 }
 

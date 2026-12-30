@@ -1,228 +1,147 @@
-'use client'
-
 import { useState } from 'react'
-import { signOut } from 'next-auth/react'
-import { Loader2, Trash2 } from 'lucide-react'
-import { usePreferenceEditor } from '@/hooks/use-preferences'
-import { useMemorySettings } from '@/hooks/use-memories'
-import { errorMessage } from '@/components/narrow'
-import { sendBriefing } from '@/app/actions/briefing'
-import { useMFA } from '@/contexts/mfa-context'
-import { clearLegacyVTOPClientState } from '@/lib/vtop-credentials'
-import { Button } from '@/components/ui/button'
-import { Switch } from '@/components/ui/switch'
-import { Label } from '@/components/ui/label'
-import { cn } from '@/lib/utils'
+import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
-import { deleteAccountAction } from '@/app/actions/account'
+import { usePreferenceEditor } from '@/hooks/use-preferences'
+import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
+import { sendBriefing } from '@/app/actions/briefing'
+import { field, row, Toggle } from './controls'
 
-export default function GeneralSettings() {
-  const { requestStepUp } = useMFA()
+const styles = {
+  aurora: 'aurora',
+  beams: 'light beams',
+  dither: 'dither',
+  'floating-lines': 'floating lines',
+  terminal: 'faulty terminal',
+  grid: 'reactive grid',
+  'color-bands': 'color bands',
+  gradient: 'gradient',
+  solid: 'lights out',
+}
+
+export default function Preferences() {
+  const { theme, setTheme } = useTheme()
   const { preferences, save, disabled, error } = usePreferenceEditor()
-  const memory = useMemorySettings()
-  const dailyBriefingSettings = preferences?.dailyBriefing ?? {}
-  const [sendingTestBriefing, setSendingTestBriefing] = useState(false)
-  const handleSendTestBriefing = async () => {
-    setSendingTestBriefing(true)
+  const player = useMiniPlayerStore(state => state.enabled)
+  const [sending, setSending] = useState(false)
+  const bg = preferences?.backgroundConfig
+  const daily = preferences?.dailyBriefing
+  async function send() {
+    setSending(true)
     try {
       const result = await sendBriefing({})
-      if (!result.ok) {
-        throw new Error(result.code === 'limited' ? 'Try again in an hour.' : 'Failed to send test briefing')
-      }
-      toast.success('briefing sent')
-    } catch (error) {
-      console.error('Error sending test briefing:', error)
-      toast.error(errorMessage(error) || 'failed to send daily briefing email')
+      if (result.ok) toast.success('briefing sent')
+      else
+        toast.error(result.code === 'limited' ? 'try again in an hour' : 'could not send briefing')
+    } catch {
+      toast.error('could not send briefing')
     } finally {
-      setSendingTestBriefing(false)
+      setSending(false)
     }
   }
-
-  const [deletingAccount, setDeletingAccount] = useState(false)
-  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false)
-
-  const handleDeleteAccount = async () => {
-    if (!confirmDeleteAccount) {
-      setConfirmDeleteAccount(true)
-      setTimeout(() => setConfirmDeleteAccount(false), 3000)
-      return
-    }
-    setDeletingAccount(true)
-    setConfirmDeleteAccount(false)
-    try {
-      let result = await deleteAccountAction()
-      if (!result.ok) {
-        // Deleting the account needs a recent MFA verification; prompt once and retry.
-        if (!(await requestStepUp())) return
-        result = await deleteAccountAction()
-      }
-      if (!result.ok) throw new Error('verify your identity first')
-      toast.success('account deleted')
-      clearLegacyVTOPClientState()
-      await signOut({ callbackUrl: '/login' })
-    } catch (error) {
-      console.error('failed to delete account', error)
-      toast.error(errorMessage(error) || 'failed to delete account')
-    } finally {
-      setDeletingAccount(false)
-    }
+  function time(label: string, key: 'dismissTime' | 'emailTime') {
+    return (
+      <label className={row + ' flex-wrap justify-between'}>
+        {label}
+        <input
+          type="time"
+          className={field + ' sm:text-sm'}
+          disabled={disabled}
+          value={daily?.[key] ?? '07:30'}
+          onChange={e => {
+            if (e.target.value) save({ dailyBriefing: { [key]: e.target.value } })
+          }}
+        />
+      </label>
+    )
   }
-
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg md:text-xl font-semibold mb-4">general settings</h3>
-        {error && <p role="alert">{error.message}</p>}
-        {memory.error && <p role="alert">{memory.error.message}</p>}
-
-        <div className="space-y-4">
-          <div className="space-y-4 p-4 rounded-lg border border-border bg-muted/10">
-            <h4 className="font-semibold text-base">chat features</h4>
-
-            <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-background">
-              <div className="space-y-0.5">
-                <Label htmlFor="follow-up-suggestions" className="text-sm md:text-base">
-                  follow-up suggestions
-                </Label>
-                <p className="text-xs md:text-sm text-muted-foreground">
-                  suggest what to ask next
-                </p>
-              </div>
-              <Switch
-                id="follow-up-suggestions"
-                checked={preferences?.followUpSuggestions ?? true}
-                disabled={disabled}
-                onCheckedChange={followUpSuggestions => save({ followUpSuggestions })}
-              />
-            </div>
-
-            <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-background">
-              <div className="space-y-0.5">
-                <Label htmlFor="memory-enabled" className="text-sm md:text-base">
-                  memory & context
-                </Label>
-                <p className="text-xs md:text-sm text-muted-foreground">
-                  remember details across chats
-                </p>
-              </div>
-              <Switch
-                id="memory-enabled"
-                checked={memory.enabled}
-                disabled={memory.disabled}
-                onCheckedChange={memory.toggle}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-4 p-4 rounded-lg border border-border bg-muted/10">
-            <h4 className="font-semibold text-base">daily briefing</h4>
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <Label htmlFor="briefing-time" className="text-sm md:text-base">
-                    auto end time
-                  </Label>
-                  <p className="text-xs md:text-sm text-muted-foreground">
-                    when the briefing closes
-                  </p>
-                </div>
-                <input
-                  id="briefing-time"
-                  type="time"
-                  value={dailyBriefingSettings.dismissTime ?? '07:30'}
-                  onChange={e => save({ dailyBriefing: { dismissTime: e.target.value } })}
-                  disabled={disabled}
-                  className="h-10 rounded-md border border-border bg-muted/40 px-3 text-sm text-foreground"
-                />
-              </div>
-            </div>
-            <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-background">
-              <div className="space-y-0.5">
-                <Label htmlFor="briefing-email" className="text-sm md:text-base">
-                  email summary
-                </Label>
-                <p className="text-xs md:text-sm text-muted-foreground">
-                  email me the briefing
-                </p>
-              </div>
-              <Switch
-                id="briefing-email"
-                checked={dailyBriefingSettings.emailEnabled ?? false}
-                disabled={disabled}
-                onCheckedChange={checked => save({ dailyBriefing: { emailEnabled: checked } })}
-              />
-            </div>
-            {dailyBriefingSettings.emailEnabled && (
-              <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-background">
-                <div className="space-y-0.5">
-                  <Label htmlFor="briefing-email-time" className="text-sm md:text-base">
-                    email send time
-                  </Label>
-                  <p className="text-xs md:text-sm text-muted-foreground">
-                    choose a delivery time in India (IST)
-                  </p>
-                </div>
-                <input
-                  id="briefing-email-time"
-                  type="time"
-                  value={dailyBriefingSettings.emailTime ?? '07:30'}
-                  onChange={e => save({ dailyBriefing: { emailTime: e.target.value } })}
-                  disabled={disabled}
-                  className="h-10 rounded-md border border-border bg-muted/40 px-3 text-sm text-foreground"
-                />
-              </div>
-            )}
-            <div className="flex justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!dailyBriefingSettings.emailEnabled || sendingTestBriefing}
-                onClick={handleSendTestBriefing}
-                className="rounded-full"
-              >
-                {sendingTestBriefing && <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />}
-                send test briefing
-              </Button>
-            </div>
-          </div>
-          <div className="space-y-4 p-4 rounded-lg border border-border bg-muted/10">
-            <h4 className="font-semibold text-base">account</h4>
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
-              <div className="flex items-center gap-3">
-                <div className="rounded-full bg-destructive/10 text-destructive p-3">
-                  <Trash2 className="h-4 w-4" />
-                </div>
-                <div className="space-y-0.5">
-                  <p className="font-semibold text-sm md:text-base">delete account</p>
-                  <p className="text-xs md:text-sm text-muted-foreground">
-                    permanently delete your account and all data
-                  </p>
-                </div>
-              </div>
-              <Button
-                variant="destructive"
-                size="sm"
-                disabled={deletingAccount}
-                onClick={handleDeleteAccount}
-                className={cn(
-                  'w-full sm:w-auto',
-                  confirmDeleteAccount ? 'bg-red-600 hover:bg-red-700' : ''
-                )}
-              >
-                {deletingAccount ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> deleting…
-                  </>
-                ) : confirmDeleteAccount ? (
-                  'confirm delete?'
-                ) : (
-                  'delete my account'
-                )}
-              </Button>
-            </div>
-          </div>
+    <div className="space-y-8 [&_h3]:mb-1.5 [&_h3]:text-sm [&_h3]:font-medium [&_h3]:text-muted-foreground">
+      <section>
+        <h3>theme</h3>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(5.75rem,100%),1fr))] rounded-[14px] bg-well p-[3px] shadow-press dark:md:bg-background">
+          {['light', 'dark', 'system'].map(value => (
+            <button
+              key={value}
+              aria-pressed={theme === value}
+              className="min-h-[44px] rounded-[11px] text-[.9375rem] font-medium aria-pressed:bg-popover aria-pressed:text-primary dark:aria-pressed:bg-card"
+              onClick={() => setTheme(value)}
+            >
+              {value}
+            </button>
+          ))}
         </div>
-      </div>{' '}
+      </section>
+      {error ? (
+        <p role="alert">could not load preferences</p>
+      ) : !preferences ? (
+        <p role="status">loading preferences…</p>
+      ) : (
+        <>
+          <section>
+            <h3>chat</h3>
+            <div className="divide-y divide-border">
+              <Toggle
+                label="follow-up suggestions"
+                disabled={disabled}
+                checked={preferences.followUpSuggestions ?? true}
+                onChange={followUpSuggestions => save({ followUpSuggestions })}
+              />
+              <Toggle
+                label="mini player"
+                checked={player}
+                onChange={useMiniPlayerStore.getState().setEnabled}
+              />
+              <Toggle
+                label="background"
+                disabled={disabled}
+                checked={bg?.enabled ?? false}
+                onChange={enabled => save({ backgroundConfig: { enabled } })}
+              />
+              {bg?.enabled && (
+                <label className={row + ' flex-wrap justify-between'}>
+                  background style
+                  <select
+                    className={field}
+                    disabled={disabled}
+                    value={bg.type ?? 'aurora'}
+                    onChange={e => save({ backgroundConfig: { type: e.target.value } })}
+                  >
+                    {Object.entries(styles).map(([value, name]) => (
+                      <option key={value} value={value}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          </section>
+          <section>
+            <h3>daily briefing</h3>
+            <div className="divide-y divide-border">
+              {time('close briefing at', 'dismissTime')}
+              <Toggle
+                label="email summary"
+                disabled={disabled}
+                checked={daily?.emailEnabled ?? false}
+                onChange={emailEnabled => save({ dailyBriefing: { emailEnabled } })}
+              />
+              {daily?.emailEnabled && (
+                <>
+                  {time('send email at (IST)', 'emailTime')}
+                  <button
+                    className="min-h-[44px] w-full text-left font-medium text-primary"
+                    onClick={send}
+                    disabled={sending || disabled}
+                  >
+                    {sending ? 'sending…' : 'send test briefing'}
+                  </button>
+                </>
+              )}
+            </div>
+          </section>
+        </>
+      )}
     </div>
   )
 }

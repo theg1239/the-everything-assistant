@@ -141,6 +141,7 @@ const CURRENT_VERSION = 0
 
 const persistedMiniPlayerSchema = z
   .object({
+    enabled: z.boolean(),
     tracks: z.array(
       z.object({
         id: z.string(),
@@ -365,6 +366,7 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
       name: 'mini-player-store',
       version: CURRENT_VERSION,
       partialize: (state): PersistedMiniPlayerState => ({
+        enabled: state.enabled,
         tracks: state.tracks,
         playlists: state.playlists,
         activePlaylistId: state.activePlaylistId,

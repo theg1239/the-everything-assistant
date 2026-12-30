@@ -3,7 +3,7 @@
 import { arrayBufferToBase64url, base64urlToArrayBuffer } from '@/lib/webauthn-browser'
 import { useState, useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { signOut, useSession } from 'next-auth/react'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Sheet } from '@/components/settings/controls'
 import { toast } from 'sonner'
 import { loadMfaStatus, useMFA } from '@/contexts/mfa-context'
 import { readApiMessage, readJson } from '@/lib/http'
@@ -76,8 +76,8 @@ interface MfaChallengeCardProps {
   onVerified: () => void | Promise<void>
   /** Escape hatch under the form: "cancel" for step-up, "sign out" for the login challenge. */
   secondaryAction: { label: string; onClick: () => void }
-  title: ReactNode
-  floating?: boolean
+  /** Left out inside a sheet, which already has its own title and surface. */
+  title?: ReactNode
 }
 
 const primaryBtnClass =
@@ -95,7 +95,6 @@ function MfaChallengeCard({
   onVerified,
   secondaryAction,
   title,
-  floating = false,
 }: MfaChallengeCardProps) {
   const [code, setCode] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -271,7 +270,11 @@ function MfaChallengeCard({
 
   return (
     <div
-      className={`w-full max-w-[410px] rounded-[24px] bg-popover p-6 text-popover-foreground sm:p-8 ${floating ? 'shadow-float' : 'shadow-lift'}`}
+      className={
+        title
+          ? 'w-full max-w-[410px] rounded-[24px] bg-popover p-6 text-popover-foreground shadow-lift sm:p-8'
+          : 'w-full'
+      }
     >
       <div className="mb-6 space-y-2">
         {title}
@@ -493,34 +496,20 @@ export function MfaStepUpDialog({
   const { status: mfaStatus, retry } = useMfaStatus()
 
   return (
-    <Dialog open onOpenChange={open => !open && onCancel()}>
-      <DialogContent className="max-w-[410px] border-0 bg-transparent p-0 shadow-none">
-        <DialogDescription className="sr-only">
-          Confirm it is you with your second factor to continue.
-        </DialogDescription>
-        {mfaStatus === 'error' ? (
-          <>
-            <DialogTitle className="sr-only">verification</DialogTitle>
-            <StatusError retry={retry} />
-          </>
-        ) : mfaStatus ? (
-          <MfaChallengeCard
-            mfaStatus={mfaStatus}
-            onVerified={onVerified}
-            secondaryAction={{ label: 'cancel', onClick: onCancel }}
-            floating
-            title={
-              <DialogTitle className="text-[1.5rem] font-semibold leading-[1.25] tracking-[-0.035em] text-foreground">
-                confirm it’s you
-              </DialogTitle>
-            }
-          />
-        ) : (
-          <DialogTitle className="rounded-[24px] bg-popover p-8 text-center text-[0.9375rem] font-normal text-muted-foreground shadow-float">
-            loading…
-          </DialogTitle>
-        )}
-      </DialogContent>
-    </Dialog>
+    <Sheet title="confirm it’s you" close={onCancel}>
+      {mfaStatus === 'error' ? (
+        <StatusError retry={retry} />
+      ) : mfaStatus ? (
+        <MfaChallengeCard
+          mfaStatus={mfaStatus}
+          onVerified={onVerified}
+          secondaryAction={{ label: 'cancel', onClick: onCancel }}
+        />
+      ) : (
+        <p role="status" className="text-muted-foreground">
+          loading…
+        </p>
+      )}
+    </Sheet>
   )
 }

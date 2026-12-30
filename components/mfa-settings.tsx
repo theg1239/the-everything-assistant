@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { Fingerprint, Key, Mail, Smartphone } from 'lucide-react'
+import { Fingerprint, Mail, Smartphone } from 'lucide-react'
 import { toast } from 'sonner'
 import { confirmMfa, disableMfa, regenerateBackupCodes, startMfa } from '@/app/actions/mfa'
 import { Button } from '@/components/ui/button'
-import { Switch } from '@/components/ui/switch'
+import { Confirm, Toggle, field } from './settings/controls'
 import { useMFA } from '@/contexts/mfa-context'
 import type { Result } from '@/lib/action'
 import { readJson } from '@/lib/http'
@@ -100,7 +100,7 @@ export function MfaSettings() {
         if (!signal.aborted) setStatus(data)
       })
       .catch(() => {
-        if (!signal.aborted) setError('Could not load verification settings.')
+        if (!signal.aborted) setError('could not load verification settings.')
       })
     return () => controller.abort()
   }, [session?.user?.id, reload])
@@ -117,7 +117,7 @@ export function MfaSettings() {
         {error} Retry
       </Button>
     ) : (
-      <p>Loading verification settings…</p>
+      <p>loading verification settings…</p>
     )
   }
 
@@ -142,19 +142,19 @@ export function MfaSettings() {
         case 'limited':
           return setError(
             email
-              ? 'Wait at least one minute before requesting another code. You can request five in 15 minutes.'
-              : 'Too many attempts. Please try again later.'
+              ? 'wait at least one minute before requesting another code. You can request five in 15 minutes.'
+              : 'too many attempts. Please try again later.'
           )
         case 'conflict':
-          return setError('Setup expired or changed. Go back and start again.')
+          return setError('setup expired or changed. Go back and start again.')
         case 'invalid':
-          return setError('Verification failed. Check the code or key and try again.')
+          return setError('verification failed. Check the code or key and try again.')
         case 'unavailable':
-          if (email) return setError('Email codes are unavailable. Please try again later.')
+          if (email) return setError('email codes are unavailable. Please try again later.')
       }
-      setError('Could not update verification settings. Please try again.')
+      setError('could not update verification settings. Please try again.')
     } catch {
-      setError('Could not reach the server. Please try again.')
+      setError('could not reach the server. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -193,7 +193,7 @@ export function MfaSettings() {
     setCode('')
     setCodes([])
     void update().catch(() => undefined)
-    toast.success('Verification updated. Other devices have been signed out.')
+    toast.success('verification updated. Other devices have been signed out.')
   }
 
   async function verify() {
@@ -223,32 +223,24 @@ export function MfaSettings() {
   }
 
   return (
-    <section className="space-y-4 p-4 rounded-lg border border-border bg-muted/10">
-      <h4 className="flex items-center gap-3 font-semibold">
-        <Key className="size-5" /> multi-factor authentication
-      </h4>
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor="mfa-enabled" className="text-sm font-medium">
-          require a second step at sign-in
-        </label>
-        <Switch
-          id="mfa-enabled"
-          checked={enabled}
-          disabled={busy || !!pending || choosing || !!codes.length}
-          onCheckedChange={checked =>
-            checked ? setChoosing(true) : void run(disableMfa, () => changed(null))
-          }
+    <section className="space-y-4 [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal">
+      {!enabled && (
+        <Toggle
+          label="two-step sign-in"
+          checked={choosing}
+          disabled={busy || !!pending}
+          onChange={setChoosing}
         />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Changing verification signs you out on other devices.
+      )}
+      <p className="text-sm text-muted-foreground">
+        changing verification signs you out on other devices.
       </p>
       {codes.length > 0 ? (
         <div className="space-y-3">
           <p className="text-sm">
-            Save these backup codes now. Each works once and won’t be shown again.
+            save these backup codes now. Each works once and won’t be shown again.
           </p>
-          <div className="grid grid-cols-2 gap-2 text-center font-mono rounded border bg-background p-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(10em,100%),1fr))] gap-2 text-center font-mono rounded border bg-background p-3">
             {codes.map(value => (
               <span key={value}>{value}</span>
             ))}
@@ -262,8 +254,8 @@ export function MfaSettings() {
               variant="outline"
               onClick={() =>
                 navigator.clipboard.writeText(codes.join('\n')).then(
-                  () => toast.success('Codes copied'),
-                  () => toast.error('Could not copy codes')
+                  () => toast.success('codes copied'),
+                  () => toast.error('could not copy codes')
                 )
               }
             >
@@ -276,17 +268,17 @@ export function MfaSettings() {
         </div>
       ) : pending ? (
         <div className="space-y-3 text-sm">
-          {enabled && <p>Your current method stays active until you finish.</p>}
+          {enabled && <p>your current method stays active until you finish.</p>}
           {pending.method === 'authenticator' && (
             <>
-              <p>Scan this QR code in your authenticator app or enter the key below.</p>
+              <p>scan this QR code in your authenticator app or enter the key below.</p>
               <img className="mx-auto" alt="Authenticator setup QR code" src={pending.qrCode} />
               <code className="block break-all text-center">{pending.manualEntryKey}</code>
             </>
           )}
           {pending.method === 'email' && (
             <p>
-              Check {session?.user?.email || 'your email'} for a code. It expires in 10 minutes.
+              check {session?.user?.email || 'your email'} for a code. It expires in 10 minutes.
             </p>
           )}
           {pending.method !== 'security_key' && (
@@ -295,7 +287,7 @@ export function MfaSettings() {
               autoComplete="one-time-code"
               inputMode="numeric"
               placeholder="6-digit code"
-              className="w-full rounded-md border bg-background p-2"
+              className={field + ' w-full'}
               value={code}
               onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               onKeyDown={e => {
@@ -342,7 +334,7 @@ export function MfaSettings() {
               return (
                 <Button
                   key={method}
-                  className="w-full justify-start"
+                  className="w-full flex-wrap justify-start gap-2 text-left"
                   variant="outline"
                   disabled={busy || active || !available}
                   onClick={() => start(method)}
@@ -369,7 +361,7 @@ export function MfaSettings() {
               </Button>
             )}
             {enabled && (
-              <div className="flex gap-3 items-center justify-between text-sm">
+              <div className="flex flex-wrap gap-3 items-center justify-between text-sm">
                 <span>{status.backupCodesCount} backup codes left</span>
                 <Button
                   size="sm"
@@ -383,6 +375,14 @@ export function MfaSettings() {
             )}
           </div>
         )
+      )}
+      {enabled && !pending && !codes.length && !busy && (
+        <Confirm
+          label="disable two-step sign-in"
+          action={() => run(disableMfa, () => changed(null))}
+        >
+          future sign-ins will no longer require a second step.
+        </Confirm>
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive">

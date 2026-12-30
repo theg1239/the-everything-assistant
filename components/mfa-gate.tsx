@@ -9,7 +9,7 @@ import { MFAProvider, preloadMfaStatus, useMFA } from '@/contexts/mfa-context'
 function MFASplash() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 text-foreground">
-      <h1 className="text-[1.75rem] font-semibold leading-[1.2] tracking-[-0.04em]">
+      <h1 className="text-center text-[1.75rem] font-light leading-[1.2] tracking-[-0.025em]">
         the everything assistant
       </h1>
     </div>

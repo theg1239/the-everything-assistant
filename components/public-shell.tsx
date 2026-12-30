@@ -15,7 +15,7 @@ export function PublicShell({ children }: PublicShellProps) {
       <header className="flex min-h-[58px] flex-wrap items-center justify-between gap-3 px-4 py-1.5">
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center rounded-[10px] px-2 -ml-2 text-[0.9375rem] font-semibold tracking-[-0.02em] text-foreground hover:bg-secondary transition-colors duration-150"
+          className="inline-flex min-h-[44px] items-center rounded-[10px] px-2 -ml-2 text-[0.9375rem] font-light tracking-[-0.025em] text-foreground hover:bg-secondary transition-colors duration-150"
         >
           the everything assistant
         </Link>

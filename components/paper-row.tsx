@@ -420,7 +420,7 @@ export function PaperCard({
       )}
 
       {partial && (
-        <p className="px-4 pb-2 text-[0.8125rem] text-muted-foreground">
+        <p className="px-4 pt-1.5 pb-2 text-[0.8125rem] text-muted-foreground">
           some sources are unavailable.
         </p>
       )}

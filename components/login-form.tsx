@@ -53,7 +53,7 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
 
   return (
     <div className="w-full max-w-[410px] rounded-[24px] bg-popover p-6 text-popover-foreground shadow-lift sm:p-8">
-      <h1 className="mb-7 text-[1.75rem] font-semibold leading-[1.2] tracking-[-0.04em] text-foreground">
+      <h1 className="mb-7 text-center text-[1.75rem] font-light leading-[1.2] tracking-[-0.025em] text-foreground">
         the everything assistant
       </h1>
 

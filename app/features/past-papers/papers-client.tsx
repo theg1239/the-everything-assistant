@@ -228,7 +228,7 @@ export function PastPapersClient() {
               onChange={event => setSearchQuery(event.target.value)}
               placeholder="BCSE302L or database systems"
               autoComplete="off"
-              className="min-h-[48px] w-full rounded-[10px] border-0 bg-well px-3 py-2.5 pr-11 text-[1rem] font-normal text-foreground placeholder:text-muted-foreground shadow-press [&::-webkit-search-cancel-button]:hidden"
+              className={`min-h-[48px] w-full rounded-[10px] border-0 bg-well px-3 py-2.5 text-[1rem] font-normal text-foreground placeholder:text-muted-foreground shadow-press [&::-webkit-search-cancel-button]:hidden ${searchQuery ? 'pr-11' : ''}`}
             />
             {searchQuery && (
               <button

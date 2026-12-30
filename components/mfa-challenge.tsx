@@ -444,7 +444,7 @@ export function MFAChallenge() {
         {loadedStatus === 'error' ? (
           <StatusError retry={retry} />
         ) : (
-          <p className="text-[1.75rem] font-semibold tracking-[-0.04em] text-foreground">
+          <p className="text-center text-[1.75rem] font-light leading-[1.2] tracking-[-0.025em] text-foreground">
             the everything assistant
           </p>
         )}

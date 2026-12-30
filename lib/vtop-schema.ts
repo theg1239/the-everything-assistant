@@ -128,7 +128,15 @@ export const vtopProxyResultSchema = z
     continuation: z.string().optional(),
     progress: z.array(vtopProgressSchema).optional(),
     tables: z
-      .array(z.object({ headers: z.array(z.string()), rows: z.array(z.array(z.string())) }))
+      .array(
+        z.object({
+          heading: z.string().optional(),
+          courseCode: z.string().optional(),
+          total: z.string().optional(),
+          headers: z.array(z.string()),
+          rows: z.array(z.array(z.string())),
+        })
+      )
       .optional(),
     meta: jsonValueSchema.optional(),
     error: z.string().optional(),

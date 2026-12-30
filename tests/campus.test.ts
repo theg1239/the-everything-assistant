@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { campusFacts } from '../lib/campus/facts'
 import { joinCampus, lectureRows, normalizePart } from '../lib/campus/normalize'
+import { snapshotRows } from '../lib/campus/snapshot'
 import { campusChanges } from '../lib/campus/changes'
 import type { CampusPart, CampusState } from '../lib/campus/types'
 
@@ -255,7 +256,36 @@ test('holidays read their reason once and fall back to their type', () => {
   )
 })
 
-test('marks take the course printed above each table', () => {
+test('new marks keep the course on each table even when the display text disagrees', () => {
+  const headers = ['Title', 'Max Marks', 'Scored Mark']
+  const structured_data = {
+    schema: 2,
+    messages: ['Wrong course', '20.00/25'],
+    tables: [
+      { heading: 'Machines', total: '12.00/15', headers, rows: [['CAT-1', '50', '40']] },
+      { heading: 'Drawing', total: '8.00/10', headers, rows: [['Quiz', '10', '8']] },
+    ],
+  }
+  const marks = normalizePart('marks', { structured_data }, now)
+  assert.deepEqual(marks?.courses?.map(c => [c.title, c.marks[0]?.scored]), [
+    ['Machines', 40],
+    ['Drawing', 8],
+  ])
+  const empty = { schema: 2, messages: ['No data found'] }
+  assert.equal(normalizePart('marks', { structured_data: empty }, now), null)
+  assert.deepEqual(normalizePart('marks', { structured_data: { schema: 2, empty: true } }, now), {
+    courses: [],
+  })
+})
+
+test('only old saved pages read tables from display text', () => {
+  const saved = { command: 'profile', summary: 'FIELD │ VALUE\nName │ Student' }
+  assert.equal(snapshotRows(saved)[0]?.title, 'Name')
+  assert.deepEqual(snapshotRows({ ...saved, structured_data: { schema: 2 } }), [])
+  assert.equal(normalizePart('marks', { success: true, output: 'No data found' }, now), null)
+})
+
+test('saved marks from before table headings still show the right course', () => {
   const headers = ['Title', 'Max Marks', 'Weightage %', 'Status', 'Scored Mark', 'Weightage Mark']
   const marks = normalizePart(
     'marks',

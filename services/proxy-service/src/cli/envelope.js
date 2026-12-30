@@ -4,6 +4,9 @@ const { z } = require('zod')
 
 const tableSchema = z
   .object({
+    heading: z.string().optional(),
+    courseCode: z.string().optional(),
+    total: z.string().optional(),
     headers: z.array(z.string()).default([]),
     rows: z.array(z.array(z.string())).default([]),
     hasIndex: z.boolean().default(false),
@@ -19,10 +22,17 @@ const selectionRequestSchema = z
   })
   .loose()
 
-const errorSchema = z.object({ kind: z.string(), message: z.string().default('') }).loose()
+const errorSchema = z.object({
+  kind: z.string(),
+  message: z.string().default(''),
+  field: z.string().optional(),
+  missing: z.boolean().optional(),
+  options: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
+})
 
 const structuredSchema = z
   .object({
+    links: z.array(z.object({ url: z.url({ protocol: /^https?$/ }), label: z.string() })).optional(),
     tables: z.array(tableSchema).optional(),
     selection_requests: z.array(selectionRequestSchema).optional(),
     messages: z.array(z.string()).optional(),
@@ -70,11 +80,11 @@ function parseEnvelope(stdout) {
     }
     const parsed = envelopeSchema.safeParse(json)
     if (!parsed.success) {
-      return { envelope: null, preamble: lines.slice(0, i).join('\n').trim(), problem: 'envelope failed validation' }
+      return { envelope: null, problem: 'envelope failed validation' }
     }
-    return { envelope: parsed.data, preamble: lines.slice(0, i).join('\n').trim() }
+    return { envelope: parsed.data }
   }
-  return { envelope: null, preamble: text.trim(), problem: 'no JSON envelope in output' }
+  return { envelope: null, problem: 'no JSON envelope in output' }
 }
 
 function parseSyncEntries(structured) {

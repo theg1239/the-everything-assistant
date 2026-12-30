@@ -5,7 +5,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
-const VERSION = '2.12.1'
+const VERSION = '2.12.2+tea.session.3'
 const started = Date.now()
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -69,11 +69,12 @@ class Capture {
     this.lines = []
     this.tables = []
     this.selections = []
+    this.links = []
   }
   println(...parts) {
     this.lines.push(parts.join(' '))
   }
-  table(nested, indexStatus = 0) {
+  table(nested, indexStatus = 0, info = {}) {
     if (!nested.length) return
     const width = nested[0].length
     const normalized = nested.map(row => Array.from({ length: width }, (_, i) => row[i] ?? ''))
@@ -82,7 +83,8 @@ class Capture {
       normalized[0] = ['INDEX', ...normalized[0]]
       for (let i = 1; i < normalized.length; i++) normalized[i] = [String(i), ...normalized[i]]
     }
-    this.tables.push({ headers: normalized[0], rows: normalized.slice(1), hasIndex: indexStatus === 1 })
+    this.lines.push(...normalized.map(row => row.join(' │ ')))
+    this.tables.push({ ...info, headers: normalized[0], rows: normalized.slice(1), hasIndex: indexStatus === 1 })
   }
   select(subject, nested, query, message) {
     this.selections.push({
@@ -148,14 +150,25 @@ function tableSelectorFuzzy(cap, subject, nested, query) {
     cap.select(subject, nested, query, `no valid matches found for ${subject}`)
     return 0
   }
-  const filtered = [nested[0], ...valid.map(i => nested[i])]
-  cap.println('Multiple matches found. Please select from the results below:')
-  cap.table(filtered, 1)
-  cap.select(subject, filtered, query, `multiple matches found for ${subject}`)
+  cap.table(nested, 1)
+  cap.select(subject, nested, query, 'Choose a row')
   return 0
 }
 
-class ExecError extends Error {}
+class ExecError extends Error {
+  constructor(kind, message, fields) {
+    super(message)
+    this.detail = { kind, message, ...fields }
+  }
+}
+
+function fieldError(flag, missing = false, options) {
+  return new ExecError('invalid_input', 'Check this field', {
+    field: flag.replace(/^--/, ''),
+    missing,
+    options: options?.map(([value, label]) => ({ value, label })),
+  })
+}
 
 const SEMESTERS = [
   ['VL20242505', 'Winter Semester 2024-25'],
@@ -250,8 +263,7 @@ function coursePage(cap, flags, archive) {
   const course = courses[courseIndex - 1]
   const faculty = FACULTY[course[0]] || []
   if (course[0] === 'MAT1011') {
-    cap.println('Error fetching faculties: no material uploaded')
-    return
+    throw new ExecError('not_found', 'no material uploaded')
   }
   const facultyTable = archive
     ? [['NAME', 'SLOT'], ...faculty.map((f, i) => [f, `A${i + 1}+TA${i + 1}`])]
@@ -278,8 +290,7 @@ function coursePage(cap, flags, archive) {
   else {
     const { indices, invalid } = parseIndices(selection, MATERIALS.length)
     if (invalid.length) {
-      cap.println(`Error selecting materials: invalid material selection: ${invalid.join(', ')}`)
-      return
+      throw new ExecError('invalid_input', 'Invalid material selection')
     }
     chosen = indices
   }
@@ -292,6 +303,7 @@ function coursePage(cap, flags, archive) {
   for (const index of chosen) {
     const m = MATERIALS[index - 1]
     if (m[4]) {
+      cap.links.push({ label: m[2], url: `https://vtop.vit.ac.in/vtop/web/${index}` })
       cap.println(`Web Material available for '${m[2]}'`)
       cap.println(`Link: https://vtop.vit.ac.in/vtop/web/${index}`)
     }
@@ -326,7 +338,7 @@ function da(cap, flags) {
     ['Problem Solving and Programming', 'Pending', 'DA1 (in 3 days)'],
     ['Data Structures and Algorithms', 'Completed', '-'],
   ]
-  cap.println('ICS file uploaded successfully. URL: https://calendar.example/da.ics')
+  cap.links.push({ label: 'Calendar (.ics)', url: 'https://calendar.example/da.ics' })
   const nested = [['Subjects', 'STATUS', 'Next Pending DA'], ...subjects]
   const subjectIndex = tableSelectorFuzzy(cap, 'subject', nested, strFlag(flags, 'course'))
   if (!subjectIndex) return
@@ -336,8 +348,7 @@ function da(cap, flags) {
   if (!daIndex) return
   const chosen = das[daIndex - 1]
   if (chosen[4] === 'No') {
-    cap.println('No question papers available for this DA.')
-    return
+    throw new ExecError('not_found', 'No question papers available for this DA.')
   }
   const dir = downloadsDir('DA', `CSE1001_${subjects[subjectIndex - 1][0]}`)
   const file = path.join(dir, `${chosen[0]}.pdf`)
@@ -357,11 +368,11 @@ function facility(cap, flags) {
   cap.table([['FACILITY NAME', 'FEES (INCLUDING GST)', 'STATUS'], ...rows], 0)
   const nested = [['FACILITY NAME', 'FEES (INCLUDING GST)', 'STATUS'], ...rows]
   const index = tableSelectorFuzzy(cap, 'facility', nested, strFlag(flags, 'facility'))
-  if (!index) throw new ExecError('facility selection required')
+  if (!index) throw new ExecError('selection_required', 'facility selection required')
   const row = rows[index - 1]
-  if (row[2] === 'Registered') throw new ExecError('selected facility is already registered')
-  if (row[2] === 'Full') throw new ExecError('selected facility is full or unavailable for registration')
-  if (!boolFlag(flags, 'confirm')) throw new ExecError('registration confirmation required; rerun with --confirm')
+  if (row[2] === 'Registered') throw new ExecError('conflict', 'selected facility is already registered')
+  if (row[2] === 'Full') throw new ExecError('conflict', 'selected facility is full or unavailable for registration')
+  if (!boolFlag(flags, 'confirm')) throw new ExecError('confirmation_required', 'registration confirmation required; rerun with --confirm')
   if (process.env.FAKE_RECEIPT) fs.writeFileSync(receipt, '1')
   cap.println('Registration completed successfully.')
 }
@@ -378,19 +389,18 @@ function courseAllocation(cap, flags) {
 }
 
 const KNOWN_LEAVE = [['SO', 'SPECIAL OUTING'], ['HT', 'HOME TOWN'], ['EY', 'EMERGENCY LEAVE'], ['LG', 'LOCAL GUARDIAN'], ['OG', 'OUTING'], ['WV', 'WINTER VACATION'], ['WP', 'WITH PARENT LEAVE'], ['SV', 'SUMMER VACATION'], ['EP', 'OFFICIAL LEAVES (GATE / CAMPUS INTERVIEW /']]
-const fmtOptions = options => options.map(([v, l]) => (l && l !== v ? `${v} (${l})` : v)).join(', ')
 
 function normalizeDate(value, flag) {
-  if (!value || !value.trim()) throw new ExecError(`missing ${flag}`)
+  if (!value || !value.trim()) throw fieldError(flag, true)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value.trim()) && !/^\d{2}[/-]\d{2}[/-]\d{4}$/.test(value.trim())) {
-    throw new ExecError(`invalid ${flag}; use YYYY-MM-DD`)
+    throw fieldError(flag)
   }
   return value.trim()
 }
 function normalizeTime(value, flag) {
-  if (!value || !value.trim()) throw new ExecError(`missing ${flag}`)
+  if (!value || !value.trim()) throw fieldError(flag, true)
   if (!/^\d{1,2}:\d{2}(\s?[AP]M)?$/i.test(value.trim())) {
-    throw new ExecError(`invalid ${flag}; use a time like 08:30 PM or 20:30`)
+    throw fieldError(flag)
   }
   return value.trim()
 }
@@ -404,13 +414,13 @@ function leave(cap, flags, password) {
     return
   }
   const code = strFlag(flags, 'leave-code').trim()
-  if (!code) throw new ExecError('missing --leave-code')
+  if (!code) throw fieldError('leave-code', true)
   const match = KNOWN_LEAVE.find(([v, l]) => v.toLowerCase() === code.toLowerCase() || l.toLowerCase() === code.toLowerCase())
-  if (!match) throw new ExecError(`invalid --leave-code "${code}"; available leaveCode values: ${fmtOptions(KNOWN_LEAVE)}`)
-  for (const [flag, label] of [['visiting-place', 'visiting place'], ['reason', 'reason']]) {
+  if (!match) throw fieldError('leave-code', false, KNOWN_LEAVE)
+  for (const flag of ['visiting-place', 'reason']) {
     const value = strFlag(flags, flag).trim()
-    if (!value) throw new ExecError(`missing --${flag}`)
-    if (/[<>]/.test(value)) throw new ExecError(`${label} cannot contain '<' or '>'`)
+    if (!value) throw fieldError(flag, true)
+    if (/[<>]/.test(value)) throw fieldError(flag)
   }
   normalizeDate(strFlag(flags, 'from-date'), '--from-date')
   normalizeTime(strFlag(flags, 'from-time'), '--from-time')
@@ -420,7 +430,7 @@ function leave(cap, flags, password) {
     cap.println('')
     cap.println('A leave request is already pending approval. Clear it before applying for another one.')
     cap.table(statusTable, 0)
-    throw new ExecError('leave request already pending')
+    throw new ExecError('conflict', 'leave request already pending')
   }
   if (process.env.FAKE_RECEIPT) {
     fs.writeFileSync(receipt, JSON.stringify([flags['visiting-place'], flags.reason, match[1], flags['from-date'], flags['to-date'], 'PENDING']))
@@ -439,14 +449,14 @@ function nightslip(cap, flags, password) {
     cap.table(statusTable, 0)
     return
   }
-  if (!strFlag(flags, 'details').trim()) throw new ExecError('missing --details')
+  if (!strFlag(flags, 'details').trim()) throw fieldError('details', true)
   normalizeDate(strFlag(flags, 'from-date'), '--from-date')
   normalizeTime(strFlag(flags, 'from-time'), '--from-time')
   normalizeDate(strFlag(flags, 'to-date'), '--to-date')
   normalizeTime(strFlag(flags, 'to-time'), '--to-time')
   if (password === 'pending') {
     cap.println('A nightslip request is already pending approval. Clear it before applying for another one.')
-    throw new ExecError('nightslip request already pending')
+    throw new ExecError('conflict', 'nightslip request already pending')
   }
   const fields = [
     ['cost-centre-id', 'costCentreId', [['CC1', 'Hostel Office'], ['CC2', 'Academic Block']]],
@@ -457,7 +467,7 @@ function nightslip(cap, flags, password) {
   for (const [flag, field, options] of fields) {
     if (strFlag(flags, flag).trim()) continue
     if (options.length === 1) continue
-    throw new ExecError(`missing --${flag}; available ${field} values: ${fmtOptions(options)}`)
+    throw fieldError(flag, true, options)
   }
   if (process.env.FAKE_RECEIPT) fs.writeFileSync(receipt, JSON.stringify([flags.venue, 'Hackathon', flags.details, 'Warden B', flags['from-date'], flags['to-date'], flags['from-time']+' to '+flags['to-time'], 'PENDING']))
   cap.println('Nightslip request submitted successfully.')
@@ -468,17 +478,26 @@ const SIMPLE = {
   profile: cap => cap.table([['FIELD', 'INFORMATION'], ['Name', 'Test Student'], ['Register Number', '21BCE0001'], ['Programme', 'B.Tech CSE']], 0),
   attendance: cap =>
     cap.table([['SUBJECT', 'TYPE', 'FACULTY', 'CLASSES', 'PERCENTAGE', '75% ALERT'], ['CSE1001 - Problem Solving', 'ETH', 'Anuj Kumar', '30/40', '75%', 'Can skip 0'], ['MAT1011 - Calculus', 'TH', 'Ravi', '20/22', '91%', 'Can skip 4']], 0),
-  marks: cap => cap.table([['COURSE', 'TITLE', 'MAX', 'SCORED'], ['CSE1001', 'CAT1', '50', '42']], 0),
+  marks: cap => cap.table([['TITLE', 'MAX MARKS', 'SCORED MARK'], ['CAT1', '50', '42']], 0, {
+    heading: 'Problem Solving', courseCode: 'CSE1001', total: '12.60/15',
+  }),
   grades: cap => cap.table([['COURSE', 'GRADE'], ['CSE1001', 'A']], 0),
-  timetable: cap => cap.table([['DAY', 'SLOT', 'COURSE', 'VENUE'], ['MON', 'A1', 'CSE1001', 'SJT401']], 0),
-  cgpa: cap => cap.table([['CREDITS', 'CGPA'], ['80', '8.91']], 0),
+  timetable: cap => cap.table([['DAY', 'SLOT', 'COURSE', 'VENUE'], ['MON', 'A1', 'CSE1001', 'SJT401']], 0, { heading: 'Monday' }),
+  cgpa: cap => {
+    cap.cgpa = '8.91'
+    cap.println('CGPA: 8.91')
+    cap.table([['GRADE', 'COUNT'], ['A', '5']], 0)
+  },
   hostel: cap => cap.table([['FIELD', 'INFORMATION'], ['Block', 'A'], ['Room', '101']], 0),
   receipts: cap => cap.table([['RECEIPT', 'DATE', 'AMOUNT'], ['R1', '01-07-2025', '100000']], 0),
-  'library-dues': cap => cap.println('No library dues.'),
+  'library-dues': cap => {
+    cap.empty = true
+    cap.println('No library dues.')
+  },
   msg: cap => cap.table([['COURSE', 'MESSAGE'], ['CSE1001', 'Quiz on Monday']], 0),
   exams: cap => {
     cap.println('MID-TERM EXAMS')
-    cap.table([['COURSE', 'DATE', 'VENUE'], ['CSE1001', '10-Oct-2025', 'SJT 101']], 0)
+    cap.table([['COURSE', 'DATE', 'VENUE'], ['CSE1001', '10-Oct-2025', 'SJT 101']], 0, { heading: 'MID-TERM EXAMS' })
     const dir = downloadsDir('Other Downloads', 'ICS File')
     fs.writeFileSync(path.join(dir, 'CLI-TOP_Exams.ics'), 'BEGIN:VCALENDAR\nEND:VCALENDAR\n')
     cap.println('ICS file generated and saved successfully.')
@@ -505,6 +524,10 @@ function calendar(cap, flags) {
 const SEMESTER_COMMANDS = new Set(['marks', 'grades', 'attendance', 'timetable', 'exams', 'holiday', 'today', 'tomorrow', 'dayafter'])
 
 function dispatch(cap, command, flags, password) {
+  if (flags?.semester === 'list') {
+    const rows = command === 'course-page' ? [['SEMESTER'], ...SEMESTERS.map(s => [s[1]])] : [['Semester ID', 'Semester'], ...SEMESTERS]
+    return cap.select('semester', rows, '', '')
+  }
   if (SEMESTER_COMMANDS.has(command) && intFlag(flags, 'semester') > 0) {
     if (!selectSemester(cap, flags)) return
   }
@@ -533,7 +556,7 @@ function dispatch(cap, command, flags, password) {
       return calendar(cap, flags)
     default:
       if (SIMPLE[command]) return SIMPLE[command](cap, flags)
-      throw new ExecError(`unsupported proxy command: ${command}`)
+      throw new ExecError('unsupported_command', `unsupported proxy command: ${command}`)
   }
 }
 
@@ -547,7 +570,10 @@ function runOne(command, flags, password) {
     execErr = error
   }
   const messages = cap.lines.map(l => l.trim()).filter(Boolean)
-  const structured = {}
+  const structured = { schema: 2 }
+  if (cap.empty) structured.empty = true
+  if (cap.cgpa) structured.cgpa = cap.cgpa
+  if (cap.links.length) structured.links = cap.links
   if (cap.tables.length) structured.tables = cap.tables
   if (cap.selections.length) structured.selection_requests = cap.selections
   if (messages.length) structured.messages = messages
@@ -556,11 +582,11 @@ function runOne(command, flags, password) {
     const first = cap.selections[0]
     error = { kind: 'selection_required', message: first.message || `selection required for ${first.subject}` }
   } else if (execErr) {
-    error = { kind: 'execution_error', message: execErr.message }
+    error = execErr.detail
   }
   return {
     output: messages.join('\n'),
-    structured: Object.keys(structured).length ? structured : null,
+    structured,
     error,
   }
 }
@@ -590,10 +616,6 @@ async function main(argv = process.argv.slice(2), loggedIn = false) {
     }
   } else if (env.FAKE_LATEST_JSON_MS) {
     await sleep(parseInt(env.FAKE_LATEST_JSON_MS, 10))
-  }
-  if (killSwitch === 2) {
-    process.stdout.write('This version of cli-top has been decommissioned.\n')
-    return
   }
 
   if (argv[0] !== 'proxy' || argv.length < 4) {
@@ -628,6 +650,10 @@ async function main(argv = process.argv.slice(2), loggedIn = false) {
     process.stdout.write(preamble.join('') + JSON.stringify(ordered) + '\n')
   }
 
+  if (killSwitch === 2 || killSwitch === 3) {
+    resp.error = { kind: 'cli_unavailable', message: 'Client disabled' }
+    return print()
+  }
   if (password === 'crash') {
     process.stderr.write('panic: runtime error: invalid memory address or nil pointer dereference\n')
     process.exit(2)
@@ -637,22 +663,22 @@ async function main(argv = process.argv.slice(2), loggedIn = false) {
     return
   }
   if (!username || !password) {
-    resp.error = { kind: 'auth_failed', message: 'missing VTOP credentials' }
+    resp.error = { kind: 'missing_credentials', message: 'missing VTOP credentials' }
     return print()
   }
   if (password === 'slow') await sleep(parseInt(env.FAKE_SLOW_MS || '5000', 10))
   if (!loggedIn && env.FAKE_LOGIN_MS) await sleep(parseInt(env.FAKE_LOGIN_MS, 10))
 
   const authFailures = {
-    wrong: ['\nInvalid LoginId/Password. Please check your cli-top config and try again...\n', 'failed to initialize VTOP session'],
-    locked: ['\nNumber Of Maximum Fail Attempts Reached. Use Forgot Password on VTOP to reset your password.\n', 'failed to initialize VTOP session'],
-    captcha: ['\nCaptcha could not be solved after multiple attempts. Please try again later.\n', 'failed to initialize VTOP session'],
-    down: ['', 'failed to initialize VTOP session'],
-    homefail: ['', 'invalid VTOP credentials'],
+    wrong: 'invalid_credentials',
+    locked: 'account_locked',
+    captcha: 'captcha_failed',
+    down: 'vtop_unavailable',
+    homefail: 'vtop_unavailable',
   }
-  if (authFailures[password]) {
-    preamble.push(authFailures[password][0])
-    resp.error = { kind: 'auth_failed', message: authFailures[password][1] }
+  if (Object.hasOwn(authFailures, password)) {
+    if (password === 'homefail') preamble.push('Invalid LoginId/Password\n')
+    resp.error = { kind: authFailures[password], message: 'VTOP login failed' }
     return print()
   }
   resp.reg_no = username.toUpperCase()
@@ -666,7 +692,7 @@ async function main(argv = process.argv.slice(2), loggedIn = false) {
     fs.writeFileSync(marker, String(count + 1))
     if (count === 0) {
       resp.output = 'Error fetching data: Post "https://vtop.vit.ac.in/vtop/x": dial tcp: i/o timeout'
-      resp.error = { kind: 'execution_error', message: 'Post "https://vtop.vit.ac.in/vtop/x": dial tcp: i/o timeout' }
+      resp.error = { kind: 'vtop_unavailable', message: 'Post "https://vtop.vit.ac.in/vtop/x": dial tcp: i/o timeout' }
       return print()
     }
   }

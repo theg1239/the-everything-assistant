@@ -225,7 +225,7 @@ ${BASE_STYLES}
         </div>
       </form>
       <p class="hint">
-        Your password is encrypted locally with a one-time key and only the encrypted form is stored with this OAuth token.
+        The proxy keeps your password encrypted in memory. The client receives a token.
       </p>
     </div>
   </body>

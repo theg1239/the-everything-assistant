@@ -78,8 +78,7 @@ async function runSession(runner, key, request, onSpawn) {
     child.stdout.on('data', receive)
     child.stdin.write(JSON.stringify({ ...(first && { username, password }), command, args }) + '\n')
   })
-  if (command === 'sync' || !result.envelope || ['auth_failed', 'session_expired'].includes(result.envelope.error?.kind) ||
-    /Session Timed Out/i.test(result.envelope.output + result.envelope.error?.message)) close()
+  if (command === 'sync' || !result.envelope?.reg_no || result.envelope.error?.kind === 'session_expired') close()
   const downloads = result.envelope?.success ? await collectDownloads(home).catch(() => []) : []
   return {
     ...result, downloads, scrub, durationMs: Date.now() - start,

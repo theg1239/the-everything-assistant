@@ -17,7 +17,6 @@ const { TtlCache, SingleFlight } = require('./cache')
 const { FileStore } = require('./files/store')
 const { TokenSealer } = require('./workflow/token')
 const { VtopService } = require('./service')
-const { resolvePassword } = require('./credentials')
 const { requireApiKey } = require('./http/auth')
 const { createLogger } = require('./logger')
 const { absolutize } = require('./http/respond')
@@ -140,7 +139,6 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
     })
     return controller.signal
   }
-  const credentialsFrom = body => ({ username: body.username, password: resolvePassword(body, { logger }) })
   const handle = fn => async (req, res) => {
     try {
       const result = await fn(req, res)
@@ -228,7 +226,6 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
           httpStatus: 400,
         }
       }
-      const creds = credentialsFrom(body)
       const stream = req.query.stream === '1'
       if (stream) res.type('application/x-ndjson')
       const result = await service.execute({
@@ -236,7 +233,8 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
         form: body.form === true,
         progress: stream ? message => res.write(JSON.stringify({ message }) + '\n') : undefined,
         command: body.command,
-        ...creds,
+        username: body.username,
+        password: body.password,
         flags: body.flags,
         select: body.select,
         listing: body.listing,
@@ -255,12 +253,11 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
     vtopLimiter,
     handle(async (req, res) => {
       const body = req.body || {}
-      const password = resolvePassword(body, { logger })
       return service.continueWorkflow({
         continuation: body.continuation,
         choice: body.choice,
         username: body.username,
-        password,
+        password: body.password,
         signal: abortOnClose(req, res),
       })
     })
@@ -271,7 +268,7 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
     const stream = req.query.stream === '1' || /application\/x-ndjson/.test(req.get('accept') || '')
     let creds
     try {
-      creds = credentialsFrom(body)
+      creds = service.validateCredentials(body.username, body.password)
     } catch (error) {
       const { status, body: payload } = errorBody(error)
       return res.status(status).json(payload)

@@ -169,7 +169,7 @@ describe('error mapping', () => {
 
   const run = password => p.post('/vtop', { command: 'profile', username: '21BCE0002', password })
 
-  it('maps login failures by cli-top preamble text', async () => {
+  it('uses only the reported login kind even when the preamble disagrees', async () => {
     let res = await run('wrong')
     assert.equal(res.status, 401)
     assert.equal(res.json.errorKind, 'invalid_credentials')
@@ -181,8 +181,9 @@ describe('error mapping', () => {
     assert.equal(res.json.errorKind, 'account_locked')
 
     res = await run('homefail')
-    assert.equal(res.status, 401)
-    assert.equal(res.json.errorKind, 'login_failed')
+    assert.equal(res.status, 503)
+    assert.equal(res.json.errorKind, 'vtop_unavailable')
+    assert.equal(res.json.requiresCredentials, false)
   })
 
   it('treats captcha and VTOP outages as retryable 503s (and retries once)', async () => {

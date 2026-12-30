@@ -75,8 +75,7 @@ export async function refreshLectures(userId: string, signal?: AbortSignal) {
           refreshed = true
         } else if (
           result.errorKind === 'not_found' ||
-          result.step?.options?.length === 0 ||
-          result.status === 'completed'
+          result.step?.options?.length === 0
         ) {
           refreshed = true
         } else failed = true

@@ -37,13 +37,13 @@ async function downloadDocument(
     if (!page) return null
     result = page.result
     flags = page.flags
-  } else if (result.step?.id === 'course') {
+  } else {
     const index = choice(result, 'course', option => matchesCourse(option, course))
     if (!index) return null
     flags.course = index
     result = await lookup(login, command, flags, signal, command !== 'syllabus')
   }
-  if (!result.files?.length && command !== 'syllabus') {
+  if (command !== 'syllabus') {
     const step = command === 'da' ? 'assignment' : 'materials'
     const index = choice(result, step, option => sameTitle(option, title))
     if (!index) return null

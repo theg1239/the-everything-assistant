@@ -24,7 +24,7 @@
     "group": "hub",
     "autoSync": false,
     "kind": "read",
-    "params": ["commands", "semester"]
+    "params": ["semester"]
   },
   {
     "command": "timetable",

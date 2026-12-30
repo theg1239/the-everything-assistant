@@ -17,7 +17,6 @@ const hubCapabilitySchema = z.object({
       semester: z.boolean().optional(),
       course: z.boolean().optional(),
       faculty: z.boolean().optional(),
-      fuzzyIndex: z.boolean().optional(),
       classGroup: z.boolean().optional(),
     })
     .optional(),

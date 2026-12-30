@@ -6,9 +6,7 @@ const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/ser
 const { SSEServerTransport } = require('@modelcontextprotocol/sdk/server/sse.js')
 const { isInitializeRequest } = require('@modelcontextprotocol/sdk/types.js')
 const { z } = require('zod')
-const { resolvePassword } = require('../credentials')
 const { absolutize } = require('../http/respond')
-const { startLegacyWorkflow, continueLegacyWorkflow } = require('../workflows/course-page')
 
 const SSE_MESSAGES_PATH = '/mcp/messages'
 
@@ -50,19 +48,11 @@ function createMcpHandlers({ service, catalog, config, logger, requestContext })
     ? {}
     : {
         username: z.string().min(1).describe('VTOP registration number'),
-        password: z.string().optional().describe('VTOP password'),
-        encryptedPassword: z.string().optional().describe('DEPRECATED legacy cipher'),
-        sessionKey: z.string().optional().describe('DEPRECATED legacy cipher key'),
+        password: z.string().min(1).describe('VTOP password'),
       }
 
-  function credentialsFor(input, extra) {
-    const linked = extra && extra.authInfo && extra.authInfo.credentials
-    const username = input.username || (linked && linked.username)
-    if (input.password || input.encryptedPassword) {
-      return { username, password: resolvePassword(input, { logger }) }
-    }
-    if (linked) return { username, password: resolvePassword(linked, { logger }) }
-    return { username, password: resolvePassword({}, { logger }) }
+  function credentialsFor({ username, password }, extra) {
+    return oauthEnabled ? extra.authInfo.credentials() : { username, password }
   }
 
   function toToolResult(result) {
@@ -84,8 +74,7 @@ function createMcpHandlers({ service, catalog, config, logger, requestContext })
   }
 
   function registerTools(server) {
-    const flagsSchema = z
-      .preprocess(value => (Array.isArray(value) ? {} : value), z.record(z.string(), z.unknown()))
+    const flagsSchema = z.record(z.string(), z.unknown())
       .optional()
       .describe('Exact cli-top flags')
 
@@ -165,42 +154,6 @@ function createMcpHandlers({ service, catalog, config, logger, requestContext })
           const result = await service.sync({ ...creds, commands: input.commands, flags: input.flags, fresh: input.fresh === true })
           return { ...result, success: result.success }
         })
-    )
-
-    server.registerTool(
-      'course-page-interactive',
-      {
-        title: 'course-page interactive (legacy)',
-        description: 'Deprecated: use course-page + vtop-continue. Runs the course materials workflow with exact flags (option indices).',
-        inputSchema: z.object({
-          ...credentialFields,
-          step: z.string().optional(),
-          flags: flagsSchema,
-          sessionData: z.string().optional(),
-        }),
-      },
-      (input, extra) => guarded(async () => startLegacyWorkflow(service, { ...credentialsFor(input, extra), flags: input.flags }))
-    )
-    server.registerTool(
-      'course-page-interactive-continue',
-      {
-        title: 'course-page interactive continue (legacy)',
-        description: 'Deprecated: use vtop-continue. selection must be option id(s) from the previous result ("0" = all materials).',
-        inputSchema: z.object({
-          ...credentialFields,
-          sessionData: z.string(),
-          selection: z.string(),
-          step: z.string().optional(),
-        }),
-      },
-      (input, extra) =>
-        guarded(async () =>
-          continueLegacyWorkflow(service, {
-            ...credentialsFor(input, extra),
-            sessionData: input.sessionData,
-            selection: input.selection,
-          })
-        )
     )
   }
 

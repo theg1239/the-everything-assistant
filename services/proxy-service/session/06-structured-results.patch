@@ -1,0 +1,1863 @@
+diff --git a/cmd/proxy_command.go b/cmd/proxy_command.go
+index 7330baa..d32b34e 100644
+--- a/cmd/proxy_command.go
++++ b/cmd/proxy_command.go
+@@ -54,10 +54,7 @@ type proxyResponse struct {
+ 	Error         *proxyError       `json:"error,omitempty"`
+ }
+ 
+-type proxyError struct {
+-	Kind    string `json:"kind"`
+-	Message string `json:"message"`
+-}
++type proxyError = helpers.ProxyError
+ 
+ var defaultSyncCommands = []string{"profile", "timetable", "attendance", "marks", "cgpa", "exams"}
+ 
+@@ -96,7 +93,7 @@ func runProxyCommand(args []string) {
+ 	}
+ 
+ 	if username == "" || password == "" {
+-		resp.Error = &proxyError{Kind: "auth_failed", Message: "missing VTOP credentials"}
++		resp.Error = &proxyError{Kind: "missing_credentials", Message: "missing VTOP credentials"}
+ 		resp.Success = false
+ 		resp.print(start)
+ 		return
+@@ -104,7 +101,7 @@ func runProxyCommand(args []string) {
+ 
+ 	cookies, regNo, err := proxyLogin(username, password)
+ 	if err != nil {
+-		resp.Error = &proxyError{Kind: "auth_failed", Message: err.Error()}
++		resp.Error = helpers.CommandError(err)
+ 		resp.Success = false
+ 		resp.print(start)
+ 		return
+@@ -131,35 +128,9 @@ func runProxyCommand(args []string) {
+ 		return
+ 	}
+ 
+-	tableSnapshots := []helpers.TableSnapshot{}
+-	restore := helpers.RegisterTableCaptureHook(func(snapshot helpers.TableSnapshot) {
+-		tableSnapshots = append(tableSnapshots, snapshot)
+-	})
+-	defer restore()
+-
+-	selectionRequests := []helpers.ProxySelectionRequest{}
+-	restoreSelection := helpers.RegisterProxySelectionHook(func(request helpers.ProxySelectionRequest) {
+-		selectionRequests = append(selectionRequests, request)
+-	})
+-	defer restoreSelection()
+-
+-	output, execErr := captureCommandOutput(func() error {
+-		return dispatchProxyCommand(command, flags, cookies, regNo)
+-	}, nil)
+-
+-	cleanedOutput, messages := proxyutil.NormalizeOutput(output)
+-	if cleanedOutput != "" {
+-		resp.Output = cleanedOutput
+-	}
+-
+-	resp.StructuredRaw = proxyutil.BuildStructuredData(tableSnapshots, selectionRequests, messages)
+-
+-	if len(selectionRequests) > 0 {
+-		resp.Error = &proxyError{Kind: "selection_required", Message: proxyutil.SelectionRequiredMessage(selectionRequests)}
+-	} else if execErr != nil {
+-		resp.Error = &proxyError{Kind: "execution_error", Message: execErr.Error()}
+-	}
+-	resp.Success = resp.Error == nil
++	result := executeSyncSubcommand(command, flags, cookies, regNo)
++	resp.Output, resp.StructuredRaw = result.Output, result.StructuredRaw
++	resp.Success, resp.Error = result.Success, result.Error
+ 	resp.print(start)
+ }
+ 
+@@ -223,22 +194,38 @@ func captureCommandOutput(run func() error, tee io.Writer) (string, error) {
+ }
+ 
+ func proxyLogin(username, password string) (types.Cookies, string, error) {
+-	tokens := login.Login(username, password)
++	tokens, kind := login.LoginResult(username, password)
+ 	if !helpers.ValidateCookies(tokens) {
+-		return types.Cookies{}, "", fmt.Errorf("failed to initialize VTOP session")
++		switch kind {
++		case "invalid_credentials", "account_locked", "captcha_failed":
++		default:
++			kind = "vtop_unavailable"
++		}
++		return types.Cookies{}, "", &proxyError{Kind: kind, Message: "VTOP login failed"}
+ 	}
+ 	cookies, regNo := login.HomePage(tokens)
+ 	if !helpers.ValidateCookies(cookies) || regNo == "" {
+-		return types.Cookies{}, "", fmt.Errorf("invalid VTOP credentials")
++		return types.Cookies{}, "", &proxyError{Kind: "vtop_unavailable", Message: "VTOP home page unavailable"}
+ 	}
+ 	return cookies, regNo, nil
+ }
+ 
+-func dispatchProxyCommand(command string, flags map[string]string, cookies types.Cookies, regNo string) error {
+-	return executeFeatureCommand(command, flags, cookies, regNo)
+-}
+-
+ func executeFeatureCommand(command string, flags map[string]string, cookies types.Cookies, regNo string) error {
++	if flags["semester"] == "list" {
++		if command == "course-page" {
++			return features.ListCourseSemesters(regNo, cookies)
++		}
++		semesters, err := helpers.GetSemDetails(cookies, regNo)
++		if err != nil {
++			return err
++		}
++		rows := [][]string{{"Semester ID", "Semester"}}
++		for _, sem := range semesters {
++			rows = append(rows, []string{sem.SemID, sem.SemName})
++		}
++		helpers.EmitProxySelectionRequest("semester", rows, 1, "", "")
++		return nil
++	}
+ 	switch command {
+ 	case "leave-form", "nightslip-form":
+ 		return features.ProxyForm(command, regNo, cookies, flags)
+@@ -329,7 +316,7 @@ func executeFeatureCommand(command string, flags map[string]string, cookies type
+ 	case "syllabus":
+ 		features.ExecuteSyllabusDownload(regNo, cookies, flagsValue(flags, "course"))
+ 	default:
+-		return fmt.Errorf("unsupported proxy command: %s", command)
++		return &proxyError{Kind: "unsupported_command", Message: "unsupported proxy command: " + command}
+ 	}
+ 	return nil
+ }
+@@ -390,6 +377,8 @@ func executeSyncSubcommand(command string, flags map[string]string, cookies type
+ 	subFlags := cloneFlags(flags)
+ 	delete(subFlags, "commands")
+ 
++	var result helpers.ProxyResult
++	defer helpers.CaptureResult(&result)()
+ 	tableSnapshots := []helpers.TableSnapshot{}
+ 	restore := helpers.RegisterTableCaptureHook(func(snapshot helpers.TableSnapshot) {
+ 		tableSnapshots = append(tableSnapshots, snapshot)
+@@ -412,11 +401,27 @@ func executeSyncSubcommand(command string, flags map[string]string, cookies type
+ 	}
+ 	entry.StructuredRaw = proxyutil.BuildStructuredData(tableSnapshots, selectionRequests, messages)
+ 
++	if entry.StructuredRaw == nil {
++		entry.StructuredRaw = make(map[string]any)
++	}
++	entry.StructuredRaw["schema"] = 2
++	if result.Empty && len(tableSnapshots) == 0 {
++		entry.StructuredRaw["empty"] = true
++	}
++	if result.CGPA != "" {
++		entry.StructuredRaw["cgpa"] = result.CGPA
++	}
++	if len(result.Links) > 0 {
++		entry.StructuredRaw["links"] = result.Links
++	}
++	if execErr == nil {
++		execErr = result.Failure
++	}
+ 	if len(selectionRequests) > 0 {
+ 		entry.Error = &proxyError{Kind: "selection_required", Message: proxyutil.SelectionRequiredMessage(selectionRequests)}
+ 		entry.Success = false
+ 	} else if execErr != nil {
+-		entry.Error = &proxyError{Kind: "execution_error", Message: execErr.Error()}
++		entry.Error = helpers.CommandError(execErr)
+ 		entry.Success = false
+ 	} else {
+ 		entry.Success = true
+diff --git a/cmd/session.go b/cmd/session.go
+index 1fc3577..bfb3bd6 100644
+--- a/cmd/session.go
++++ b/cmd/session.go
+@@ -86,18 +86,18 @@ func runSession(input io.Reader) {
+ 		}
+ 		switch helpers.CheckKillSwitch() {
+ 		case 2, 3:
+-			fmt.Println("This version of cli-top has been decommissioned.")
++			sessionError(request.Command, "cli_unavailable", "This version of cli-top has been decommissioned.")
+ 			return
+ 		}
+ 		if regNo == "" {
+ 			if strings.TrimSpace(request.Username) == "" || request.Password == "" {
+-				sessionError(request.Command, "auth_failed", "missing VTOP credentials")
++				sessionError(request.Command, "missing_credentials", "missing VTOP credentials")
+ 				return
+ 			}
+ 			var err error
+ 			cookies, regNo, err = proxyLogin(request.Username, request.Password)
+ 			if err != nil {
+-				response.Error = &proxyError{Kind: "auth_failed", Message: err.Error()}
++				response.Error = helpers.CommandError(err)
+ 				response.print(start)
+ 				return
+ 			}
+diff --git a/cmd/session_result_test.go b/cmd/session_result_test.go
+new file mode 100644
+index 0000000..e845b5a
+--- /dev/null
++++ b/cmd/session_result_test.go
+@@ -0,0 +1,135 @@
++package cmd
++
++import (
++	"bytes"
++	"encoding/base64"
++	"fmt"
++	"image"
++	"image/jpeg"
++	"net/http"
++	"net/http/httptest"
++	"net/url"
++	"testing"
++
++	"cli-top/helpers"
++	"cli-top/types"
++)
++
++func localPortal(t *testing.T, handler http.HandlerFunc) {
++	t.Helper()
++	t.Chdir(t.TempDir())
++	t.Setenv("HOME", t.TempDir())
++	t.Setenv("CLI_TOP_PROXY_MODE", "1")
++	server := httptest.NewServer(handler)
++	t.Cleanup(server.Close)
++	client := helpers.GetHTTPClient()
++	old := client.Transport
++	t.Cleanup(func() { client.Transport = old })
++	u, _ := url.Parse(server.URL)
++	client.Transport = offlineTransport{u}
++}
++
++func TestProxyLoginKinds(t *testing.T) {
++	var captcha bytes.Buffer
++	jpeg.Encode(&captcha, image.NewRGBA(image.Rect(0, 0, 200, 40)), nil)
++	for _, tc := range []struct {
++		reply  string
++		status int
++		kind   string
++	}{
++		{"Invalid Credentials", 200, "invalid_credentials"},
++		{"Invalid Credentials. Maximum Fail Attempts", 200, "account_locked"},
++		{"Invalid Captcha", 200, "captcha_failed"},
++		{"Invalid Credentials", 503, "vtop_unavailable"},
++		{"", 200, "vtop_unavailable"},
++	} {
++		t.Run(tc.kind, func(t *testing.T) {
++			localPortal(t, func(w http.ResponseWriter, r *http.Request) {
++				switch r.URL.Path {
++				case "/":
++					w.Header().Add("Set-Cookie", "JSESSIONID=before")
++					w.Header().Add("Set-Cookie", "SERVERID=server")
++					fmt.Fprint(w, `var csrfValue = /*abc*/'';`)
++				case "/vtop/prelogin/setup":
++					fmt.Fprintf(w, `<div id="captchaBlock"><img src="data:image/jpeg;base64,%s"></div>`, base64.StdEncoding.EncodeToString(captcha.Bytes()))
++				case "/vtop/login":
++					w.Header().Add("Set-Cookie", "JSESSIONID=after")
++				case "/vtop/login/error":
++					w.WriteHeader(tc.status)
++					fmt.Fprint(w, tc.reply)
++				case "/vtop/init/page":
++					w.WriteHeader(503)
++				default:
++					t.Error(r.URL.Path)
++				}
++			})
++			_, _, err := proxyLogin("sample", "sample")
++			if err == nil || helpers.CommandError(err).Kind != tc.kind {
++				t.Errorf("expected %s, got %v", tc.kind, err)
++			}
++		})
++	}
++}
++
++func TestProxyResult(t *testing.T) {
++	localPortal(t, func(w http.ResponseWriter, r *http.Request) {
++		switch r.URL.Path {
++		case "/vtop/academics/common/StudentAttendance":
++			fmt.Fprint(w, `<select id="semesterSubId"><option value="b">New</option><option value="a">Old</option></select>`)
++		case "/vtop/academics/common/CoursePageConsolidated":
++			fmt.Fprint(w, `<select id="courseId"><option value="c">Winter - CS1001 - Systems</option></select>`)
++		case "/vtop/academics/CoursePageConsolidated/getCourseDetail":
++		case "/vtop/examinations/doStudentMarkView":
++			fmt.Fprint(w, `<table><tr class="tableContent"><td></td><td></td><td>CS1001</td><td>Systems</td></tr></table>
++   <table class="customTable-level1"><tbody><tr><td>1</td><td>Quiz</td><td>10</td><td>5</td><td>Present</td><td>8</td><td>4</td></tr></tbody></table>`)
++		case "/vtop/hostels/student/leave/1", "/vtop/hostels/student/leave/4":
++		case "/vtop/hostels/student/leave/2":
++			fmt.Fprint(w, `<form id="LeaveRequestForm"><select name="leaveCode"><option value="HT">Home, town (visit)</option></select></form>`)
++		case "/vtop/finance/libraryPayments":
++			w.WriteHeader(503)
++		default:
++			t.Error(r.URL.Path)
++		}
++	})
++	run := func(command string, flags map[string]string) syncResultEntry {
++		return executeSyncSubcommand(command, flags, types.Cookies{CSRF: "abc", JSESSIONID: "after", SERVERID: "server"}, "21BCE0099")
++	}
++	for command, want := range map[string]string{"marks": "Old", "course-page": "Winter"} {
++		res := run(command, map[string]string{"semester": "list"})
++		requests := res.StructuredRaw["selection_requests"].([]helpers.ProxySelectionRequest)
++		if res.Error.Kind != "selection_required" || requests[0].Table.Rows[0][len(requests[0].Table.Headers)-1] != want {
++			t.Fatal(command)
++		}
++	}
++	res := run("marks", nil)
++	table := res.StructuredRaw["tables"].([]helpers.TableSnapshot)[0]
++	if !res.Success || table.Heading != "Systems" || table.CourseCode != "CS1001" || table.Total != "4.00/5" {
++		t.Fatal(table)
++	}
++	res = run("course-page", map[string]string{"course": "1"})
++	if res.Error == nil || res.Error.Kind != "not_found" {
++		t.Fatal("no materials")
++	}
++	res = run("leave", map[string]string{"apply": "true"})
++	if res.Error == nil || !res.Error.Missing || res.Error.Field != "leave-code" {
++		t.Fatal("missing field")
++	}
++	res = run("leave", map[string]string{"apply": "true", "leave-code": "BAD", "visiting-place": "home", "reason": "visit", "from-date": "2027-01-01", "from-time": "10:00", "to-date": "2027-01-02", "to-time": "10:00"})
++	if res.Error == nil || res.Error.Field != "leave-code" || res.Error.Missing || len(res.Error.Options) != 1 || res.Error.Options[0].Label != "Home, town (visit)" {
++		t.Fatal("invalid field")
++	}
++	res = run("library-dues", nil)
++	if res.Success || res.Error.Kind != "vtop_unavailable" || res.StructuredRaw["empty"] != nil {
++		t.Fatal("failed fetch")
++	}
++}
++
++func TestProxyFuzzyOptions(t *testing.T) {
++	t.Setenv("CLI_TOP_PROXY_MODE", "1")
++	var request helpers.ProxySelectionRequest
++	defer helpers.RegisterProxySelectionHook(func(r helpers.ProxySelectionRequest) { request = r })()
++	helpers.TableSelectorFuzzy("course", [][]string{{"Name"}, {"Other"}, {"Math"}, {"Math lab"}}, "Math", helpers.NewFuzzySearch)
++	if request.Query != "Math" || len(request.Table.Rows) != 3 || request.Table.Rows[2][0] != "Math lab" {
++		t.Fatal(request)
++	}
++}
+diff --git a/cmd/start.go b/cmd/start.go
+index ba35bb5..e3b9f15 100644
+--- a/cmd/start.go
++++ b/cmd/start.go
+@@ -467,6 +467,10 @@ func Execute() {
+ 
+ 	if !shouldSkipStartupSideEffects(startupArgs) {
+ 		killSwitch := helpers.CheckKillSwitch()
++		if (killSwitch == 2 || killSwitch == 3) && len(startupArgs.remainingArgs) > 0 && startupArgs.remainingArgs[0] == "proxy" {
++			sessionError("proxy", "cli_unavailable", "This version of cli-top has been decommissioned.")
++			return
++		}
+ 		if killSwitch == 2 {
+ 			helpers.Println("This version of cli-top has been decommissioned.")
+ 			return
+diff --git a/features/attendance-calculator.go b/features/attendance-calculator.go
+index 4efdf08..cc7ce5d 100644
+--- a/features/attendance-calculator.go
++++ b/features/attendance-calculator.go
+@@ -48,6 +48,7 @@ func GetAttendance(regNo string, cookies types.Cookies, sem_choice int) {
+ 
+ 	semDetails, err := helpers.GetSemDetails(cookies, regNo)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		if debug.Debug {
+ 			helpers.Printf("Error fetching semesters: %v\n", err)
+ 		}
+@@ -62,14 +63,17 @@ func GetAttendance(regNo string, cookies types.Cookies, sem_choice int) {
+ 
+ 	candidates, err := semesterCandidates(semDetails, sem_choice)
+ 	if err != nil {
++		helpers.ReportFailure(&helpers.ProxyError{Kind: "invalid_input", Message: err.Error()})
+ 		helpers.Println("Invalid semester selection.")
+ 		return
+ 	}
+ 
+ 	var attendanceRecords []AttendanceRecord
++	var fetchErr error
+ 	for _, semester := range candidates {
+ 		attendanceRecords, err = fetchAttendanceRecordsForSemester(regNo, cookies, semester.SemID)
+ 		if err != nil {
++			fetchErr = err
+ 			if debug.Debug {
+ 				helpers.Printf("Error fetching attendance for Semester %s: %v\n", semester.SemName, err)
+ 			}
+@@ -89,6 +93,11 @@ func GetAttendance(regNo string, cookies types.Cookies, sem_choice int) {
+ 	}
+ 
+ 	if len(attendanceRecords) == 0 {
++		if fetchErr != nil {
++			helpers.ReportFailure(fetchErr)
++			return
++		}
++		helpers.ReportEmpty()
+ 		if sem_choice > 0 {
+ 			helpers.Println("No attendance data available for the selected semester.")
+ 		} else {
+diff --git a/features/calendar.go b/features/calendar.go
+index 45bbbae..9cd193a 100644
+--- a/features/calendar.go
++++ b/features/calendar.go
+@@ -29,6 +29,7 @@ func PrintCal(regNo string, cookies types.Cookies, sem_choice int, classGrpFlag
+ 		if debug.Debug {
+ 			helpers.Println(err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error selecting semester:", err)
+ 		return
+ 	}
+diff --git a/features/cgpa-view.go b/features/cgpa-view.go
+index 41e0643..c2f889f 100644
+--- a/features/cgpa-view.go
++++ b/features/cgpa-view.go
+@@ -33,14 +33,20 @@ func PrintCgpa(regNo string, cookies types.Cookies, url string) {
+ 
+ 	// Fetch the CGPA data
+ 	body, err := helpers.FetchReq(regNo, cookies, url, "", "", "POST", "")
+-	if err != nil && debug.Debug {
+-		helpers.Println("Error fetching CGPA data:", err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println("Error fetching CGPA data:", err)
++		}
+ 		return
+ 	}
+ 
+ 	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(body)))
+-	if err != nil && debug.Debug {
+-		helpers.Println("Error parsing HTML:", err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println("Error parsing HTML:", err)
++		}
+ 		return
+ 	}
+ 
+@@ -78,6 +84,7 @@ func PrintCgpa(regNo string, cookies types.Cookies, url string) {
+ 	helpers.Println()
+ 	helpers.Printf("\nCredits Registered: %s\n", creditsRegistered)
+ 	helpers.Printf("Credits Earned: %s\n", creditsEarned)
++	helpers.ReportCGPA(cgpa)
+ 	helpers.Printf("CGPA: \033[32m%s\033[0m\n", cgpa) // Highlight CGPA in green
+ 	helpers.Println()
+ 	helpers.PrintTable(gradesTableData, 0)
+diff --git a/features/class-message.go b/features/class-message.go
+index d652a01..b61afa5 100644
+--- a/features/class-message.go
++++ b/features/class-message.go
+@@ -23,18 +23,25 @@ func GetClassMessage(regNo string, cookies types.Cookies) {
+ 	}
+ 	url := "https://vtop.vit.ac.in/vtop/academics/common/StudentClassMessage"
+ 	bodyText, err := helpers.FetchReq(regNo, cookies, url, "", "UTC", "POST", "")
+-	if err != nil && debug.Debug {
+-		helpers.Println(err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println(err)
++		}
+ 		return
+ 	}
+ 
+ 	messages, err := extractClassMessages(bodyText)
+-	if err != nil && debug.Debug {
+-		helpers.Println("Error extracting messages:", err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println("Error extracting messages:", err)
++		}
+ 		return
+ 	}
+ 
+ 	if len(messages) == 1 {
++		helpers.ReportEmpty()
+ 		helpers.Println("No class messages found")
+ 		return
+ 	}
+diff --git a/features/consolidated-course-page.go b/features/consolidated-course-page.go
+index 28a5508..52a2112 100644
+--- a/features/consolidated-course-page.go
++++ b/features/consolidated-course-page.go
+@@ -44,14 +44,16 @@ func ExecuteCoursePageDownload(regNo string, cookies types.Cookies, semesterFlag
+ 		return
+ 	}
+ 
+-	selectedCourse, err := fetchAndSelectCourse(regNo, cookies, semesterFlag, courseFlag)
++	selectedCourse, err := fetchAndSelectCourse(regNo, cookies, semesterFlag, courseFlag, false)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error selecting course:", err)
+ 		return
+ 	}
+ 
+ 	materials, faculty, err := fetchFacultieswithMaterials(regNo, cookies, selectedCourse.ID, selectedCourse.Name, facultyFlag)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error fetching faculties:", err)
+ 		return
+ 	}
+@@ -60,12 +62,14 @@ func ExecuteCoursePageDownload(regNo string, cookies types.Cookies, semesterFlag
+ 
+ 	selectedMaterials, err := selectCourseMaterials(materials, materialSelection)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error selecting materials:", err)
+ 		return
+ 	}
+ 
+ 	err = downloadMaterialsHope(regNo, cookies, selectedCourse, materials, selectedMaterials, faculty)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Printf("Error downloading materials: %v\n", err)
+ 		return
+ 	}
+@@ -73,7 +77,12 @@ func ExecuteCoursePageDownload(regNo string, cookies types.Cookies, semesterFlag
+ 	helpers.Println("\nDownload complete!")
+ }
+ 
+-func fetchAndSelectCourse(regNo string, cookies types.Cookies, semesterFlag int, courseFlag int) (types.Course, error) {
++func ListCourseSemesters(regNo string, cookies types.Cookies) error {
++	_, err := fetchAndSelectCourse(regNo, cookies, 0, 0, true)
++	return err
++}
++
++func fetchAndSelectCourse(regNo string, cookies types.Cookies, semesterFlag int, courseFlag int, list bool) (types.Course, error) {
+ 	getCourseURL := "https://vtop.vit.ac.in/vtop/academics/common/CoursePageConsolidated"
+ 	payloadMap := map[string]string{
+ 		"_csrf":        cookies.CSRF,
+@@ -146,6 +155,9 @@ func fetchAndSelectCourse(regNo string, cookies types.Cookies, semesterFlag int,
+ 		if semInfos[i].Year != semInfos[j].Year {
+ 			return semInfos[i].Year < semInfos[j].Year
+ 		}
++		if semInfos[i].Season == semInfos[j].Season {
++			return semInfos[i].Raw < semInfos[j].Raw
++		}
+ 		return semInfos[i].Season < semInfos[j].Season
+ 	})
+ 
+@@ -156,11 +168,18 @@ func fetchAndSelectCourse(regNo string, cookies types.Cookies, semesterFlag int,
+ 
+ 	var selectedSemester string
+ 
+-	if len(semesters) > 1 {
++	if len(semesters) == 0 {
++		return types.Course{}, &helpers.ProxyError{Kind: "not_found", Message: "no semesters found"}
++	}
++	if list || len(semesters) > 1 {
+ 		semTable := [][]string{{"SEMESTER"}}
+ 		for _, sem := range semesters {
+ 			semTable = append(semTable, []string{sem})
+ 		}
++		if list {
++			helpers.EmitProxySelectionRequest("Semester", semTable, 1, "", "")
++			return types.Course{}, nil
++		}
+ 		semesterSelection := strconv.Itoa(semesterFlag)
+ 		if helpers.ShouldMuteUI() && semesterFlag <= 0 {
+ 			semesterSelection = strconv.Itoa(len(semesters))
+@@ -184,7 +203,7 @@ func fetchAndSelectCourse(regNo string, cookies types.Cookies, semesterFlag int,
+ 		}
+ 	}
+ 	if len(filteredCourses) == 0 {
+-		return types.Course{}, fmt.Errorf("no courses found for selected semester")
++		return types.Course{}, &helpers.ProxyError{Kind: "not_found", Message: "no courses found for selected semester"}
+ 	}
+ 
+ 	// Display filtered courses for selection (only code and name)
+@@ -363,12 +382,15 @@ func fetchFacultieswithMaterials(regNo string, cookies types.Cookies, courseID s
+ 		facultyList = append(facultyList, facultyItem)
+ 	}
+ 	sort.Slice(facultyList, func(i, j int) bool {
++		if facultyList[i].Name == facultyList[j].Name {
++			return facultyList[i].ErpID < facultyList[j].ErpID
++		}
+ 		return facultyList[i].Name < facultyList[j].Name
+ 	})
+ 
+ 	// If nothing uploaded for this course, error out explicitly
+ 	if len(facultyList) == 0 {
+-		return nil, types.Faculty{}, fmt.Errorf("no material uploaded")
++		return nil, types.Faculty{}, &helpers.ProxyError{Kind: "not_found", Message: "no material uploaded"}
+ 	}
+ 
+ 	// Prompt the user to select a faculty
+@@ -400,7 +422,7 @@ func fetchFacultieswithMaterials(regNo string, cookies types.Cookies, courseID s
+ 	}
+ 	if len(materials) == 0 {
+ 		// No rows matched selected faculty – treat as no uploads
+-		return nil, types.Faculty{}, fmt.Errorf("no material uploaded")
++		return nil, types.Faculty{}, &helpers.ProxyError{Kind: "not_found", Message: "no material uploaded"}
+ 	}
+ 	return materials, selectedFaculty, nil
+ }
+@@ -476,10 +498,10 @@ func selectCourseMaterials(materials []types.CourseMaterial, selection string) (
+ 
+ 		selectedIndices, invalidInputs := parseIndices(trimmed, len(materials))
+ 		if len(invalidInputs) > 0 {
+-			return nil, fmt.Errorf("invalid material selection: %s", strings.Join(invalidInputs, ", "))
++			return nil, &helpers.ProxyError{Kind: "invalid_input", Message: fmt.Sprintf("invalid material selection: %s", strings.Join(invalidInputs, ", "))}
+ 		}
+ 		if len(selectedIndices) == 0 {
+-			return nil, fmt.Errorf("no valid material indices selected")
++			return nil, &helpers.ProxyError{Kind: "invalid_input", Message: "no valid material indices selected"}
+ 		}
+ 
+ 		var selectedMaterials []types.CourseMaterial
+@@ -597,7 +619,7 @@ func downloadMaterialsHope(regNo string, cookies types.Cookies, selectedCourse t
+ 
+ 	if helpers.IsRateLimitExceeded() {
+ 		helpers.Println("Rate limit exceeded. Please try again later.")
+-		return fmt.Errorf("rate limit exceeded")
++		return &helpers.ProxyError{Kind: "rate_limited", Message: "rate limit exceeded"}
+ 	}
+ 
+ 	if _, statErr := os.Stat(fullDirPath); os.IsNotExist(statErr) {
+@@ -637,6 +659,7 @@ func downloadMaterialsHope(regNo string, cookies types.Cookies, selectedCourse t
+ 	totalRefMaterials := 0
+ 	for _, material := range selectedMaterials {
+ 		if material.WebLink != "" {
++			helpers.ReportLink(material.Topic, material.WebLink)
+ 			helpers.Printf("Web Material available for '%s'\n", material.Topic)
+ 			helpers.Printf("Link: %s\n", material.WebLink)
+ 		}
+diff --git a/features/course-allocation.go b/features/course-allocation.go
+index 8f91252..5862a40 100644
+--- a/features/course-allocation.go
++++ b/features/course-allocation.go
+@@ -88,6 +88,7 @@ func ExecuteInteractiveCourseAllocationView(regNo string, cookies types.Cookies,
+ 	}
+ 	httpClient, err := newCourseAllocationHTTPClient(courseAllocationPageURL, cookies)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Printf("Error initializing course allocation session: %v\n", err)
+ 		return
+ 	}
+@@ -121,6 +122,7 @@ func ExecuteInteractiveCourseAllocationView(regNo string, cookies types.Cookies,
+ 
+ 	initialDoc, err := goquery.NewDocumentFromReader(strings.NewReader(initialPageHTML))
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Printf("Error parsing initial page HTML: %v\n", err)
+ 		return
+ 	}
+@@ -238,18 +240,21 @@ func selectCourseFromCategory(httpClient *http.Client, category types.Category,
+ 	formDataCourses := helpers.FormatBodyData(courseListParams)
+ 	courseListHTMLBytes, _, err := helpers.FetchReqClient(httpClient, types.Cookies{}, baseURL+getCoursesListEndpoint, "", formDataCourses, "POST", "application/x-www-form-urlencoded")
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Printf("Error fetching course list for category %s: %v\n", category.Name, err)
+ 		return types.Course{}, actionError
+ 	}
+ 	courseListHTML := string(courseListHTMLBytes)
+ 	if len(courseListHTML) < 10 && (strings.Contains(strings.ToLower(courseListHTML), "error")) ||
+ 		strings.Contains(courseListHTML, "Session Timed Out") || strings.Contains(strings.ToLower(courseListHTML), "login required") {
++		helpers.ReportFailure(&helpers.ProxyError{Kind: "session_expired", Message: "VTOP session expired"})
+ 		helpers.Printf("Error or session issue fetching courses for %s.\n", category.Name)
+ 		return types.Course{}, actionError
+ 	}
+ 
+ 	courseListDoc, err := goquery.NewDocumentFromReader(strings.NewReader(courseListHTML))
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Printf("Error parsing course list for category %s: %v\n", category.Name, err)
+ 		return types.Course{}, actionError
+ 	}
+@@ -290,12 +295,14 @@ func displayCourseAllocationDetails(httpClient *http.Client, course types.Course
+ 	formDataDetails := helpers.FormatBodyData(courseDetailParams)
+ 	courseDetailHTMLBytes, _, err := helpers.FetchReqClient(httpClient, types.Cookies{}, baseURL+getCoursesDetailEndpoint, "", formDataDetails, "POST", "application/x-www-form-urlencoded")
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Printf("Error fetching course details for %s: %v\n", course.Name, err)
+ 		return actionError
+ 	}
+ 	courseDetailHTML := string(courseDetailHTMLBytes)
+ 	if len(courseDetailHTML) < 10 && (strings.Contains(strings.ToLower(courseDetailHTML), "error")) ||
+ 		strings.Contains(courseDetailHTML, "Session Timed Out") || strings.Contains(strings.ToLower(courseDetailHTML), "login required") {
++		helpers.ReportFailure(&helpers.ProxyError{Kind: "session_expired", Message: "VTOP session expired"})
+ 		helpers.Printf("Error or session issue fetching details for %s.\n", course.Name)
+ 		return actionError
+ 	}
+diff --git a/features/course-page.go b/features/course-page.go
+index 6d6d19c..fc3a79f 100644
+--- a/features/course-page.go
++++ b/features/course-page.go
+@@ -37,6 +37,7 @@ func ExecuteCoursePageOldDownload(regNo string, cookies types.Cookies, semesterF
+ 		if debug.Debug {
+ 			helpers.Println(err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error selecting semester:", err)
+ 		return
+ 	}
+@@ -48,12 +49,14 @@ func ExecuteCoursePageOldDownload(regNo string, cookies types.Cookies, semesterF
+ func coursePageOldAfterSemSelection(regNo string, cookies types.Cookies, selectedSemester types.Semester, courseFlag int, facultyFlag string, materialSelection string) {
+ 	selectedCourse, err := fetchAndSelectCourseOld(regNo, cookies, selectedSemester.SemID, courseFlag)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error selecting course:", err)
+ 		return
+ 	}
+ 
+ 	slotIds, err := fetchSlotIds(regNo, cookies, selectedSemester.SemID, selectedCourse.ID)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error fetching slots:", err)
+ 		return
+ 	}
+@@ -65,6 +68,7 @@ func coursePageOldAfterSemSelection(regNo string, cookies types.Cookies, selecte
+ 
+ 	faculties, err := fetchFacultiesForAllSlotsConcurrently(regNo, cookies, selectedSemester.SemID, selectedCourse.ID, slotIds)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error fetching faculties:", err)
+ 		return
+ 	}
+@@ -81,18 +85,21 @@ func coursePageOldAfterSemSelection(regNo string, cookies types.Cookies, selecte
+ 			helpers.Println("Selection canceled")
+ 			return
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error selecting faculty:", err)
+ 		return
+ 	}
+ 
+ 	htmlContent, err := fetchCourseMaterialsPage(regNo, cookies, selectedFaculty)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error fetching course materials page:", err)
+ 		return
+ 	}
+ 
+ 	materials, err := parseCourseMaterialsPage(htmlContent)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error parsing course materials:", err)
+ 		return
+ 	}
+@@ -106,12 +113,14 @@ func coursePageOldAfterSemSelection(regNo string, cookies types.Cookies, selecte
+ 
+ 	selectedMaterials, err := selectCourseMaterials(materials, materialSelection)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error selecting materials:", err)
+ 		return
+ 	}
+ 
+ 	err = downloadMaterialsIndividually(regNo, cookies, selectedCourse, selectedFaculty, materials, selectedMaterials)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		helpers.Printf("Error downloading materials: %v\n", err)
+ 		return
+ 	}
+@@ -150,7 +159,7 @@ func fetchAndSelectCourseOld(regNo string, cookies types.Cookies, semSubId strin
+ 	})
+ 
+ 	if len(courses) == 0 {
+-		return types.Course{}, fmt.Errorf("no courses found for the selected semester")
++		return types.Course{}, &helpers.ProxyError{Kind: "not_found", Message: "no courses found for the selected semester"}
+ 	}
+ 
+ 	nestedList := [][]string{{"COURSE NAME"}}
+@@ -203,7 +212,7 @@ func fetchSlotIds(regNo string, cookies types.Cookies, semSubId string, classId
+ 	})
+ 
+ 	if len(slots) == 0 {
+-		return nil, fmt.Errorf("no slots found for the selected course")
++		return nil, &helpers.ProxyError{Kind: "not_found", Message: "no slots found for the selected course"}
+ 	}
+ 
+ 	return slots, nil
+@@ -730,7 +739,7 @@ func downloadMaterialsIndividually(regNo string, cookies types.Cookies, selected
+ 
+ 	if helpers.IsRateLimitExceeded() {
+ 		helpers.Println("Rate limit exceeded. Please try again later.")
+-		return fmt.Errorf("rate limit exceeded")
++		return &helpers.ProxyError{Kind: "rate_limited", Message: "rate limit exceeded"}
+ 	}
+ 
+ 	if _, err := os.Stat(fullDirPath); os.IsNotExist(err) {
+@@ -799,6 +808,7 @@ func downloadMaterialsIndividually(regNo string, cookies types.Cookies, selected
+ 
+ 	for _, material := range selectedMaterials {
+ 		if material.WebLink != "" {
++			helpers.ReportLink(material.Topic, material.WebLink)
+ 			helpers.Printf("Web Material available for '%s'\n", material.Topic)
+ 			helpers.Printf("Link: %s\n", material.WebLink)
+ 		}
+diff --git a/features/da.go b/features/da.go
+index 60cfd40..606dbff 100644
+--- a/features/da.go
++++ b/features/da.go
+@@ -33,6 +33,7 @@ func PrintAllDAs(regNo string, cookies types.Cookies, courseName string, assignm
+ 		if debug.Debug {
+ 			helpers.Println("Error retrieving semester details:", err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error retrieving semester details:", err)
+ 		return
+ 	}
+@@ -308,6 +309,7 @@ func PrintAllDAs(regNo string, cookies types.Cookies, courseName string, assignm
+ 
+ 			selectedDA := singleSubDownload[downloadChoice.Index]
+ 			if selectedDA[4] == "No" {
++				helpers.ReportFailure(&helpers.ProxyError{Kind: "not_found", Message: "No question papers available for this DA."})
+ 				helpers.Println("No question papers available for this DA.")
+ 				return
+ 			}
+@@ -342,6 +344,7 @@ func PrintAllDAs(regNo string, cookies types.Cookies, courseName string, assignm
+ 			}
+ 
+ 			if selectedCode == "" || selectedClassID == "" {
++				helpers.ReportFailure(&helpers.ProxyError{Kind: "not_found", Message: "Download link not found for the selected DA."})
+ 				helpers.Println("Download link not found for the selected DA.")
+ 				return
+ 			}
+@@ -362,6 +365,7 @@ func PrintAllDAs(regNo string, cookies types.Cookies, courseName string, assignm
+ 				if debug.Debug {
+ 					helpers.Println("Error fetching DA download:", err)
+ 				}
++				helpers.ReportFailure(err)
+ 				helpers.Println("Failed to download the selected DA.")
+ 				return
+ 			}
+@@ -389,6 +393,7 @@ func PrintAllDAs(regNo string, cookies types.Cookies, courseName string, assignm
+ 			fileName := fmt.Sprintf("%s%s", selectedDA[0], ext)
+ 			daDir, err := helpers.GetOrCreateDownloadDir("DA")
+ 			if err != nil {
++				helpers.ReportFailure(err)
+ 				helpers.Println("Error creating DA download directory:", err)
+ 				return
+ 			}
+@@ -399,6 +404,7 @@ func PrintAllDAs(regNo string, cookies types.Cookies, courseName string, assignm
+ 
+ 			// Create the course directory
+ 			if err := os.MkdirAll(courseDir, os.ModePerm); err != nil {
++				helpers.ReportFailure(err)
+ 				helpers.Println("Error creating course directory:", err)
+ 				return
+ 			}
+@@ -407,6 +413,7 @@ func PrintAllDAs(regNo string, cookies types.Cookies, courseName string, assignm
+ 
+ 			err = helpers.SaveFile(body, filePath)
+ 			if err != nil {
++				helpers.ReportFailure(err)
+ 				helpers.Println("Error saving file:", err)
+ 				return
+ 			}
+@@ -460,6 +467,7 @@ func getAllSubs(regNo string, cookies types.Cookies, semID string) []types.DAsub
+ 		if debug.Debug {
+ 			helpers.Printf("Error fetching subjects: %v\n", err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Failed to fetch subjects.")
+ 		return nil
+ 	}
+@@ -558,6 +566,7 @@ func getOneSub(regNo string, cookies types.Cookies, code string) []byte {
+ 		if debug.Debug {
+ 			helpers.Printf("Error fetching subject details for code %s: %v\n", code, err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Printf("Failed to fetch details for subject code: %s\n", code)
+ 		return nil
+ 	}
+diff --git a/features/events.go b/features/events.go
+index 6d663ad..ad88546 100644
+--- a/features/events.go
++++ b/features/events.go
+@@ -42,6 +42,7 @@ func GetEvents(regNo string, cookies types.Cookies) {
+ 		if debug.Debug {
+ 			helpers.Println("Error fetching events:", err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error fetching events:", err)
+ 		return
+ 	}
+diff --git a/features/exam-schedule.go b/features/exam-schedule.go
+index 0ffdc42..afa371b 100644
+--- a/features/exam-schedule.go
++++ b/features/exam-schedule.go
+@@ -29,6 +29,7 @@ func GetExamSchedule(regNo string, cookies types.Cookies, sem_choice int) {
+ 
+ 	allSems, err := helpers.GetSemDetails(cookies, regNo)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		if debug.Debug {
+ 			helpers.Println("Error retrieving semester details:", err)
+ 		}
+@@ -43,14 +44,17 @@ func GetExamSchedule(regNo string, cookies types.Cookies, sem_choice int) {
+ 
+ 	candidates, err := semesterCandidates(allSems, sem_choice)
+ 	if err != nil {
++		helpers.ReportFailure(&helpers.ProxyError{Kind: "invalid_input", Message: err.Error()})
+ 		helpers.Println("Invalid semester selection.")
+ 		return
+ 	}
+ 
+ 	var allExams []types.ExamEvent
++	var fetchErr error
+ 	for _, semester := range candidates {
+ 		allExams, err = fetchExamEventsForSemester(regNo, cookies, semester.SemID)
+ 		if err != nil {
++			fetchErr = err
+ 			if debug.Debug {
+ 				helpers.Printf("Error fetching exam schedule for Semester %s: %v\n", semester.SemName, err)
+ 			}
+@@ -70,6 +74,11 @@ func GetExamSchedule(regNo string, cookies types.Cookies, sem_choice int) {
+ 	}
+ 
+ 	if len(allExams) == 0 {
++		if fetchErr != nil {
++			helpers.ReportFailure(fetchErr)
++			return
++		}
++		helpers.ReportEmpty()
+ 		helpers.Println("No exams scheduled in this Semester.")
+ 		return
+ 	}
+@@ -93,32 +102,25 @@ func GetExamSchedule(regNo string, cookies types.Cookies, sem_choice int) {
+ 
+ 	totalExams := len(cat1Exams) + len(cat2Exams) + len(mtExams) + len(fatExams)
+ 	if totalExams == 0 {
++		helpers.ReportEmpty()
+ 		helpers.Println("No exams scheduled yet. Try checking VTOP.")
+ 		return
+ 	}
+ 
+ 	// Display the grouped exams
+ 	if len(cat1Exams) > 0 {
+-		helpers.Println("\nCAT1 EXAMS")
+-		helpers.Println()
+-		displayExamScheduleTable(cat1Exams)
++		displayExamScheduleTable("CAT1 EXAMS", cat1Exams)
+ 	}
+ 	if len(cat2Exams) > 0 {
+-		helpers.Println("\nCAT2 EXAMS")
+-		helpers.Println()
+-		displayExamScheduleTable(cat2Exams)
++		displayExamScheduleTable("CAT2 EXAMS", cat2Exams)
+ 	}
+ 
+ 	if len(mtExams) > 0 {
+-		helpers.Println("\nMID-TERM EXAMS")
+-		helpers.Println()
+-		displayExamScheduleTable(mtExams)
++		displayExamScheduleTable("MID-TERM EXAMS", mtExams)
+ 	}
+ 
+ 	if len(fatExams) > 0 {
+-		helpers.Println("\nFAT EXAMS")
+-		helpers.Println()
+-		displayExamScheduleTable(fatExams)
++		displayExamScheduleTable("FAT EXAMS", fatExams)
+ 	}
+ 
+ 	if len(allExams) > 0 {
+@@ -367,7 +369,9 @@ func generateICSFile(exams []types.ExamEvent) {
+ 	}
+ }
+ 
+-func displayExamScheduleTable(exams []types.ExamEvent) {
++func displayExamScheduleTable(heading string, exams []types.ExamEvent) {
++	helpers.Println("\n" + heading)
++	helpers.Println()
+ 	var tableData [][]string
+ 	tableData = append(tableData, []string{
+ 		"Code", "Course Title", "Slot", "Exam Date", "Exam Time", "Venue", "Seat", "Seat No.", "Days Left",
+@@ -418,6 +422,6 @@ func displayExamScheduleTable(exams []types.ExamEvent) {
+ 	if len(tableData) == 1 {
+ 		helpers.Println("No upcoming exams scheduled!")
+ 	} else {
+-		helpers.PrintTable(tableData, 1)
++		helpers.PrintTableWithInfo(tableData, 1, helpers.TableInfo{Heading: heading})
+ 	}
+ }
+diff --git a/features/facility.go b/features/facility.go
+index f503879..bc19c10 100644
+--- a/features/facility.go
++++ b/features/facility.go
+@@ -422,10 +422,10 @@ func selectFacilityForRegistration(facilities []types.Facility, registrations []
+ 
+ 	selectedFacility := facilities[result.Index-1]
+ 	if selectedFacility.Registered {
+-		return types.Facility{}, fmt.Errorf("selected facility is already registered")
++		return types.Facility{}, &helpers.ProxyError{Kind: "conflict", Message: "selected facility is already registered"}
+ 	}
+ 	if selectedFacility.MiscID == "" || selectedFacility.SeatsAvailable <= 0 {
+-		return types.Facility{}, fmt.Errorf("selected facility is full or unavailable for registration")
++		return types.Facility{}, &helpers.ProxyError{Kind: "conflict", Message: "selected facility is full or unavailable for registration"}
+ 	}
+ 
+ 	return selectedFacility, nil
+@@ -437,7 +437,7 @@ func confirmFacilityRegistration(selectedFacility types.Facility, autoConfirm bo
+ 	}
+ 
+ 	if helpers.ShouldMuteUI() {
+-		return fmt.Errorf("registration confirmation required; rerun with --confirm")
++		return &helpers.ProxyError{Kind: "confirmation_required", Message: "registration confirmation required; rerun with --confirm"}
+ 	}
+ 
+ 	reader := bufio.NewReader(os.Stdin)
+diff --git a/features/holiday.go b/features/holiday.go
+index b259e8f..43b9261 100644
+--- a/features/holiday.go
++++ b/features/holiday.go
+@@ -41,6 +41,7 @@ func GetHolidayList(regNo string, cookies types.Cookies, semChoice int, classGro
+ 		if debug.Debug {
+ 			helpers.Println(err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error selecting semester:", err)
+ 		return
+ 	}
+@@ -73,6 +74,7 @@ func GetHolidayList(regNo string, cookies types.Cookies, semChoice int, classGro
+ 		if debug.Debug {
+ 			helpers.Println(err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error fetching timetable:", err)
+ 		return
+ 	}
+@@ -80,6 +82,7 @@ func GetHolidayList(regNo string, cookies types.Cookies, semChoice int, classGro
+ 	timetable := makeTT(schedule, getCourseNameFromHTML(bodyText))
+ 	upcoming := FilterUpcomingClassImpactingHolidays(calendarEntries, timetable, now)
+ 	if len(upcoming) == 0 {
++		helpers.ReportEmpty()
+ 		helpers.Println("No upcoming class-impacting holidays found for this semester.")
+ 		return
+ 	}
+diff --git a/features/hostel-info.go b/features/hostel-info.go
+index 29cc229..f6c6d5f 100644
+--- a/features/hostel-info.go
++++ b/features/hostel-info.go
+@@ -21,14 +21,20 @@ func PrintHostelInfo(regNo string, cookies types.Cookies, url string) {
+ 		return
+ 	}
+ 	body, err := helpers.FetchReq(regNo, cookies, url, "", "", "POST", "")
+-	if err != nil && debug.Debug {
+-		helpers.Println("Error fetching HTML:", err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println("Error fetching HTML:", err)
++		}
+ 		return
+ 	}
+ 
+ 	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(body))
+-	if err != nil && debug.Debug {
+-		helpers.Println("Error parsing HTML:", err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println("Error parsing HTML:", err)
++		}
+ 		return
+ 	}
+ 
+diff --git a/features/leave-status.go b/features/leave-status.go
+index 7caa608..850fdf7 100644
+--- a/features/leave-status.go
++++ b/features/leave-status.go
+@@ -153,6 +153,7 @@ func GetLeaveStatus(regNo string, cookies types.Cookies) {
+ 
+ 	leaveRequests, err := fetchLeaveRequests(regNo, cookies)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		if debug.Debug {
+ 			helpers.Println("Error fetching leave status:", err)
+ 		}
+@@ -183,7 +184,7 @@ func ApplyLeave(regNo string, cookies types.Cookies, input LeaveApplyInput) erro
+ 		helpers.Println()
+ 		helpers.Println("A leave request is already pending approval. Clear it before applying for another one.")
+ 		printLeaveRequests(existingRequests)
+-		return fmt.Errorf("leave request already pending")
++		return &helpers.ProxyError{Kind: "conflict", Message: "leave request already pending"}
+ 	}
+ 
+ 	applyBody, err := fetchLeaveApplyPage(regNo, cookies)
+@@ -197,7 +198,7 @@ func ApplyLeave(regNo string, cookies types.Cookies, input LeaveApplyInput) erro
+ 	if message := extractLeaveMessage(applyBody); message != "" && strings.Contains(strings.ToUpper(message), "PENDING") {
+ 		helpers.Println()
+ 		helpers.Println(message)
+-		return errors.New(message)
++		return &helpers.ProxyError{Kind: "conflict", Message: message}
+ 	}
+ 
+ 	resolvedInput, err := resolveLeaveApplyInput(applyBody, cookies.CSRF, input)
+@@ -356,6 +357,7 @@ func parseLeaveStatusRow(rowSelection *goquery.Selection) (string, string, strin
+ func printLeaveRequests(leaveRequests []types.LeaveRequest) {
+ 	helpers.Println()
+ 	if len(leaveRequests) == 0 {
++		helpers.ReportEmpty()
+ 		helpers.Println("No leave requests found.")
+ 		return
+ 	}
+@@ -560,7 +562,7 @@ func resolveLeaveField(scope *goquery.Selection, fieldName string, providedValue
+ 
+ 	if value := strings.TrimSpace(scope.Find(fmt.Sprintf("input[name='%s']", fieldName)).First().AttrOr("value", "")); value != "" {
+ 		if providedValue != "" && providedValue != value {
+-			return "", fmt.Errorf("invalid %s %q; VTOP fixed %s to %q", flagName, providedValue, fieldName, value)
++			return "", helpers.FieldError(flagName, false, []helpers.FormOption{{Value: value, Label: value}}, fmt.Sprintf("invalid %s %q; VTOP fixed %s to %q", flagName, providedValue, fieldName, value))
+ 		}
+ 		return value, nil
+ 	}
+@@ -575,7 +577,7 @@ func resolveLeaveField(scope *goquery.Selection, fieldName string, providedValue
+ 		if matchedValue, ok := matchLeaveOptionValue(options, providedValue); ok {
+ 			return matchedValue, nil
+ 		}
+-		return "", fmt.Errorf("invalid %s %q; available %s values: %s", flagName, providedValue, fieldName, formatLeaveOptions(options))
++		return "", helpers.FieldError(flagName, false, options, fmt.Sprintf("invalid %s %q; available %s values: %s", flagName, providedValue, fieldName, formatLeaveOptions(options)))
+ 	}
+ 	if selectedValue != "" {
+ 		return selectedValue, nil
+@@ -584,10 +586,10 @@ func resolveLeaveField(scope *goquery.Selection, fieldName string, providedValue
+ 		return options[0].Value, nil
+ 	}
+ 	if len(options) == 0 {
+-		return "", fmt.Errorf("missing %s and VTOP returned no usable options for %s", flagName, fieldName)
++		return "", helpers.FieldError(flagName, true, nil, fmt.Sprintf("missing %s and VTOP returned no usable options for %s", flagName, fieldName))
+ 	}
+ 
+-	return "", fmt.Errorf("missing %s; choose one of the available %s values", flagName, fieldName)
++	return "", helpers.FieldError(flagName, true, options, fmt.Sprintf("missing %s; choose one of the available %s values", flagName, fieldName))
+ }
+ 
+ func copyLeaveFormDefaults(values url.Values, scope *goquery.Selection) {
+@@ -692,7 +694,7 @@ func normalizeLeaveApplyInput(input LeaveApplyInput) (LeaveApplyInput, error) {
+ 	// VTOP renames these codes, so the apply form is what decides which are valid.
+ 	input.LeaveCode = helpers.SanitizeString(input.LeaveCode)
+ 	if input.LeaveCode == "" {
+-		return LeaveApplyInput{}, fmt.Errorf("missing --leave-code")
++		return LeaveApplyInput{}, helpers.FieldError("--leave-code", true, nil, "missing --leave-code")
+ 	}
+ 	input.VisitingPlace, err = normalizeLeaveTextField(input.VisitingPlace, "visiting place", "--visiting-place", leaveVisitingPlaceMaxLength)
+ 	if err != nil {
+@@ -723,13 +725,13 @@ func normalizeLeaveApplyInput(input LeaveApplyInput) (LeaveApplyInput, error) {
+ 	fromDate, _ := time.Parse("2006-01-02", input.FromDate)
+ 	toDate, _ := time.Parse("2006-01-02", input.ToDate)
+ 	if toDate.Before(fromDate) {
+-		return LeaveApplyInput{}, fmt.Errorf("--to-date must be on or after --from-date")
++		return LeaveApplyInput{}, helpers.FieldError("--to-date", false, nil, "--to-date must be on or after --from-date")
+ 	}
+ 	if input.FromDate == input.ToDate {
+ 		fromTime, fromErr := time.Parse("15:04", input.FromTime)
+ 		toTime, toErr := time.Parse("15:04", input.ToTime)
+ 		if fromErr == nil && toErr == nil && !toTime.After(fromTime) {
+-			return LeaveApplyInput{}, fmt.Errorf("--to-time must be after --from-time when both dates are the same")
++			return LeaveApplyInput{}, helpers.FieldError("--to-time", false, nil, "--to-time must be after --from-time when both dates are the same")
+ 		}
+ 	}
+ 
+@@ -739,13 +741,13 @@ func normalizeLeaveApplyInput(input LeaveApplyInput) (LeaveApplyInput, error) {
+ func normalizeLeaveTextField(value string, label string, flagName string, maxLength int) (string, error) {
+ 	sanitized := helpers.SanitizeString(value)
+ 	if sanitized == "" {
+-		return "", fmt.Errorf("missing %s", flagName)
++		return "", helpers.FieldError(flagName, true, nil, fmt.Sprintf("missing %s", flagName))
+ 	}
+ 	if utf8.RuneCountInString(sanitized) > maxLength {
+-		return "", fmt.Errorf("%s must be %d characters or fewer", label, maxLength)
++		return "", helpers.FieldError(flagName, false, nil, fmt.Sprintf("%s must be %d characters or fewer", label, maxLength))
+ 	}
+ 	if strings.ContainsAny(sanitized, "<>") {
+-		return "", fmt.Errorf("%s cannot contain '<' or '>'", label)
++		return "", helpers.FieldError(flagName, false, nil, fmt.Sprintf("%s cannot contain '<' or '>'", label))
+ 	}
+ 
+ 	hasLetterOrDigit := false
+@@ -756,7 +758,7 @@ func normalizeLeaveTextField(value string, label string, flagName string, maxLen
+ 		}
+ 	}
+ 	if !hasLetterOrDigit {
+-		return "", fmt.Errorf("%s must contain at least one letter or number", label)
++		return "", helpers.FieldError(flagName, false, nil, fmt.Sprintf("%s must contain at least one letter or number", label))
+ 	}
+ 
+ 	return sanitized, nil
+@@ -765,7 +767,7 @@ func normalizeLeaveTextField(value string, label string, flagName string, maxLen
+ func normalizeLeaveDate(value string, flagName string) (string, error) {
+ 	value = strings.TrimSpace(value)
+ 	if value == "" {
+-		return "", fmt.Errorf("missing %s", flagName)
++		return "", helpers.FieldError(flagName, true, nil, fmt.Sprintf("missing %s", flagName))
+ 	}
+ 
+ 	layouts := []string{
+@@ -783,13 +785,13 @@ func normalizeLeaveDate(value string, flagName string) (string, error) {
+ 		}
+ 	}
+ 
+-	return "", fmt.Errorf("invalid %s; use YYYY-MM-DD", flagName)
++	return "", helpers.FieldError(flagName, false, nil, fmt.Sprintf("invalid %s; use YYYY-MM-DD", flagName))
+ }
+ 
+ func normalizeLeaveTime(value string, flagName string) (string, error) {
+ 	value = strings.ToUpper(strings.TrimSpace(value))
+ 	if value == "" {
+-		return "", fmt.Errorf("missing %s", flagName)
++		return "", helpers.FieldError(flagName, true, nil, fmt.Sprintf("missing %s", flagName))
+ 	}
+ 
+ 	layouts := []string{
+@@ -808,7 +810,7 @@ func normalizeLeaveTime(value string, flagName string) (string, error) {
+ 		}
+ 	}
+ 
+-	return "", fmt.Errorf("invalid %s; use a time like 20:30 or 08:30 PM", flagName)
++	return "", helpers.FieldError(flagName, false, nil, fmt.Sprintf("invalid %s; use a time like 20:30 or 08:30 PM", flagName))
+ }
+ 
+ func hasPendingLeaveRequest(requests []types.LeaveRequest) bool {
+diff --git a/features/library-dues.go b/features/library-dues.go
+index e300edc..c89e635 100644
+--- a/features/library-dues.go
++++ b/features/library-dues.go
+@@ -23,14 +23,20 @@ func GetLibraryDues(regNo string, cookies types.Cookies) {
+ 	url := "https://vtop.vit.ac.in/vtop/finance/libraryPayments"
+ 
+ 	bodyText, err := helpers.FetchReq(regNo, cookies, url, "", "", "POST", "")
+-	if err != nil && debug.Debug {
+-		helpers.Println("Error fetching data:", err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println("Error fetching data:", err)
++		}
+ 		return
+ 	}
+ 
+ 	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(bodyText))
+-	if err != nil && debug.Debug {
+-		helpers.Println("Error parsing HTML:", err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println("Error parsing HTML:", err)
++		}
+ 		return
+ 	}
+ 
+@@ -50,6 +56,11 @@ func GetLibraryDues(regNo string, cookies types.Cookies) {
+ 
+ 	// Render the table
+ 	helpers.Println()
++	if len(AllDuesTable) == 1 && doc.Find(LibraryDuesTableSelector).Length() > 0 {
++		helpers.ReportEmpty()
++		helpers.Println("No library dues.")
++		return
++	}
+ 	helpers.PrintTable(AllDuesTable, 1)
+ 	helpers.Println()
+ }
+diff --git a/features/marks.go b/features/marks.go
+index ae7ff65..1ad7119 100644
+--- a/features/marks.go
++++ b/features/marks.go
+@@ -52,13 +52,21 @@ func GetMarks(regNo string, cookies types.Cookies, semChoice int) {
+ 	)
+ 
+ 	bodyText, err := helpers.FetchReq(regNo, cookies, url, semester.SemID, payload, "POST", "marks")
+-	if err != nil && debug.Debug {
+-		helpers.Println(err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println(err)
++		}
++		return
+ 	}
+ 
+ 	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(bodyText))
+-	if err != nil && debug.Debug {
+-		helpers.Println(err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println(err)
++		}
++		return
+ 	}
+ 
+ 	courseDetails := subjectDetails(doc)
+@@ -67,6 +75,7 @@ func GetMarks(regNo string, cookies types.Cookies, semChoice int) {
+ 
+ 	if len(elements) == 0 {
+ 		helpers.Println()
++		helpers.ReportEmpty()
+ 		in := "No Data Found"
+ 		out := fmt.Sprintf("\033[1;31m%s\033[0m", in)
+ 		helpers.Println(out)
+@@ -90,6 +99,7 @@ func GetMarks(regNo string, cookies types.Cookies, semChoice int) {
+ 			helpers.Println(err)
+ 		}
+ 		if len(OneSubTable) == 0 {
++			helpers.ReportEmpty()
+ 			helpers.Printf("No Data Found for %s\n\n", selectedCourseDetail.CourseTitle)
+ 			continue
+ 		}
+@@ -102,7 +112,9 @@ func GetMarks(regNo string, cookies types.Cookies, semChoice int) {
+ 
+ 		tableData := append([][]string{headers}, OneSubTable...)
+ 
+-		helpers.PrintTable(tableData, 0)
++		helpers.PrintTableWithInfo(tableData, 0, helpers.TableInfo{
++			Heading: course.CourseTitle, CourseCode: course.CourseCode, Total: fmt.Sprintf("%.2f/%d", weightageMark, maxMarkSum),
++		})
+ 
+ 		weightageMarkStr := fmt.Sprintf("\033[32m%.2f\033[0m", weightageMark)
+ 		maxMarkSumStr := fmt.Sprintf("\033[32m%d\033[0m", maxMarkSum)
+diff --git a/features/nightslip-status.go b/features/nightslip-status.go
+index 6a7b524..cf74f85 100644
+--- a/features/nightslip-status.go
++++ b/features/nightslip-status.go
+@@ -129,6 +129,7 @@ func GetNightSlipStatus(regNo string, cookies types.Cookies) {
+ 
+ 	nightSlipRequests, err := fetchNightSlipRequests(regNo, cookies)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		if debug.Debug {
+ 			helpers.Println("Error fetching night slip status:", err)
+ 		}
+@@ -151,7 +152,7 @@ func ApplyNightSlip(regNo string, cookies types.Cookies, input NightSlipApplyInp
+ 		helpers.Println()
+ 		helpers.Println("A nightslip request is already pending approval. Clear it before applying for another one.")
+ 		printNightSlipRequests(existingRequests)
+-		return fmt.Errorf("nightslip request already pending")
++		return &helpers.ProxyError{Kind: "conflict", Message: "nightslip request already pending"}
+ 	}
+ 
+ 	applyBody, err := fetchNightSlipApplyPage(regNo, cookies)
+@@ -165,7 +166,7 @@ func ApplyNightSlip(regNo string, cookies types.Cookies, input NightSlipApplyInp
+ 	if message := nightsliputil.ExtractMessage(applyBody); message != "" && strings.Contains(strings.ToUpper(message), "PENDING") {
+ 		helpers.Println()
+ 		helpers.Println(message)
+-		return fmt.Errorf("%s", message)
++		return &helpers.ProxyError{Kind: "conflict", Message: message}
+ 	}
+ 
+ 	resolvedInput, err := resolveNightSlipApplyInput(applyBody, cookies.CSRF, input)
+@@ -681,7 +682,7 @@ func selectedNightSlipOptionValue(selection *goquery.Selection) (string, bool) {
+ func normalizeNightSlipDate(value string, flagName string) (string, error) {
+ 	value = strings.TrimSpace(value)
+ 	if value == "" {
+-		return "", fmt.Errorf("missing %s", flagName)
++		return "", helpers.FieldError(flagName, true, nil, fmt.Sprintf("missing %s", flagName))
+ 	}
+ 
+ 	layouts := []string{
+@@ -699,7 +700,7 @@ func normalizeNightSlipDate(value string, flagName string) (string, error) {
+ 		}
+ 	}
+ 
+-	return "", fmt.Errorf("invalid %s; use YYYY-MM-DD", flagName)
++	return "", helpers.FieldError(flagName, false, nil, fmt.Sprintf("invalid %s; use YYYY-MM-DD", flagName))
+ }
+ 
+ func wasNightSlipSubmitted(before []types.NightSlipRequest, after []types.NightSlipRequest, input NightSlipApplyInput) bool {
+diff --git a/features/profile.go b/features/profile.go
+index be5abcb..5979324 100644
+--- a/features/profile.go
++++ b/features/profile.go
+@@ -61,6 +61,7 @@ func fetchStudentDetails(cookies types.Cookies, regNo string) (types.StudentDeta
+ func Profile(cookies types.Cookies, regNo string) {
+ 	studentDetails, err := fetchStudentDetails(cookies, regNo)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		if debug.Debug {
+ 			helpers.Printf("Error fetching profile: %v\n", err)
+ 		} else {
+diff --git a/features/receipt.go b/features/receipt.go
+index e38b5d7..921f044 100644
+--- a/features/receipt.go
++++ b/features/receipt.go
+@@ -24,14 +24,20 @@ func GetReceipt(regNo string, cookies types.Cookies) {
+ 	url := "https://vtop.vit.ac.in/vtop/finance/getStudentReceipts"
+ 
+ 	bodyText, err := helpers.FetchReq(regNo, cookies, url, "", "", "POST", "")
+-	if err != nil && debug.Debug {
+-		helpers.Println("Error fetching data:", err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println("Error fetching data:", err)
++		}
+ 		return
+ 	}
+ 
+ 	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(bodyText))
+-	if err != nil && debug.Debug {
+-		helpers.Println("Error parsing HTML:", err)
++	if err != nil {
++		helpers.ReportFailure(err)
++		if debug.Debug {
++			helpers.Println("Error parsing HTML:", err)
++		}
+ 		return
+ 	}
+ 	var receipts [][]string
+diff --git a/features/time-table.go b/features/time-table.go
+index 4f18f4d..c5a037c 100644
+--- a/features/time-table.go
++++ b/features/time-table.go
+@@ -551,6 +551,7 @@ func GetTimeTable(regNo string, cookies types.Cookies, sem_choice int) {
+ 	now := time.Now().In(locIndia)
+ 	semester, err := resolveTimetableSemester(regNo, cookies, sem_choice, now)
+ 	if err != nil {
++		helpers.ReportFailure(err)
+ 		if debug.Debug {
+ 			helpers.Println(err)
+ 		}
+@@ -563,6 +564,7 @@ func GetTimeTable(regNo string, cookies types.Cookies, sem_choice int) {
+ 		if debug.Debug {
+ 			helpers.Println(err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error fetching timetable:", err)
+ 		return
+ 	}
+@@ -1207,7 +1209,7 @@ func printTT(timetable map[string][]types.Class, workingSaturdays []WorkingSatur
+ 				}
+ 				tableData = append(tableData, row)
+ 			}
+-			helpers.PrintTable(tableData, 0)
++			helpers.PrintTableWithInfo(tableData, 0, helpers.TableInfo{Heading: day})
+ 			helpers.Println()
+ 			continue
+ 		}
+@@ -1277,7 +1279,7 @@ func printTT(timetable map[string][]types.Class, workingSaturdays []WorkingSatur
+ 			}
+ 			tableData = append(tableData, row)
+ 		}
+-		helpers.PrintTable(tableData, 0)
++		helpers.PrintTableWithInfo(tableData, 0, helpers.TableInfo{Heading: day})
+ 		helpers.Println()
+ 	}
+ }
+diff --git a/features/tomorrow.go b/features/tomorrow.go
+index 90999d9..70ed55c 100644
+--- a/features/tomorrow.go
++++ b/features/tomorrow.go
+@@ -52,6 +52,7 @@ func getPlanningDay(regNo string, cookies types.Cookies, semChoice int, classGro
+ 		if debug.Debug {
+ 			helpers.Println(err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error selecting semester:", err)
+ 		return
+ 	}
+@@ -121,6 +122,7 @@ func getPlanningDay(regNo string, cookies types.Cookies, semChoice int, classGro
+ 		if debug.Debug {
+ 			helpers.Println(err)
+ 		}
++		helpers.ReportFailure(err)
+ 		helpers.Println("Error fetching timetable:", err)
+ 		return
+ 	}
+diff --git a/helpers/curl-request.go b/helpers/curl-request.go
+index 3cbfd9d..c1c052d 100644
+--- a/helpers/curl-request.go
++++ b/helpers/curl-request.go
+@@ -146,7 +146,7 @@ func FetchReq(regNo string, cookies types.Cookies, url string, semID string, pay
+ 		}
+ 
+ 		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+-			return nil, fmt.Errorf("VTOP request failed with status %s", resp.Status)
++			return nil, &ProxyError{Kind: "vtop_unavailable", Message: fmt.Sprintf("VTOP request failed with status %s", resp.Status)}
+ 		}
+ 
+ 		return body, nil
+diff --git a/helpers/helper.go b/helpers/helper.go
+index cd0e4e4..985c047 100644
+--- a/helpers/helper.go
++++ b/helpers/helper.go
+@@ -34,6 +34,7 @@ func StrToInt(str string) int {
+ }
+ 
+ func GenerateCalendarImportLinks(icsURL string, calendarName string) {
++	ReportLink("Calendar (.ics)", icsURL)
+ 	StopHeadlineForOutput()
+ 	fmt.Println("Import into your calendar using the links below:")
+ 	fmt.Println()
+@@ -252,7 +253,7 @@ func FetchReqClientWithContext(ctx context.Context, client *http.Client, cookies
+ 		return nil, nil, fmt.Errorf("failed to read response body: %w", err)
+ 	}
+ 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+-		return body, resp.Header, fmt.Errorf("VTOP request failed with status %s", resp.Status)
++		return body, resp.Header, &ProxyError{Kind: "vtop_unavailable", Message: fmt.Sprintf("VTOP request failed with status %s", resp.Status)}
+ 	}
+ 
+ 	return body, resp.Header, nil
+@@ -397,6 +398,7 @@ func ExtractRowData(rowSelection *goquery.Selection) []string {
+ }
+ 
+ func HandleError(context string, err error) {
++	ReportFailure(err)
+ 	if debug.Debug {
+ 		fmt.Printf("Error %s: %v\n", context, err)
+ 	} else {
+diff --git a/helpers/proxy_result.go b/helpers/proxy_result.go
+new file mode 100644
+index 0000000..1d91e4a
+--- /dev/null
++++ b/helpers/proxy_result.go
+@@ -0,0 +1,99 @@
++package helpers
++
++import (
++	"errors"
++	"net"
++	"net/url"
++	"strings"
++	"sync"
++)
++
++type FormOption struct {
++	Value string `json:"value"`
++	Label string `json:"label"`
++}
++
++type ProxyError struct {
++	Kind    string       `json:"kind"`
++	Message string       `json:"message"`
++	Field   string       `json:"field,omitempty"`
++	Missing bool         `json:"missing,omitempty"`
++	Options []FormOption `json:"options,omitempty"`
++}
++
++func (e *ProxyError) Error() string { return e.Message }
++
++func FieldError(flag string, missing bool, options []FormOption, message string) error {
++	return &ProxyError{Kind: "invalid_input", Field: strings.TrimPrefix(flag, "--"), Missing: missing, Options: options, Message: message}
++}
++
++func CommandError(err error) *ProxyError {
++	var failure *ProxyError
++	if errors.As(err, &failure) {
++		return failure
++	}
++	var network net.Error
++	if errors.As(err, &network) {
++		return &ProxyError{Kind: "vtop_unavailable", Message: "VTOP request failed"}
++	}
++	return &ProxyError{Kind: "execution_error", Message: err.Error()}
++}
++
++type ProxyLink struct {
++	Label string `json:"label"`
++	URL   string `json:"url"`
++}
++
++type ProxyResult struct {
++	Failure error
++	Empty   bool
++	CGPA    string
++	Links   []ProxyLink
++}
++
++var capture struct {
++	sync.Mutex
++	result *ProxyResult
++}
++
++func CaptureResult(result *ProxyResult) func() {
++	capture.Lock()
++	previous := capture.result
++	capture.result = result
++	capture.Unlock()
++	return func() {
++		capture.Lock()
++		capture.result = previous
++		capture.Unlock()
++	}
++}
++
++func ReportFailure(err error) {
++	capture.Lock()
++	defer capture.Unlock()
++	if r := capture.result; r != nil && r.Failure == nil {
++		r.Failure = err
++	}
++}
++
++func ReportEmpty() {
++	if r := capture.result; r != nil {
++		r.Empty = true
++	}
++}
++
++func ReportCGPA(value string) {
++	if r := capture.result; r != nil {
++		r.CGPA = value
++	}
++}
++
++func ReportLink(label, link string) {
++	u, err := url.Parse(link)
++	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
++		return
++	}
++	if r := capture.result; r != nil {
++		r.Links = append(r.Links, ProxyLink{label, u.String()})
++	}
++}
+diff --git a/helpers/table-renderer.go b/helpers/table-renderer.go
+index a12b80a..4fd18a5 100644
+--- a/helpers/table-renderer.go
++++ b/helpers/table-renderer.go
+@@ -24,7 +24,14 @@ var (
+ )
+ 
+ // TableSnapshot captures the raw data passed to PrintTable for structured reuse.
++type TableInfo struct {
++	Heading    string `json:"heading,omitempty"`
++	CourseCode string `json:"courseCode,omitempty"`
++	Total      string `json:"total,omitempty"`
++}
++
+ type TableSnapshot struct {
++	TableInfo
+ 	Headers  []string   `json:"headers"`
+ 	Rows     [][]string `json:"rows"`
+ 	HasIndex bool       `json:"hasIndex"`
+@@ -63,15 +70,16 @@ func RegisterProxySelectionHook(h func(ProxySelectionRequest)) func() {
+ 	}
+ }
+ 
+-func emitTableSnapshot(nestedList [][]string, indexStatus int) {
++func emitTableSnapshot(nestedList [][]string, indexStatus int, info TableInfo) {
+ 	if currentTableCaptureHook == nil || len(nestedList) == 0 {
+ 		return
+ 	}
+ 	cloned := cloneTableData(nestedList)
+ 	snapshot := TableSnapshot{
+-		Headers:  cloned[0],
+-		Rows:     cloned[1:],
+-		HasIndex: indexStatus == 1,
++		TableInfo: info,
++		Headers:   cloned[0],
++		Rows:      cloned[1:],
++		HasIndex:  indexStatus == 1,
+ 	}
+ 	currentTableCaptureHook(snapshot)
+ }
+@@ -344,14 +352,15 @@ func TableSelectorFuzzy(subject string, nestedList [][]string, initialQuery stri
+ 				continue
+ 			}
+ 
++			if ShouldMuteUI() {
++				PrintTable(nestedList, 1)
++				EmitProxySelectionRequest(subject, nestedList, 1, searchQuery, fmt.Sprintf("multiple matches found for %s", subject))
++				return SelectionResult{}
++			}
+ 			fmt.Println("\nMultiple matches found. Please select from the results below:")
+ 			fmt.Println("")
+ 			PrintTable(filteredList, 1)
+ 			fmt.Println("")
+-			if ShouldMuteUI() {
+-				EmitProxySelectionRequest(subject, filteredList, 1, searchQuery, fmt.Sprintf("multiple matches found for %s", subject))
+-				return SelectionResult{}
+-			}
+ 
+ 			// Loop until valid selection from filtered results
+ 			for {
+@@ -405,6 +414,10 @@ func TableSelectorFuzzy(subject string, nestedList [][]string, initialQuery stri
+ }
+ 
+ func PrintTable(nestedList [][]string, indexStatus int) {
++	PrintTableWithInfo(nestedList, indexStatus, TableInfo{})
++}
++
++func PrintTableWithInfo(nestedList [][]string, indexStatus int, info TableInfo) {
+ 	StopHeadlineForOutput()
+ 	if len(nestedList) == 0 {
+ 		fmt.Println("No data to display.")
+@@ -429,8 +442,8 @@ func PrintTable(nestedList [][]string, indexStatus int) {
+ 		}
+ 	}
+ 
+-	emitTableSnapshot(sanitizeTableData(normalizedList), indexStatus)
+-	if ShouldMuteUI() {
++	emitTableSnapshot(sanitizeTableData(normalizedList), indexStatus, info)
++	if ShouldMuteUI() && currentTableCaptureHook == nil {
+ 		return
+ 	}
+ 
+diff --git a/internal/nightsliputil/nightsliputil.go b/internal/nightsliputil/nightsliputil.go
+index 14f2ba9..292ef78 100644
+--- a/internal/nightsliputil/nightsliputil.go
++++ b/internal/nightsliputil/nightsliputil.go
+@@ -38,10 +38,7 @@ type ApplyInput struct {
+ 	ToTime          string
+ }
+ 
+-type FormOption struct {
+-	Value string
+-	Label string
+-}
++type FormOption = helpers.FormOption
+ 
+ var ErrUserCanceled = errors.New("nightslip application canceled")
+ 
+@@ -307,7 +304,7 @@ func NormalizeApplyInput(input ApplyInput) (ApplyInput, error) {
+ 	input.LateHourEventID = strings.TrimSpace(input.LateHourEventID)
+ 	input.Details = helpers.SanitizeString(strings.TrimSpace(input.Details))
+ 	if input.Details == "" {
+-		return ApplyInput{}, fmt.Errorf("missing --details")
++		return ApplyInput{}, helpers.FieldError("--details", true, nil, "missing --details")
+ 	}
+ 
+ 	input.FromDate, err = normalizeDate(input.FromDate, "--from-date")
+@@ -331,7 +328,7 @@ func NormalizeApplyInput(input ApplyInput) (ApplyInput, error) {
+ 		fromParsed, fromErr := time.Parse("03:04 PM", input.FromTime)
+ 		toParsed, toErr := time.Parse("03:04 PM", input.ToTime)
+ 		if fromErr == nil && toErr == nil && !toParsed.After(fromParsed) {
+-			return ApplyInput{}, fmt.Errorf("--to-time must be after --from-time when both dates are the same")
++			return ApplyInput{}, helpers.FieldError("--to-time", false, nil, "--to-time must be after --from-time when both dates are the same")
+ 		}
+ 	}
+ 
+@@ -350,7 +347,7 @@ func ResolveField(scope *goquery.Selection, fieldName string, providedValue stri
+ 
+ 	fieldSelection := scope.Find(fmt.Sprintf("select[name='%s']", fieldName)).First()
+ 	if fieldSelection.Length() == 0 {
+-		return "", fmt.Errorf("missing %s and VTOP did not expose %s in the apply form", flagName, fieldName)
++		return "", helpers.FieldError(flagName, true, nil, fmt.Sprintf("missing %s and VTOP did not expose %s in the apply form", flagName, fieldName))
+ 	}
+ 
+ 	options, selectedValue := CollectOptions(fieldSelection)
+@@ -361,10 +358,10 @@ func ResolveField(scope *goquery.Selection, fieldName string, providedValue stri
+ 		return options[0].Value, nil
+ 	}
+ 	if len(options) == 0 {
+-		return "", fmt.Errorf("missing %s and VTOP returned no usable options for %s", flagName, fieldName)
++		return "", helpers.FieldError(flagName, true, nil, fmt.Sprintf("missing %s and VTOP returned no usable options for %s", flagName, fieldName))
+ 	}
+ 
+-	return "", fmt.Errorf("missing %s; available %s values: %s", flagName, fieldName, formatOptions(options))
++	return "", helpers.FieldError(flagName, true, options, fmt.Sprintf("missing %s; available %s values: %s", flagName, fieldName, formatOptions(options)))
+ }
+ 
+ func CollectOptions(selection *goquery.Selection) ([]FormOption, string) {
+@@ -452,7 +449,7 @@ func normalizeStatus(status string) string {
+ func normalizeDate(value string, flagName string) (string, error) {
+ 	value = strings.TrimSpace(value)
+ 	if value == "" {
+-		return "", fmt.Errorf("missing %s", flagName)
++		return "", helpers.FieldError(flagName, true, nil, fmt.Sprintf("missing %s", flagName))
+ 	}
+ 
+ 	layouts := []string{
+@@ -470,13 +467,13 @@ func normalizeDate(value string, flagName string) (string, error) {
+ 		}
+ 	}
+ 
+-	return "", fmt.Errorf("invalid %s; use YYYY-MM-DD", flagName)
++	return "", helpers.FieldError(flagName, false, nil, fmt.Sprintf("invalid %s; use YYYY-MM-DD", flagName))
+ }
+ 
+ func normalizeTime(value string, flagName string) (string, error) {
+ 	value = strings.ToUpper(strings.TrimSpace(value))
+ 	if value == "" {
+-		return "", fmt.Errorf("missing %s", flagName)
++		return "", helpers.FieldError(flagName, true, nil, fmt.Sprintf("missing %s", flagName))
+ 	}
+ 
+ 	layouts := []string{
+@@ -495,7 +492,7 @@ func normalizeTime(value string, flagName string) (string, error) {
+ 		}
+ 	}
+ 
+-	return "", fmt.Errorf("invalid %s; use a time like 08:30 PM or 20:30", flagName)
++	return "", helpers.FieldError(flagName, false, nil, fmt.Sprintf("invalid %s; use a time like 08:30 PM or 20:30", flagName))
+ }
+ 
+ func formatOptions(options []FormOption) string {
+diff --git a/login/login.go b/login/login.go
+index 6e07ad9..c691067 100644
+--- a/login/login.go
++++ b/login/login.go
+@@ -105,6 +105,11 @@ func errorCheck(cookies types.Cookies) string {
+ 		}
+ 		return "invalid_captcha"
+ 	}
++	if strings.Contains(string(bodyText), "Maximum Fail Attempts") {
++		helpers.Println("\nNumber Of Maximum Fail Attempts Reached. Use Forgot Password on VTOP to reset your password.")
++		return "max_attempts"
++	}
++
+ 	if strings.Contains(string(bodyText), "Invalid LoginId/Password") {
+ 		helpers.Println("\nInvalid LoginId/Password. Please check your cli-top config and try again...")
+ 		return "invalid_credentials"
+@@ -119,15 +124,15 @@ func errorCheck(cookies types.Cookies) string {
+ 		return "invalid_credentials"
+ 	}
+ 
+-	if strings.Contains(string(bodyText), "Maximum Fail Attempts") {
+-		helpers.Println("\nNumber Of Maximum Fail Attempts Reached. Use Forgot Password on VTOP to reset your password.")
+-		return "max_attempts"
+-	}
+-
+ 	return ""
+ }
+ 
+ func Login(regNo string, password string) types.Cookies {
++	tokens, _ := LoginResult(regNo, password)
++	return tokens
++}
++
++func LoginResult(regNo, password string) (types.Cookies, string) {
+ 	const maxCaptchaRetries = 3
+ 
+ 	userInfo := types.LogIn{
+@@ -141,13 +146,13 @@ func Login(regNo string, password string) types.Cookies {
+ 			if debug.Debug {
+ 				helpers.Println(err)
+ 			}
+-			return types.Cookies{}
++			return types.Cookies{}, helpers.CommandError(err).Kind
+ 		}
+ 		loginCreds, errType := performLogin(userInfo, vtopTokens, captcha)
+ 
+ 		if errType == "" {
+ 			vtopTokens.JSESSIONID = loginCreds.JSESSIONID
+-			return vtopTokens
++			return vtopTokens, ""
+ 		}
+ 
+ 		if errType == "invalid_captcha" {
+@@ -157,11 +162,18 @@ func Login(regNo string, password string) types.Cookies {
+ 			continue
+ 		}
+ 
+-		return types.Cookies{}
++		switch errType {
++		case "invalid_credentials":
++			return types.Cookies{}, "invalid_credentials"
++		case "max_attempts":
++			return types.Cookies{}, "account_locked"
++		default:
++			return types.Cookies{}, "vtop_unavailable"
++		}
+ 	}
+ 
+ 	helpers.Println("\nCaptcha could not be solved after multiple attempts. Please try again later.")
+-	return types.Cookies{}
++	return types.Cookies{}, "captcha_failed"
+ }
+ 
+ func HomePage(vtopTokens types.Cookies) (types.Cookies, string) {
+diff --git a/login/pre-login.go b/login/pre-login.go
+index a00be86..33d93be 100644
+--- a/login/pre-login.go
++++ b/login/pre-login.go
+@@ -82,11 +82,11 @@ func getLoginPage() (types.Cookies, string, error) {
+ 
+ 		captcha := helpers.SolveCaptcha(captchaImage)
+ 		if captcha == "" || captcha == "disabled" {
+-			return types.Cookies{}, "", fmt.Errorf("captcha solving is unavailable")
++			return types.Cookies{}, "", &helpers.ProxyError{Kind: "captcha_failed", Message: fmt.Sprintf("captcha solving is unavailable")}
+ 		}
+ 
+ 		return cookies, captcha, nil
+ 	}
+ 
+-	return types.Cookies{}, "", fmt.Errorf("VTOP did not provide a captcha after %d attempts", maxPreloginAttempts)
++	return types.Cookies{}, "", &helpers.ProxyError{Kind: "captcha_failed", Message: fmt.Sprintf("VTOP did not provide a captcha after %d attempts", maxPreloginAttempts)}
+ }

@@ -1,0 +1,223 @@
+import { z } from 'zod'
+import { webUrl } from '@/lib/output-url'
+import { classifyVtopFailure } from '@/lib/vtop-errors'
+import { asRecord, readRecords, type UnknownRecord } from '../narrow'
+import { academic } from './academic'
+import { papers } from './papers'
+import { fields, general, join, recordTable, text, type Records, type RecordRow } from './records'
+
+const records = (rows: RecordRow[], tables?: Records['tables']) =>
+  ({ type: 'records', data: { rows, tables } }) as const
+const fallback = (raw: unknown, name?: string) =>
+  ({ type: 'general', data: general(raw, name) }) as const
+const course = (r: UnknownRecord) => join(r.code, r.title, r.slot)
+const menu = (r: UnknownRecord) => {
+  const data = asRecord(r.data) ?? r
+  const rows = fields(data.todayMenu, ['breakfast', 'lunch', 'snacks', 'dinner'])
+  const day = join(data.actualDate || data.requestedDate, data.messType)
+  if (day)
+    rows.unshift({
+      title: day,
+      detail: data.isExactMatch === false ? 'closest available date' : '',
+    })
+  return records(rows)
+}
+const events = (r: UnknownRecord) => {
+  const items = r.event ? [r.event] : (r.events ?? r.alternatives ?? r.matches)
+  return records(
+    readRecords(items).map(item => ({
+      title: text(item.name) || 'event',
+      detail: join(item.category, item.club, item.venue),
+      value: text(item.startDate),
+      notes: [
+        text(item.shortDescription || item.description),
+        ...readRecords(item.slots).map(slot =>
+          join(
+            slot.startDate,
+            slot.venue,
+            typeof slot.seatsLeft === 'number' ? slot.seatsLeft + ' seats left' : ''
+          )
+        ),
+      ].filter(Boolean),
+      href: webUrl(item.registrationUrl || r.registrationUrl),
+    }))
+  )
+}
+const placement = (r: UnknownRecord) => {
+  const data = asRecord(r.data) ?? r
+  return {
+    type: 'placements',
+    data: {
+      rows: fields(data.statistics, [
+        'Total Offers',
+        'Companies',
+        'Highest CTC',
+        'Average CTC',
+        'Median CTC',
+        'Lowest CTC',
+      ]),
+      tables: [...recordTable(data.companies), ...recordTable(data.recentOffers)],
+    },
+  } as const
+}
+const syllabus = (r: UnknownRecord) => {
+  const items = readRecords(r.matches ?? r.syllabi ?? [asRecord(r.data) ?? r])
+  return {
+    type: 'syllabus',
+    data: items.map(item => {
+      const filename = text(item.filename || item.file)
+      return {
+        title: text(item.title) || filename || 'syllabus',
+        detail: text(item.code),
+        href: webUrl(
+          item.url ||
+            (filename &&
+              'https://storage.googleapis.com/examcooker/syllabi/' + encodeURIComponent(filename))
+        ),
+      }
+    }),
+  } as const
+}
+const images = z.object({
+  mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
+  base64: z.string().regex(/^[a-zA-Z0-9+/]+=*$/),
+})
+const findPapers = (raw: UnknownRecord) => {
+  const parsed = papers.safeParse(raw)
+  return parsed.success && parsed.data.items.length
+    ? ({ type: 'papers', data: parsed.data } as const)
+    : fallback(raw)
+}
+
+function vtop(r: UnknownRecord, command: string) {
+  const status = text(r.status)
+  if (
+    ['needs_selection', 'needs_input', 'needs_confirmation', 'cancelled'].includes(status) ||
+    r.type === 'vtop-workflow'
+  )
+    return { type: 'workflow', data: r } as const
+  const result = academic(r, command)
+  const files = readRecords(r.files)
+  const links = readRecords(r.links)
+  return {
+    ...result,
+    downloads: files.length || links.length ? { files, bundle: r.bundle, links } : undefined,
+  }
+}
+
+const tools = {
+  findPastPapers: ['past papers', findPapers],
+  queryVTOP: ['VTOP', vtop],
+  getMessMenu: ['mess menu', menu],
+  getMensMealPlan: ['mess menu', menu],
+  getWomensMealPlan: ['mess menu', menu],
+  getSyllabus: ['syllabus', syllabus],
+  getCourseInfo: [
+    'courses',
+    r =>
+      records(
+        readRecords(r.results).map(c => ({
+          title: text(c.title) || text(c.code),
+          detail: join(c.code, c.type, c.faculty),
+          value: text(c.slot),
+        }))
+      ),
+  ],
+  getFacultyInfo: [
+    'faculty',
+    r =>
+      records(
+        readRecords(r.faculty).map(person => ({
+          title: text(person.name) || 'faculty',
+          detail: join(
+            person.department || person.school,
+            person.cabin || person.cabinNo || person.office
+          ),
+          href: webUrl(person.profileUrl || person.profile_url),
+          email:
+            typeof person.email === 'string' && /^[\w.+-]+@[\w.-]+$/.test(person.email)
+              ? person.email
+              : undefined,
+          notes: readRecords(person.courses).map(course),
+        }))
+      ),
+  ],
+  getCampusInfo: [
+    'campus map',
+    r =>
+      records([
+        {
+          title: text(r.name) || 'location',
+          detail: join(r.location, r.description),
+          href: webUrl(r.mapsUrl),
+        },
+      ]),
+  ],
+  gravitasEvents: ['events', events],
+  gravitasEventRegistration: ['event registration', events],
+  getPlacementInfo: ['placements', placement],
+  ffcs_planner: ['course planner', () => ({ type: 'planner', data: null }) as const],
+  generateImage: [
+    'images',
+    r =>
+      ({
+        type: 'images',
+        data: z
+          .array(images)
+          .catch([])
+          .parse(r.images ?? [r.image]),
+      }) as const,
+  ],
+  analyzeQuestionPatterns: [
+    'question patterns',
+    r => records(fields(r, ['message', 'topKeywords']), recordTable(r.topPatterns)),
+  ],
+  askPaperQuestion: ['papers', fallback],
+  indexPastPapers: ['papers', fallback],
+  webSearch: ['the web', fallback],
+  webExtract: ['web page', fallback],
+  submitFeedback: ['feedback', fallback],
+  contributeKnowledge: ['contribution', fallback],
+} satisfies Record<string, [string, (r: UnknownRecord, command: string) => unknown]>
+
+const registry = new Map(Object.entries(tools))
+const names = new Map(
+  Object.entries({
+    attendance: 'attendance',
+    marks: 'marks',
+    grades: 'grades',
+    timetable: 'timetable',
+    today: 'today’s classes',
+    tomorrow: 'tomorrow’s classes',
+    dayafter: 'upcoming classes',
+    'course-page': 'course files',
+    'course-page-archive': 'course archive',
+    da: 'assignments',
+    syllabus: 'syllabus',
+    events: 'events',
+    profile: 'profile',
+    'library-dues': 'library dues',
+    exams: 'exams',
+    'exam-schedule': 'exams',
+  })
+)
+export function lookupLabel(name: string, command: string) {
+  return (name === 'queryVTOP' && names.get(command)) || registry.get(name)?.[0] || 'saved result'
+}
+
+const envelope = z.record(z.string(), z.unknown()).catch({})
+export function getArtifactConfig(raw: unknown, name = '', _id?: string, command = '') {
+  const r = envelope.parse(raw)
+  if (name === 'queryVTOP') {
+    const failure = classifyVtopFailure(r)
+    if (failure === 'needs_credentials' || failure === 'auth_rejected')
+      return { type: 'login', data: failure } as const
+  }
+  if (r.success === false || r.status === 'error' || (r.error && !r.success))
+    return { type: 'error', data: general({ message: r.message }, name) } as const
+  const parse = registry.get(name)?.[1]
+  if (parse) return parse(r, text(r.command) || command)
+  if (Array.isArray(r.rankedPapers) || Array.isArray(r.papers)) return findPapers(r)
+  return fallback(raw, name)
+}
+export type Result = ReturnType<typeof getArtifactConfig>

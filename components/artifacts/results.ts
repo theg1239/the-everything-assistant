@@ -13,6 +13,13 @@ const fallback = (raw: unknown, name?: string) =>
   ({ type: 'general', data: general(raw, name) }) as const
 const course = (r: UnknownRecord) => join(r.code, r.title, r.slot, r.venue)
 const menu = (r: UnknownRecord) => {
+  if (Array.isArray(r.matches)) {
+    const rows = readRecords(r.matches).map(match => ({
+      title: join(match.date, match.meal),
+      detail: Array.isArray(match.items) ? match.items.map(text).join(', ') : '',
+    }))
+    return records(rows.length ? rows : [{ title: text(r.message) }])
+  }
   const data = asRecord(r.data) ?? r
   const rows = fields(data.todayMenu, ['breakfast', 'lunch', 'snacks', 'dinner'])
   const day = join(data.actualDate || data.requestedDate, data.messType)
@@ -51,7 +58,10 @@ const placement = (r: UnknownRecord): { type: 'placements'; data: Records } => {
   if (text(asRecord(data.statistics)?.['Total Offers']) === '0') {
     return {
       type: 'placements',
-      data: { rows: [{ title: (text(r.year) && text(r.message)) || 'no offers found' }], tables: [] },
+      data: {
+        rows: [{ title: (text(r.year) && text(r.message)) || 'no offers found' }],
+        tables: [],
+      },
     } as const
   }
   const rows = fields(data.statistics, [

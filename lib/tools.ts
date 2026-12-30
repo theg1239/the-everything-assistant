@@ -8,7 +8,6 @@ import { parsePlacementData, scrapePlacementInfo } from './scrapers/placement-sc
 import {
   getMessMenu,
   formatMenuItems,
-  getAvailableDateRange,
   organizeMenuByMealType,
 } from './scrapers/mess-menu-scraper'
 import {
@@ -737,7 +736,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     getMessMenu: tool({
-      description: descriptions.getMessMenu.description,
+      description: descriptions.getMessMenu.description + ' For when a dish is next, call once with dish and today’s date. This searches every published day from that date. Never probe individual days or dates outside the returned range.',
       inputSchema: z.object({
         hostelType: z
           .enum(['mens', 'ladies'])
@@ -750,13 +749,14 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')
           .optional()
           .describe(descriptions.getMessMenu.date),
+        dish: z.string().trim().min(1).max(80).optional().describe('Food to find across the published menu, e.g. paneer. Omit for a single day.'),
         mealType: z
           .enum(['breakfast', 'lunch', 'snacks', 'dinner'])
           .optional()
           .describe(descriptions.getMessMenu.mealType),
       }),
-      execute: async ({ hostelType, messType, date, mealType }, { abortSignal }) => {
-        const result = await getMessMenu(hostelType, messType, date, mealType, abortSignal)
+      execute: async ({ hostelType, messType, date, mealType, dish }, { abortSignal }) => {
+        const result = await getMessMenu(hostelType, messType, date, mealType, abortSignal, dish)
 
         if (result.success && result.data?.todayMenu) {
           const organizedTodayMenu = organizeMenuByMealType(result.data.todayMenu.menu)
@@ -772,15 +772,6 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
               weekMenu: undefined,
               formattedMenu,
             },
-          }
-        } else if (!result.success && result.error) {
-          const dateRange = await getAvailableDateRange(hostelType, messType)
-          if (dateRange) {
-            return {
-              ...result,
-              message: `${result.message} Available menu dates: ${dateRange.start} to ${dateRange.end}`,
-              availableDateRange: dateRange,
-            }
           }
         }
 

@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { indiaDay } from '@/lib/campus/time'
 
 const menuItemSchema = z.object({
   type: z.number(),
@@ -44,6 +45,8 @@ export interface MessMenuResponse {
   message?: string
   error?: string
   errorKind?: MessMenuErrorKind
+  availableDateRange?: { start: string; end: string }
+  matches?: { date: string; meal: string; items: string[] }[]
 }
 
 const MESS_ENDPOINTS = {
@@ -80,17 +83,19 @@ const MEAL_TYPES: Partial<Record<number, string>> = {
 const MENU_CACHE_TTL_SECONDS = 60 * 60
 const menuMemoryCache = new Map<string, { data: MessMenuData; expiresAt: number }>()
 
-async function loadMenuData(
-  endpoint: string,
-  init: { headers: Record<string, string>; timeoutMs: number; signal?: AbortSignal }
-): Promise<MessMenuData | null> {
+async function loadMenuData(endpoint: string, signal?: AbortSignal): Promise<MessMenuData | null> {
   const now = Date.now()
   const memo = menuMemoryCache.get(endpoint)
   if (memo && memo.expiresAt > now) return memo.data
 
+  const timeout = AbortSignal.timeout(10000)
   const response = await fetch(endpoint, {
-    headers: init.headers,
-    signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(init.timeoutMs)]) : AbortSignal.timeout(init.timeoutMs),
+    headers: {
+      Accept: 'application/json',
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+    },
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}: ${response.statusText}`)
@@ -107,7 +112,8 @@ export async function getMessMenu(
   messType?: 'special' | 'veg' | 'nonveg',
   requestedDate?: string,
   mealType?: 'breakfast' | 'lunch' | 'snacks' | 'dinner',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  dish?: string
 ): Promise<MessMenuResponse> {
   try {
     const selectedHostel = hostelType || 'mens'
@@ -120,35 +126,42 @@ export async function getMessMenu(
       throw new Error(`Invalid hostel/mess combination: ${selectedHostel}-${selectedMess}`)
     }
 
-    const menuData = await loadMenuData(endpoint, {
-      headers: {
-        Accept: 'application/json',
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-      },
-      timeoutMs: 10000,
-      signal,
-    })
-
+    const menuData = await loadMenuData(endpoint, signal)
     if (!menuData) {
       throw new Error('Invalid menu data structure received')
     }
-    const today = requestedDate || toIsoDate()
-
-    const todayMenu = menuData.menu.find(day => day.date === today)
-
-    if (!todayMenu) {
-      const dateObj = new Date(today)
-      const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' })
-      const formattedDate = dateObj.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
+    const today = requestedDate || indiaDay(new Date())
+    const days = menuData.menu.toSorted((a, b) => a.date.localeCompare(b.date))
+    const start = days[0]?.date
+    const end = days.at(-1)?.date
+    const availableDateRange = start && end ? { start, end } : undefined
+    const range = availableDateRange ? `menu runs from ${start} to ${end}` : 'no menu published yet'
+    if (dish) {
+      const needle = dish.toLowerCase()
+      const matches = days.flatMap(day => {
+        if (day.date < today) return []
+        return Object.entries(organizeMenuByMealType(day.menu)).flatMap(([meal, foods]) => {
+          if (mealType && meal !== mealType) return []
+          const items = foods.filter(food => food.toLowerCase().includes(needle))
+          return items.length ? [{ date: day.date, meal, items }] : []
+        })
       })
-
+      return {
+        success: true,
+        matches,
+        availableDateRange,
+        message:
+          matches.length || !end || today > end
+            ? range
+            : `no ${needle} listed from ${today} through ${end}`,
+      }
+    }
+    const todayMenu = days.find(day => day.date === today)
+    if (!todayMenu) {
       return {
         success: false,
-        message: `Could not find mess menu for ${dayName}, ${formattedDate} at ${lookupName(MESS_TYPES, menuData.mess)} in ${lookupName(HOSTEL_TYPES, menuData.hostel)}.`,
+        availableDateRange,
+        message: range,
         error: `Menu not available for date: ${today}`,
         errorKind: 'menu_unavailable',
       }
@@ -168,6 +181,7 @@ export async function getMessMenu(
 
     return {
       success: true,
+      availableDateRange,
       data: {
         hostelType: hostelTypeName,
         messType: messTypeName,
@@ -288,31 +302,6 @@ function formatMenuItems(menuItems: MenuItem[]): string {
 }
 
 export { formatMenuItems, MEAL_TYPES }
-
-export async function getAvailableDateRange(
-  hostelType: 'mens' | 'ladies' = 'mens',
-  messType: 'special' | 'veg' | 'nonveg' = 'special'
-): Promise<{ start: string; end: string } | null> {
-  try {
-    const endpointKey = `${hostelType}-${messType}` as keyof typeof MESS_ENDPOINTS
-    const endpoint = MESS_ENDPOINTS[endpointKey]
-
-    if (!endpoint) return null
-
-    const menuData = await loadMenuData(endpoint, {
-      headers: { Accept: 'application/json' },
-      timeoutMs: 5000,
-    })
-    const dates = (menuData?.menu ?? []).map(day => day.date).sort()
-    const start = dates[0]
-    const end = dates[dates.length - 1]
-    if (start === undefined || end === undefined) return null
-
-    return { start, end }
-  } catch {
-    return null
-  }
-}
 
 export function organizeMenuByMealType(menuItems: Array<{ type: number; menu: string }>) {
   const mealTypes: { [key: string]: string[] } = {

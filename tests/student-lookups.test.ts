@@ -178,3 +178,21 @@ test(
     }
   }
 )
+
+test(
+  'web search and student lookups time out even if a source never responds',
+  { timeout: 2000 },
+  async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const stalled = () => new Promise(() => {})
+    t.mock.method(searchTool, 'execute', stalled)
+    t.mock.method(globalThis, 'fetch', stalled)
+    const pending = Promise.all([
+      lookup('webSearch')({ search_queries: ['course'] }),
+      lookup('getSyllabus')({ query: 'german' }),
+    ])
+    await new Promise(resolve => setImmediate(resolve))
+    t.mock.timers.tick(20_000)
+    for (const output of await pending) assert.match(JSON.stringify(output), /timed out/)
+  }
+)

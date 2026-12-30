@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { warmChatMarkdown } from './chat-markdown'
 import { FileTile } from '@/components/file-tile'
 import { useFileDrop } from '@/hooks/use-file-drop'
-import { isDocLikeFile } from '@/lib/doc-to-pdf'
+import { isOldWord, isWord } from '@/lib/word-type'
 import type { DraftFile } from '@/hooks/use-uploads'
 import { useStore } from 'zustand'
 import type { ChatInputStore } from '@/lib/stores/chat-input-store'
@@ -284,7 +284,9 @@ const PureMultimodalInput = ({
 
       const eligible = pastedFiles.filter(file => {
         const type = (file.type || '').toLowerCase()
-        return type.startsWith('image/') || type === 'application/pdf' || isDocLikeFile(file)
+        return (
+          type.startsWith('image/') || type === 'application/pdf' || isWord(file) || isOldWord(file)
+        )
       })
 
       if (!eligible.length) return

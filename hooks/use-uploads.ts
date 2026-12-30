@@ -6,6 +6,7 @@ import { mapWithConcurrency } from '@/lib/concurrency'
 import { readString } from '@/components/narrow'
 import { isRecord } from '@/lib/json'
 import { generateUUID } from '@/lib/utils'
+import { isOldWord } from '@/lib/word-type'
 
 export interface DraftFile {
   id: string
@@ -46,7 +47,7 @@ function send(file: File, signal: AbortSignal, onProgress: (part: number) => voi
       reject(
         new UploadError(
           request.status === 415
-            ? 'photos and PDFs only'
+            ? 'photos, PDFs and Word files only'
             : request.status === 413
               ? 'files can be 25 MB at most'
               : request.status === 429
@@ -60,14 +61,6 @@ function send(file: File, signal: AbortSignal, onProgress: (part: number) => voi
     signal.addEventListener('abort', () => request.abort(), { once: true })
     request.send(body)
   })
-}
-
-async function readable(file: File) {
-  const { convertDocLikeToPdf, isDocLikeFile } = await import('@/lib/doc-to-pdf')
-  if (!isDocLikeFile(file)) return file
-  const pdf = await convertDocLikeToPdf(file)
-  if (!pdf) throw new UploadError('couldn’t read that document')
-  return pdf
 }
 
 export function useUploads() {
@@ -97,10 +90,13 @@ export function useUploads() {
     (picked: File[]) => {
       const small = picked.filter(file => file.size <= MAX_BYTES)
       if (small.length < picked.length) toast.error('files can be 25 MB at most')
-      const known = small.filter(
+      const current = small.filter(file => !isOldWord(file))
+      if (current.length < small.length)
+        toast.error('old .doc files can’t be read. save it as .docx or PDF')
+      const known = current.filter(
         file => !file.type.startsWith('image/') || TYPES.includes(file.type)
       )
-      if (known.length < small.length) toast.error('that photo type isn’t supported. try a JPEG')
+      if (known.length < current.length) toast.error('that photo type isn’t supported. try a JPEG')
       const drafts = known.map(file => ({
         file,
         draft: {
@@ -118,12 +114,10 @@ export function useUploads() {
         const controller = running.current.get(draft.id)
         if (!controller) return
         try {
-          const ready = await readable(file)
-          controller.signal.throwIfAborted()
-          const saved = await send(ready, controller.signal, progress =>
+          const saved = await send(file, controller.signal, progress =>
             change(draft.id, { progress })
           )
-          change(draft.id, { ...saved, size: ready.size, progress: 1 })
+          change(draft.id, { ...saved, progress: 1 })
         } catch (error) {
           if (controller.signal.aborted) return
           toast.error(error instanceof UploadError ? error.message : 'couldn’t upload. try again', {

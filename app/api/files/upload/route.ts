@@ -5,6 +5,8 @@ import { storeUpload, readUpload, deleteUpload } from '@/lib/upload-storage'
 import { nanoid } from 'nanoid'
 import { auth } from '@/lib/auth'
 import { readSettings } from '@/lib/settings'
+import { isWordFile } from '@/lib/word-file'
+import { WORD } from '@/lib/word-type'
 
 const MAX_FILE_MB = 25
 
@@ -78,13 +80,15 @@ export async function POST(request: Request) {
 
     const buffer = new Uint8Array(await file.slice(0, 12).arrayBuffer())
 
-    const detected = detectUploadType(buffer)
+    const detected =
+      detectUploadType(buffer) ??
+      ((await isWordFile(file)) ? { contentType: WORD, inline: false } : null)
     if (
       !detected ||
       (file.type && file.type !== 'application/octet-stream' && file.type !== detected.contentType)
     ) {
       return NextResponse.json(
-        { error: 'Only PNG, JPEG, WebP, GIF images and PDFs are supported right now' },
+        { error: 'Only PNG, JPEG, WebP and GIF images, PDFs and Word files are supported' },
         { status: 415 }
       )
     }

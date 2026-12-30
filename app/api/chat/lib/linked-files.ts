@@ -4,7 +4,7 @@ import { checkMCPServerUrl } from '@/lib/mcp-url-policy'
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024
 
-const isUpload = (url: string) =>
+export const isUpload = (url: string) =>
   url.startsWith(process.env.NEXT_PUBLIC_BASE_URL + '/api/files/upload?')
 
 async function opens(file: Attachment, get: typeof fetch) {

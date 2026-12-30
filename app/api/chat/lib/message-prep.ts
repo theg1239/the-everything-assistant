@@ -5,6 +5,8 @@ import { answerText } from '@/lib/answers/parse'
 import type { FilePart, ModelMessage, TextPart } from 'ai'
 
 import type { StoredMessage } from '@/lib/chat-message'
+import { WORD } from '@/lib/word-type'
+import { isUpload } from './linked-files'
 import { isRecord, readString, type UnknownRecord } from './tool-helpers'
 
 type ToolInvocationLike = {
@@ -132,7 +134,7 @@ export function prepareFinalMessages(history: StoredMessage[]) {
     if (text.trim()) parts.push({ type: 'text', text })
 
     for (const { url, contentType } of m.attachments ?? [])
-      if (MODEL_MEDIA_TYPES.has(contentType))
+      if (MODEL_MEDIA_TYPES.has(contentType) || (contentType === WORD && isUpload(url)))
         parts.push({ type: 'file', data: url, mediaType: contentType })
 
     if (parts.length) messages.push({ role: 'user', content: parts })

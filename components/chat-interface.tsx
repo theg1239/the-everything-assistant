@@ -1105,8 +1105,9 @@ function PureChatInterfaceComponent({
       sign in again to retry
     </button>
   ) : guestLimitReached ? (
-    <div className="mx-auto max-w-3xl px-4 py-3">
-      <Button className="w-full min-h-11" onClick={() => guest.signIn()}>
+    <div className="mx-auto max-w-3xl px-4 py-3 text-center">
+      <p className="pb-3 text-sm text-muted-foreground">that’s all the messages for today</p>
+      <Button className="min-h-11 w-full rounded-xl" onClick={() => guest.signIn()}>
         sign in to continue
       </Button>
     </div>

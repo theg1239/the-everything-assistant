@@ -2,6 +2,7 @@ import handler from 'vinext/server/app-router-entry'
 import type { env } from 'cloudflare:workers'
 import { exports as workerExports } from 'cloudflare:workers'
 import { securityHeaders, contentSecurityPolicy, sketchPolicy } from '../lib/security-headers'
+import { purgeDeleted } from '../lib/db'
 import { startDue } from '../lib/dream/schedule'
 import { CODE } from '../lib/listen/room'
 import { lifetime, RequestLifetime } from './lifetime'
@@ -20,7 +21,11 @@ export default {
     const scope = new RequestLifetime()
     await lifetime.run(scope, async () => {
       try {
-        await startDue(new Date(), workerExports.Overnight)
+        const now = new Date()
+        await Promise.all([
+          startDue(now, workerExports.Overnight),
+          purgeDeleted(now).catch(error => console.error('deleted chats were kept', error)),
+        ])
       } finally {
         await scope.finish()
       }

@@ -224,6 +224,13 @@ export async function finishDelete(id: string, userId: string) {
   await prisma.chat.deleteMany({ where: { id, userId, archived: true, path: '' } })
 }
 
+/** Closing the tab during Undo leaves the row behind, so an hour later it goes too. */
+export async function purgeDeleted(now: Date) {
+  await prisma.chat.deleteMany({
+    where: { archived: true, path: '', updated_at: { lt: new Date(now.getTime() - 3_600_000) } },
+  })
+}
+
 export async function getChatShareWithMessages(
   shareId: string
 ): Promise<{ share: ChatShare; chat: Chat; messages: Message[] } | null> {

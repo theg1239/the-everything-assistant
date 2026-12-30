@@ -520,6 +520,25 @@
 .chat-thread[data-anchor] .chat-turn[data-latest] {min-height: calc(100cqh - 1rem)}
 .chat-thread > * + :is(.chat-question,.chat-turn) {margin-top: 1.75rem}
 .chat-question + .chat-answer {margin-top: .5rem}
+/* Offered questions share the shape of the sent message they turn into. */
+.suggestions {display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem}
+.suggestions button {
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: .625rem .9375rem;
+  border-radius: 18px;
+  color: hsl(var(--muted-foreground));
+  background-color: hsl(var(--secondary) / .55);
+  font-size: .9375rem;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.suggestions button:is(:hover,:focus-visible) {color: hsl(var(--foreground)); background-color: hsl(var(--secondary))}
+.home-suggestions {width: 100%; max-width: 42rem; min-height: 6rem; padding-inline: 1rem}
+@media (max-width: 760px) {.home-suggestions {min-height: 12.5rem}}
+.follow-ups {flex-direction: column; align-items: flex-end; gap: .375rem; margin-top: 1rem}
+.follow-ups button {max-width: 86%; border-bottom-right-radius: 6px}
 .chat-compose {position: relative; flex: none; padding: .5rem 0 max(.75rem,env(safe-area-inset-bottom))}
 .chat-latest {
   position: absolute;
@@ -970,6 +989,7 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
     animation: sent 320ms cubic-bezier(.2,.8,.25,1);
   }
   .chat-turn[data-live] :is(.artifact, .thinking) {animation: rise 280ms cubic-bezier(.2,.8,.25,1)}
+  .suggestions button {animation: rise 280ms cubic-bezier(.2,.8,.25,1) backwards}
   .chat-latest {animation: rise 200ms cubic-bezier(.2,.8,.25,1)}
   .chat-send svg {animation: swap 200ms cubic-bezier(.2,.8,.25,1)}
   :where(button, a.chat-icon):not(:disabled):active {scale: .97}

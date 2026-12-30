@@ -29,7 +29,7 @@ import { VirtualizedMessages } from '@/components/virtualized-messages'
 import { ChevronDown, Download, Share } from '@/components/icons'
 import { SelectionMenu } from './selection-menu'
 import { Button } from '@/components/ui/button'
-import { SuggestedQuestions } from '@/components/suggested-questions'
+import { HomeSuggestions } from '@/components/home-suggestions'
 import { Greeting } from '@/components/greeting'
 import { Page, PageBar } from '@/components/space'
 import { glide } from '@/lib/motion'
@@ -47,7 +47,6 @@ import { readJson } from '@/lib/http'
 import { usePreferences } from '@/hooks/use-preferences'
 import { chatTitleResponseSchema } from '@/types/api/chats'
 
-import { GuestSuggestions } from '@/components/guest-welcome'
 import { GuestTurnstile } from '@/components/guest-turnstile'
 import { useVTOPCredentialBootstrap } from '@/lib/vtop-credentials'
 import { useGuestSession } from '@/hooks/use-guest-session'
@@ -131,6 +130,8 @@ interface ChatInterfaceProps {
   chatId?: string
   shareId?: string
   chatTitle?: string
+  /** What the home screen offers this student. Null when nothing is known about them. */
+  homeQuestions?: Promise<string[] | null>
 }
 
 /** Scrolls a container to its end instantly (no smooth scrolling). */
@@ -345,6 +346,7 @@ function PureChatInterfaceComponent({
   chatId,
   shareId,
   chatTitle,
+  homeQuestions,
 }: ChatInterfaceProps) {
   // Composer text lives in a per-instance store (subscribed by MultimodalInput) so typing doesn't
   // re-render this whole tree; read it imperatively via `inputStore.getState().input`.
@@ -1011,7 +1013,6 @@ function PureChatInterfaceComponent({
   )
 
   const handleClearQuote = useCallback(() => setQuotedText(null), [])
-  const handleDismissFollowUps = useCallback(() => setShowFollowUpSuggestions(false), [])
   // Older history paged in by "show earlier messages". Display-only: it's kept out of `useChat`
   // state, so what the model sees doesn't depend on how far the user has scrolled back.
   const [earlierMessages, setEarlierMessages] = useState<LegacyMessage[]>([])
@@ -1231,11 +1232,11 @@ function PureChatInterfaceComponent({
 
                 {!isGuest && <RateLimitErrorDisplay />}
 
-                {isGuest ? (
-                  !guestLimitReached &&
-                  !isLoading && <GuestSuggestions onQuestionClick={submitQuestion} />
-                ) : (
-                  <SuggestedQuestions onQuestionClick={submitQuestion} />
+                {!(isGuest && (guestLimitReached || isLoading)) && (
+                  <HomeSuggestions
+                    questions={isGuest ? undefined : homeQuestions}
+                    onPick={submitQuestion}
+                  />
                 )}
                 {isGuest && (
                   <div className="campus-foot">
@@ -1298,7 +1299,6 @@ function PureChatInterfaceComponent({
                     lastUserMessage={lastUserMessage}
                     conversationHistory={conversationHistory}
                     onSuggestionClick={submitQuestion}
-                    onDismissSuggestions={handleDismissFollowUps}
                     onRevise={isGuest || isLoading || expired ? undefined : revise}
                     firstEditableId={messages[0]?.id}
                     working={
@@ -1348,6 +1348,7 @@ export const ChatInterface = memo(
     chatId,
     shareId,
     chatTitle,
+    homeQuestions,
   }: ChatInterfaceProps) => {
     return (
       <RateLimitProvider>
@@ -1357,6 +1358,7 @@ export const ChatInterface = memo(
           chatId={chatId}
           shareId={shareId}
           chatTitle={chatTitle}
+          homeQuestions={homeQuestions}
         />
       </RateLimitProvider>
     )

@@ -24,7 +24,7 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
     - Tool dropdown integration (see below)
     - Stop button wired to `useChat` streaming controller.
   - **Attachments & PDF dock** (mobile + desktop controls in `components/pdf-dock.tsx`, driven by `contexts/pdf-dock-context.tsx`). Files stay persisted in `localStorage` so users can reopen or minimize documents mid-chat.
-  - **Suggested question chips** (`components/suggested-questions.tsx`) and follow-up suggestions (see §3).
+  - **Suggested questions** (`lib/campus/questions.ts`), written from the student's saved records, and follow-up suggestions (see §3).
   - **Scroll-to-top control**, rate-limit banners, streaming error overlays, and onboarding dialog toggles.
 
 ### Canvas & Rich Notes

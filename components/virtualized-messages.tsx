@@ -40,7 +40,6 @@ interface VirtualizedMessagesProps {
   lastUserMessage?: string
   conversationHistory?: { role: 'user' | 'assistant'; content: string }[]
   onSuggestionClick?: (suggestion: string) => void
-  onDismissSuggestions?: () => void
   onRevise?: (message: LegacyMessage, text?: string) => void
   firstEditableId?: string
   working?: string
@@ -67,7 +66,6 @@ export const VirtualizedMessages = memo(
     lastUserMessage = '',
     conversationHistory,
     onSuggestionClick,
-    onDismissSuggestions,
     onRevise,
     firstEditableId,
     working,
@@ -190,17 +188,13 @@ export const VirtualizedMessages = memo(
                   showFollowUpSuggestions &&
                   !isLoading &&
                   !/^<Ask>/m.test(lastAssistantMessage ?? '') &&
-                  onSuggestionClick &&
-                  onDismissSuggestions && (
-                    <div className="mt-2">
+                  onSuggestionClick && (
                       <FollowUpSuggestions
                         lastAssistantMessage={lastAssistantMessage}
                         lastUserMessage={lastUserMessage}
                         conversationHistory={conversationHistory}
                         onSuggestionClick={onSuggestionClick}
-                        onDismiss={onDismissSuggestions}
                       />
-                    </div>
                   )}
               </>
             )}

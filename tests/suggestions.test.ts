@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { joinCampus } from '../lib/campus/normalize'
+import { homeQuestions } from '../lib/campus/questions'
+import { CAMPUS_PARTS, type CampusState } from '../lib/campus/types'
+import { followUpLines, openQuestions } from '../lib/suggestions'
+
+const monday = new Date('2027-01-18T04:00:00Z')
+const course = (title: string, percent: number) => ({
+  code: title,
+  title,
+  faculty: null,
+  marks: [],
+  attendance: {
+    attended: percent,
+    total: 100,
+    percent,
+    canMiss: 0,
+    mustAttend: percent < 75 ? 4 : 0,
+  },
+})
+
+function student(patch: Partial<CampusState>) {
+  const unread = { syncedAt: null, stale: true, error: null }
+  const parts = Object.fromEntries(CAMPUS_PARTS.map(part => [part, unread]))
+  return { ...joinCampus([]), sync: { parts }, ...patch } as CampusState
+}
+
+test('home questions lead with what is closest for this student', () => {
+  const state = student({
+    courses: [course('OPERATING SYSTEMS', 90), course('Computer Networks', 68)],
+    exams: [
+      {
+        id: 'e',
+        course: 'x',
+        title: 'Computer Networks',
+        kind: 'CAT 1',
+        day: '2027-01-25',
+        time: 570,
+        venue: null,
+        seat: null,
+      },
+    ],
+    deadlines: [
+      {
+        id: 'd',
+        course: 'OPERATING SYSTEMS',
+        title: 'DA 1',
+        day: '2027-01-19',
+        time: null,
+        done: false,
+      },
+      {
+        id: 'f',
+        course: 'Computer Networks',
+        title: 'DA 0',
+        day: '2027-01-18',
+        time: null,
+        done: true,
+      },
+    ],
+  })
+  assert.deepEqual(homeQuestions(state, monday), [
+    'help me revise Computer Networks for CAT 1',
+    'help me start the operating systems assignment due tomorrow',
+    'how do I get Computer Networks back to 75%?',
+    'what’s for breakfast?',
+  ])
+})
+
+test('a student with nothing saved still gets four questions that fit the day', () => {
+  assert.equal(new Set(homeQuestions(student({}), monday)).size, 4)
+  assert.equal(openQuestions(new Date('2026-12-30T08:00:00Z'))[0], 'when do classes start again?')
+})
+
+test('follow-ups drop lines no student would send', () => {
+  assert.deepEqual(
+    followUpLines(
+      '1. quiz me on deadlocks\n- “which other courses are close to 75%?”\n\ncan you check my timetable?\nplease share the question first\n1b, 2b, 3a, 4c\nquiz me on deadlocks'
+    ),
+    ['quiz me on deadlocks', 'which other courses are close to 75%?']
+  )
+  assert.deepEqual(followUpLines(''), [])
+})

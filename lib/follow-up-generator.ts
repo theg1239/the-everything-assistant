@@ -5,7 +5,7 @@ import { languageModel, providerOptions } from '@/lib/ai'
 import { saveTokenUsage } from '@/lib/db'
 import { modelRegistry } from '@/lib/model-registry'
 import { normalizeTokenUsage } from '@/lib/token-usage'
-import { descriptions } from './tool-descriptions'
+import { followUpLines } from '@/lib/suggestions'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
 
 type ConversationMessage = {
@@ -28,14 +28,13 @@ export async function generateFollowUpSuggestions(
     const result = await generateText({
       model: languageModel('followUps'),
       ...taskPrompt('followUp', {
-        capabilities: Object.keys(descriptions),
-        history: conversationHistory
+        earlier: conversationHistory
           ?.slice(-6)
           .map(({ role, content }) => ({
             role,
             content: (role === 'assistant' ? answerText(content) : content).slice(0, 500),
           })),
-        user: userMessage,
+        student: userMessage,
         answer: answerText(assistantMessage),
       }),
       maxOutputTokens: 150,
@@ -48,26 +47,7 @@ export async function generateFollowUpSuggestions(
       ...normalizeTokenUsage(result.usage),
       meta: { type: 'suggestions' },
     })
-    const suggestions = result.text
-      .split('\n')
-      .filter((line: string) => line.trim().length > 0)
-      .map((line: string) =>
-        line
-          .trim()
-          .replace(/^[-•*]\s*/, '')
-          .replace(
-            /^(?:What|Which|When|Where|Who|Why|How|Can|Could|Should|Will|Is|Are|Do|Does|Show|Tell|Give|Make|Help|Find|Explain|Compare|Plan)\b/,
-            word => word.toLowerCase()
-          )
-      )
-      .slice(0, 3)
-
-    if (suggestions.length < 2 || suggestions.some((s: string) => s.length < 5)) {
-      console.warn('Generated follow-up suggestions were malformed; returning none')
-      return []
-    }
-
-    return suggestions
+    return followUpLines(result.text)
   } catch (error) {
     console.error('Error generating follow-up suggestions:', error)
     return []

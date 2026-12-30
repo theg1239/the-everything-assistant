@@ -1,4 +1,5 @@
 import {
+  createUIMessageStream,
   createUIMessageStreamResponse,
   generateId,
   isStepCount,
@@ -9,7 +10,7 @@ import {
   type ToolSet,
 } from 'ai'
 import { cookies } from 'next/headers'
-import { defaultProviderOptions, languageModel } from '@/lib/ai'
+import { defaultProviderOptions, languageModel, openai } from '@/lib/ai'
 import { parseChatRequestPayload } from '@/app/api/chat/lib/request'
 import { toToolSet } from '@/app/api/chat/lib/tool-helpers'
 import { uiMessagesToLegacyMessages } from '@/lib/ai-message-conversion'
@@ -22,25 +23,41 @@ import { normalizeTokenUsage } from '@/lib/token-usage'
 import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
 import { getRedis } from '@/lib/redis'
 import {
-  GUEST_MESSAGE_LIMIT,
-  consumeGuestQuota,
   createGuestId,
-  createMemoryGuestQuotaStore,
-  createRedisGuestQuotaStore,
   detectHostingPlatform,
   getClientIp,
-  loadGuestQuotaConfig,
   signGuestId,
   verifyGuestCookie,
-  type GuestQuotaStore,
 } from '@/lib/guest-quota'
+import {
+  buildGuestLimitBody,
+  buildGuestQuotaHeaders,
+  canGuestUseWebSearch,
+  createMemoryGuestPolicyStore,
+  createRedisGuestPolicyStore,
+  loadGuestPolicyConfig,
+  readGuestQuotaStatus,
+  recordGuestWebSearchUse,
+  refundGuestQuota,
+  reserveGuestQuota,
+  type GuestPolicyStore,
+  type GuestQuotaReservation,
+} from '@/lib/guest-policy'
+import {
+  GUEST_PROOF_COOKIE,
+  GUEST_PROOF_TTL_SECONDS,
+  loadTurnstileConfig,
+  signGuestProof,
+  verifyGuestProof,
+  verifyTurnstileToken,
+} from '@/lib/guest-turnstile'
+import { detectPersonalVtopIntent } from '@/lib/guest-personal'
 
 /**
- * Tools guests may use: free, read-only lookups over static/public data. Everything
- * else is excluded: paid APIs (Parallel web search/extract, embeddings-backed
- * knowledgeBase, LLM-backed Reddit deep search and placement formatter), outbound
- * scraping (past papers), side effects (submitFeedback/contributeKnowledge open
- * GitHub issues, saveMemory) and personal data (queryVTOP).
+ * Tools guests may use: read-only lookups over public/campus data plus bounded
+ * OpenAI web search (attached below when the guest's daily web-search budget allows).
+ * Excluded: personal VTOP data, memory writes, feedback/KB GitHub issues, and
+ * arbitrary URL extraction.
  */
 const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'getMessMenu',
@@ -50,6 +67,7 @@ const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'getFacultyInfo',
   'getSyllabus',
   'getCampusInfo',
+  'findPastPapers',
 ])
 
 /** Only the most recent turns reach the model (bounds cost of long shared histories). */
@@ -61,43 +79,110 @@ const GUEST_COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 
 const GENERIC_ERROR = 'something went wrong. please try again.'
 
-const guestLimitResponse = () =>
-  jsonResponse(
-    {
-      error: 'GUEST_LIMIT',
-      message: 'guest mode includes 2 free messages. sign in to keep chatting.',
-    },
-    403
-  )
-
-const jsonResponse = (body: unknown, status: number) =>
+const jsonResponse = (body: unknown, status: number, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
   })
 
-let devQuotaStore: GuestQuotaStore | null = null
+let devPolicyStore: GuestPolicyStore | null = null
 
-/** Redis in deployments; an in-memory store only in local development. */
-function getGuestQuotaStore(): GuestQuotaStore | null {
+/**
+ * Acquires the backing `GuestPolicyStore`. Swapping Redis for a Cloudflare
+ * Durable Object only requires changing this function.
+ */
+function getGuestPolicyStore(): GuestPolicyStore | null {
   const redis = getRedis()
-  if (redis) return createRedisGuestQuotaStore(redis)
-  if (process.env.NODE_ENV === 'development') {
-    devQuotaStore ??= createMemoryGuestQuotaStore()
-    return devQuotaStore
+  if (redis) return createRedisGuestPolicyStore(redis)
+  if (process.env.NODE_ENV !== 'production') {
+    devPolicyStore ??= createMemoryGuestPolicyStore()
+    return devPolicyStore
   }
   return null
 }
 
+function extractTurnstileToken(req: Request, rawPayload: unknown): string | null {
+  const headerToken = req.headers.get('x-turnstile-token')?.trim()
+  if (headerToken) return headerToken
+  if (
+    typeof rawPayload === 'object' &&
+    rawPayload !== null &&
+    'turnstileToken' in rawPayload &&
+    typeof (rawPayload as { turnstileToken?: unknown }).turnstileToken === 'string'
+  ) {
+    const bodyToken = (rawPayload as { turnstileToken: string }).turnstileToken.trim()
+    if (bodyToken) return bodyToken
+  }
+  return null
+}
+
+/**
+ * Read-only guest status check (no quota or model spend). Lets a returning guest
+ * discover whether their 24-hour window has reset or whether their short-lived
+ * Turnstile proof cookie is still valid.
+ */
+export async function GET() {
+  const secret = process.env.NEXTAUTH_SECRET
+  const policyStore = getGuestPolicyStore()
+  const turnstileConfig = loadTurnstileConfig()
+  const policyConfig = loadGuestPolicyConfig()
+
+  if (!secret || !policyStore || !turnstileConfig.secretKey) {
+    return jsonResponse(
+      { error: 'UNAVAILABLE', message: 'guest mode is temporarily unavailable.' },
+      503
+    )
+  }
+
+  const cookieStore = await cookies()
+  const guestId = await verifyGuestCookie(cookieStore.get(GUEST_COOKIE)?.value, secret)
+  if (!guestId) {
+    const freshStatus = {
+      limit: policyConfig.perGuestLimit,
+      used: 0,
+      remaining: policyConfig.perGuestLimit,
+      resetAt: 0,
+    }
+    return jsonResponse(
+      { ...freshStatus, verified: false },
+      200,
+      buildGuestQuotaHeaders(freshStatus, { 'X-Guest-Verified': '0' })
+    )
+  }
+
+  const [status, verified] = await Promise.all([
+    readGuestQuotaStatus(policyStore, guestId, policyConfig),
+    verifyGuestProof(cookieStore.get(GUEST_PROOF_COOKIE)?.value, guestId, secret),
+  ])
+
+  return jsonResponse(
+    { ...status, verified },
+    200,
+    buildGuestQuotaHeaders(status, { 'X-Guest-Verified': verified ? '1' : '0' })
+  )
+}
+
 export async function POST(req: Request) {
-  // Usage rows are written after the response (the SDK awaits onStepEnd/onEnd in-stream).
   const background = createBackgroundTasks()
+  const policyStore = getGuestPolicyStore()
+  let reservation: GuestQuotaReservation | null = null
+
   try {
     const secret = process.env.NEXTAUTH_SECRET
-    const quotaStore = getGuestQuotaStore()
-    if (!secret || !quotaStore) {
-      console.error('Guest chat disabled: NEXTAUTH_SECRET or Upstash Redis is not configured')
-      return jsonResponse({ error: 'UNAVAILABLE', message: 'guest mode is unavailable.' }, 503)
+    const turnstileConfig = loadTurnstileConfig()
+    const policyConfig = loadGuestPolicyConfig()
+
+    if (!secret || !policyStore || !turnstileConfig.secretKey) {
+      console.error(
+        'Guest chat disabled: NEXTAUTH_SECRET, quota store, or TURNSTILE_SECRET_KEY is not configured'
+      )
+      return jsonResponse(
+        {
+          error: 'UNAVAILABLE',
+          message: 'guest mode is temporarily unavailable. sign in with google to continue.',
+        },
+        503
+      )
     }
 
     const rawPayload = await req.json().catch(() => null)
@@ -133,8 +218,7 @@ export async function POST(req: Request) {
       )
     }
 
-    // Guest identity: the signed cookie, or a fresh one. The quota is counted on the
-    // server per request; client history (and its `sharedHistory` tags) is ignored.
+    // Guest identity: signed httpOnly cookie, or a fresh one.
     const cookieStore = await cookies()
     let guestId = await verifyGuestCookie(cookieStore.get(GUEST_COOKIE)?.value, secret)
     if (!guestId) {
@@ -148,25 +232,118 @@ export async function POST(req: Request) {
       })
     }
     const guestUserId = `guest:${guestId}`
+    const clientIp = getClientIp(req.headers, detectHostingPlatform())
 
-    // Quota and per-guest rate limit are independent Redis round trips: run them together.
-    // The quota still decides first (a guest over quota gets the quota response even if the
-    // rate limit also failed); the only extra effect is that a quota-rejected request also
-    // spends a rate-limit token from that guest's own bucket, which the quota (2/day) already
-    // keeps far below the per-minute limit. Both must pass before the model starts.
-    const rateLimitCheck = enforceUserRateLimit(guestUserId)
-    // Handled where it is awaited; this only prevents an unhandled-rejection report meanwhile.
-    rateLimitCheck.catch(() => undefined)
-    const quota = await consumeGuestQuota(
-      quotaStore,
-      { guestId, ip: getClientIp(req.headers, detectHostingPlatform()) },
-      loadGuestQuotaConfig()
+    // 1. Bot protection BEFORE any quota or model spend.
+    // Either a valid short-lived signed proof cookie bound to this guestId, or a fresh Turnstile token.
+    const hasValidProof = await verifyGuestProof(
+      cookieStore.get(GUEST_PROOF_COOKIE)?.value,
+      guestId,
+      secret
     )
-    if (!quota.allowed) {
-      return guestLimitResponse()
+    if (!hasValidProof) {
+      const turnstileToken = extractTurnstileToken(req, rawPayload)
+      const verification = await verifyTurnstileToken({
+        token: turnstileToken,
+        remoteIp: clientIp,
+        config: turnstileConfig,
+      })
+      if (!verification.ok) {
+        if (verification.reason === 'missing_secret') {
+          return jsonResponse(
+            {
+              error: 'UNAVAILABLE',
+              message: 'guest mode is temporarily unavailable. sign in with google to continue.',
+            },
+            503
+          )
+        }
+        return jsonResponse(
+          {
+            error: 'TURNSTILE_REQUIRED',
+            message: 'quick browser check needed before sending — try again.',
+          },
+          403
+        )
+      }
+
+      const proof = await signGuestProof(guestId, secret)
+      cookieStore.set(GUEST_PROOF_COOKIE, proof.token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: GUEST_PROOF_TTL_SECONDS,
+      })
     }
 
-    await rateLimitCheck
+    // 2. Personal VTOP questions: answer briefly with what signing in shows + inline Google CTA,
+    // without spending a guest quota message or calling the LLM.
+    const latestUserMessage = [...messages].reverse().find(m => m.role === 'user')
+    const latestUserText =
+      typeof latestUserMessage?.content === 'string' ? latestUserMessage.content : ''
+    const personalIntent = detectPersonalVtopIntent(latestUserText)
+    if (personalIntent) {
+      const currentStatus = await readGuestQuotaStatus(policyStore, guestId, policyConfig)
+      const messageId = generateId()
+      const textPartId = `text-${messageId}`
+      const stream = createUIMessageStream({
+        originalMessages: uiMessages,
+        execute: ({ writer }) => {
+          writer.write({
+            type: 'start',
+            messageId,
+            messageMetadata: {
+              guestPersonalPrompt: {
+                topic: personalIntent.topic,
+                question: personalIntent.originalQuestion,
+              },
+            },
+          })
+          writer.write({ type: 'start-step' })
+          writer.write({ type: 'text-start', id: textPartId })
+          writer.write({
+            type: 'text-delta',
+            id: textPartId,
+            delta: personalIntent.previewReply,
+          })
+          writer.write({ type: 'text-end', id: textPartId })
+          writer.write({ type: 'finish-step' })
+          writer.write({ type: 'finish', finishReason: 'stop' })
+        },
+      })
+      return createUIMessageStreamResponse({
+        headers: buildGuestQuotaHeaders(currentStatus, {
+          'X-Chat-Id': guestChatId,
+          'X-Guest-Verified': '1',
+        }),
+        stream,
+        consumeSseStream: consumeStream,
+      })
+    }
+
+    // 3. Per-guest burst rate limit BEFORE reserving daily quota so 429s never cost a message.
+    await enforceUserRateLimit(guestUserId)
+
+    // 4. Reserve authoritative quota (per-guest, per-IP /64, and global daily ceiling).
+    const quota = await reserveGuestQuota(
+      policyStore,
+      { guestId, ip: clientIp },
+      policyConfig
+    )
+    if (!quota.allowed) {
+      return jsonResponse(
+        buildGuestLimitBody(quota.reason, quota.status),
+        403,
+        buildGuestQuotaHeaders(quota.status, { 'X-Guest-Verified': '1' })
+      )
+    }
+    reservation = quota.reservation
+
+    // 5. Check bounded web search allowance (per-guest + global daily ceiling).
+    const webSearchAllowed = await canGuestUseWebSearch(policyStore, guestId, policyConfig).catch(
+      () => false
+    )
 
     const { systemMessages } = buildSystemPrompt({
       prefersWebSearch: false,
@@ -177,13 +354,18 @@ export async function POST(req: Request) {
       channel: 'guest',
     })
 
+    const guestGuidance = [
+      'guest mode: give complete, helpful answers for public VIT Vellore topics (exams, past papers, mess menu, courses, syllabus, faculty, campus life) at the same quality as signed-in chat.',
+      'use findPastPapers when asked for past exam papers (look up the course code first with searchCourseCatalog if needed).',
+      webSearchAllowed
+        ? 'web_search is available for current dates, schedules, or news not covered by static VIT tools — use it at most once per turn and keep queries focused.'
+        : 'web search is not available on this turn; rely on VIT tools and general knowledge, and note if a date needs live verification.',
+      'if the user asks for their own personal VTOP data (attendance, grades, marks, timetable, hostel room, nightslip, fees), answer briefly in 1-2 sentences with what signing in + linking VTOP would show, and invite them to continue with Google.',
+    ].join(' ')
+
     const instructions: SystemModelMessage[] = [
       ...systemMessages,
-      {
-        role: 'system',
-        content:
-          'guest preview mode: keep answers concise, no personal data or memory. web search, feedback and knowledge-base submissions are not available to guests; suggest signing in for those.',
-      },
+      { role: 'system', content: guestGuidance },
     ]
 
     const model = getModelConfig('chat')
@@ -195,9 +377,29 @@ export async function POST(req: Request) {
       Object.entries(allTools).filter(([name]) => GUEST_TOOLS.has(name))
     )
 
-    // Resolves true once the `stop` step's usage row is written; the final-usage
-    // fallback only writes when that didn't happen (same rule as before).
+    if (webSearchAllowed) {
+      try {
+        // Bounded web search: low search context size + maxToolCalls cap + daily guest & global ceilings.
+        tools.web_search = openai.tools.webSearch({ searchContextSize: 'low' })
+      } catch (error) {
+        console.warn('Guest web search tool unavailable:', error)
+      }
+    }
+
     let finalStepUsageSaved: Promise<boolean> = Promise.resolve(false)
+    let producedOutput = false
+    let webSearchRecorded = false
+
+    const activeReservation = reservation
+    const refundIfNoOutput = () => {
+      if (producedOutput) return
+      background.track(
+        'refund guest quota on pre-answer failure',
+        refundGuestQuota(policyStore, activeReservation).catch(e => {
+          console.warn('Failed to refund guest quota:', e)
+        })
+      )
+    }
 
     const result = streamText({
       model: languageModel('chat'),
@@ -205,16 +407,40 @@ export async function POST(req: Request) {
       messages,
       tools,
       maxRetries: 0,
-      maxOutputTokens: 800,
+      maxOutputTokens: policyConfig.maxOutputTokens,
       stopWhen: isStepCount(5),
       providerOptions: {
-        openai: { ...defaultProviderOptions.openai, store: false },
+        openai: {
+          ...defaultProviderOptions.openai,
+          store: false,
+          maxToolCalls: 3,
+        },
+      },
+      onChunk: ({ chunk }) => {
+        if (chunk.type === 'text-delta' && chunk.text.length > 0) {
+          producedOutput = true
+        }
       },
       onError: ({ error }) => {
         console.error('Guest chat streaming error:', error)
+        refundIfNoOutput()
       },
-      onStepEnd: ({ finishReason, usage, stepNumber }) => {
+      onStepEnd: ({ finishReason, usage, stepNumber, toolCalls }) => {
+        if (
+          !webSearchRecorded &&
+          Array.isArray(toolCalls) &&
+          toolCalls.some(call => call.toolName === 'web_search')
+        ) {
+          webSearchRecorded = true
+          background.track(
+            'record guest web search usage',
+            recordGuestWebSearchUse(policyStore, guestId, policyConfig)
+          )
+        }
         const usageTotals = normalizeTokenUsage(usage)
+        if (usageTotals.outputTokens > 0) {
+          producedOutput = true
+        }
         const saved = saveTokenUsage({
           userId: guestUserId,
           chatId: guestChatId,
@@ -238,6 +464,11 @@ export async function POST(req: Request) {
       },
       onEnd: ({ usage }) => {
         const usageTotals = normalizeTokenUsage(usage)
+        if (usageTotals.outputTokens > 0) {
+          producedOutput = true
+        } else {
+          refundIfNoOutput()
+        }
         background.track(
           'save guest final usage',
           finalStepUsageSaved.then(async savedStopStep => {
@@ -264,23 +495,32 @@ export async function POST(req: Request) {
     const stream = result.toUIMessageStream({
       originalMessages: uiMessages,
       generateMessageId: generateId,
-      onError: () => 'something went wrong',
+      onError: () => 'something went wrong while generating the reply. please try again.',
     })
 
     return createUIMessageStreamResponse({
-      headers: {
-        'X-Guest-Mode': 'true',
-        'X-Guest-Message-Limit': `${GUEST_MESSAGE_LIMIT}`,
+      headers: buildGuestQuotaHeaders(quota.status, {
         'X-Chat-Id': guestChatId,
-      },
+        'X-Guest-Verified': '1',
+      }),
       stream,
       consumeSseStream: consumeStream,
     })
   } catch (error) {
+    if (reservation && policyStore) {
+      await refundGuestQuota(policyStore, reservation).catch(() => undefined)
+    }
     console.error('Guest chat error:', error)
     if (error instanceof UserRateLimitError) {
-      return jsonResponse({ error: 'RATE_LIMIT_EXCEEDED', type: 'user_rate_limit' }, 429)
+      return jsonResponse(
+        {
+          error: 'RATE_LIMIT_EXCEEDED',
+          type: 'user_rate_limit',
+          message: 'slow down a sec — too many requests right now. try again in a moment.',
+        },
+        429
+      )
     }
-    return jsonResponse({ error: GENERIC_ERROR }, 500)
+    return jsonResponse({ error: 'SERVER_ERROR', message: GENERIC_ERROR }, 500)
   }
 }

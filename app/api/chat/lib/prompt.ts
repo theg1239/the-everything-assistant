@@ -37,7 +37,7 @@ function buildSessionPersona(sessionUser?: SessionUser, channel?: string): strin
   const channelText = channel ? `channel: ${channel}` : 'channel: web'
   const identity = guest ? 'guest user (not signed in)' : 'signed-in user'
   const capabilities = guest
-    ? 'limited to guest preview; personal data, memory, web search and feedback/KB submissions are disabled (suggest signing in for those).'
+    ? 'guest mode: public VIT lookups (courses, syllabus, past papers, mess menu, campus info) and bounded web search are available; personal VTOP data, memory, and feedback/KB submissions require signing in with Google.'
     : 'full features enabled: memory, personal tools (where applicable), feedback + KB submissions attributed to the signed-in account.'
 
   const nameLine = !guest && (sessionUser?.name || sessionUser?.email)

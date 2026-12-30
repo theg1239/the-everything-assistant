@@ -33,20 +33,20 @@ interface SubjectPageClientProps {
 interface Paper {
   title: string
   url: string
-  exam_type?: string
+  examType?: string
   year?: string
   source?: string
 }
 
 function toPaper(raw: Record<string, unknown>): Paper[] {
-  const { title, url, exam_type, year, source } = pickPaperFields(raw, [
+  const { title, url, examType, year, source } = pickPaperFields(raw, [
     'title',
     'url',
-    'exam_type',
+    'examType',
     'year',
     'source',
   ])
-  return title !== undefined && url !== undefined ? [{ title, url, exam_type, year, source }] : []
+  return title !== undefined && url !== undefined ? [{ title, url, examType, year, source }] : []
 }
 
 const SUBJECT_COURSE_MAP: Record<string, string> = {
@@ -114,6 +114,7 @@ export default function SubjectPageClient({ subject, data }: SubjectPageClientPr
   const [papers, setPapers] = useState<Paper[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const [partial, setPartial] = useState(false)
   const [totalFound, setTotalFound] = useState(0)
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false)
   const [selectedExamType, setSelectedExamType] = useState<string | null>(null)
@@ -126,13 +127,12 @@ export default function SubjectPageClient({ subject, data }: SubjectPageClientPr
         return
       }
 
-      await new Promise(resolve => setTimeout(resolve, 200))
-
       try {
         const response = await fetch(`/api/public/papers/search?course=${courseCode}`)
         const result = readPaperSearchResponse(await response.json())
 
-        if (result.success && result.papers) {
+        if (response.ok && result.papers) {
+          setPartial(Boolean(result.partial))
           setPapers(result.papers.flatMap(toPaper).slice(0, 15))
           setTotalFound(result.totalFound ?? 0)
         } else {
@@ -161,10 +161,10 @@ export default function SubjectPageClient({ subject, data }: SubjectPageClientPr
   ]
 
   const filteredPapers = selectedExamType 
-    ? papers.filter(p => p.exam_type?.toLowerCase().includes(selectedExamType.toLowerCase()))
+    ? papers.filter(p => p.examType?.toLowerCase().includes(selectedExamType.toLowerCase()))
     : papers
 
-  const examTypes = [...new Set(papers.map(p => p.exam_type).filter(Boolean))]
+  const examTypes = [...new Set(papers.map(p => p.examType).filter(Boolean))]
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-black text-white relative overflow-x-hidden">
@@ -226,7 +226,7 @@ export default function SubjectPageClient({ subject, data }: SubjectPageClientPr
               <FileDown className="w-3.5 h-3.5 text-green-400" />
               available papers
               {!loading && totalFound > 0 && (
-                <span className="text-white/40">({totalFound})</span>
+                <span className="text-white/40">({totalFound}{partial ? ', partial' : ''})</span>
               )}
             </h2>
             {papers.length > 0 && examTypes.length > 1 && (
@@ -312,9 +312,9 @@ export default function SubjectPageClient({ subject, data }: SubjectPageClientPr
                         {paper.title}
                       </h3>
                       <div className="flex items-center gap-2 flex-wrap">
-                        {paper.exam_type && (
+                        {paper.examType && (
                           <span className="px-2 py-0.5 bg-green-500/10 border border-green-500/15 rounded text-xs text-green-400/80">
-                            {paper.exam_type}
+                            {paper.examType}
                           </span>
                         )}
                         {paper.year && (
@@ -335,7 +335,7 @@ export default function SubjectPageClient({ subject, data }: SubjectPageClientPr
                     onClick={() => handleQueryClick(`find all ${data.name.toLowerCase()} past papers`)}
                     className="inline-flex items-center gap-1.5 text-sm text-green-400/80 hover:text-green-400 transition-colors"
                   >
-                    view all {totalFound} papers
+                    search in chat
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -385,7 +385,7 @@ export default function SubjectPageClient({ subject, data }: SubjectPageClientPr
         </motion.div>
       </div>
 
-      <div className="sm:hidden fixed bottom-0 inset-x-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent pb-safe">
+      <div className="sm:hidden fixed bottom-0 inset-x-0 z-20 p-4 bg-gradient-to-t from-black via-black/95 to-transparent pb-safe">
         <button
           onClick={() => handleQueryClick(`find ${data.name.toLowerCase()} past papers`)}
           className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-green-500 hover:bg-green-400 rounded-2xl text-black font-semibold transition-all duration-300 active:scale-[0.98]"

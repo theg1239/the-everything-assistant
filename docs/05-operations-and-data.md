@@ -121,7 +121,7 @@ Do not use `--fresh` as an automatic update: it drops the entire table, includin
 | `DATABASE_URL2`                                | Postgres with `pgvector` for RAG/past papers.                              |
 | `GOOGLE_CLIENT_ID/SECRET`                      | NextAuth login.                                                            |
 | `OPENAI_API_KEY` / `OPENAI_API_KEYS`           | All language, vision, embedding, image, and hosted-search model calls.     |
-| `PARALLEL_API_KEY`                             | Optional retained Parallel web search and extraction tools.                |
+| `PARALLEL_API_KEY`                             | Required on Workers. Web search and page extraction in chat.                |
 | `RESEND_API_KEY`, `RESEND_FROM`                | Daily briefing emails.                                                     |
 | `VTOP_PROXY_URL`                               | Base URL for the VTOP proxy service (defaults to `http://localhost:3001`). |
 | `RATE_LIMIT_ADMIN_EMAIL`                       | Grants access to `/mgmt` and mgmt APIs.                                    |

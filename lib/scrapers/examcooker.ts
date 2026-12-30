@@ -5,7 +5,6 @@ import { labelHasExamType } from './exam-type'
 const SOURCE = 'ExamCooker'
 const API_ENDPOINT = 'https://examcooker.acmvit.in/api/papers'
 const DEFAULT_LIMIT = 80
-const REQUEST_TIMEOUT_MS = 12000
 
 interface Paper {
   title: string
@@ -74,7 +73,8 @@ interface ScraperResult {
 export async function scrapeExamCooker(
   courseCode: string,
   examType?: string,
-  year?: string
+  year?: string,
+  signal = AbortSignal.timeout(5000)
 ): Promise<ScraperResult> {
   const apiKey = (process.env.EXAMCOOKER_API_KEY || '').trim()
   if (!apiKey) {
@@ -99,7 +99,7 @@ export async function scrapeExamCooker(
   // The aliases (code, spaced code, course-name parts: a handful) are independent requests and
   // `queryExamCooker` never rejects: fetch them together, then fold in the original order.
   const responses = await Promise.all(
-    subjectQueries.map(subject => queryExamCooker(subject, apiKey, examType, year))
+    subjectQueries.map(subject => queryExamCooker(subject, apiKey, signal, examType, year))
   )
   for (const { papers, error, searchUrl } of responses) {
     if (searchUrl) attemptedUrls.push(searchUrl)
@@ -127,6 +127,7 @@ export async function scrapeExamCooker(
   return {
     success: true,
     papers: deduped,
+    error: lastError,
     source: SOURCE,
     searchUrl: attemptedUrls[0],
   }
@@ -327,6 +328,7 @@ function buildMetadataParts(parts: Array<string | undefined | null>): string[] {
 async function queryExamCooker(
   subject: string,
   apiKey: string,
+  signal: AbortSignal,
   examType?: string,
   year?: string
 ): Promise<{ papers: Paper[]; error?: string; searchUrl: string }> {
@@ -337,17 +339,14 @@ async function queryExamCooker(
   const searchUrl = `${API_ENDPOINT}?${params.toString()}`
 
   try {
-    const response = await fetchWithTimeout(
-      searchUrl,
-      {
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'the-everything-assistant/1.0',
-          'x-api-key': apiKey,
-        },
+    const response = await fetch(searchUrl, {
+      signal,
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'the-everything-assistant/1.0',
+        'x-api-key': apiKey,
       },
-      REQUEST_TIMEOUT_MS
-    )
+    })
 
     if (!response.ok) {
       return {
@@ -373,6 +372,7 @@ async function queryExamCooker(
     })
 
     return {
+      error: data.papers.length > 0 && !mapped.length ? 'Invalid papers' : undefined,
       papers: mapped,
       searchUrl,
     }
@@ -538,20 +538,6 @@ function deduplicatePapers(papers: Paper[]): Paper[] {
   return unique
 }
 
-async function fetchWithTimeout(
-  url: string,
-  init: RequestInit,
-  timeoutMs: number
-): Promise<Response> {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), timeoutMs)
-
-  try {
-    return await fetch(url, { ...init, signal: controller.signal })
-  } finally {
-    clearTimeout(timeout)
-  }
-}
 interface ParsedTitle {
   cleanTitle: string
   examType?: string

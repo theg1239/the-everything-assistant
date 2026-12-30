@@ -1,10 +1,7 @@
 import { tool } from 'ai'
 import { searchTool, extractTool } from '@parallel-web/ai-sdk-tools'
 import * as z from 'zod'
-import { scrapePapersCodeChef } from './scrapers/papers-codechef'
-import { scrapePapersService } from './scrapers/papers-scraper'
-import { scrapeVITPaperVault } from './scrapers/vit-papervault'
-import { scrapeExamCooker } from './scrapers/examcooker'
+import { searchPapers } from './papers/search'
 import { EXAM_TYPES } from './scrapers/exam-type'
 import { scrapePlacementInfo } from './scrapers/placement-scraper'
 import { getMessMenu, formatMenuItems, getAvailableDateRange } from './scrapers/mess-menu-scraper'
@@ -522,18 +519,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             }
           }
 
-          const results = await Promise.allSettled([
-            scrapePapersService(resolvedCourseCode, examType, year),
-            scrapePapersCodeChef(resolvedCourseCode, examType, year),
-            // scrapeVITPaperVault(resolvedCourseCode, examType, year),
-            scrapeExamCooker(resolvedCourseCode, examType, year),
-          ])
-
-          const succeeded = results.flatMap(r =>
-            r.status === 'fulfilled' && r.value?.success ? [r.value] : []
-          )
-          const papers = succeeded.flatMap(result => result.papers || [])
-          const sources = succeeded.map(result => result.source)
+          const { papers, sources } = await searchPapers('chat', resolvedCourseCode, examType, year)
 
           if (papers.length === 0) {
             return {

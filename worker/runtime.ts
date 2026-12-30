@@ -7,10 +7,17 @@ export function resourceOwner() {
   return request
 }
 
-export function databaseUrl(name: 'app' | 'vector') {
+export function databaseUrl(name: 'app' | 'vector' | 'papers') {
+  if (name === 'papers') return env.PAPERS_HYPERDRIVE.connectionString
   return (name === 'app' ? env.HYPERDRIVE : env.VECTOR_HYPERDRIVE).connectionString
 }
 
 export function fetchAsset(path: string) {
   return env.ASSETS.fetch(new URL(path, 'https://assets.local').href)
+}
+
+export async function allowPublicLookup(kind: string, headers: Headers) {
+  const ip = headers.get('cf-connecting-ip') ?? 'unknown'
+  const { success } = await env.PUBLIC_LOOKUPS.limit({ key: `${kind}:${ip}` })
+  return success
 }

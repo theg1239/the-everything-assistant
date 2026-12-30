@@ -1,32 +1,40 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { scrapePapersService } from '@/lib/scrapers/papers-scraper'
-import { scrapePapersCodeChef } from '@/lib/scrapers/papers-codechef'
-import { scrapeVITPaperVault } from '@/lib/scrapers/vit-papervault'
-import { scrapeExamCooker } from '@/lib/scrapers/examcooker'
+import { z } from 'zod'
+import { publicLookup, tooManyLookups } from '@/lib/public-lookup'
+import { EXAM_TYPES } from '@/lib/scrapers/exam-type'
+import { searchPapers } from '@/lib/papers/search'
 import { isCourseCodeFormat, normalizeCourseCode, searchCourseCatalog } from '@/lib/course-map'
 
 export const runtime = 'nodejs'
 
-type ScrapeOutcome =
-  | Awaited<ReturnType<typeof scrapePapersService>>
-  | Awaited<ReturnType<typeof scrapePapersCodeChef>>
-  | Awaited<ReturnType<typeof scrapeVITPaperVault>>
-  | Awaited<ReturnType<typeof scrapeExamCooker>>
-type PapersOf<T> = T extends { papers: ReadonlyArray<infer P> } ? P : never
-type ScrapedPaper = PapersOf<ScrapeOutcome>
-
-function rejectionMessage(reason: unknown): string {
-  if (typeof reason === 'object' && reason !== null && 'message' in reason) {
-    const { message } = reason
-    if (typeof message === 'string' && message) return message
-  }
-  return 'rejected'
-}
+const courseKeys = ['courseCode', 'subject', 'course', 'q', 'query']
+const examKeys = ['examType', 'exam']
+const allowedKeys = new Set([...courseKeys, ...examKeys, 'year'])
+const filters = z.object({
+  courseInput: z
+    .string()
+    .max(100)
+    .regex(/^[a-zA-Z0-9 &+.,:()/-]+$/)
+    .trim()
+    .min(1),
+  examType: z
+    .string()
+    .max(10)
+    .trim()
+    .toLowerCase()
+    .transform(value => value.replace(/^cat[ -]/, 'cat'))
+    .pipe(z.enum(EXAM_TYPES))
+    .optional(),
+  year: z
+    .string()
+    .regex(/^(?:19|20)\d{2}$/)
+    .optional(),
+})
 
 /**
  * GET /api/public/papers/search?courseCode=BCSE302L[&examType=cat1][&year=2023]
  *
- * `courseCode` (aliases: course, q, query) is either an exact course code, or text that is
+ * `courseCode` (aliases: subject, course, q, query) is either an exact course code, or text that is
  * substring-matched (case-insensitive) against catalog codes and titles. A search with exactly one
  * catalog match uses that course; several matches return 400 `ambiguous_course` with
  * `candidates` so the caller can retry with an exact code. No nickname/acronym resolution.
@@ -35,15 +43,19 @@ export async function GET(req: NextRequest) {
   const started = Date.now()
   try {
     const { searchParams } = new URL(req.url)
-    const courseInput =
-      searchParams.get('courseCode') ||
-      searchParams.get('course') ||
-      searchParams.get('q') ||
-      searchParams.get('query')
-    const examType = searchParams.get('examType') || searchParams.get('exam') || undefined
-    const year = searchParams.get('year') || undefined
-
-    if (!courseInput) {
+    const courses = courseKeys.flatMap(key => searchParams.getAll(key))
+    const exams = examKeys.flatMap(key => searchParams.getAll(key))
+    const invalid = () =>
+      NextResponse.json({ success: false, error: 'invalid_filters' }, { status: 400 })
+    if (
+      req.url.length > 1024 ||
+      [...searchParams.keys()].some(key => !allowedKeys.has(key)) ||
+      courses.length > 1 ||
+      exams.length > 1 ||
+      searchParams.getAll('year').length > 1
+    )
+      return invalid()
+    if (!courses.length) {
       return NextResponse.json(
         {
           success: false,
@@ -53,6 +65,14 @@ export async function GET(req: NextRequest) {
         { status: 400 }
       )
     }
+
+    const parsed = filters.safeParse({
+      courseInput: courses[0],
+      examType: exams[0],
+      year: searchParams.get('year') ?? undefined,
+    })
+    if (!parsed.success) return invalid()
+    const { courseInput, examType, year } = parsed.data
 
     let resolvedCourseCode = normalizeCourseCode(courseInput)
     if (!isCourseCodeFormat(resolvedCourseCode)) {
@@ -81,45 +101,34 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const results = await Promise.allSettled([
-      scrapePapersService(resolvedCourseCode, examType, year),
-      scrapePapersCodeChef(resolvedCourseCode, examType, year),
-      scrapeVITPaperVault(resolvedCourseCode, examType, year),
-      scrapeExamCooker(resolvedCourseCode, examType, year),
-    ])
-
-    const papers: ScrapedPaper[] = []
-    const sources: string[] = []
-    const sourceErrors: Array<{ source: string; error: string }> = []
-
-    const sourceNames = ['VIT Papers Archive', 'CodeChef', 'VIT Paper Vault', 'ExamCooker']
-
-    results.forEach((r, idx) => {
-      const name = sourceNames[idx] || `source_${idx}`
-      if (r.status === 'fulfilled' && r.value) {
-        if (r.value.success) {
-          papers.push(...(r.value.papers || []))
-          sources.push(('source' in r.value && r.value.source) || name)
-        } else {
-          const errMsg = ('error' in r.value && r.value.error) || 'unknown_error'
-          sourceErrors.push({ source: name, error: errMsg })
-        }
-      } else if (r.status === 'rejected') {
-        sourceErrors.push({ source: name, error: rejectionMessage(r.reason) })
+    const result = await publicLookup(
+      req,
+      'papers',
+      [resolvedCourseCode, examType ?? '', year ?? ''],
+      async () => {
+        const data = await searchPapers('public', resolvedCourseCode, examType, year)
+        if (data.sourceErrors.length) return { data, ttl: data.papers.length ? 60 : 0 }
+        return { data, ttl: data.papers.length ? 3 * 3600 : 300 }
       }
-    })
-
-    const seen = new Set<string>()
-    const deduped = papers.filter(p => {
-      if (!p.url) return false
-      if (seen.has(p.url)) return false
-      seen.add(p.url)
-      return true
-    })
-
+    )
+    if (!result) return tooManyLookups()
+    const { papers, sources, sourceErrors } = result
+    if (!papers.length && sourceErrors.length) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'incomplete_search',
+          papers,
+          sources,
+          sourceErrors,
+          message: 'Some paper sources are unavailable. Please try again later.',
+        },
+        { status: 503 }
+      )
+    }
     const elapsedMs = Date.now() - started
 
-    if (deduped.length === 0) {
+    if (papers.length === 0) {
       return NextResponse.json({
         success: false,
         courseCode: resolvedCourseCode,
@@ -144,12 +153,12 @@ export async function GET(req: NextRequest) {
       courseCode: resolvedCourseCode,
       examType: examType || null,
       year: year || null,
-      totalFound: deduped.length,
-      papers: deduped,
+      totalFound: papers.length,
+      papers,
       sources: Array.from(new Set(sources)),
       sourceErrors: sourceErrors.length ? sourceErrors : undefined,
       elapsedMs,
-      message: `Found ${deduped.length} paper(s) for ${resolvedCourseCode}${examType ? ' (' + examType + ')' : ''}${year ? ' ' + year : ''}.`,
+      message: `Found ${papers.length} paper(s) for ${resolvedCourseCode}${examType ? ' (' + examType + ')' : ''}${year ? ' ' + year : ''}.`,
     })
   } catch (error) {
     console.error('[public/papers/search] failed:', error)
@@ -163,4 +172,3 @@ export async function GET(req: NextRequest) {
     )
   }
 }
- 

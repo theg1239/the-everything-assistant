@@ -6,7 +6,6 @@ const optionalSecrets = [
   'FEEDBACK_USER_HASH_SECRET',
   'GITHUB_TOKEN',
   'MFA_BACKUP_CODE_PEPPER',
-  'PARALLEL_API_KEY',
   'PROXY_API_KEY',
   'RESEND_API_KEY',
   'SMTP_APP_PASSWORD',
@@ -31,7 +30,6 @@ const optionalSettings = [
   'OPENAI_BASE_URL',
   'OPENAI_EMBEDDING_MODEL',
   'OPENAI_MAX_OUTPUT_TOKENS',
-  'PAPERS_SERVICE_URL',
   'R2_PUBLIC_BASE_URL',
   'RAG_EMBEDDING_DIM',
   'RAG_EMBEDDING_MODEL',
@@ -56,7 +54,10 @@ const optionalBindings = Object.fromEntries(
     .map(key => [key, bindings.secret()])
 )
 
-function hyperdrive(key: 'HYPERDRIVE_ID' | 'VECTOR_HYPERDRIVE_ID', mode?: string) {
+function hyperdrive(
+  key: 'HYPERDRIVE_ID' | 'VECTOR_HYPERDRIVE_ID' | 'PAPERS_HYPERDRIVE_ID',
+  mode?: string
+) {
   // Local bindings use the CLI's direct-connection overrides. Never release placeholder IDs.
   if (!mode || mode === 'preview' || mode === 'development') {
     return bindings.hyperdrive({ id: '00000000000000000000000000000000' })
@@ -87,11 +88,14 @@ export default defineConfig(({ mode }) => ({
         : {}),
       HYPERDRIVE: hyperdrive('HYPERDRIVE_ID', mode),
       VECTOR_HYPERDRIVE: hyperdrive('VECTOR_HYPERDRIVE_ID', mode),
+      PAPERS_HYPERDRIVE: hyperdrive('PAPERS_HYPERDRIVE_ID', mode),
+      PUBLIC_LOOKUPS: bindings.rateLimit({ namespace: '1002', simple: { limit: 30, period: 60 } }),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       NEXTAUTH_URL: bindings.secret(),
       NEXTAUTH_SECRET: bindings.secret(),
       OPENAI_API_KEY: bindings.secret(),
+      PARALLEL_API_KEY: bindings.secret(),
       VTOP_CREDENTIALS_KEY: bindings.secret(),
       ...optionalBindings,
     },

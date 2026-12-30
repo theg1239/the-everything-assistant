@@ -46,9 +46,9 @@ All tools share the rate-limited AI clients defined in `lib/rate-limited-ai.ts`,
 ### Scrapers
 
 - `lib/scrapers/*` implement fetchers for:
-  - `papers-scraper` (internal archive), `papers-codechef`, `vit-papervault`, `examcooker`.
+  - `lib/papers/archive.ts` (PostgreSQL archive), `papers-codechef`, `vit-papervault`, `examcooker`.
   - `placement-scraper.ts` (see §4) and `mess-menu-scraper.ts`.
-- Each scraper normalizes metadata (`title`, `url`, `examType`, `year`, `source`) and deduplicates PDF links.
+- `lib/papers/search.ts` gives each source five seconds and keeps the first result for each HTTP or HTTPS URL. Chat skips VIT Paper Vault. CodeChef download links can be stale because search no longer probes every file.
 - `findPastPapers` takes an exact course code (the model finds it with `searchCourseCatalog` first), `examType` (`cat1` | `cat2` | `fat` | `quiz`) and a four-digit `year`.
 
 ### Database (`lib/papers-db.ts`)
@@ -62,7 +62,7 @@ All tools share the rate-limited AI clients defined in `lib/rate-limited-ai.ts`,
 
 ### Public Endpoint
 
-- `/api/public/papers/search` (unauthenticated) takes `courseCode` (aliases `course`, `q`, `query`) plus optional `examType` / `year`, fans out to all scrapers and returns deduped results + source diagnostics. The course is an exact code (`BCSE302L`), or text that is substring-matched (case-insensitive) against catalog codes and titles via `searchCourseCatalog`: exactly one match uses that course; several return `400 { error: "ambiguous_course", candidates: [{ code, name }] }`; none return `400 { error: "unresolved_course_code", candidates: [] }`. Successful responses are unchanged.
+- `/api/public/papers/search` (unauthenticated) takes `courseCode` (aliases `course`, `subject`, `q`, `query`) plus optional `examType` (alias `exam`) and `year`, fans out to all scrapers and returns deduped results + source diagnostics. The course is an exact code (`BCSE302L`), or text that is substring-matched (case-insensitive) against catalog codes and titles via `searchCourseCatalog`: exactly one match uses that course; several return `400 { error: "ambiguous_course", candidates: [{ code, name }] }`; none return `400 { error: "unresolved_course_code", candidates: [] }`. Supply each filter once. Unknown parameters return 400. An incomplete search returns available papers with `sourceErrors`, or 503 if no papers could be returned.
 - **Changed:** nickname/acronym resolution (e.g. `DSA`, `DBMS`, `calc`) and "first fuzzy match wins" were removed. Callers that sent nicknames must send a code or a title fragment and pick from `candidates`.
 
 ---

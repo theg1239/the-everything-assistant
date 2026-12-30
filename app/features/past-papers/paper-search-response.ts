@@ -11,6 +11,7 @@ function isRecord(value: unknown): value is JsonRecord {
 
 export interface PaperSearchSummary {
   success: boolean
+  partial?: boolean
   totalFound?: number
   /** Each paper as an untyped record; pick the fields you need with `pickPaperFields`. */
   papers?: JsonRecord[]
@@ -21,6 +22,7 @@ export function readPaperSearchResponse(value: unknown): PaperSearchSummary {
   const { success, totalFound, papers } = value
   return {
     success: success === true,
+    partial: Array.isArray(value.sourceErrors) && value.sourceErrors.length > 0,
     totalFound: typeof totalFound === 'number' ? totalFound : undefined,
     papers: Array.isArray(papers) ? papers.filter(isRecord) : undefined,
   }

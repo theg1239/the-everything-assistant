@@ -19,10 +19,11 @@ export function useNowPlaying() {
   const track = useMiniPlayerStore(currentTrack)
   const playing = useMiniPlayerStore(state => state.isPlaying)
   const room = useRoom(state => state.room)
-  const together = useRoom(state => state.status !== 'out')
+  const status = useRoom(state => state.status)
+  const together = status !== 'out'
   return together
-    ? { song: room?.current, playing: !!room?.playing, together }
-    : { song: (track && toSong(track)) ?? undefined, playing, together }
+    ? { song: room?.current, playing: !!room?.playing, together, offline: status !== 'in' }
+    : { song: (track && toSong(track)) ?? undefined, playing, together, offline: false }
 }
 
 /** One set of controls. In a room they move everyone. */
@@ -43,16 +44,28 @@ export const controls = {
   seek(to: number) {
     usePlayhead.setState({ time: to })
     if (inRoom()) tell({ do: 'seek', to })
-    else window.dispatchEvent(new CustomEvent('seek-song', { detail: to }))
+    else {
+      useMiniPlayerStore.getState().setPosition(to)
+      window.dispatchEvent(new CustomEvent('seek-song', { detail: to }))
+    }
   },
 }
 
 /** Plays any song. In a room, a song nobody queued yet waits its turn. */
 export async function playSong(song: Song) {
-  const waiting = inRoom() && useRoom.getState().room?.queue.find(({ id }) => id === song.id)
-  if (waiting) tell({ do: 'pick', key: waiting.key })
-  else if (inRoom()) await queueSong(song)
-  else (await ready()).playSong(song)
+  if (inRoom()) {
+    const room = useRoom.getState().room
+    if (room?.current?.id === song.id) {
+      controls.seek(0)
+      if (!room.playing) controls.play(true)
+      return
+    }
+    const waiting = room?.queue.find(({ id }) => id === song.id)
+    if (waiting) tell({ do: 'pick', key: waiting.key })
+    else await queueSong(song)
+    return
+  }
+  ;(await ready()).playSong(song)
 }
 
 export async function queueSong(song: Song) {
@@ -80,6 +93,13 @@ export function musicPlayerState(): MusicPlayerToolState {
   const songs = inRoom()
     ? (room?.queue ?? [])
     : songList(player).flatMap(track => mine(track) ?? [])
+  const upNext = inRoom()
+    ? (room?.queue ?? [])
+    : player.upNext.flatMap(id => {
+        const track = player.tracks.find(item => item.id === id)
+        const song = track && track.id !== player.currentId ? mine(track) : undefined
+        return song ? [song] : []
+      })
   const current = inRoom() ? room?.current : mine(currentTrack(player))
   const place = songs.findIndex(song => song.id === current?.id)
   return {
@@ -94,5 +114,6 @@ export function musicPlayerState(): MusicPlayerToolState {
     shuffle: player.isShuffled,
     trackCount: songs.length,
     tracks: songs.slice(0, 100).map(named),
+    upNext: upNext.slice(0, 50).map(named),
   }
 }

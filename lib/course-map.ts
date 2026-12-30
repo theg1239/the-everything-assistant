@@ -725,9 +725,24 @@ export const MAX_COURSE_SEARCH_LIMIT = 25
 
 const words = (text: string): string[] => text.toLowerCase().match(/[a-z0-9+#]+/g) ?? []
 
+/** Whether a word starts the way this one was typed, forgiving a slip or two in longer words. */
+function nearly(typed: string, word: string) {
+  const slips = typed.length >= 9 ? 2 : typed.length >= 5 ? 1 : 0
+  if (!slips || /\d/.test(typed)) return word.startsWith(typed)
+  let row = Array.from({ length: word.length + 1 }, (_, i) => i)
+  for (let i = 0; i < typed.length; i++) {
+    const next = [i + 1]
+    for (let j = 0; j < word.length; j++)
+      next.push(Math.min(row[j]! + Number(typed[i] !== word[j]), row[j + 1]! + 1, next[j]! + 1))
+    row = next
+  }
+  return Math.min(...row) <= slips
+}
+
 /**
  * Courses whose code contains the query, or whose title contains every word of it in any order.
  * Closest titles come first and labs come last, unless the query asks for a lab.
+ * Misspelled words count only when nothing matches as typed.
  */
 export function searchCourseCatalog(
   query: string,
@@ -738,15 +753,19 @@ export function searchCourseCatalog(
   const code = normalizeCourseCode(query)
   // A code typed beside a title, as in "operating systems BCSE303L", settles it.
   const typedCodes = wanted.map(normalizeCourseCode).filter(isCourseCodeFormat)
-  const matches = Object.entries(COURSE_MAP).flatMap(([entryCode, name]) => {
-    const title = words(name)
-    const found =
-      typedCodes.some(typed => entryCode.startsWith(typed)) ||
-      entryCode.includes(code) || wanted.every(word => title.some(part => part.startsWith(word)))
-    if (!found) return []
-    const lab = title.includes('lab') && !wanted.includes('lab')
-    return { code: entryCode, name, distance: title.length - wanted.length + (lab ? 100 : 0) }
-  })
+  const find = (same: (typed: string, word: string) => boolean) =>
+    Object.entries(COURSE_MAP).flatMap(([entryCode, name]) => {
+      const title = words(name)
+      const found =
+        typedCodes.some(typed => entryCode.startsWith(typed)) ||
+        entryCode.includes(code) ||
+        wanted.every(typed => title.some(word => same(typed, word)))
+      if (!found) return []
+      const lab = title.includes('lab') && !wanted.includes('lab')
+      return { code: entryCode, name, distance: title.length - wanted.length + (lab ? 100 : 0) }
+    })
+  let matches = find((typed, word) => word.startsWith(typed))
+  if (!matches.length) matches = find(nearly)
   matches.sort((a, b) => a.distance - b.distance)
   const cap = Math.max(1, Math.min(Math.trunc(limit), MAX_COURSE_SEARCH_LIMIT))
   return {

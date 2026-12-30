@@ -309,13 +309,12 @@ export function PaperCard({
           <h2 className="text-[1.3125rem] font-semibold leading-[1.3] tracking-[-0.035em] text-foreground break-words">
             {title ?? count}
           </h2>
-          <p
-            hidden={!title}
-            className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-muted-foreground tabular-nums"
-          >
-            {courseCode && <span>{courseCode}</span>}
-            <span>{count}</span>
-          </p>
+          {title && (
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-muted-foreground tabular-nums">
+              {courseCode && <span>{courseCode}</span>}
+              <span>{count}</span>
+            </p>
+          )}
         </div>
 
         {years.length > 0 && (

@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import { SIDEBAR_OPEN_COOKIE } from '@/contexts/sidebar-cookie'
 
 interface Chat {
@@ -26,7 +26,7 @@ interface SidebarContextType {
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined)
 
 /** On a phone the sidebar is a drawer over the page, so it always starts closed. */
-const isDrawer = () => matchMedia('(max-width: 760px)').matches
+const drawer = () => matchMedia('(max-width: 760px)')
 
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 
@@ -51,7 +51,7 @@ export function SidebarProvider({
   const [chatsLoaded, setChatsLoaded] = useState(!!initialChats)
 
   useEffect(() => {
-    if (isDrawer()) setIsOpenState(false)
+    if (drawer().matches) setIsOpenState(false)
     else if (initialOpen === undefined && localStorage.getItem(SIDEBAR_OPEN_COOKIE) === 'true') {
       setIsOpenState(true)
     }
@@ -60,10 +60,23 @@ export function SidebarProvider({
 
   useEffect(() => {
     if (!isInitialized) return
-    const keep = String(isOpen && !isDrawer())
+    const keep = String(isOpen && !drawer().matches)
     localStorage.setItem(SIDEBAR_OPEN_COOKIE, keep)
     document.cookie = `${SIDEBAR_OPEN_COOKIE}=${keep}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; samesite=lax`
   }, [isOpen, isInitialized])
+
+  // Narrowing the window puts the sidebar away. Widening it again brings it back.
+  const beside = useRef(false)
+  useEffect(() => {
+    const media = drawer()
+    const change = () =>
+      setIsOpenState(open => {
+        if (media.matches) beside.current = open
+        return !media.matches && beside.current
+      })
+    media.addEventListener('change', change)
+    return () => media.removeEventListener('change', change)
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined') return

@@ -60,7 +60,7 @@ export function PastPapersClient({
   const lastSearchRef = useRef('')
 
   const runSearch = useCallback(
-    async (rawQuery: string, knownTitle?: string) => {
+    async (rawQuery: string) => {
       const trimmed = rawQuery.trim()
       lastSearchRef.current = trimmed
       abortRef.current?.abort()
@@ -130,7 +130,6 @@ export function PastPapersClient({
 
         const courseCode = data.courseCode || trimmed.toUpperCase()
         const derivedTitle =
-          knownTitle ||
           popular.find(([code]) => code === courseCode)?.[1] ||
           cleanCourseTitle(papers[0]?.title || courseCode, courseCode)
 
@@ -190,13 +189,6 @@ export function PastPapersClient({
     void runSearch(searchQuery)
   }
 
-  const handlePickCandidate = (candidate: CourseCandidate) => {
-    setInitialFilters({ exam: null, year: null })
-    syncUrlParams({ exam: null, year: null })
-    setSearchQuery(candidate.code)
-    void runSearch(candidate.code, candidate.name)
-  }
-
   const handleClear = () => {
     setSearchQuery('')
     void runSearch('')
@@ -254,13 +246,13 @@ export function PastPapersClient({
             <ul className={courseGrid}>
               {state.candidates.map(({ code, name }) => (
                 <li key={code}>
-                  <button
-                    type="button"
-                    onClick={() => handlePickCandidate({ code, name })}
+                  <Link
+                    href={`/features/past-papers/course/${code.toLowerCase()}`}
+                    prefetch={false}
                     className={courseCell}
                   >
                     <Course code={code} name={name} />
-                  </button>
+                  </Link>
                 </li>
               ))}
             </ul>

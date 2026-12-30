@@ -33,6 +33,10 @@ export default async function UpdatesPage() {
             const firstSlide = broadcast.slides[0]
             if (!firstSlide) return null
 
+            // The stock paintings that older posts name are gone.
+            const picture = firstSlide.image?.startsWith('/onboarding-artwork/')
+              ? null
+              : firstSlide.image
             const createdDate = new Date(broadcast.createdAt)
 
             return (
@@ -53,10 +57,10 @@ export default async function UpdatesPage() {
                 </div>
 
                 <div className="grid max-w-[42rem] gap-5">
-                  {firstSlide.image && (
+                  {picture && (
                     <div className="relative aspect-[2.5/1] w-full overflow-hidden rounded-[22px] bg-background">
                       <Image
-                        src={firstSlide.image}
+                        src={picture}
                         alt={firstSlide.title}
                         fill
                         sizes="(max-width: 680px) 100vw, 680px"

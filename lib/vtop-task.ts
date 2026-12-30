@@ -515,12 +515,15 @@ export async function changeTask(ctx: Context, id: string, revision: number, eve
   } else if (event.action === 'edit' && card.status !== 'review') return card
   if (card.status === 'checking' && Date.now() - row.updatedAt.getTime() < 150000) return card
   card.revision++
+  const stopping = card.status === 'working'
   card.status = event.action === 'cancel' ? 'cancelled' : state.attempted ? 'checking' : 'working'
   card.message =
     card.status === 'checking'
       ? 'checking vtop'
       : card.status === 'cancelled'
-        ? 'cancelled'
+        ? stopping
+          ? 'stopped'
+          : 'cancelled'
         : 'opening vtop'
   const claim = await prisma.vtopTask.updateMany({
     where: { id, userId: ctx.userId, revision },
@@ -542,7 +545,7 @@ async function finish(ctx: Context, state: State, event?: StudentAction) {
     view = state.attempted
       ? { ...unknown, fields: state.card.fields }
       : ctx.signal?.aborted
-        ? { status: 'cancelled', message: 'cancelled' }
+        ? { status: 'cancelled', message: 'stopped' }
         : failure()
   }
   state.card = { taskId, revision: revision + 1, command, ...view }

@@ -309,6 +309,17 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       }
     } catch {
       if (abort.signal.aborted) {
+        // Working on a step moves the saved task one revision on.
+        void fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            taskId: card.taskId,
+            revision: card.revision + 1,
+            event: { action: 'cancel' } satisfies StudentAction,
+          }),
+          keepalive: true,
+        }).catch(() => {})
         const stopped = { ...card, status: 'cancelled' as const, message: 'stopped' }
         set(stopped)
         output?.(tool, callId, stopped)

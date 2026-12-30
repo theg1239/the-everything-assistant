@@ -42,6 +42,10 @@ export default function PrivacyPolicyPage() {
         <section className="grid gap-x-12 gap-y-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] [&>*]:max-w-[42rem] [&>*:not(h2)]:lg:col-start-2">
           <h2 className="text-xl leading-snug text-foreground">3. Data Collection</h2>
           <ul className="list-disc space-y-2 pl-5">
+            <li>
+              Your email address. If you sign in with Google, also your name and picture. If you sign
+              in with email, we send you a code and never ask for a password.
+            </li>
             <li>Session data and anonymous analytics to operate and maintain the service.</li>
             <li>
               Your chats, memories and uploads are stored with your account. You can delete chats

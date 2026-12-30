@@ -27,6 +27,12 @@ const SESSION_COOKIE_NAMES = [
   'next-auth.session-token',
 ] as const
 
+/** Where this deployment keeps its session, matching next-auth's own choice. */
+export function sessionCookie() {
+  const secure = process.env.NEXTAUTH_URL?.startsWith('https://') ?? false
+  return { name: SESSION_COOKIE_NAMES[secure ? 0 : 1], secure }
+}
+
 /** The raw session token from the request cookies, or `null` outside a request / signed out. */
 export async function readSessionToken(): Promise<string | null> {
   try {

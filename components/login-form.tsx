@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { signInWithGoogle, warmGoogleSignIn } from '@/lib/google-sign-in'
 import { doorButton } from '@/components/front-door'
+import { EmailSignIn, savedRequest } from '@/components/email-sign-in'
 import { Busy } from '@/components/ui/pending'
 
 const ERROR_MESSAGES: Record<string, string> = {
-  SpotifyLinkRequiresSignIn: 'sign in with google first to link spotify.',
-  OAuthAccountNotLinked: 'that email is already linked to another sign-in method.',
+  SpotifyLinkRequiresSignIn: 'sign in first to link spotify.',
+  OAuthAccountNotLinked: 'use “continue with email” for that address.',
   AccessDenied: 'sign-in was cancelled or denied.',
   SessionRequired: 'sign in to continue.',
   Configuration: 'sign-in is unavailable right now.',
@@ -20,6 +21,8 @@ function messageForError(code?: string): string | null {
   return ERROR_MESSAGES[code] ?? 'couldn’t sign in. try again.'
 }
 
+const secondary = `${doorButton} bg-popover text-foreground shadow-lift hover:bg-secondary dark:bg-[#34405f] dark:hover:bg-[#3d4a6d]`
+
 interface LoginFormProps {
   callbackUrl?: string
   error?: string
@@ -27,11 +30,14 @@ interface LoginFormProps {
 
 export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
   const [signingIn, setSigningIn] = useState(false)
+  const [withEmail, setWithEmail] = useState(false)
   const [clientNotice, setClientNotice] = useState<string | null>(null)
   const notice = clientNotice ?? messageForError(error)
 
   useEffect(() => {
     warmGoogleSignIn()
+    // Phones often reload this page while someone is away reading the email.
+    if (savedRequest()) setWithEmail(true)
     // Coming back from Google restores this page exactly as it was left.
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) setSigningIn(false)
@@ -53,6 +59,8 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
     setSigningIn(false)
     setClientNotice(messageForError(problem))
   }
+
+  if (withEmail) return <EmailSignIn callbackUrl={callbackUrl} back={() => setWithEmail(false)} />
 
   return (
     <div className="flex w-full flex-col items-center">
@@ -87,11 +95,19 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
           </Busy>
         </button>
 
-        <Link
-          href="/"
+        <button
+          type="button"
           inert={signingIn}
-          className={`${doorButton} bg-popover text-foreground shadow-lift hover:bg-secondary dark:bg-[#34405f] dark:hover:bg-[#3d4a6d]`}
+          onClick={() => {
+            setClientNotice('')
+            setWithEmail(true)
+          }}
+          className={secondary}
         >
+          continue with email
+        </button>
+
+        <Link href="/" inert={signingIn} className={secondary}>
           try without an account
         </Link>
       </div>

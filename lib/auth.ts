@@ -1,7 +1,7 @@
 import { cacheRequest } from '@/lib/runtime'
 import { cookies } from 'next/headers'
 import { LEGACY_VTOP_COOKIES } from '@/lib/vtop-credential-schema'
-import type { NextAuthOptions, Session } from 'next-auth'
+import type { Account, NextAuthOptions, Session } from 'next-auth'
 import { getServerSession } from 'next-auth/next'
 import GoogleProvider from 'next-auth/providers/google'
 import SpotifyProvider from 'next-auth/providers/spotify'
@@ -134,6 +134,53 @@ async function allowSignIn(
   return true
 }
 
+/** Google runs this mailbox, so its word that the address is verified is enough. */
+function ownsGoogleMailbox(profile: unknown): string | null {
+  if (!isRecord(profile) || profile.email_verified !== true) return null
+  const { email, hd } = profile
+  if (typeof email !== 'string') return null
+  return email.toLowerCase().endsWith('@gmail.com') || (typeof hd === 'string' && hd)
+    ? email.toLowerCase()
+    : null
+}
+
+/**
+ * Someone who first signed in with an emailed code can use Google with the same address later.
+ * next-auth reads the account again after this, finds it and signs them in.
+ */
+async function attachGoogle(account: Account, profile: unknown) {
+  const email = ownsGoogleMailbox(profile)
+  if (!email || (await cookieSessionUser())) return
+  if (await linkedUserId(account.provider, account.providerAccountId)) return
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, image: true, accounts: { where: { provider: 'google' }, take: 1 } },
+  })
+  if (!user || user.accounts.length) return
+  await prisma.account.create({
+    data: {
+      userId: user.id,
+      type: account.type,
+      provider: account.provider,
+      providerAccountId: account.providerAccountId,
+      refresh_token: account.refresh_token,
+      access_token: account.access_token,
+      expires_at: account.expires_at,
+      token_type: account.token_type,
+      scope: account.scope,
+      id_token: account.id_token,
+    },
+  })
+  if (isRecord(profile) && !user.image)
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        name: typeof profile.name === 'string' ? profile.name : undefined,
+        image: typeof profile.picture === 'string' ? profile.picture : undefined,
+      },
+    })
+}
+
 /** The adapter's session (`events.signOut`) carries the raw token for database sessions. */
 function adapterSessionToken(session: unknown): string | null {
   return isRecord(session) && typeof session.sessionToken === 'string' ? session.sessionToken : null
@@ -148,7 +195,9 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     signIn: async ({ account, profile }) => {
       if (!account) return true
-      return await allowSignIn(account.provider, account.providerAccountId, profile)
+      const allowed = await allowSignIn(account.provider, account.providerAccountId, profile)
+      if (allowed === true && account.provider === 'google') await attachGoogle(account, profile)
+      return allowed
     },
     session: async ({ session, user }) => {
       if (session.user) {

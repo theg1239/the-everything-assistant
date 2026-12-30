@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { AppUIMessage } from '@/lib/ai-message-conversion'
 import type { ChatInputStore } from '@/lib/stores/chat-input-store'
 import { parseChatErrorBody } from '@/lib/chat-errors'
+import { useTurnstile } from '@/hooks/use-turnstile'
 import {
   attemptGuestSessionImport,
   consumePostSignInHandoff,
@@ -14,8 +15,6 @@ import {
   writeStoredGuestSession,
   type GuestQuota,
 } from '@/lib/guest-session'
-
-const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
 
 export function useGuestSession({
   isGuest,
@@ -43,11 +42,8 @@ export function useGuestSession({
   const [importFailed, setImportFailed] = useState(false)
   const importing = useRef(false)
   const restored = useRef(false)
-  const [challenge, setChallenge] = useState(false)
+  const turnstile = useTurnstile()
   const [verified, setVerified] = useState(false)
-  const token = useRef<string | null>(null)
-  const waiter = useRef<((value: string | null) => void) | null>(null)
-  const patience = useRef<number>(undefined)
   const request = useRef(0)
   const pending = useRef<string | null>(null)
 
@@ -149,31 +145,11 @@ export function useGuestSession({
     else void retryImport()
   }, [isGuest, shared, resolvedChatId, applyHandoff, retryImport])
 
-  const onToken = useCallback((value: string | null) => {
-    token.current = value
-    waiter.current?.(value)
-    waiter.current = null
-  }, [])
-
-  // People take longer than the silent check does.
-  const onAsk = useCallback(() => window.clearTimeout(patience.current), [])
-
   const guestFetch: typeof fetch = async (input, init) => {
     request.current++
     const headers = new Headers(init?.headers)
-    if (sitekey && !verified) {
-      setChallenge(true)
-      const proof =
-        token.current ??
-        (await new Promise<string | null>(resolve => {
-          patience.current = window.setTimeout(() => onToken(null), 15000)
-          waiter.current = value => {
-            window.clearTimeout(patience.current)
-            resolve(value)
-          }
-        }))
-      onToken(null)
-      setChallenge(false)
+    if (!verified) {
+      const proof = await turnstile.prove()
       if (proof) headers.set('x-turnstile-token', proof)
     }
     const response = await fetch(input, { ...init, headers })
@@ -207,10 +183,10 @@ export function useGuestSession({
     error,
     importFailed,
     retryImport,
-    sitekey: challenge && !verified ? sitekey : undefined,
-    markComposerIntent: sitekey ? () => setChallenge(true) : undefined,
-    onToken,
-    onAsk,
+    sitekey: verified ? undefined : turnstile.sitekey,
+    markComposerIntent: turnstile.needed ? turnstile.warm : undefined,
+    onToken: turnstile.onToken,
+    onAsk: turnstile.onAsk,
     guestFetch,
     handleGuestError,
     clearGuestError: () => setError(null),

@@ -71,3 +71,18 @@ export function layout({
 
 export const quietLink = (href: string, label: string) =>
   `<a href="${escapeHtml(href)}" style="display:inline-block;padding:4px 8px;margin:-4px 0;color:${quiet.light};text-decoration:underline;text-underline-offset:3px">${label}</a>`
+
+/** An email that is one six digit code. */
+export function codeMail(reason: string, code: string) {
+  const rest = 'it works for 10 minutes. if you did not ask for it, ignore this email.'
+  return {
+    text: `${reason}: ${code}\n\n${rest}`,
+    html: layout({
+      title: reason,
+      body:
+        lead(reason) +
+        `<p style="margin:0 0 20px;font-size:44px;line-height:52px;letter-spacing:.08em;font-variant-numeric:tabular-nums">${code}</p>` +
+        `<p style="margin:0">${rest}</p>`,
+    }),
+  }
+}

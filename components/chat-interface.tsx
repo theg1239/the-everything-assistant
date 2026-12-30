@@ -33,7 +33,6 @@ import { SuggestedQuestions } from '@/components/suggested-questions'
 import { Greeting } from '@/components/greeting'
 import { Page, PageBar } from '@/components/space'
 import { glide } from '@/lib/motion'
-import { signInWithGoogle } from '@/lib/google-sign-in'
 import { PdfDockButton } from '@/components/pdf-dock'
 import { MultimodalInput } from '@/components/multimodal-input'
 import { extractTitleFromContent, generateUUID } from '@/lib/utils'
@@ -995,11 +994,11 @@ function PureChatInterfaceComponent({
 
   const handleLoginClick = useCallback(() => {
     if (isGuest) {
-      void signInWithGoogle('/')
+      router.push('/login')
       return
     }
     setLinkOpen(true)
-  }, [isGuest])
+  }, [isGuest, router])
 
   const handlePlacementSearch = useCallback(
     (company: string) => {

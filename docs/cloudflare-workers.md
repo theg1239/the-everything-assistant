@@ -30,6 +30,8 @@ Verify `mail.everything-assistant.com` for Cloudflare Email Sending. The `EMAIL`
 
 Set `DREAM_DAILY_LIMIT` to the maximum number of students to start per India day. A missing or invalid limit disables overnight work. The five-minute cron spreads starts across the 75 to 105 minutes before the chosen time. The `Overnight` Workflow reserves a slot for one student and day before sync. A link, opt-in, hub visit or confirmed email vote within two weeks keeps it active. Passive opens are not tracked. Workflow results contain booleans and expire after one day.
 
+Anyone can sign in with a six digit code sent to their email. It needs the `EMAIL` binding and uses the same Turnstile keys as guest chat. A code lasts 10 minutes, works once, only in the browser that asked, and stops after five wrong tries. Codes are capped at 12 a day for an address and 500 a day in total. Someone who later uses Google with the same Gmail or Workspace address reaches the same account. Other second steps are still asked for.
+
 `EMAIL_DAILY_LIMIT` separately caps mail attempts per UTC day. Overnight mail stops at 75% to leave room for sign-in codes. Without this setting only verification codes can be sent. Use the app’s HTTPS origin as `NEXTAUTH_URL`. Links are signed with `NEXTAUTH_SECRET`. A GET only displays a confirmation. A confirmed POST records a vote or unsubscribes. Standard one-click unsubscribe POSTs also work.
 
 A send claim is final. A provider timeout can mean the provider already accepted the message. Leave `claimed` and `uncertain` rows alone to avoid mailing a student twice. A crash between claim and send can lose that email.

@@ -2,6 +2,8 @@ import { emailBinding } from '@/lib/runtime'
 import type { AccessStore } from '@/lib/access-state'
 import { sender } from './sender.mjs'
 
+const SIGN_INS_PER_DAY = 500
+
 export type EmailBinding = {
   send(message: {
     from: typeof sender
@@ -15,17 +17,25 @@ export type EmailBinding = {
 
 export async function sendEmail(
   store: AccessStore,
-  kind: 'briefing' | 'login',
+  kind: 'briefing' | 'login' | 'sign-in',
   to: string,
   subject: string,
   content: { text: string; html: string; headers?: Record<string, string> },
   binding = emailBinding()
 ) {
   if (!binding) return 'unavailable'
+  // Anyone can ask for a sign-in code, so those have their own ceiling and can't use up the rest.
+  if (kind === 'sign-in') {
+    const today = new Date().toISOString().slice(0, 10)
+    const count = await store
+      .getByName(`email-budget:sign-in:${today}`)
+      .consumeWindow({ max: SIGN_INS_PER_DAY, windowSeconds: 86400 })
+    if (!count) return 'limited'
+  }
   const daily = Number(process.env.EMAIL_DAILY_LIMIT)
   const configured = Number.isSafeInteger(daily) && daily > 0
   if ((!configured || daily < 2) && kind === 'briefing') return 'unavailable'
-  if (configured) {
+  if (configured && kind !== 'sign-in') {
     const today = new Date().toISOString().slice(0, 10)
     const count = await store.getByName(`email-budget:${today}`).consumeWindow({
       max: kind === 'briefing' ? Math.floor(daily * 0.75) : daily,
@@ -43,6 +53,8 @@ export async function sendEmail(
     return messageId ? 'sent' : 'unavailable'
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? error.code : null
+    // The message itself can hold the address or the letter.
+    console.error('[email] not sent', code ?? (error instanceof Error ? error.name : 'unknown'))
     return code === 'E_DAILY_LIMIT_EXCEEDED' || code === 'E_RATE_LIMIT_EXCEEDED'
       ? 'limited'
       : 'unavailable'

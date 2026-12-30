@@ -12,6 +12,16 @@ export type EmailBinding = {
   }): Promise<{ messageId: string }>
 }
 
+export function emailText(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/\b(?:vit|vellore institute of technology)\b/g, '')
+    .replace(/—/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200)
+}
+
 function escapeHtml(text: string) {
   return text
     .replaceAll('&', '&amp;')

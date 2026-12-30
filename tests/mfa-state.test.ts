@@ -214,16 +214,17 @@ async function emailProvider(t: TestContext) {
     process.env = env
   })
   const { sendMfaEmail: send } = await import('../lib/mfa-email')
-  const binding: import('../lib/email/send').EmailBinding = { send: async () => ({messageId:'test'}) }
-  const sendMfaEmail = (kv: MfaKv, user: Parameters<typeof send>[1], purpose: 'login' | 'setup') => send(kv,user,purpose,binding)
-  return {binding, sendMfaEmail}
+  const binding: import('../lib/email/send').EmailBinding = { send: async () => ({ messageId: 'test' }) }
+  const sendMfaEmail = (kv: MfaKv, user: Parameters<typeof send>[1], purpose: 'login' | 'setup') =>
+    send(kv, user, purpose, binding)
+  return { binding, sendMfaEmail }
 }
 
 test('setup and login share the send quota and never send when the store fails', async t => {
   const { binding, sendMfaEmail } = await emailProvider(t)
   const send = t.mock.method(binding, 'send')
   const { kv, advance } = fakeStore()
-  const user = { id: USER, email: 'student@example.test', name: '<student&>' }
+  const user = { id: USER, email: 'student@example.test', name: 'VIT <Student&>' }
   for (let i = 0; i < EMAIL_CODE_SEND_LIMIT.max; i++) {
     assert.equal(typeof (await sendMfaEmail(kv, user, 'setup')), 'object')
     assert.equal(await sendMfaEmail(kv, user, 'login'), 'cooldown')

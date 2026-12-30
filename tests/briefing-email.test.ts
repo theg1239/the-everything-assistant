@@ -38,3 +38,23 @@ test('parallel briefings share a student quota and leave room for login mail', a
   }
   assert.equal(await sendEmail(store, 'login', 'a@example.com', 'code', ['123'], binding), 'sent')
 })
+
+test('only provider quota errors pause the batch, and a missing binding disables delivery', async () => {
+  const store = createMemoryAccessStore()
+  const send = (binding: EmailBinding | null) =>
+    sendEmail(store, 'login', 'one@example.com', 'code', ['123'], binding)
+  assert.equal(await send(null), 'unavailable')
+  for (const [code, result] of [
+    ['E_DAILY_LIMIT_EXCEEDED', 'limited'],
+    ['E_RATE_LIMIT_EXCEEDED', 'limited'],
+    ['E_SENDER_DOMAIN_NOT_AVAILABLE', 'unavailable'],
+    ['E_RECIPIENT_SUPPRESSED', 'unavailable'],
+  ]) {
+    const outcome = await send({
+      async send() {
+        throw Object.assign(new Error('fixture'), { code })
+      },
+    })
+    assert.equal(outcome, result)
+  }
+})

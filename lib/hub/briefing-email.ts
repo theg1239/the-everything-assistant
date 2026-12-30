@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { getAccessStore } from '@/lib/access-store'
-import { sendEmail } from '@/lib/email/send'
+import { emailText, sendEmail } from '@/lib/email/send'
 import { emailBinding } from '@/lib/runtime'
 import { buildDailyBriefingContext } from './daily-briefing'
 import { readHubSnapshots } from './snapshots'
@@ -26,15 +26,7 @@ export async function deliverBriefing(
   const { messages } = buildDailyBriefingContext(snapshots, campusTime(new Date()))
   const lines = snapshots.length
     ? messages.slice(0, 5).map(({ primary, supporting }) =>
-        [primary, supporting]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .replace(/\bvit\b/g, '')
-          .replace(/—/g, ', ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 200)
+        emailText([primary, supporting].filter(Boolean).join(' '))
       )
     : ['link your account in the hub to see your schedule.']
   const url = new URL('/', process.env.NEXT_PUBLIC_BASE_URL || 'https://everything-assistant.com')

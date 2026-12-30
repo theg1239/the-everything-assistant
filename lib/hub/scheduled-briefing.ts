@@ -21,6 +21,8 @@ export async function runBriefingBatch(now: Date, deliver = deliverBriefing) {
         'briefingDay', ${day}::text, 'briefingAttempt', ${now.toISOString()}::text)
       WHERE id = ${user.id} AND email = ${user.email}
         AND preferences->'dailyBriefing'->'emailEnabled' = 'true'::jsonb
+        AND coalesce(preferences->'dailyBriefing'->>'emailTime',
+                     preferences->'dailyBriefing'->>'dismissTime','07:30') <= ${time}
         AND coalesce(preferences->>'briefingDay','') < ${day}
     `
     if (!claimed) continue

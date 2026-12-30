@@ -97,8 +97,8 @@
     "streamdown": "^2.8.4",
     "tailwind-merge": "^3.7.3",
     "tailwindcss-animate": "^1.0.7",
-    "three": "^0.187.0",
-    "three-mesh-bvh": "0.9.17",
+    "three": "^0.188.0",
+    "three-mesh-bvh": "0.10.1",
     "tiktoken": "^1.0.22",
     "uuid": "^14.0.3",
     "vaul": "^1.1.2",
@@ -118,7 +118,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
     "@vitejs/plugin-rsc": "~0.5.41",
     "babel-plugin-react-compiler": "^1.0.0",
@@ -135,7 +135,7 @@
   },
   "pnpm": {
     "overrides": {
-      "@types/three": "0.187.0"
+      "@types/three": "0.188.0"
     }
   }
 }

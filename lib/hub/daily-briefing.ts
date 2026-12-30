@@ -780,7 +780,7 @@ const MONTH_INDEX_MAP: Record<string, number> = {
 }
 
 /** Parses a VTOP date value (ISO / `D-M-YYYY` / `D Mon [YYYY]`); relative words are not dates. */
-export function parseDateString(value?: string, referenceDate: Date = new Date()): Date | null {
+function parseDateString(value?: string, referenceDate: Date = new Date()): Date | null {
   if (!value || typeof value !== 'string') return null
   const trimmed = value.trim()
   if (!trimmed) return null
@@ -1085,7 +1085,7 @@ const EXAM_SESSION_START: Record<string, { hour: number; minute: number }> = {
 }
 
 /** Start time of a VTOP time value: a session code (FN/AN), `HH:MM[ am|pm]`, a range, or `HHMM`. */
-export function parseStartTime(value?: string) {
+function parseStartTime(value?: string) {
   if (!value || typeof value !== 'string') return null
   const session = EXAM_SESSION_START[value.trim().toUpperCase()]
   if (session) return { ...session }

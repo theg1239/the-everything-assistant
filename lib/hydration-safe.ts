@@ -28,13 +28,6 @@ export function readPreHydrationValue(id: string): string | undefined {
   return value ? value : undefined
 }
 
-/** The checked state of checkbox/radio `#id` as rendered (and possibly toggled) before hydration. */
-export function readPreHydrationChecked(id: string): boolean | undefined {
-  if (typeof document === 'undefined') return undefined
-  const el = document.getElementById(id)
-  return el instanceof HTMLInputElement ? el.checked : undefined
-}
-
 /**
  * Like `useHydrationSafeValue`, but generates the element id with `useId()`
  * (identical on server and client), so it's safe for components rendered more

@@ -35,7 +35,7 @@ function LinkForm({ done }: { done: () => void }) {
           detail: { username: linked.username ?? input.data.username },
         })
       )
-      toast.success('login saved. not used yet.')
+      toast.success('login saved')
       done()
     } catch (err) {
       setError(err instanceof VTOPCredentialsRequestError ? err.message : 'could not link VTOP')
@@ -129,15 +129,6 @@ export function Vtop() {
         {link.username}
         <small className="block text-muted-foreground">{check.data ?? 'login saved'}</small>
       </div>
-      <Entry
-        disabled={check.isFetching}
-        onClick={async () => {
-          const status = await check.refetch()
-          if (status.isSuccess && status.data) toast(status.data)
-        }}
-      >
-        refresh saved status
-      </Entry>
       <Confirm
         label="unlink VTOP"
         action={async () => {

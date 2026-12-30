@@ -17,5 +17,5 @@ export async function savedLoginStatus() {
       : 'login rejected. update your login.'
   if (sync && isRecord(sync.errors) && sync.errors.login === 'captcha_failed')
     return 'the sign-in check failed. try again later.'
-  return sync?.updatedAt.getTime() ? 'login saved' : 'login saved. not used yet.'
+  return sync?.updatedAt.getTime() ? 'login saved' : 'login saved. vtop checks it the first time it’s used.'
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, memo, useCallback, useMemo, type ReactNode } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, memo, useCallback, useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import dynamic from 'next/dynamic'
 import { useStore } from 'zustand'
@@ -1037,12 +1037,15 @@ function PureChatInterfaceComponent({
 }: ChatInterfaceProps) {
   // Composer text lives in a per-instance store (subscribed by MultimodalInput) so typing doesn't
   // re-render this whole tree; read it imperatively via `inputStore.getState().input`.
-  // Seed from the server-rendered composer so text typed before hydration survives.
-  const [inputStore] = useState(() =>
-    createChatInputStore(readPreHydrationValue(CHAT_COMPOSER_INPUT_ID))
-  )
+  const [inputStore] = useState(() => {
+    // Keep the server snapshot empty for hydration, then publish any early typing to subscribers.
+    const store = createChatInputStore()
+    const draft = readPreHydrationValue(CHAT_COMPOSER_INPUT_ID)
+    if (draft) store.getState().setInput(draft)
+    return store
+  })
   const setInput = useStore(inputStore, state => state.setInput)
-  const showFullChat = useChatStore(state => state.showFullChat)
+  const fullChatRequested = useChatStore(state => state.showFullChat)
   const setShowFullChat = useChatStore(state => state.setShowFullChat)
   const selectedTool = useChatStore(state => state.selectedTool)
   const setSelectedTool = useChatStore(state => state.setSelectedTool)
@@ -1569,6 +1572,7 @@ function PureChatInterfaceComponent({
   // Per-message cached conversion: unchanged UI messages keep their legacy object, so only the
   // streaming message gets a new object each throttled tick and memoized bubbles skip the rest.
   const messages = useMemo(() => cachedUiMessagesToLegacyMessages(uiMessages), [uiMessages])
+  const showFullChat = fullChatRequested || (initialMessages.length > 0 && messages.length > 0)
 
   useEffect(() => {
     const lastUser = [...uiMessages].reverse().find(m => m.role === 'user')
@@ -1753,8 +1757,8 @@ function PureChatInterfaceComponent({
     }
   }, [isLoading])
 
-  useEffect(() => {
-    if (initialMessages.length > 0 && showFullChat) {
+  useLayoutEffect(() => {
+    if (!isInitialRender && initialMessages.length > 0 && showFullChat) {
       const container = contentRef.current?.parentElement
       if (container) {
         jumpToBottom(container)
@@ -1763,7 +1767,7 @@ function PureChatInterfaceComponent({
       }
       setIsAtBottom(true)
     }
-  }, [initialMessages.length, showFullChat])
+  }, [initialMessages.length, showFullChat, isInitialRender])
 
   const throttledScrollToBottom = useThrottle(scrollToBottom, 50)
 
@@ -2306,12 +2310,7 @@ function PureChatInterfaceComponent({
             </header>
             <div className="flex-1 flex flex-col items-center justify-center px-4 space-y-8 overflow-y-auto overflow-fix pt-6 md:pt-0">
               <ChatHeader />
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.2, ease: 'easeOut' }}
-                className="w-full max-w-3xl"
-              >
+              <div className="w-full max-w-3xl">
                 <MultimodalInput
                   inputStore={inputStore}
                   handleSubmit={handleFormSubmit}
@@ -2340,7 +2339,7 @@ function PureChatInterfaceComponent({
                     {guestMessagesRemaining === 1 ? '' : 's'} left · conversations move over when you sign in
                   </p>
                 )}{' '}
-              </motion.div>
+              </div>
 
               {/*
               <div className="w-full max-w-5xl flex justify-center -mt-3">
@@ -2515,7 +2514,7 @@ function PureChatInterfaceComponent({
             sidebarOpen && 'md:pl-[280px] md:pr-10'
           )}
           style={{
-            height: 'var(--app-height, 100vh)',
+            height: '100dvh',
             position: 'relative',
             width: '100%',
             overflowX: 'hidden',
@@ -2627,6 +2626,8 @@ function PureChatInterfaceComponent({
             <div
               className={cn(
                 'absolute inset-0 overflow-y-auto chat-content',
+                // Anchor server-rendered history at the bottom until JS takes over scrolling.
+                isInitialRender && initialMessages.length > 0 && 'flex flex-col-reverse',
                 isMobile && 'mobile-chat-container',
                 isMobile && isFirstMessageInNewChat && 'mobile-prevent-auto-scroll'
               )}
@@ -2634,7 +2635,7 @@ function PureChatInterfaceComponent({
               {' '}
               <div
                 ref={contentRef}
-                className={cn('max-w-3xl mx-auto px-4 space-y-6', isMobile ? 'pt-2 pb-6' : 'pt-5')}
+                className="w-full max-w-3xl shrink-0 min-h-full mx-auto px-4 space-y-6 pt-2 pb-6 md:pt-5 md:pb-0"
               >
                 {errorMessage && (
                   <motion.div

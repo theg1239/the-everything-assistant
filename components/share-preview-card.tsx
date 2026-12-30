@@ -1,6 +1,6 @@
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
 import { cn } from '@/lib/utils'
-import { OptimizedMarkdown } from '@/components/optimized-markdown'
+import { ChatMarkdown } from '@/components/chat-markdown'
 
 const ellipsize = (value: string | undefined, limit = 360) => {
   if (!value) return ''
@@ -41,12 +41,12 @@ export function SharePreviewCard({ title, messages, className, hideTitle }: Shar
         </div>
       )}
       <div className="px-6 pb-6 space-y-3">
-        <OptimizedMarkdown
+        <ChatMarkdown
           id={`${title}-preview-question`}
           content={question || 'No prompt yet—ask a question to kick things off.'}
         />
         <div className="h-px bg-white/10" />
-        <OptimizedMarkdown
+        <ChatMarkdown
           id={`${title}-preview-answer`}
           content={answer || 'Once a response exists, it will appear here.'}
         />

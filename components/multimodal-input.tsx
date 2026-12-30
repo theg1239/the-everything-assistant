@@ -747,12 +747,7 @@ const PureMultimodalInput = ({
   }, [safeInput, isFocused, isLoading, disabled, startSuggestionTransition, getRecentMessages])
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: 'easeOut' }}
-      className={cn('relative w-full flex justify-center', className)}
-    >
+    <div className={cn('relative w-full flex justify-center', className)}>
       <form
         onSubmit={onSubmit}
         className="relative max-w-3xl w-full px-4"
@@ -895,7 +890,7 @@ const PureMultimodalInput = ({
               className="min-h-[52px] max-h-[200px] w-full resize-none border-0 bg-transparent px-3 sm:px-4 py-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
               disabled={inputDisabled}
               autoComplete="off"
-              style={{ height: '52px' }}
+              style={{ height: '66px' }}
               maxLength={maxLength}
               aria-label="Message input"
               aria-describedby={showCharacterCount && maxLength ? 'composer-charcount' : undefined}
@@ -1045,7 +1040,7 @@ const PureMultimodalInput = ({
 
         <div className="h-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-hidden />
       </form>
-    </motion.div>
+    </div>
   )
 }
 

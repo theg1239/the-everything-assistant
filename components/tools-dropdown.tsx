@@ -7,8 +7,10 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/comp
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { Drawer } from 'vaul'
-import { MCPConfigDialog } from '@/components/mcp-config-dialog'
+import dynamic from 'next/dynamic'
 import { getMCPConfigs, type MCPClientConfig } from '@/lib/mcp-config'
+
+const MCPConfigDialog = dynamic(() => import('./mcp-config-dialog').then(mod => mod.MCPConfigDialog))
 
 interface Tool {
   id: string
@@ -68,7 +70,7 @@ interface ToolsDropdownProps {
 export function ToolsDropdown({ onToolSelect, selectedTool, onMCPConfigsChange }: ToolsDropdownProps) {
   const [popoverOpen, setPopoverOpen] = React.useState(false)
   const [drawerOpen, setDrawerOpen] = React.useState(false)
-  const [mcpDialogOpen, setMcpDialogOpen] = React.useState(false)
+  const [mcpDialogOpen, setMcpDialogOpen] = React.useState<boolean>()
   const [mcpConfigs, setMcpConfigs] = React.useState<MCPClientConfig[]>([])
   
   // Load MCP configs on mount
@@ -229,11 +231,13 @@ export function ToolsDropdown({ onToolSelect, selectedTool, onMCPConfigsChange }
         </Drawer.Root>
       </div>
       
-      <MCPConfigDialog
-        open={mcpDialogOpen}
-        onOpenChange={setMcpDialogOpen}
-        onConfigsChange={handleMCPConfigsChange}
-      />
+      {mcpDialogOpen !== undefined && (
+        <MCPConfigDialog
+          open={mcpDialogOpen}
+          onOpenChange={setMcpDialogOpen}
+          onConfigsChange={handleMCPConfigsChange}
+        />
+      )}
     </>
   )
 }

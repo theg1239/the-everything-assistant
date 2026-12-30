@@ -2,8 +2,8 @@
 
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
-import { OptimizedMarkdown } from './optimized-markdown'
-import { ToolCallDisplay } from './tool-call-display'
+import dynamic from 'next/dynamic'
+import { ChatMarkdown } from './chat-markdown'
 import { SourceUrlPart } from './message-parts/source-url-part'
 import { MusicPlayerToolHandler } from './music-player-tool-handler'
 import { MessageActions } from './message-actions'
@@ -13,6 +13,8 @@ import type { LegacyMessage } from '@/lib/ai-message-conversion'
 import { ChevronDown, FileIcon, Loader2 } from 'lucide-react'
 import { generateId, isToolUIPart } from 'ai'
 import type { Attachment } from '@/types/attachment'
+
+const ToolCallDisplay = dynamic(() => import('./tool-call-display').then(mod => mod.ToolCallDisplay))
 
 export type NormalizedToolInvocation = {
   toolCallId: string
@@ -213,7 +215,7 @@ const ReasoningPanel = memo(function ReasoningPanel({
       >
         <div className="pl-4 border-l-2 border-primary/10 mt-1 ml-[5px] hover:border-primary/20 transition-colors">
           <div className="text-muted-foreground text-sm leading-relaxed py-1">
-            <OptimizedMarkdown id={markdownId} content={text} isAnimating={isStreaming} />
+            <ChatMarkdown id={markdownId} content={text} isAnimating={isStreaming} />
           </div>
         </div>
       </div>
@@ -488,7 +490,7 @@ const PureMessageBubble = ({
 
   return (
     <motion.div
-      initial={{ y: 5, opacity: 0 }}
+      initial={isLoading ? { y: 5, opacity: 0 } : false}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.3, ease: 'easeOut' }}
       className="w-full mx-auto max-w-3xl px-4 group/message"
@@ -536,7 +538,7 @@ const PureMessageBubble = ({
               if (segment.type === 'text' && segment.content) {
                 return (
                   <div key={`text-${idx}`} className="flex flex-col gap-4 break-words">
-                    <OptimizedMarkdown 
+                    <ChatMarkdown
                       id={`${message.id}-${idx}`} 
                       content={segment.content} 
                       isAnimating={isLoading && message.role === 'assistant'}

@@ -37,7 +37,7 @@ import { useOnboarding } from '@/hooks/use-onboarding'
 import { toast } from 'sonner'
 import { readJson } from '@/lib/http'
 import { usePreferences } from '@/hooks/use-preferences'
-import { chatDetailResponseSchema, chatTitleResponseSchema } from '@/types/api/chats'
+import { chatTitleResponseSchema } from '@/types/api/chats'
 import ScrollToTopButton from '@/components/scroll-to-top-button'
 import { cn } from '@/lib/utils'
 import { useThrottle } from '@/hooks/use-debounce'
@@ -427,11 +427,11 @@ const pollChatTitle = async (chatId: string, attempt = 0): Promise<void> => {
 
 /** Reloads a chat's persisted messages. Rejects on HTTP or schema errors. */
 const fetchPersistedChatMessages = async (chatId: string) => {
-  const response = await fetch(`/api/chats/${chatId}`)
+  const response = await fetch(`/api/chat/${encodeURIComponent(chatId)}/messages`, { cache: 'no-store' })
   if (!response.ok) {
     throw new Error('Failed to refresh conversation after VTOP data retrieval')
   }
-  const chatData = await readJson(response, chatDetailResponseSchema)
+  const chatData = await readJson(response, chatHistoryPageResponseSchema)
   return chatData.messages
 }
 
@@ -992,7 +992,11 @@ const submitVtopCredentials = async (
         if (chatId) {
           setTimeout(() => {
             fetchPersistedChatMessages(chatId).then(
-              persisted => setUiMessages(legacyMessagesToUiMessages(persisted)),
+              persisted => setUiMessages(current => {
+                const merged = new Map(current.map(message => [message.id, message]))
+                for (const message of legacyMessagesToUiMessages(persisted)) merged.set(message.id, message)
+                return [...merged.values()]
+              }),
               (error: unknown) => {
                 console.warn('Failed to refresh conversation after VTOP data retrieval:', error)
               }

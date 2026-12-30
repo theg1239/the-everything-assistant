@@ -1,23 +1,41 @@
 'use client'
 
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSession } from 'next-auth/react'
+import {
+  archiveAllChats,
+  deleteActiveChats,
+  deleteArchivedChats,
+  restoreChat,
+} from '@/app/actions/chats'
 import { useState } from 'react'
 import { Archive, Loader2, Trash2 } from 'lucide-react'
 import { readJson } from '@/lib/http'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
-import {
-  chatBulkActionResponseSchema,
-  chatSummariesResponseSchema,
-  type ChatSummary,
-} from '@/types/api/chats'
+import { chatSummariesResponseSchema, type ChatSummary } from '@/types/api/chats'
 
 export default function DataSettings({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
   const [isDeleting, setIsDeleting] = useState(false)
   const [isArchiving, setIsArchiving] = useState(false)
   const [showArchivedChats, setShowArchivedChats] = useState(false)
-  const [archivedChats, setArchivedChats] = useState<ChatSummary[]>([])
-  const [loadingArchived, setLoadingArchived] = useState(false)
+  const { data: session } = useSession()
+  const client = useQueryClient()
+  const queryKey = ['archivedChats', session?.user?.id]
+  const {
+    data: archivedChats = [],
+    isLoading: loadingArchived,
+    error,
+  } = useQuery({
+    queryKey,
+    enabled: showArchivedChats,
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/chats?archived=true&limit=50', { signal })
+      if (!response.ok) throw new Error('Failed to load archived chats')
+      return readJson(response, chatSummariesResponseSchema)
+    },
+  })
   const [restoringChats, setRestoringChats] = useState<Set<string>>(new Set())
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmArchive, setConfirmArchive] = useState(false)
@@ -33,13 +51,10 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
     setIsDeleting(true)
     setConfirmDelete(false)
     try {
-      const response = await fetch('/api/chats?action=delete-all', {
-        method: 'DELETE',
-      })
+      const response = await deleteActiveChats()
       if (response.ok) {
-        const result = await readJson(response, chatBulkActionResponseSchema)
-        window.dispatchEvent(new CustomEvent('chatsDeleted', { detail: result }))
-        toast.success(`${result.count} chats deleted successfully`)
+        window.dispatchEvent(new CustomEvent('chatsDeleted', { detail: { count: response.data } }))
+        toast.success(`${response.data} chats deleted successfully`)
         onOpenChange(false)
       } else {
         throw new Error('Failed to delete chats')
@@ -61,13 +76,10 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
     setIsArchiving(true)
     setConfirmArchive(false)
     try {
-      const response = await fetch('/api/chats?action=archive-all', {
-        method: 'PATCH',
-      })
+      const response = await archiveAllChats()
       if (response.ok) {
-        const result = await readJson(response, chatBulkActionResponseSchema)
-        window.dispatchEvent(new CustomEvent('chatsArchived', { detail: result }))
-        toast.success(`${result.count} chats archived successfully`)
+        window.dispatchEvent(new CustomEvent('chatsArchived', { detail: { count: response.data } }))
+        toast.success(`${response.data} chats archived successfully`)
         onOpenChange(false)
       } else {
         throw new Error('Failed to archive chats')
@@ -80,31 +92,14 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
     }
   }
 
-  const handleManageArchivedChats = async () => {
-    setShowArchivedChats(true)
-    setLoadingArchived(true)
-
-    try {
-      const response = await fetch('/api/chats?archived=true&limit=50')
-      if (response.ok) {
-        const chats = await readJson(response, chatSummariesResponseSchema)
-        setArchivedChats(chats)
-      }
-    } catch (error) {
-      console.error('Error fetching archived chats:', error)
-    } finally {
-      setLoadingArchived(false)
-    }
-  }
   const handleRestoreChat = async (chatId: string) => {
     setRestoringChats(prev => new Set([...prev, chatId]))
     try {
-      const response = await fetch(`/api/chats/${chatId}?action=restore`, {
-        method: 'PATCH',
-      })
-
+      const response = await restoreChat(chatId)
       if (response.ok) {
-        setArchivedChats(prev => prev.filter(chat => chat.id !== chatId))
+        client.setQueryData<ChatSummary[]>(queryKey, prev =>
+          prev?.filter(chat => chat.id !== chatId)
+        )
         window.dispatchEvent(new CustomEvent('chatsArchived'))
         toast.success('Chat restored successfully')
       } else {
@@ -132,13 +127,10 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
     setIsDeletingArchived(true)
     setConfirmDeleteArchived(false)
     try {
-      const response = await fetch('/api/chats?action=delete-archived', {
-        method: 'DELETE',
-      })
+      const response = await deleteArchivedChats()
       if (response.ok) {
-        const result = await readJson(response, chatBulkActionResponseSchema)
-        setArchivedChats([])
-        toast.success(`${result.count} archived chats deleted successfully`)
+        client.setQueryData(queryKey, [])
+        toast.success(`${response.data} archived chats deleted successfully`)
       } else {
         throw new Error('Failed to delete archived chats')
       }
@@ -170,7 +162,7 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={handleManageArchivedChats}
+                  onClick={() => setShowArchivedChats(true)}
                   className="w-full sm:w-auto flex-shrink-0"
                 >
                   manage
@@ -285,7 +277,9 @@ export default function DataSettings({ onOpenChange }: { onOpenChange: (open: bo
                 </div>
               </div>
 
-              {loadingArchived ? (
+              {error ? (
+                <p role="alert">{error.message}</p>
+              ) : loadingArchived ? (
                 <div className="flex items-center justify-center flex-1 min-h-[200px]">
                   <Loader2 className="w-6 h-6 animate-spin" />
                 </div>

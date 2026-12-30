@@ -22,6 +22,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/utils'
 import { useSidebar } from '@/contexts/sidebar-context'
+import { deleteChat as deleteOwnedChat } from '@/app/actions/chats'
+import { toast } from 'sonner'
 import { readJson } from '@/lib/http'
 import { isRecord } from '@/lib/json'
 import {
@@ -45,13 +47,13 @@ const SettingsDialog = dynamic(
 const CHATS_PAGE_SIZE = 15
 
 /** Fetches one page of the chat list; null on network/HTTP failure. */
-async function fetchChatPage(offset: number): Promise<Chat[] | null> {
+async function fetchChatPage(offset: number, signal: AbortSignal): Promise<Chat[] | null> {
   try {
-    const response = await fetch(`/api/chats?limit=${CHATS_PAGE_SIZE}&offset=${offset}`)
+    const response = await fetch(`/api/chats?limit=${CHATS_PAGE_SIZE}&offset=${offset}`, { signal })
     if (!response.ok) return null
     return await readJson(response, chatSummariesResponseSchema)
   } catch (error) {
-    console.error('Error fetching chats:', error)
+    if (!signal.aborted) console.error('Error fetching chats:', error)
     return null
   }
 }
@@ -213,6 +215,11 @@ export const Sidebar = memo(
       [session?.user, redactName]
     )
 
+    const listRequest = useRef<AbortController | null>(null)
+    useEffect(() => () => {
+      listRequest.current?.abort()
+      initialFetchStartedRef.current = false
+    }, [])
     const fetchChats = useCallback(
       async (reset: boolean = false, forceLoading: boolean = false) => {
         if (reset) {
@@ -224,7 +231,11 @@ export const Sidebar = memo(
           setLoadingMore(true)
         }
 
-        const data = await fetchChatPage(reset ? 0 : chats.length)
+        listRequest.current?.abort()
+        const controller = new AbortController()
+        listRequest.current = controller
+        const data = await fetchChatPage(reset ? 0 : chats.length, controller.signal)
+        if (controller.signal.aborted) return
 
         if (data) {
           if (reset) {
@@ -390,17 +401,12 @@ export const Sidebar = memo(
         e.preventDefault()
         e.stopPropagation()
         try {
-          const response = await fetch(`/api/chat/${chatId}`, {
-            method: 'DELETE',
-          })
-          if (response.ok) {
-            setChats(prevChats => prevChats.filter(chat => chat.id !== chatId))
-            if (pathname === `/chat/${chatId}`) {
-              router.push('/')
-            }
-          }
+          const result = await deleteOwnedChat(chatId)
+          if (!result.ok) throw new Error(result.code)
+          setChats(prevChats => prevChats.filter(chat => chat.id !== chatId))
+          if (pathname === `/chat/${chatId}`) router.push('/')
         } catch (error) {
-          console.error('Error deleting chat:', error)
+          toast.error('Failed to delete chat. Please try again.')
         }
       },
       [pathname, router, setChats]

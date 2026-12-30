@@ -129,34 +129,14 @@ export async function createUser(email: string, name: string, image?: string): P
   return { ...user, email: user.email ?? email }
 }
 
-export async function getChats(
-  userId: string,
-  limit: number = 15,
-  offset: number = 0
-): Promise<Chat[]> {
-  try {
-    const chats = await prisma.chat.findMany({
-      where: {
-        userId,
-        archived: false,
-      },
-      orderBy: { updated_at: 'desc' },
-      take: limit,
-      skip: offset,
-      select: {
-        id: true,
-        userId: true,
-        title: true,
-        created_at: true,
-        updated_at: true,
-        path: true,
-      },
-    })
-    return chats
-  } catch (error) {
-    console.error('Error getting chats:', error)
-    return []
-  }
+export async function getChats(userId: string, limit = 15, offset = 0, archived = false): Promise<Chat[]> {
+  return prisma.chat.findMany({
+    where: { userId, archived },
+    orderBy: [{ updated_at: 'desc' }, { id: 'desc' }],
+    take: limit,
+    skip: offset,
+    select: { id: true, userId: true, title: true, created_at: true, updated_at: true, path: true },
+  })
 }
 
 export async function getChat(id: string, userId: string): Promise<Chat | null> {
@@ -182,26 +162,24 @@ export async function getChat(id: string, userId: string): Promise<Chat | null> 
   }
 }
 
-export async function createChatShare(
-  chatId: string,
-  userId: string,
-  title?: string | null
-): Promise<ChatShare | null> {
-  try {
-    const existing = await prisma.chatShare.findFirst({
-      where: { chatId, userId, revoked: false },
-      orderBy: { createdAt: 'desc' },
-    })
-    if (existing) return existing
-
-    const share = await prisma.chatShare.create({
-      data: { chatId, userId, title },
-    })
-    return share
-  } catch (error) {
-    console.error('Error creating chat share:', error)
-    return null
-  }
+export async function createChatShare(chatId: string, userId: string) {
+  const chat = await prisma.chat.findUnique({
+    where: { id: chatId, userId },
+    select: {
+      title: true,
+      shares: {
+        where: { userId, revoked: false },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { id: true },
+      },
+    },
+  })
+  if (!chat) return null
+  return chat.shares[0] ?? prisma.chatShare.create({
+    data: { chatId, userId, title: chat.title },
+    select: { id: true },
+  })
 }
 
 export async function getChatShareWithMessages(
@@ -343,22 +321,13 @@ export async function updateChat(id: string, title: string): Promise<void> {
   })
 }
 
-export async function deleteChat(id: string, userId: string): Promise<void> {
-  await prisma.chat.deleteMany({
-    where: {
-      id,
-      userId,
-    },
-  })
+export async function deleteChat(id: string, userId: string) {
+  const result = await prisma.chat.deleteMany({ where: { id, userId } })
+  return result.count > 0
 }
 
-export async function deleteAllChats(userId: string): Promise<number> {
-  const result = await prisma.chat.deleteMany({
-    where: {
-      userId,
-      archived: false,
-    },
-  })
+export async function deleteAllChats(userId: string, archived: boolean): Promise<number> {
+  const result = await prisma.chat.deleteMany({ where: { userId, archived } })
   return result.count
 }
 
@@ -527,47 +496,12 @@ export async function getTokenUsageLifetimeBuckets(
   })
 }
 
-export async function getArchivedChats(
-  userId: string,
-  limit: number = 15,
-  offset: number = 0
-): Promise<Chat[]> {
-  try {
-    const chats = await prisma.chat.findMany({
-      where: {
-        userId,
-        archived: true,
-      },
-      orderBy: { updated_at: 'desc' },
-      take: limit,
-      skip: offset,
-      select: {
-        id: true,
-        userId: true,
-        title: true,
-        created_at: true,
-        updated_at: true,
-        path: true,
-      },
-    })
-    return chats
-  } catch (error) {
-    console.error('Error getting archived chats:', error)
-    return []
-  }
-}
-
-export async function restoreChat(id: string, userId: string): Promise<void> {
-  await prisma.chat.updateMany({
-    where: {
-      id,
-      userId,
-      archived: true,
-    },
-    data: {
-      archived: false,
-    },
+export async function restoreChat(id: string, userId: string) {
+  const result = await prisma.chat.updateMany({
+    where: { id, userId, archived: true },
+    data: { archived: false },
   })
+  return result.count > 0
 }
 
 const messageSelect = {
@@ -760,16 +694,6 @@ export async function saveVote(params: {
     select: { chatId: true },
   })
   return true
-}
-
-export async function deleteAllArchivedChats(userId: string): Promise<number> {
-  const result = await prisma.chat.deleteMany({
-    where: {
-      userId,
-      archived: true,
-    },
-  })
-  return result.count
 }
 
 export async function getChatsWithMessageCounts(

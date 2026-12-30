@@ -16,15 +16,6 @@ export type ChatSummary = z.infer<typeof chatSummarySchema>
 /** `GET /api/chats?limit&offset[&archived=true]` */
 export const chatSummariesResponseSchema = z.array(chatSummarySchema)
 
-/** `DELETE /api/chats?action=delete-all|delete-archived`, `PATCH /api/chats?action=archive-all` */
-export const chatBulkActionResponseSchema = z.object({
-  success: z.literal(true),
-  message: z.string(),
-  count: z.number(),
-})
-
-export type ChatBulkActionResponse = z.infer<typeof chatBulkActionResponseSchema>
-
 /** `GET /api/chats/[id]/title` */
 export const chatTitleResponseSchema = z.object({
   id: z.string(),
@@ -49,20 +40,13 @@ const storedAttachmentSchema = z.object({
   contentType: z.string(),
 })
 
-/**
- * `GET /api/chats/[id]`. Messages carry `content` + `toolInvocations` + `attachments` (the same
- * fields `app/chat/[id]/page.tsx` passes as `initialMessages`). The route also sends legacy
- * `parts`, which clients rebuild from those fields.
- */
-export const chatDetailResponseSchema = chatSummarySchema.extend({
-  messages: z.array(
-    z.object({
-      id: z.string(),
-      role: z.enum(['system', 'user', 'assistant']),
-      content: z.string(),
-      toolInvocations: z.array(storedToolInvocationSchema).optional(),
-      attachments: z.array(storedAttachmentSchema).optional(),
-      createdAt: z.string(),
-    })
-  ),
-})
+export const storedMessagesSchema = z.array(
+  z.object({
+    id: z.string(),
+    role: z.enum(['system', 'user', 'assistant']),
+    content: z.string(),
+    toolInvocations: z.array(storedToolInvocationSchema).optional(),
+    attachments: z.array(storedAttachmentSchema).optional(),
+    createdAt: z.string(),
+  })
+)

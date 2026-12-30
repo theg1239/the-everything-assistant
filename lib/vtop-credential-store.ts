@@ -211,19 +211,20 @@ export function createVTOPCredentialStore({
 export type VTOPCredentialStore = ReturnType<typeof createVTOPCredentialStore>
 
 export function createPrismaVTOPCredentialRepository(
-  prisma: Pick<PrismaClient, 'vTOPCredential'>
+  prisma: Pick<PrismaClient, 'vTOPCredential' | 'campusSync' | '$transaction'>
 ): VTOPCredentialRepository {
   const select = { userId: true, username: true, ciphertext: true, iv: true, keyVersion: true }
   return {
     find: userId => prisma.vTOPCredential.findUnique({ where: { userId }, select }),
     async upsert(row) {
       const { userId, ...data } = row
-      await prisma.vTOPCredential.upsert({
-        where: { userId },
-        create: row,
-        update: data,
-        select: { userId: true },
-      })
+      await prisma.$transaction([
+        prisma.vTOPCredential.upsert({ where: { userId }, create: row, update: data }),
+        prisma.campusSync.updateMany({
+          where: { userId },
+          data: { pausedAt: null, claimedAt: null, errors: {} },
+        }),
+      ])
     },
     async insertIfAbsent(row) {
       const { count } = await prisma.vTOPCredential.createMany({
@@ -241,7 +242,10 @@ export function createPrismaVTOPCredentialRepository(
       return count === 1
     },
     async delete(userId) {
-      await prisma.vTOPCredential.deleteMany({ where: { userId } })
+      await prisma.$transaction([
+        prisma.vTOPCredential.deleteMany({ where: { userId } }),
+        prisma.campusSync.deleteMany({ where: { userId } }),
+      ])
     },
   }
 }

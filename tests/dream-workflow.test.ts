@@ -30,6 +30,7 @@ test(
     const { memoryService } = await import('../lib/memory/memory-service')
     const { POST, GET } = await import('../app/api/hub/mail/route')
     const { getPreferences } = await import('../lib/preferences')
+    const { defaultSettings, writeSection } = await import('../lib/settings')
     const day = indiaDay(new Date())
     const time = '07:30'
     const when = atTime(day, time)
@@ -109,7 +110,8 @@ test(
         ],
         { approvedRetirements: [previous.id] }
       )
-      process.env.DREAM_DAILY_LIMIT = scenario === 'cap' ? '1' : '100'
+      const { limits } = defaultSettings()
+      await writeSection('limits', { ...limits, overnight: scenario === 'cap' ? 1 : 100 }, 'test')
       const scheduled = new Map<string, unknown>()
       const wf = {
         async createBatch(batch: Batch) {

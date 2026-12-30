@@ -23,7 +23,7 @@ assert.equal(exports.Overnight.defaultRetention.successRetention, '1 day')
 
 modules['probe.mjs'] = {
   type: 'esm',
-  contents: `export { AccessState, Overnight } from './${manifest.mainModule}'
+  contents: `export { AccessState, ListeningRoom, Overnight } from './${manifest.mainModule}'
     import { exports as local } from 'cloudflare:workers'
     export default { async fetch(request) {
       const workflow = local.Overnight
@@ -45,6 +45,7 @@ const runtime = new Miniflare({
         compatibilityDate,
         compatibilityFlags,
         exports,
+        env: { HYPERDRIVE: { type: 'json', value: { connectionString: '' } } },
         manifest: { mainModule: 'probe.mjs', modules },
       },
     },

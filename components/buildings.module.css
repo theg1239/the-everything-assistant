@@ -275,7 +275,7 @@
   --glow: 0.9;
   flex: none;
   width: auto;
-  height: 5.75rem;
+  height: var(--tall, 5.75rem);
 }
 
 .facade .room {

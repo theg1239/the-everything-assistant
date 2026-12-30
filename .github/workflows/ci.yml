@@ -42,8 +42,24 @@ jobs:
       - name: Typecheck
         run: pnpm exec tsc --noEmit -p .
 
-      - name: Unit tests
+      - name: Database
+        run: |
+          docker run -d --name db -p 26257:26257 cockroachdb/cockroach:latest-v25.4 start-single-node --insecure
+          until docker exec db cockroach sql --insecure -e 'select 1' >/dev/null 2>&1; do sleep 1; done
+          for name in campus dream vtop; do
+            docker exec db cockroach sql --insecure -e "create database $name"
+          done
+          for name in campus dream vtop; do
+            DATABASE_URL="postgresql://root@127.0.0.1:26257/$name?sslmode=disable" pnpm db:push &
+          done
+          wait
+
+      - name: Tests
         run: pnpm test
+        env:
+          CAMPUS_TEST_DATABASE_URL: postgresql://root@127.0.0.1:26257/campus?sslmode=disable
+          DREAM_TEST_DATABASE_URL: postgresql://root@127.0.0.1:26257/dream?sslmode=disable
+          VTOP_TEST_DATABASE_URL: postgresql://root@127.0.0.1:26257/vtop?sslmode=disable
 
       - uses: actions/cache@v6
         with:
@@ -58,6 +74,9 @@ jobs:
 
       - name: Build Cloudflare Worker
         run: pnpm build:worker
+
+      - name: Limits and overnight run in the Workers runtime
+        run: node scripts/check-access-state.mjs && node scripts/check-dream.mjs
 
   services:
     name: Service ${{ matrix.service }}

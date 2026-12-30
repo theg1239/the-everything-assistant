@@ -43,7 +43,14 @@ const topicsWish =
   'add one practice question for the course that needs it most, using its topics. say which course it is for. keep the rest of this page and its controls.'
 
 type Layer =
-  'wish' | 'pages' | 'lookups' | 'sync' | 'link' | 'rename' | { fact: string } | { tool: Tool }
+  | 'wish'
+  | 'pages'
+  | 'lookups'
+  | 'sync'
+  | 'link'
+  | 'rename'
+  | { fact: string }
+  | { tool: Tool; menu?: true }
 export function StudyHub({ initial }: { initial: Initial }) {
   const go = useGo()
   const { state, facts, now, busy, reading, error, sync, reload, ready } = useCampus(initial)
@@ -158,6 +165,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
   }
   const fact = typeof layer === 'object' && 'fact' in layer ? layer.fact : undefined
   const tool = typeof layer === 'object' && 'tool' in layer ? layer.tool : undefined
+  const fromMenu = typeof layer === 'object' && 'menu' in layer
   const source = fact ? factSource(fact) : undefined
   const live = fact ? facts.get(fact) : undefined
   const [problem, fix, solve]: [string, string, () => void] | [] = paused
@@ -533,9 +541,17 @@ export function StudyHub({ initial }: { initial: Initial }) {
         </Sheet>
       )}
       {(layer === 'lookups' || tool) && (
-        <Sheet title={tool ?? 'lookups'} close={close} art={tool && <Facade name={tool} />}>
+        <Sheet
+          title={tool ?? 'lookups'}
+          close={close}
+          back={fromMenu ? () => setLayer('lookups') : undefined}
+          art={tool && <Facade name={tool} />}
+          pinned
+        >
           <Lookups
-            start={tool}
+            key={tool}
+            tool={tool}
+            open={tool => setLayer({ tool, menu: true })}
             courses={state.courses.map(course => course.title)}
             linked={state.linked && !paused}
             link={() => setLayer('link')}

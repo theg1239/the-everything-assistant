@@ -44,13 +44,13 @@ async function probe(request, _env, ctx) {
     await subject.consumeChat(limits)
     const start = performance.now()
     for (let n = 0; n < 50; n++) {
-      const { rate } = await subject.consumeChat(limits)
+      const rate = await subject.consumeChat(limits)
       if (!rate.allowed || rate.limits.day.remaining !== 998 - n) throw Error('Incorrect balance')
     }
     times.push((performance.now() - start) / 50)
   }
   return Response.json({
-    allowed: chats.filter(c => c.rate.allowed).length,
+    allowed: chats.filter(c => c.allowed).length,
     windows: windows.filter(Boolean).length,
     steps: steps.filter(Boolean).length,
     issued: issued.filter(x => x === 'reserved').length,
@@ -62,7 +62,7 @@ async function probe(request, _env, ctx) {
 
 modules['probe.mjs'] = {
   type: 'esm',
-  contents: `export { AccessState } from './${manifest.mainModule}'; export default {fetch: ${probe}}`,
+  contents: `export { AccessState, ListeningRoom, Overnight } from './${manifest.mainModule}'; export default {fetch: ${probe}}`,
 }
 const runtime = new Miniflare({
   cf: false,

@@ -92,7 +92,12 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
     if (!wanted && !kind.first) return setArgs(undefined)
     setArgs(kind.args(wanted, how))
   }
-  const own = name === 'past papers' || name === 'syllabi' ? courses : []
+  const own =
+    name === 'syllabi'
+      ? courses
+      : name === 'past papers'
+        ? courses.filter(course => !/\blab$/i.test(course))
+        : []
   return (
     <>
       <form
@@ -140,12 +145,12 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
         </div>
       )}
       {!args && own.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid">
           {own.map(course => (
             <button
               key={course}
               type="button"
-              className="min-h-10 rounded-full border px-4 text-left text-sm text-muted-foreground transition-colors duration-150 hover:border-primary/60 hover:text-foreground"
+              className="min-h-11 rounded-xl px-4 py-2 text-left text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground"
               onClick={() => {
                 const query = needsCourse ? course + ' ' + text.trim() : course
                 setText(query)

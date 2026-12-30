@@ -60,8 +60,8 @@ pnpm lint:comments
 pnpm exec tsc --noEmit -p .
 ```
 
-CI runs these, builds the site for Node and for the Worker, and tests each service.
+CI runs these, the tests that need a database, both builds and the checks of each service.
 
 - **No comments in code.** `pnpm lint:comments` fails on a new one. Use a better name, or write the reason in a [decision record](adr/README.md).
 - **Never test against the real VTOP.** The proxy has a stand-in. See [VTOP](vtop.md).
-- Some tests need a throwaway database and skip themselves without one. [Scripts](scripts.md) has the commands.
+- Three tests need a throwaway database and skip themselves without one. CI runs them. [Scripts](scripts.md#tests-that-need-a-database) has the commands.

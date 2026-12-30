@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Switch from '@radix-ui/react-switch'
-import { X } from '@/components/icons'
+import { ArrowLeft, X } from '@/components/icons'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { approach } from '@/lib/motion'
@@ -119,15 +119,19 @@ export function Sheet({
   cover,
   children,
   close,
+  back,
+  pinned = false,
 }: {
   title: string
   cover?: ReactNode
   art?: ReactNode
   children: ReactNode
   close: () => void
+  back?: () => void
+  pinned?: boolean
 }) {
   const opener = useRef(document.activeElement)
-  useLayerHistory(1, close, true)
+  useLayerHistory(back ? 2 : 1, back ?? close, true)
   return (
     <Dialog.Root
       open
@@ -149,7 +153,12 @@ export function Sheet({
             e.preventDefault()
             if (opener.current instanceof HTMLElement) opener.current.focus()
           }}
-          className="fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[30rem] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 [--ground:hsl(var(--popover))] dark:bg-card dark:[--ground:hsl(var(--card))] pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
+          className={
+            'fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[30rem] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 [--ground:hsl(var(--popover))] dark:bg-card dark:[--ground:hsl(var(--card))] pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:rounded-3xl ' +
+            (pinned
+              ? 'sm:top-[10dvh]' + (art ? ' max-sm:h-[85dvh]' : '')
+              : 'sm:top-1/2 sm:-translate-y-1/2')
+          }
         >
           {cover && <div className="-mx-5 -mt-4">{cover}</div>}
           <div
@@ -161,6 +170,16 @@ export function Sheet({
                   : 'flex items-center justify-between gap-2'
             }
           >
+            {back && (
+              <button
+                type="button"
+                className={iconButton + ' -ml-3' + (art ? ' mb-2 -mr-2' : '')}
+                aria-label={'back from ' + title}
+                onClick={back}
+              >
+                <ArrowLeft size={18} />
+              </button>
+            )}
             <Dialog.Title
               className={
                 cover
@@ -180,7 +199,7 @@ export function Sheet({
                   ? ' absolute right-3 top-3 !mt-0 bg-popover text-popover-foreground dark:bg-card'
                   : art
                     ? ' absolute right-3 top-3'
-                    : '')
+                    : ' -mr-2')
               }
               aria-label="close"
             >

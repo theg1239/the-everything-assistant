@@ -735,9 +735,10 @@ export function Drawing({ of, first = 0 }: { of: Building; first?: number }) {
   )
 }
 
-const facades: Record<string, Building> = Object.fromEntries(
-  [library, canteen, sjt, smv, mb].map(building => [building.name, building])
-)
+const facades: Record<string, Building> = {
+  ...Object.fromEntries([library, canteen, sjt, smv, mb].map(place => [place.name, place])),
+  VTOP: prp,
+}
 
 export function Facade({ name }: { name: string }) {
   const of = facades[name]

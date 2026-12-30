@@ -1,38 +1,38 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowLeft } from '@/components/icons'
+import { Facade } from '@/components/buildings'
 import { loadPersonalHubState, refreshVTOPSnapshotAction } from '@/app/actions/hub'
 import type { HubVTOPCommand, PersonalHubSnapshot } from '@/types/hub'
-import { Entry, iconButton } from '../settings/controls'
 import { Finder } from './finder'
 import { Mess } from './mess'
 import VTOPPanel from './panels/vtop-panel'
 import { ResultBottomSheet } from './result-bottom-sheet'
 
-const names = ['past papers', 'mess menu', 'syllabi', 'faculty', 'placements'] as const
+const names = ['past papers', 'syllabi', 'faculty', 'mess menu', 'placements', 'VTOP'] as const
 export type Tool = (typeof names)[number]
 
 export default function Lookups({
-  start,
+  tool,
+  open,
   courses,
   linked,
   link,
   ask,
 }: {
-  start?: Tool
+  tool?: Tool
+  open: (tool: Tool) => void
   courses: string[]
   linked: boolean
   link: () => void
   ask: (text: string) => void
 }) {
-  const [tool, open] = useState<Tool | 'vtop' | undefined>(start)
   const [saved, setSaved] = useState<PersonalHubSnapshot[]>([])
   const [viewer, show] = useState<PersonalHubSnapshot>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
-    if (tool !== 'vtop' || !linked) return
+    if (tool !== 'VTOP' || !linked) return
     let active = true
     loadPersonalHubState()
       .then(r => {
@@ -64,33 +64,28 @@ export default function Lookups({
   }
   if (!tool)
     return (
-      <div className="divide-y divide-border">
-        <Entry onClick={() => open('vtop')}>VTOP</Entry>
+      <div className="grid grid-cols-3 gap-x-3 gap-y-4 [--tall:3.75rem] sm:[--tall:4.5rem]">
         {names.map(name => (
-          <Entry key={name} onClick={() => open(name)}>
-            {name}
-          </Entry>
+          <button
+            key={name}
+            type="button"
+            className="group text-sm font-medium transition-colors hover:text-primary active:text-primary"
+            onClick={() => open(name)}
+          >
+            <span className="flex justify-center border-b border-primary/40 transition-colors group-hover:border-primary">
+              <Facade name={name} />
+            </span>
+            <span className="block py-2.5">{name}</span>
+          </button>
         ))}
       </div>
     )
   return (
     <div className="space-y-4">
-      {!start && (
-        <button
-          className={iconButton}
-          aria-label="back to lookups"
-          onClick={() => {
-            open(undefined)
-            setError('')
-          }}
-        >
-          <ArrowLeft size={18} />
-        </button>
-      )}
       {error && <p role="alert">{error}</p>}
       {tool === 'mess menu' ? (
         <Mess />
-      ) : tool !== 'vtop' ? (
+      ) : tool !== 'VTOP' ? (
         <Finder name={tool} courses={courses} />
       ) : (
         <VTOPPanel

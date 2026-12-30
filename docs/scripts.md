@@ -21,6 +21,18 @@ Run from the repository root. `tsx` means `node_modules/.bin/tsx`.
 | `SESSION_COOKIE='next-auth.session-token=...' tsx scripts/test-chat-api.ts --message '...'` | Sends one message to `next dev` on port 3000. `--cookie` works too                                                                 |
 | `tsx scripts/sanitize-existing-tool-invocations.ts [--dry-run]`                             | Removes VTOP logins from tool calls in old messages                                                                                |
 
+## Tests that need a database
+
+Each needs its own empty database with the app's tables (`DATABASE_URL=... pnpm db:push`), at an address that starts with `postgresql://root@127.0.0.1`.
+
+| Setting                    | Test                                               |
+| -------------------------- | -------------------------------------------------- |
+| `CAMPUS_TEST_DATABASE_URL` | Syncing, claims and reading files                  |
+| `DREAM_TEST_DATABASE_URL`  | A whole night, stopped and resumed at every step   |
+| `VTOP_TEST_DATABASE_URL`   | VTOP tasks, from the first question to the receipt |
+
+Set all three and run `pnpm test`.
+
 ## Evals
 
 `tsx` needs `--conditions=react-server` for these. A model is written as `provider:model:effort`.

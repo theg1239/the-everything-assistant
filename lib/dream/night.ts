@@ -3,6 +3,7 @@ import { prisma } from '../prisma'
 import { getAccessStore } from '@/lib/access-store'
 import { sendEmail, type EmailBinding } from '../email/send'
 import { readCampus } from '../campus/store'
+import { refreshLectures } from '@/lib/campus/lectures'
 import { syncCampus } from '../campus/sync'
 import { campusFacts } from '../campus/facts'
 import { writeDream, type Reader } from './agent'
@@ -24,6 +25,7 @@ export type Steps = {
 export const production = {
   now: () => new Date(),
   sync: syncCampus,
+  lectures: refreshLectures,
   read: readCampus,
   facts: campusFacts,
   access: getAccessStore,
@@ -145,6 +147,14 @@ export async function runNight(night: Night, step: Steps, services: Services = p
     if (!(await eligible(prisma, night, services.now()))) return false
     return (await services.sync(userId)) === 'ok'
   })
+  if (synced)
+    await step.do('lecture topics', { ...durable, timeout: '3 minutes' }, async () => {
+      if (!(await eligible(prisma, night, services.now()))) return false
+      return services.lectures(userId).then(
+        () => true,
+        () => false
+      )
+    })
   const ready =
     synced &&
     (await step.do('write and publish', { ...durable, timeout: '5 minutes' }, () =>

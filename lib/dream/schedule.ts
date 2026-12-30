@@ -4,7 +4,8 @@ import { idleLimit } from './activity'
 import { isRecord } from '../json'
 import { prisma } from '../prisma'
 import { projectPreferences } from '../preferences'
-import { atTime, indiaDay } from './context'
+import { atTime } from './context'
+import { indiaClock, indiaDay } from '../campus/time'
 
 export type Night = { userId: string; day: string; time: string }
 export type Batch = { instances: { id: string; params: Night }[] }
@@ -22,10 +23,8 @@ export async function eligible(db: Prisma.TransactionClient, night: Night, now: 
     select: {
       preferences: true,
       email: true,
-
       vtopCredential: { select: { updatedAt: true } },
       campusSync: { select: { pausedAt: true } },
-
       memorySettings: { select: { isEnabled: true, autoSave: true } },
     },
   })
@@ -69,7 +68,7 @@ export async function startDue(
   for (const day of new Set([indiaDay(now), indiaDay(end)])) {
     const room = cap - (await prisma.dream.count({ where: { day } }))
     if (room <= 0) continue
-    const clock = (instant: Date) => new Date(+instant + 330 * 60000).toISOString().slice(11, 16)
+    const clock = (instant: Date) => indiaClock(instant).toISOString().slice(11, 16)
     const from = day === indiaDay(now) ? clock(now) : '00:00'
     const until = day === indiaDay(end) ? clock(end) : '23:59'
     const rows = await prisma.$queryRaw<{ userId: string; time: string }[]>`

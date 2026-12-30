@@ -1,4 +1,6 @@
 import { extractTool, searchTool } from '@parallel-web/ai-sdk-tools'
+import { readCampusDocument } from '@/lib/campus/documents'
+import { indiaDay } from '../campus/time'
 import { prisma } from '../prisma'
 import { campusFacts } from '../campus/facts'
 import type { CampusState } from '../campus/types'
@@ -9,7 +11,7 @@ import { searchKnowledgeBase } from '../knowledge-tools'
 import { fetchAsset, memoizeAsync } from '../static-data'
 import type { Evidence, Reader } from './agent'
 
-export const indiaDay = (now: Date) => new Date(+now + 330 * 60000).toISOString().slice(0, 10)
+export { indiaDay }
 export const atTime = (day: string, time: string) => new Date(day + 'T' + time + ':00+05:30')
 
 const syllabi = memoizeAsync(async () => {
@@ -22,7 +24,11 @@ export function reader(userId: string, day: string): Reader {
     const tools = { toolCallId: crypto.randomUUID(), messages: [], context: {}, abortSignal }
     switch (query.kind) {
       case 'document':
-        return null
+        return readCampusDocument(userId, {
+          kind: query.source,
+          course: query.course,
+          id: query.id,
+        })
       case 'conversation':
         if (!(await memoryService.isMemoryEnabled(userId))) return null
         return prisma.message.findMany({
@@ -126,9 +132,13 @@ export async function context(
       .slice(0, 32)
       .map(c => c.text),
     courses: state.courses,
-    lectures: [],
-    messages: [],
-    daysOff: [],
+    lectures: state.courses.flatMap(({ code }) =>
+      state.lectures.filter(lecture => lecture.course === code).slice(0, 5)
+    ),
+    messages: state.messages
+      .slice(0, 16)
+      .map(message => ({ ...message, text: message.text.slice(0, 600) })),
+    daysOff: state.daysOff.filter(d => d.day >= indiaDay(now)).slice(0, 12),
     assignments: state.deadlines
       .filter(a => !a.done)
       .map(({ id, course, title }) => ({ id, course, title })),

@@ -24,7 +24,7 @@ export function checkDraft(body: string, facts: Facts, links?: ReadonlySet<strin
       body.replace(/^```sketch[^]*?^```/gm, '').replace(/^<[A-Z].*$/gm, '')
     )
   )
-    errors.push('use live facts for percentages, times, rooms and seats')
+    errors.push('use live facts for times, rooms and seats')
   return errors
 }
 

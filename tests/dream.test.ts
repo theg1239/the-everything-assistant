@@ -92,3 +92,46 @@ test('notes use dates, exclude sensitive content and skip known wording', () => 
   for (const note of ['a doctor visit', 'a bank loan', 'my partner', 'password abc', 'next week'])
     assert.equal(studyNote(note, evidence.day, []), null)
 })
+
+test('a failed independent check blocks publication even if finish is repeated', async () => {
+  const model = scriptedModel(
+    [pageCall('your usual shortcut: 2 + 2 = 5'), ['write_email', { email: null }], ['finish', {}]],
+    {
+      answersChecked: 1,
+      wrongAnswers: ['sum is wrong'],
+      gradedSolutions: ['solves assignment'],
+      inventedCloseness: ['usual'],
+    }
+  )
+  const result = await writeDream(evidence, async () => null, { model })
+  assert.ok(!result.ok)
+  assert.equal(result.usage.answersChecked, 1)
+  assert.equal(result.usage.wrongAnswers, 1)
+  assert.equal(result.usage.gradedSolutions, 1)
+  assert.equal(result.usage.inventedCloseness, 1)
+})
+
+test('document lookups are bound to actual course records', async () => {
+  const reads: Lookup[] = []
+  const model = scriptedModel([
+    ['read_document', { source: 'lecture', course: 'BCSE303L', id: 'made up' }],
+    ['read_document', { source: 'lecture', course: 'BCSE303L', id: 'paging' }],
+    ['read_document', { source: 'assignment', course: 'BCSE303L', id: 'not-mine' }],
+    pageCall('try this one'),
+    ['write_email', { email: null }],
+  ])
+  const result = await writeDream(
+    {
+      ...evidence,
+      lectures: [
+        { course: 'BCSE303L', topic: 'paging', day: evidence.day, module: null, materials: 1 },
+      ],
+    },
+    async q => reads.push(q),
+    { model }
+  )
+  assert.ok(result.ok)
+  assert.deepEqual(reads, [
+    { kind: 'document', source: 'lecture', course: 'BCSE303L', id: 'paging' },
+  ])
+})

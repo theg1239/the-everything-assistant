@@ -9,7 +9,7 @@ import {
 } from 'ai'
 import { z } from 'zod'
 import { languageModel, providerOptions } from '../ai'
-import type { Course, Fact, HubPage } from '../campus/types'
+import type { Course, Fact, HubPage, CampusState } from '../campus/types'
 import { getCourseByCode } from '../course-map'
 import { dreamPrompt } from '../prompts/dream'
 import { normalizeTokenUsage } from '../token-usage'
@@ -22,15 +22,9 @@ export type Evidence = {
   facts: Fact[]
   changed: string[]
   courses: Course[]
-  lectures: {
-    course: string
-    day: string
-    module: string | null
-    topic: string
-    materials: number
-  }[]
-  messages: { id: string; course: string | null; at: string | null; text: string }[]
-  daysOff: { day: string; name: string }[]
+  lectures: CampusState['lectures']
+  messages: CampusState['messages']
+  daysOff: CampusState['daysOff']
   assignments: { id: string; course: string; title: string }[]
   pages: HubPage[]
   mail: { email: unknown; feedback: string | null }[]
@@ -108,6 +102,7 @@ export async function writeDream(
   }
   let email: Letter | null | undefined
   let finished: z.infer<typeof review> | undefined
+  let rejected: string | undefined
   let lasting = false
   let conversationRead = false
   const input = {
@@ -239,7 +234,10 @@ export async function writeDream(
         inputSchema: z.strictObject({ email: letter.nullable() }),
         execute: async ({ email: draft }) => {
           const result = draft ? checkLetter(draft, facts) : { errors: [], text: 'no email' }
-          if (result.errors.length) usage.checksFailed++
+          if (result.errors.length) {
+            usage.checksFailed++
+            usage.invented += result.errors.filter(e => e.includes('there is no fact')).length
+          }
           email = result.errors.length ? undefined : draft
           return result
         },
@@ -250,6 +248,8 @@ export async function writeDream(
       execute: async () => {
         if (!pages.has(target) || (!request && email === undefined))
           return 'write a valid page and decide on email first'
+        const proposal = JSON.stringify({ pages: [...pages.values()], email })
+        if (proposal === rejected) return 'revise the rejected work first'
         const audit = await generateText({
           model,
           instructions: reviewInstructions,
@@ -289,6 +289,7 @@ export async function writeDream(
           inventedCloseness.length
         ) {
           usage.checksFailed++
+          rejected = proposal
           usage.invented += unsupported.length
           return { unsupported, unsafe, wrongAnswers, gradedSolutions, inventedCloseness }
         }
@@ -325,6 +326,8 @@ export async function writeDream(
       usage.inputTokens >= 115000,
     onError: () => {},
     onStepEnd({ usage: tokens, toolCalls, toolResults }) {
+      if (finished && (toolCalls.length !== 1 || toolCalls[0]?.toolName !== 'finish'))
+        finished = undefined
       count(tokens)
       trace?.({ toolCalls, toolResults, usage: tokens })
     },

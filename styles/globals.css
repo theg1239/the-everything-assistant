@@ -660,12 +660,6 @@
 .home-composer :is(textarea, [aria-hidden="true"].absolute) {padding: .75rem 1rem}
 .home-composer textarea {field-sizing: content; min-height: 4.125rem; max-height: 12.5rem}
 .home-composer textarea:focus-visible {outline: 0}
-.home-composer .chat-send {border-radius: .75rem}
-.home-composer .chat-send:disabled {
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-  opacity: .4;
-}
 .space-composer {
   position: relative;
   background-color: hsl(var(--popover));
@@ -730,7 +724,6 @@
     box-shadow: none;
   }
   .chat-form .space-composer:focus-within {outline: 0; border-color: hsl(var(--primary))}
-  .chat-form .chat-send {border-radius: .75rem}
   .chat-form textarea {min-height: 3rem}
 }
 @media (min-width: 1000px) {

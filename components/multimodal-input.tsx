@@ -739,7 +739,7 @@ const PureMultimodalInput = ({
               maxLength={maxLength}
               aria-label="Message input"
               aria-describedby={
-                isSignedIn && showCharacterCount && maxLength ? 'composer-charcount' : undefined
+                isSignedIn && showCharacterCount && isNearLimit ? 'composer-charcount' : undefined
               }
             />
           </div>
@@ -749,7 +749,7 @@ const PureMultimodalInput = ({
               'flex flex-wrap items-center gap-1 text-muted-foreground',
               !inChat &&
                 (isSignedIn
-                  ? 'border-t border-border/30 p-1.5 sm:p-2'
+                  ? 'p-2 pt-0'
                   : 'absolute bottom-1 right-2')
             )}
           >
@@ -787,12 +787,9 @@ const PureMultimodalInput = ({
               </button>
             )}
             <div className="ml-auto flex items-center gap-2">
-              {showCharacterCount && isSignedIn && (
+              {showCharacterCount && isSignedIn && isNearLimit && (
                 <span
-                  className={cn(
-                    'text-[.8125rem] tabular-nums',
-                    isNearLimit ? 'text-warning' : 'hidden sm:inline'
-                  )}
+                  className="text-[.8125rem] tabular-nums text-warning"
                   id="composer-charcount"
                 >
                   {characterCount}/{maxLength}
@@ -805,10 +802,10 @@ const PureMultimodalInput = ({
                   !isLoading && (!safeInput.trim() || disabled || !!uploadingAttachments.length)
                 }
                 onClick={isLoading ? stop : undefined}
-                className="chat-send grid size-[2.75rem] place-items-center rounded-full bg-primary text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
+                className="chat-send relative grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground transition-colors after:absolute after:-inset-1 disabled:bg-secondary disabled:text-muted-foreground"
                 aria-label={isLoading ? 'Stop generating' : 'Send message'}
               >
-                {isLoading ? <Stop size={16} fill="currentColor" /> : <ArrowUp size={21} />}
+                {isLoading ? <Stop size={16} fill="currentColor" /> : <ArrowUp size={19} />}
               </button>
             </div>
           </div>

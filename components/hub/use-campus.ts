@@ -94,7 +94,7 @@ export function useCampus(initial: Initial) {
           setState(s => ({ ...s, sync: { ...s.sync, state: 'paused' } }))
           return
         } else if (event.code === 'busy') {
-          setError('sync already in progress')
+          setError('syncing')
           return
         } else throw new Error()
       }
@@ -158,7 +158,7 @@ export function useCampus(initial: Initial) {
     }
   }, [])
   useEffect(() => {
-    if (state.sync.state !== 'syncing' && error !== 'sync already in progress') return
+    if (state.sync.state !== 'syncing' && error !== 'syncing') return
     const timer = setInterval(() => refresh(), 5000)
     return () => clearInterval(timer)
   }, [state.sync.state, error])

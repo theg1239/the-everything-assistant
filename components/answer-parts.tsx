@@ -215,7 +215,8 @@ export function Quiz({ data, quiz }: Props<'Quiz'>) {
   return (
     <section className={panel}>
       <h3 className="text-[1.0625rem] font-semibold leading-snug">
-        {index + 1}. {question}
+        {data.items.length > 1 && `${index + 1}. `}
+        {question}
       </h3>
       <div className="my-2 grid gap-2">
         {choices.map((choice, i) => (

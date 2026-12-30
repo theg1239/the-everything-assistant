@@ -5,17 +5,23 @@ export const frame = `<!doctype html><html><head><meta charset="utf-8">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font:1rem/1.5 system-ui,sans-serif;color:var(--fg);accent-color:var(--accent);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-main{display:flow-root;padding:4px}
-button,input,select,textarea{font:inherit;max-width:100%;color:inherit;min-height:44px}
-button,input:not([type=range]),select,textarea{padding:.45em .85em;border:1px solid var(--line);border-radius:10px;background:var(--card)}
-button{cursor:pointer}
-button:hover{color:var(--accent)}
-button[aria-pressed=true],button[aria-selected=true]{border-color:var(--accent);color:var(--accent)}
-button:disabled{opacity:.55;cursor:default}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body{font:1rem/1.6 system-ui,sans-serif;color:var(--fg);accent-color:var(--accent);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{display:flow-root;padding:3px}
+button,input,select,textarea{font:inherit;font-size:.9375rem;max-width:100%;color:inherit;min-height:44px}
+button,select{border:0;border-radius:99px;padding:.5em 1.25em;background:var(--soft)}
+input:not([type=range],[type=checkbox],[type=radio]),textarea{border:0;border-radius:12px;padding:.5em .9em;background:var(--soft)}
+input[type=range]{width:100%;margin:0}
+input:is([type=checkbox],[type=radio]){width:20px;min-height:20px}
+button{cursor:pointer;transition:background .15s,color .15s}
+button:is(.main,[aria-pressed=true],[aria-selected=true]){background:var(--accent);color:var(--on)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 table{width:100%;border-collapse:collapse;text-align:left}
-th,td{padding:.5em;border-bottom:1px solid var(--line)}
+th,td{padding:.7em .5em .7em 0}
+th{font-weight:400;font-size:.875rem;color:var(--dim)}
+td{border-top:1px solid var(--line)}
+strong,b{font-weight:500}
+p{margin:0 0 .75em}
 pre{overflow:auto}
 </style></head><body><main></main>
 <script>
@@ -33,7 +39,7 @@ addEventListener('message', event => {
   const page = document.documentElement
   page.style.colorScheme = theme.scheme
   page.style.fontSize = theme.size
-  for (const key of ['fg', 'dim', 'line', 'card', 'accent', 'bad', 'good'])
+  for (const key of ['fg', 'dim', 'line', 'card', 'soft', 'accent', 'on', 'bad', 'good'])
     page.style.setProperty('--' + key, theme[key])
   Object.assign(facts, event.data.facts)
   if (launched) return

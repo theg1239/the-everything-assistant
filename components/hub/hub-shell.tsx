@@ -17,10 +17,10 @@ import { usePages } from './use-pages'
 
 const StudyDocument = dynamic(() => import('./document').then(mod => mod.StudyDocument))
 const Lookups = dynamic(() => import('./lookups'))
-const width = 'mx-auto w-full max-w-[758px] px-4 md:px-6'
+const width = 'mx-auto w-full max-w-[688px] px-6'
 const quiet = 'min-h-11 text-[.8125rem] text-muted-foreground hover:text-foreground'
 const heading =
-  'text-[clamp(2rem,1.6rem+2.65vw,3.375rem)] font-semibold leading-[1.09] tracking-[-.047em] text-balance'
+  'text-[clamp(2.125rem,1.65rem+2vw,3rem)] font-light leading-[1.2] tracking-[-.03em] text-balance'
 const firstWish = 'write my first study page using my courses and what is available so far.'
 const topicsWish =
   'add a short practice example from the available course topics. upload dates do not tell you when a topic was taught. keep the rest of this page and its controls.'
@@ -138,10 +138,10 @@ export function StudyHub({ initial }: { initial: Initial }) {
   const live = typeof layer === 'object' ? facts.get(layer.fact) : undefined
   const linkButton = (
     <button
-      className={paused ? primary : 'min-h-11 shrink-0 text-sm font-medium text-primary'}
+      className="min-h-11 shrink-0 text-sm font-medium text-primary"
       onClick={() => setLayer('link')}
     >
-      {paused ? 'relink VTOP' : 'link VTOP'}
+      link VTOP
     </button>
   )
   const composer = (
@@ -162,6 +162,11 @@ export function StudyHub({ initial }: { initial: Initial }) {
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+        {paused && (
+          <button className={quiet + ' text-left'} onClick={() => setLayer('link')}>
+            VTOP didn’t accept your login · <span className="text-primary">relink</span>
+          </button>
+        )}
         {state.linked && !paused && (
           <button className={quiet + ' flex items-center gap-1'} onClick={() => setLayer('sync')}>
             {status}
@@ -247,12 +252,12 @@ export function StudyHub({ initial }: { initial: Initial }) {
     >
       <nav
         aria-label="study hub"
-        className={width + ' flex min-h-[60px] shrink-0 items-center gap-1'}
+        className={width + ' flex min-h-[64px] shrink-0 items-center gap-1'}
       >
         <button
           aria-haspopup="dialog"
           aria-label={'pages, ' + (page?.key === 'today' ? 'today' : (page?.title ?? 'study hub'))}
-          className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl pr-2 text-sm font-medium"
+          className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl pr-2 text-sm text-muted-foreground"
           onClick={() => setLayer('pages')}
         >
           <span className="truncate">
@@ -285,17 +290,8 @@ export function StudyHub({ initial }: { initial: Initial }) {
           </button>
         </div>
       </nav>
-      <div
-        ref={scroll}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-      >
-        <div className={width + ' pb-10 pt-6 md:pt-14'}>
-          {paused && (
-            <div className="mb-5 flex flex-wrap items-center gap-x-4 text-sm">
-              <p>sync is paused to protect your account. VTOP rejected your login.</p>
-              {linkButton}
-            </div>
-          )}
+      <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className={width + ' pb-16 pt-8 md:pt-20'}>
           {book.body ? (
             <div inert={writing}>
               <StudyDocument

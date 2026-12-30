@@ -114,7 +114,11 @@ export function StudyDocument({ body, facts, marks, change, ask, inspect, stream
     }
     if (block.kind === 'literal') return <span key={index}>{block.text}</span>
     if (block.kind === 'sketch') {
-      const fallback = <p style={{ minHeight: block.height }}>{block.alt}</p>
+      const fallback = (
+        <p className="study-stage" style={{ minHeight: block.height + 48 }}>
+          {block.alt}
+        </p>
+      )
       return streaming ? (
         <div key={block.key}>{fallback}</div>
       ) : (
@@ -155,10 +159,27 @@ export function StudyDocument({ body, facts, marks, change, ask, inspect, stream
       </PartBoundary>
     )
   }
+  // Neighbouring controls and figures are one tool, so they share a card.
+  const groups: { start: number; blocks: Block[]; card: boolean }[] = []
+  page.blocks.forEach((block, start) => {
+    const card = block.kind === 'part' && block.tag !== 'Ask'
+    const last = groups.at(-1)
+    if (last && last.card === card) last.blocks.push(block)
+    else groups.push({ start, blocks: [block], card })
+  })
   return (
     <Live value={{ facts, inspect }}>
       <article className="study-document" aria-busy={streaming}>
-        {page.blocks.map((block, i) => render(block, i, source.blocks))}
+        {groups.map(({ start, blocks, card }) => {
+          const content = blocks.map((block, i) => render(block, start + i, source.blocks))
+          return card ? (
+            <div key={'card' + start} className="study-stage study-parts">
+              {content}
+            </div>
+          ) : (
+            content
+          )
+        })}
       </article>
     </Live>
   )

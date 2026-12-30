@@ -15,8 +15,10 @@ function theme() {
     fg: color('foreground'),
     dim: color('muted-foreground'),
     line: color('border'),
-    card: color('card'),
+    card: color(document.documentElement.classList.contains('dark') ? 'card' : 'popover'),
     accent: color('primary'),
+    on: color('primary-foreground'),
+    soft: color(document.documentElement.classList.contains('dark') ? 'border' : 'secondary'),
     bad: color('destructive'),
     good: color('primary'),
   }
@@ -95,17 +97,23 @@ export default function Sketch({
     return () => observer.disconnect()
   }, [loaded, broken, block.html, facts])
   if (broken || !enabled)
-    return <p style={broken ? undefined : { minHeight: height }}>{block.alt}</p>
+    return (
+      <p className="study-stage" style={broken ? undefined : { minHeight: height + 48 }}>
+        {block.alt}
+      </p>
+    )
   return (
-    <iframe
-      ref={frame}
-      title={block.alt}
-      sandbox="allow-scripts"
-      referrerPolicy="no-referrer"
-      src="/hub/sketch"
-      className="w-full border-0"
-      height={height}
-      onLoad={() => load(true)}
-    />
+    <div className="study-stage">
+      <iframe
+        ref={frame}
+        title={block.alt}
+        sandbox="allow-scripts"
+        referrerPolicy="no-referrer"
+        src="/hub/sketch"
+        className="block w-full border-0"
+        height={height}
+        onLoad={() => load(true)}
+      />
+    </div>
   )
 }

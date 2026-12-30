@@ -1,4 +1,4 @@
-import { emailText, sendEmail } from './email/send'
+import { sendEmail } from './email/send'
 import { emailBinding } from '@/lib/runtime'
 import { generateEmailCode, getMfaPepper, hashEmailCode } from './mfa'
 import { issueEmailLoginCode, type MfaKv } from './mfa-state'
@@ -13,7 +13,7 @@ export async function sendMfaEmail(
   const code = generateEmailCode()
   const codeHash = hashEmailCode(purpose === 'setup' ? `setup:${code}` : code, getMfaPepper())
   const action = purpose === 'setup' ? 'set up verification' : 'sign in'
-  const name = emailText(user.name ?? '').slice(0, 60)
+  const name = (user.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)
   const issued = await issueEmailLoginCode(kv, { userId: user.id, codeHash }, async () => {
     const result = await sendEmail(
       kv,

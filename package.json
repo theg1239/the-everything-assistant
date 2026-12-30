@@ -71,6 +71,7 @@
     "html2canvas": "^1.4.1",
     "katex": "^0.19.1",
     "lucide-react": "1.95.0",
+    "mdast-util-from-markdown": "2.1.0",
     "nanoid": "^6.0.2",
     "next": "^16.5.3",
     "next-auth": "^4.24.15",

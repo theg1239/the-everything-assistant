@@ -172,7 +172,7 @@ Use only solid fills and neutral shadows. One lift per collection. Rows have no 
 
 ## Typography
 
-Geist with tabular numbers. Set body at 1rem with 1.6 line height, questions at .9375rem with 1.5, actions and traces at .875rem, metadata at .8125rem. Use weight 400 for reading, 500 for actions and 600 for headings. Headings use 1.2 to 1.4 line height. Course title 21px, page title 28px, settings title 34px. Use rem equivalents for all type. Document pages alone may use the PDF's typeface. The sample uses Georgia.
+Geist with tabular numbers. Set body at 1rem with 1.6 line height, questions at .9375rem with 1.5, actions and traces at .875rem, metadata at .8125rem. Use weight 400 for reading, 500 for actions and 600 for headings. The app name is the exception. Set it at weight 300, centred on sign-in and guest home, like the greeting. Never bold it. Headings use 1.2 to 1.4 line height. Course title 21px, page title 28px, settings title 34px. Use rem equivalents for all type. Document pages alone may use the PDF's typeface. The sample uses Georgia.
 
 ## Layout
 

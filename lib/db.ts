@@ -98,16 +98,6 @@ export interface Message {
   created_at: Date
 }
 
-export interface CanvasDocument {
-  id: string
-  chatId: string
-  title: string
-  content: string
-  type: string
-  created_at: Date
-  updated_at: Date
-}
-
 export interface Vote {
   chatId: string
   messageId: string
@@ -790,80 +780,6 @@ export async function forkSharedChatToUser(shareId: string, userId: string): Pro
   if (!shared) return null
   const title = shared.share.title || shared.chat.title || 'Shared chat'
   return createChatFromMessages(userId, title, shared.messages)
-}
-
-/** Canvas documents of a chat the user owns; [] when the chat is not theirs. */
-export async function getCanvasDocuments(
-  chatId: string,
-  userId: string
-): Promise<CanvasDocument[]> {
-  try {
-    const documents = await prisma.canvasDocument.findMany({
-      where: { chatId, chat: { userId } },
-      orderBy: { created_at: 'desc' },
-      select: {
-        id: true,
-        chatId: true,
-        title: true,
-        content: true,
-        type: true,
-        created_at: true,
-        updated_at: true,
-      },
-    })
-    return documents
-  } catch (error) {
-    console.error('Error getting canvas documents:', error)
-    return []
-  }
-}
-
-/** Creates a canvas document in a chat the user owns; null when the chat is not theirs. */
-export async function createCanvasDocument(
-  userId: string,
-  chatId: string,
-  title: string,
-  content: string,
-  type = 'document'
-): Promise<CanvasDocument | null> {
-  const owned = await prisma.chat.findFirst({ where: { id: chatId, userId }, select: { id: true } })
-  if (!owned) return null
-  const document = await prisma.canvasDocument.create({
-    data: {
-      chatId,
-      title,
-      content,
-      type,
-    },
-    select: {
-      id: true,
-      chatId: true,
-      title: true,
-      content: true,
-      type: true,
-      created_at: true,
-      updated_at: true,
-    },
-  })
-  return document
-}
-
-/** Updates a canvas document in a chat the user owns; false when no such document. */
-export async function updateCanvasDocument(
-  userId: string,
-  id: string,
-  title: string,
-  content: string
-): Promise<boolean> {
-  const { count } = await prisma.canvasDocument.updateMany({
-    where: { id, chat: { userId } },
-    data: {
-      title,
-      content,
-      updated_at: new Date(),
-    },
-  })
-  return count > 0
 }
 
 /**

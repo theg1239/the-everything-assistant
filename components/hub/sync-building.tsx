@@ -18,7 +18,10 @@ const found: Record<CampusPart, (state: CampusState) => string> = {
     const rates = s.courses.flatMap(course => course.attendance?.percent ?? [])
     return rates.length ? `${Math.round(Math.min(...rates))}% lowest` : 'none yet'
   },
-  da: s => count(s.deadlines.filter(item => !item.done).length, 'to submit', 'to submit'),
+  da: s => {
+    const pending = new Set(s.deadlines.filter(item => !item.done).map(item => item.course))
+    return pending.size ? count(pending.size, 'course') + ' due' : 'none due'
+  },
   exams: s => (s.exams.length ? count(s.exams.length, 'exam') : 'not out yet'),
   marks: s => {
     const total = s.courses.reduce((sum, course) => sum + course.marks.length, 0)

@@ -53,25 +53,32 @@ export function reader(userId: string, day: string): Reader {
         const file = (await syllabi()).find(f => f.startsWith(query.code + '_'))
         if (!file) return null
         const url = 'https://storage.googleapis.com/examcooker/syllabi/' + encodeURIComponent(file)
-        return extractTool.execute!(
-          { urls: [url], objective: 'course units, concepts and learning objectives' },
-          tools
-        )
+        const contents = await Promise.resolve(
+          extractTool.execute!(
+            { urls: [url], objective: 'course units, concepts and learning objectives' },
+            tools
+          )
+        ).catch(() => null)
+        return { file, contents }
       }
       case 'papers': {
         const { papers } = await searchPapers(query.code, undefined, undefined, abortSignal)
-        const urls = papers
-          .filter(p => p.courseCode === query.code && p.url.startsWith('https://'))
+        const matches = papers.filter(p => p.courseCode === query.code)
+        const listed = matches
+          .slice(0, 6)
+          .map(({ examType, year, metadata }) => ({ examType, year, metadata }))
+        const urls = matches
+          .filter(p => p.url.startsWith('https://'))
           .slice(0, 3)
           .map(p => p.url)
-        if (!urls.length) return null
+        if (!urls.length) return listed.length ? { papers: listed, questions: null } : null
         const questions = await Promise.resolve(
           extractTool.execute!(
             { urls, objective: 'actual questions, tasks and marks in each paper' },
             tools
           )
         ).catch(() => null)
-        return { questions, papers: papers.slice(0, 6) }
+        return { papers: listed, questions }
       }
     }
   }

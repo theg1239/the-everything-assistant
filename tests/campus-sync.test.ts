@@ -168,9 +168,20 @@ test(
     assert.equal(calls.length, count + 1)
     score = '46'
     await wait(11)
-    assert.equal((await queryCampus(userId, 'marks', true)).success, true)
-    assert.equal((await readCampus(userId)).courses[0]?.marks[0]?.scored, 46)
-    assert.deepEqual(calls.at(-1), ['marks'])
+    const question = new RequestLifetime()
+    const answer = await lifetime.run(question, () => queryCampus(userId, 'marks', true))
+    assert.equal(answer.success, true)
+    const answered = await readCampus(userId)
+    assert.equal(answered.courses[0]?.marks[0]?.scored, 46)
+    assert.equal(answered.sync.state, 'syncing', 'the answer does not wait for the rest')
+    assert.equal(calls.at(-1)![0], 'marks')
+    assert.ok(calls.at(-1)!.includes('timetable'), 'the same visit reads what is due')
+    assert.ok(!calls.at(-1)!.includes('attendance'), 'and nothing that is fresh')
+    const visits = calls.length
+    assert.equal((await queryCampus(userId, 'attendance')).success, true)
+    await question.finish()
+    assert.equal(calls.length, visits)
+    assert.equal((await readCampus(userId)).sync.state, 'idle')
 
     const { startTask } = await import('../lib/vtop-task')
     for (const failure of ['captcha_failed', 'account_locked']) {

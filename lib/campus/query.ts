@@ -1,12 +1,42 @@
 import { asRecord, asText } from '@/lib/hub/guards'
 import { toJsonValue } from '@/lib/json'
 import { prisma } from '@/lib/prisma'
+import { lifetime } from '@/worker/lifetime'
 import type { VtopProxyResult } from '@/lib/vtop-schema'
 import type { CampusPart } from './types'
 import { whenFree } from './login'
-import { syncCampus } from './sync'
+import { partErrors, syncCampus } from './sync'
 import { normalizePart, snapshotCommand } from './normalize'
 import { outdated } from './pace'
+
+const restMs = 25_000
+
+function readFirst(userId: string, part: CampusPart, signal?: AbortSignal) {
+  const visit = new AbortController()
+  const stop = () => visit.abort()
+  if (signal?.aborted) stop()
+  signal?.addEventListener('abort', stop, { once: true })
+  return new Promise<Awaited<ReturnType<typeof syncCampus>>>(resolve => {
+    let rest: ReturnType<typeof setTimeout> | undefined
+    const task = syncCampus(userId, {
+      parts: [part],
+      force: true,
+      also: true,
+      signal: visit.signal,
+      onPart(read, { error }) {
+        if (read !== part || rest || (error && !Object.values(partErrors).includes(error))) return
+        signal?.removeEventListener('abort', stop)
+        rest = setTimeout(stop, restMs)
+        resolve(error ? 'unavailable' : 'ok')
+      },
+    }).then(code => {
+      clearTimeout(rest)
+      signal?.removeEventListener('abort', stop)
+      resolve(code)
+    })
+    lifetime.getStore()?.waitUntil(task)
+  })
+}
 
 export async function queryCampus(
   userId: string,
@@ -44,10 +74,7 @@ export async function queryCampus(
     const cached = await read()
     if (cached) return cached
   }
-  const code = await whenFree(
-    () => syncCampus(userId, { parts: [part], force: true, signal }),
-    signal
-  )
+  const code = await whenFree(() => readFirst(userId, part, signal), signal)
   if (code === 'ok') {
     const stored = await read(true)
     if (stored) return stored

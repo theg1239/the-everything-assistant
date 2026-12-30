@@ -18,7 +18,7 @@ export function partStatus(
 ): PartStatus {
   return {
     syncedAt: at?.toISOString() ?? null,
-    stale: shouldRead(part, { at, visited }, now),
+    stale: shouldRead(part, { at, visited, failed: !!error }, now),
     error: typeof error === 'string' ? error : null,
   }
 }

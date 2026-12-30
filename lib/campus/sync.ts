@@ -7,7 +7,7 @@ import { AUTH_REJECTED_ERROR_KINDS } from '@/lib/vtop-errors'
 import type { HubVTOPCommand } from '@/types/hub'
 import { campusPart, normalizePart, resultShape, snapshotCommand } from './normalize'
 import { withCampusLogin, pauseLogin, type Login } from './login'
-import { shouldRead } from './pace'
+import { outdated, shouldRead } from './pace'
 import { historyMs, partStatus } from './store'
 import { campusChanges } from './changes'
 import { campusSnapshot } from './snapshot'
@@ -16,8 +16,14 @@ import { CAMPUS_PARTS, type CampusPart, type PartStatus } from './types'
 export type SyncOptions = {
   parts?: readonly CampusPart[]
   force?: boolean
+  also?: boolean
   onPart?: (part: CampusPart, status: PartStatus) => void
   signal?: AbortSignal
+}
+
+export const partErrors = {
+  refused: 'could not refresh this part',
+  unreadable: 'could not read this result',
 }
 
 type Outcome = 'ok' | 'link' | 'busy' | 'unavailable' | 'captcha_failed'
@@ -43,26 +49,32 @@ export async function syncSnapshots(
   options: SyncOptions,
   extra?: Extra
 ): Promise<Outcome> {
+  const asked = new Set(commands)
+  const wanted = [...new Set([...commands, ...(options.also ? proxyParts(CAMPUS_PARTS) : [])])]
   try {
     const [saved, last] = await Promise.all([
-      listVTOPSnapshots(userId, [...commands]),
+      listVTOPSnapshots(userId, wanted),
       prisma.campusSync.findUnique({
         where: { userId },
         select: { updatedAt: true, pausedAt: true, errors: true },
       }),
     ])
     const previous = new Map(saved.map(row => [campusPart(row.command) ?? row.command, row]))
-    const pending = new Set(
-      commands.filter(command => {
-        const part = campusPart(command)
-        if (!part) return true
-        const row = previous.get(part)
-        const at = row && normalizePart(part, row.data, row.fetchedAt) ? row.fetchedAt : null
-        return shouldRead(part, { at, visited: last?.updatedAt, asked: options.force }, Date.now())
-      })
-    )
+    const failures = isRecord(last?.errors) ? last.errors : {}
+    const due = (command: HubVTOPCommand) => {
+      const part = campusPart(command)
+      if (!part) return true
+      const row = previous.get(part)
+      const at = row && normalizePart(part, row.data, row.fetchedAt) ? row.fetchedAt : null
+      const failed = !!(failures[part] || failures.login)
+      const now = Date.now()
+      if (!asked.has(command)) return !failed && outdated(part, at, now)
+      return shouldRead(part, { at, visited: last?.updatedAt, asked: options.force, failed }, now)
+    }
+    const pending = new Set(commands.filter(due))
+    if (pending.size) for (const command of wanted) if (due(command)) pending.add(command)
     if (!pending.size && !last?.pausedAt) {
-      if (isRecord(last?.errors) && last.errors.login === 'captcha_failed') return 'captcha_failed'
+      if (failures.login === 'captcha_failed') return 'captcha_failed'
       return 'ok'
     }
     return await withCampusLogin<Outcome>(userId, async login => {
@@ -109,7 +121,7 @@ export async function syncSnapshots(
               complete = true
               break
             }
-            const command = commands.find(c => c === entry.command)
+            const command = wanted.find(c => c === entry.command)
             if (entry.type !== 'entry' || !command || !pending.has(command)) continue
             const part = campusPart(command)
             if (part) batch.set(part, entry)
@@ -128,10 +140,7 @@ export async function syncSnapshots(
                     part,
                     JSON.stringify(resultShape(entry.result))
                   )
-                errors[part] =
-                  entry.success === true
-                    ? 'could not read this result'
-                    : 'could not refresh this part'
+                errors[part] = entry.success === true ? partErrors.unreadable : partErrors.refused
                 continue
               }
               const row = previous.get(part)
@@ -162,7 +171,9 @@ export async function syncSnapshots(
         }
       } finally {
         await fail(
-          [...pending].flatMap(command => campusPart(command) ?? []),
+          [...pending]
+            .filter(command => asked.has(command) || !options.signal?.aborted)
+            .flatMap(command => campusPart(command) ?? []),
           errors.login === 'captcha_failed'
             ? 'the sign-in check failed. try again later.'
             : 'sync interrupted'

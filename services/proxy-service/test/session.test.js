@@ -27,3 +27,33 @@ it('reuses a private login across listings, a download and form discovery', asyn
   assert.equal((await start({ command: 'marks', fresh: true })).success, true)
   assert.equal(p.spawns(), 5)
 })
+
+it('syncs in one login and sends each part as soon as it is read', async t => {
+  const p = await startProxy({ BINARY_PATH: binary, FAKE_SLOW_MS: '250' })
+  t.after(() => p.close())
+  const commands = ['attendance', 'marks', 'profile']
+  const res = await fetch(`${p.base}/sync?stream=1`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-proxy-key' },
+    body: JSON.stringify({ ...creds('21BCE0777', 'slow'), commands }),
+  })
+  const seen = []
+  let text = ''
+  for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {
+    text += chunk
+    const lines = text.split('\n')
+    text = lines.pop()
+    for (const line of lines) seen.push({ at: Date.now(), ...JSON.parse(line) })
+  }
+  assert.deepEqual(seen.map(line => line.command || line.type), [...commands, 'done'])
+  assert.ok(seen.every(line => line.success))
+  assert.ok(seen[1].at - seen[0].at > 150)
+  assert.ok(seen[2].at - seen[1].at > 150)
+  assert.deepEqual(p.readLog().map(r => r.argv), [['proxy', '--session']])
+  assert.equal(p.proxy.service.runner.sessions.size, 0)
+
+  const refused = await p.post('/sync', { ...creds('21BCE0778', 'wrong'), commands })
+  assert.equal(refused.status, 401)
+  assert.deepEqual(refused.json.results.map(r => r.errorKind), commands.map(() => 'invalid_credentials'))
+  assert.equal(p.readLog().length, 2)
+})

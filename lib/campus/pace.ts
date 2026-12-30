@@ -30,10 +30,12 @@ export function outdated(part: CampusPart, at: Date | null | undefined, now: num
 
 export function shouldRead(
   part: CampusPart,
-  read: { at?: Date | null; visited?: Date | null; asked?: boolean },
+  read: { at?: Date | null; visited?: Date | null; asked?: boolean; failed?: boolean },
   now: number
 ) {
   const since = (time: Date | null | undefined) => (time ? now - +time : Infinity)
-  if (read.asked) return Math.min(since(read.at), since(read.visited)) >= askGap
-  return outdated(part, read.at, now) && since(read.visited) >= visitGap
+  const due = outdated(part, read.at, now)
+  if (read.asked)
+    return since(read.at) >= askGap && ((due && !read.failed) || since(read.visited) >= askGap)
+  return due && ((!read.at && !read.failed) || since(read.visited) >= visitGap)
 }

@@ -508,19 +508,23 @@ class VtopService {
 
     if (pending.length) {
       const cliCommands = [...new Set(pending.map(p => p.entry.cliCommand))]
+      const settle = (command, inv) => {
+        for (const item of pending) {
+          if (item.done || item.entry.cliCommand !== command) continue
+          item.done = true
+          if (inv.kind === 'ok' && item.entry.cacheTtlSeconds > 0 && this.config.cacheEnabled) {
+            this.cache.set(item.key, inv, item.entry.cacheTtlSeconds * 1000, userTag)
+          }
+          emit(this.syncEntry(item.entry, inv))
+        }
+      }
       const run = () =>
         this.scheduler
-          .schedule(userTag, () => this.spawnSync(syncEntry, cliCommands, shared, creds, userTag), { signal })
+          .schedule(userTag, () => this.spawnSync(syncEntry, cliCommands, shared, creds, userTag, { settle, signal }), { signal })
           .then(({ value }) => value)
       const outcome = await this.flight.run(`${ck}|sync|${cliCommands.join(',')}|${stable(shared)}`, run)
-      for (const { entry, key } of pending) {
-        const inv = outcome.error ? { kind: 'error', error: outcome.error } : outcome.byCommand.get(entry.cliCommand)
-        const normalized = inv || { kind: 'error', error: { kind: 'protocol_error', message: 'cli-top returned no result for this command' } }
-        if (normalized.kind === 'ok' && entry.cacheTtlSeconds > 0 && this.config.cacheEnabled) {
-          this.cache.set(key, normalized, entry.cacheTtlSeconds * 1000, userTag)
-        }
-        emit(this.syncEntry(entry, normalized))
-      }
+      const missing = outcome.error || { kind: 'protocol_error', message: 'cli-top returned no result for this command' }
+      for (const command of cliCommands) settle(command, outcome.byCommand.get(command) || { kind: 'error', error: missing })
     }
     const firstError = results.find(r => !r.success)
     return {
@@ -532,34 +536,44 @@ class VtopService {
     }
   }
 
-  async spawnSync(syncEntry, cliCommands, shared, creds, userTag) {
+  async spawnSync(syncEntry, cliCommands, shared, creds, userTag, { settle, signal }) {
     this.checkSpawnBudget(userTag)
     this.counters.spawns++
-    const request = {
-      cliCommand: 'sync',
-      args: [...this.catalog.toCliArgs(shared), '--commands', cliCommands.join(',')],
-      username: creds.username,
-      password: creds.password,
-      timeoutMs: this.config.cliTimeoutMs * 2,
-    }
-    const outcome = await supportsSessions(this.runner)
-      ? await runSession(this.runner, crypto.randomUUID(), request, () => {})
-      : await this.runner.run(request)
+    const byCommand = new Map()
+    const sessions = await supportsSessions(this.runner)
+    const key = crypto.randomUUID()
+    const visits = sessions ? cliCommands.map(command => [command]) : [cliCommands]
     try {
-      const top = await this.normalizeOutcome(syncEntry, outcome, userTag)
-      if (top.kind === 'error') return { error: top.error }
-      const byCommand = new Map()
-      for (const raw of parseSyncEntries(outcome.envelope.structured_data)) {
-        const shaped = this.shapeEnvelope(raw, outcome.scrub)
-        const inv = this.classify(
-          { ...shaped, version: top.version, regNo: top.regNo, storedFiles: [], cliDurationMs: top.cliDurationMs },
-          raw
-        )
-        byCommand.set(raw.command, inv)
+      for (const [i, commands] of visits.entries()) {
+        if (signal?.aborted) return { byCommand, error: { kind: 'busy', message: 'Request cancelled' } }
+        const request = {
+          cliCommand: 'sync',
+          args: [...this.catalog.toCliArgs(shared), '--commands', commands.join(',')],
+          username: creds.username,
+          password: creds.password,
+          timeoutMs: this.config.cliTimeoutMs * 2,
+          keep: i < visits.length - 1,
+        }
+        const outcome = sessions ? await runSession(this.runner, key, request, () => {}) : await this.runner.run(request)
+        try {
+          const top = await this.normalizeOutcome(syncEntry, outcome, userTag)
+          if (top.kind === 'error') return { byCommand, error: top.error }
+          for (const raw of parseSyncEntries(outcome.envelope.structured_data)) {
+            const shaped = this.shapeEnvelope(raw, outcome.scrub)
+            const inv = this.classify(
+              { ...shaped, version: top.version, regNo: top.regNo, storedFiles: [], cliDurationMs: top.cliDurationMs },
+              raw
+            )
+            byCommand.set(raw.command, inv)
+            settle(raw.command, inv)
+          }
+        } finally {
+          await outcome.cleanup()
+        }
       }
       return { byCommand }
     } finally {
-      await outcome.cleanup()
+      this.runner.sessions?.get(key)?.close()
     }
   }
 

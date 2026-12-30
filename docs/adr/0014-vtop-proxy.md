@@ -32,7 +32,7 @@
 
 - cli-top fetches its off switch before every command. The proxy fetches it on a timer and serves it to its own runs over loopback. What the document says still applies, a little later at most. Without a recent copy each run fetches it itself.
 - Reads go through a cache, then join an identical read in progress, then wait in line. Only temporary failures are tried again.
-- A sync answers from the cache first and reads the rest in one login. Where the first list is the data, stopping at the choice counts as success.
+- A sync answers from the cache first and reads the rest in one login, one record at a time, and sends each as soon as it is read. If the caller leaves, it stops before the next record. Where the first list is the data, stopping at the choice counts as success.
 - A finished task gives up its session when somebody else needs the place.
 
 **Files** (`src/files/store.js`)

@@ -9,6 +9,7 @@ import { ChatMarkdown } from './chat-markdown'
 import { SourceUrlPart } from './message-parts/source-url-part'
 import { AnswerMusic } from './music/answer-music'
 import { MessageActions } from './message-actions'
+import { QuestionEditor } from './question-editor'
 import { lazy, Suspense, memo, useMemo, useState, useId, type ComponentProps } from 'react'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
 import { Book, Paper, Pencil, Retry } from '@/components/icons'
@@ -523,38 +524,11 @@ const PureMessageBubble = ({
 
       {isUser &&
         (editing && onRevise ? (
-          <form
-            className="rounded-[18px] bg-secondary p-3"
-            onSubmit={event => {
-              event.preventDefault()
-              const text = String(new FormData(event.currentTarget).get('question') ?? '').trim()
-              if (text) {
-                setEditing(false)
-                onRevise(message, text)
-              }
-            }}
-            onKeyDown={event => {
-              if (event.key === 'Escape') setEditing(false)
-            }}
-          >
-            <textarea
-              className="w-full resize-y rounded-[10px] bg-well p-3 shadow-press"
-              name="question"
-              aria-label="edit question"
-              required
-              autoFocus
-              defaultValue={message.content}
-            />
-            <div className="flex flex-wrap items-center justify-end gap-3 text-sm">
-              <span className="mr-auto text-muted-foreground">replaces later replies</span>
-              <button type="button" className="min-h-11" onClick={() => setEditing(false)}>
-                cancel
-              </button>
-              <button className="min-h-11 rounded-[10px] bg-primary px-4 text-primary-foreground">
-                send
-              </button>
-            </div>
-          </form>
+          <QuestionEditor
+            text={message.content}
+            onSend={text => onRevise(message, text)}
+            onClose={() => setEditing(false)}
+          />
         ) : (
           <div className="flex min-h-[2.75rem] min-w-0 items-center justify-end gap-1">
             {onRevise && (

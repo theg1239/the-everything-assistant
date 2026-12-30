@@ -2,61 +2,28 @@
 
 import { useRouter } from 'next/navigation'
 import { useCallback, useRef } from 'react'
+import { canSavePages } from '@/lib/saved-pages'
+import type { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types'
 
-/**
- * Prefetch chat routes on hover/focus with dedupe, so switching between past
- * chats feels instant. Adapted from Scira's implementation.
- */
+/** Fetches a chat, messages included, once the pointer rests on its row or the row gets focus. */
 export function useChatPrefetch() {
   const router = useRouter()
-  const prefetched = useRef<Set<string>>(new Set())
-  const pendingHover = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const prefetchChatRoute = useCallback(
-    (chatId: string) => {
-      const path = `/chat/${chatId}`
-      if (prefetched.current.has(path)) return
-      try {
-        router.prefetch(path)
-        prefetched.current.add(path)
-      } catch {
-        // ignore - router.prefetch throws outside browser tree
-      }
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const prefetch = useCallback(
+    (path: string) => {
+      // The type is a const enum, which this build cannot read. Its value is this word.
+      if (canSavePages()) router.prefetch(path, { kind: 'full' as PrefetchKind.FULL })
     },
     [router]
   )
-
-  const prefetchOnHover = useCallback(
-    (chatId: string) => {
-      // Only the item the pointer rests on (200ms) is prefetched: sweeping across the list
-      // cancels the pending prefetch of the previously hovered item.
-      if (pendingHover.current) clearTimeout(pendingHover.current)
-      const tid = setTimeout(() => {
-        pendingHover.current = null
-        prefetchChatRoute(chatId)
-      }, 200)
-      pendingHover.current = tid
-      return () => {
-        clearTimeout(tid)
-        if (pendingHover.current === tid) pendingHover.current = null
-      }
+  // Sweeping across the list fetches nothing.
+  const rest = useCallback(
+    (path: string) => {
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => prefetch(path), 90)
     },
-    [prefetchChatRoute]
+    [prefetch]
   )
-
-  const prefetchOnFocus = useCallback(
-    (chatId: string) => {
-      prefetchChatRoute(chatId)
-    },
-    [prefetchChatRoute]
-  )
-
-  const prefetchChats = useCallback(
-    (chatIds: string[]) => {
-      chatIds.forEach(id => prefetchChatRoute(id))
-    },
-    [prefetchChatRoute]
-  )
-
-  return { prefetchChats, prefetchOnHover, prefetchOnFocus, prefetchChatRoute }
+  const leave = useCallback(() => clearTimeout(timer.current), [])
+  return { prefetch, rest, leave }
 }

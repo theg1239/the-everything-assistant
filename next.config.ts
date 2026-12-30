@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: false },
   images: { unoptimized: true },
   reactCompiler: true,
+  // A chat fetched on hover is used for this long at most, in case another device added to it.
+  experimental: { staleTimes: { static: 30 } },
   outputFileTracingExcludes: { '*': ['./ai-chatbot-main/**/*', './services/**/*'] },
   async headers() {
     return [

@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  memo,
   startTransition,
   useCallback,
   useEffect,
@@ -21,6 +22,7 @@ import { CHATS_PAGE_SIZE } from '@/contexts/sidebar-cookie'
 import { Bones } from './ui/pending'
 import { cn, plainName } from '@/lib/utils'
 import {
+  Calendar,
   Archive,
   Compose,
   Ellipsis,
@@ -138,6 +140,78 @@ function drawerDrag(close: () => void) {
   }
 }
 
+/** Remembered, so opening a chat redraws two rows and not the whole list. */
+const ChatRow = memo(function ChatRow({
+  chat,
+  current,
+  fresh,
+  saving,
+  open,
+  prefetch,
+  rest,
+  leave,
+  rename,
+  change,
+}: {
+  chat: Chat
+  current: boolean
+  fresh: boolean
+  saving: boolean
+  open: (path: string) => void
+  prefetch: (path: string) => void
+  rest: (path: string) => void
+  leave: () => void
+  rename: (id: string) => void
+  change: (chat: Chat, action: 'archive' | 'delete') => void
+}) {
+  const [menu, setMenu] = useState(false)
+  return (
+    <div className={cn('history-row', fresh && 'history-new')}>
+      <button
+        className="history-title"
+        title={chat.title}
+        aria-current={current ? 'page' : undefined}
+        onPointerEnter={event => event.pointerType === 'mouse' && rest(chat.path)}
+        onPointerLeave={leave}
+        onFocus={() => prefetch(chat.path)}
+        onClick={() => open(chat.path)}
+      >
+        {chat.title}
+      </button>
+      <Popover open={menu} onOpenChange={setMenu}>
+        <PopoverTrigger
+          className="chat-icon history-options"
+          aria-label={`options for ${chat.title}`}
+        >
+          <Ellipsis size={17} />
+        </PopoverTrigger>
+        <PopoverContent className="z-[70] w-44 rounded-2xl p-2 shadow-float" align="end">
+          <button className="history-action" onClick={() => rename(chat.id)}>
+            <Pencil size={16} />
+            rename
+          </button>
+          <button
+            className="history-action"
+            disabled={saving}
+            onClick={() => change(chat, 'archive')}
+          >
+            <Archive size={16} />
+            archive
+          </button>
+          <button
+            className="history-action text-destructive"
+            disabled={saving}
+            onClick={() => change(chat, 'delete')}
+          >
+            <Trash size={16} />
+            delete
+          </button>
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+})
+
 export function Sidebar({ isOpen }: SidebarProps) {
   const { chats, setChats, chatsLoaded, setChatsLoaded, setIsOpen } = useSidebar()
   const router = useRouter()
@@ -147,14 +221,14 @@ export function Sidebar({ isOpen }: SidebarProps) {
   const [drag] = useState(() => drawerDrag(() => setIsOpen(false)))
   // The row lights up on the click, before its page arrives.
   const [current, aim] = useOptimistic(pathname)
-  const { prefetchOnHover, prefetchOnFocus } = useChatPrefetch()
+  const { prefetch, rest, leave } = useChatPrefetch()
   const phone = useMediaQuery('(max-width: 760px)')
   const [loading, setLoading] = useState(!chatsLoaded)
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(!chatsLoaded || chats.length >= CHATS_PAGE_SIZE)
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
-  const [menu, setMenu] = useState<string>()
+  const [now, setNow] = useState(() => Date.now())
   const [renaming, setRenaming] = useState<string>()
   const [pending, setPending] = useState<Chat>()
   const [saving, setSaving] = useState(false)
@@ -238,6 +312,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
       if (data) {
         if (reset) {
           setChats(data)
+          setNow(Date.now())
           setChatsLoaded(true)
         } else {
           setChats(prevChats => {
@@ -285,6 +360,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
       const parsed = chatSummarySchema.safeParse(event.detail)
       if (!parsed.success) return
       const newChat = parsed.data
+      setNow(Date.now())
       setChats(prevChats => {
         const exists = prevChats.some(chat => chat.id === newChat.id)
         if (exists) return prevChats
@@ -333,7 +409,6 @@ export function Sidebar({ isOpen }: SidebarProps) {
     return () => clearTimeout(timer)
   }, [term, hasMore, loading, loadingMore, failed, fetchChats])
 
-  const now = Date.now()
   const groups = new Map<string, Chat[]>()
   for (const chat of chats) {
     if (!chat.title.toLocaleLowerCase().includes(term)) continue
@@ -396,7 +471,6 @@ export function Sidebar({ isOpen }: SidebarProps) {
     ).catch(() => null)
     setSaving(false)
     if (!result?.ok) return void toast.error('couldn’t update chat')
-    setMenu(undefined)
     setRenaming(undefined)
     if (action === 'rename') {
       window.dispatchEvent(
@@ -471,6 +545,14 @@ export function Sidebar({ isOpen }: SidebarProps) {
         <Grid size={18} />
         study hub
       </button>
+      <button
+        className="history-action"
+        aria-current={current === '/planner' ? 'page' : undefined}
+        onClick={() => go('/planner')}
+      >
+        <Calendar size={18} />
+        course planner
+      </button>
       <div
         ref={list}
         className="history-list"
@@ -529,66 +611,19 @@ export function Sidebar({ isOpen }: SidebarProps) {
                   </div>
                 </form>
               ) : (
-                <div
-                  className={cn(
-                    'history-row',
-                    now - Date.parse(chat.createdAt) < 8000 && 'history-new'
-                  )}
+                <ChatRow
                   key={chat.id}
-                >
-                  <button
-                    className="history-title"
-                    title={chat.title}
-                    aria-current={current === chat.path ? 'page' : undefined}
-                    onMouseEnter={() => prefetchOnHover(chat.id)}
-                    onFocus={() => prefetchOnFocus(chat.id)}
-                    onClick={() => go('/chat/' + encodeURIComponent(chat.id))}
-                  >
-                    {chat.title}
-                  </button>
-                  <Popover
-                    open={menu === chat.id}
-                    onOpenChange={open => setMenu(open ? chat.id : undefined)}
-                  >
-                    <PopoverTrigger
-                      className="chat-icon history-options"
-                      aria-label={`options for ${chat.title}`}
-                    >
-                      <Ellipsis size={17} />
-                    </PopoverTrigger>
-                    <PopoverContent
-                      className="z-[70] w-44 rounded-2xl p-2 shadow-float"
-                      align="end"
-                    >
-                      <button
-                        className="history-action"
-                        onClick={() => {
-                          setMenu(undefined)
-                          setRenaming(chat.id)
-                        }}
-                      >
-                        <Pencil size={16} />
-                        rename
-                      </button>
-                      <button
-                        className="history-action"
-                        disabled={saving}
-                        onClick={() => void change(chat, 'archive')}
-                      >
-                        <Archive size={16} />
-                        archive
-                      </button>
-                      <button
-                        className="history-action text-destructive"
-                        disabled={saving}
-                        onClick={() => void change(chat, 'delete')}
-                      >
-                        <Trash size={16} />
-                        delete
-                      </button>
-                    </PopoverContent>
-                  </Popover>
-                </div>
+                  chat={chat}
+                  current={current === chat.path}
+                  fresh={Date.parse(chat.createdAt) > now - 8000}
+                  saving={saving}
+                  open={go}
+                  prefetch={prefetch}
+                  rest={rest}
+                  leave={leave}
+                  rename={setRenaming}
+                  change={change}
+                />
               )
             )}
           </section>

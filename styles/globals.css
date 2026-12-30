@@ -520,6 +520,45 @@
 .chat-thread[data-anchor] .chat-turn[data-latest] {min-height: calc(100cqh - 1rem)}
 .chat-thread > * + :is(.chat-question,.chat-turn) {margin-top: 1.75rem}
 .chat-question + .chat-answer {margin-top: .5rem}
+/* Editing keeps the message where it is. Its corner, size and type match the sent one. */
+.question-editor {display: flex; min-width: 0; align-items: flex-start; justify-content: flex-end; gap: .25rem}
+.question-draft {
+  position: relative;
+  display: grid;
+  min-width: min(16rem, 86%);
+  max-width: 86%;
+  border-radius: 18px 18px 6px 18px;
+  background-color: hsl(var(--secondary));
+  box-shadow: 0 0 0 1.5px hsl(var(--primary) / .55);
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+.question-draft > :is(span, textarea) {
+  grid-area: 1 / 1;
+  min-width: 0;
+  padding: .625rem 3.125rem .625rem .9375rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.question-draft > span {visibility: hidden; max-height: 40dvh; overflow: hidden}
+.question-draft > textarea {width: 100%; height: 100%; resize: none; background: none; outline: none; box-shadow: none; font: inherit}
+.question-draft > button {
+  position: absolute;
+  right: .3125rem;
+  bottom: .3125rem;
+  display: grid;
+  width: 2.125rem;
+  height: 2.125rem;
+  place-items: center;
+  border-radius: .75rem;
+  color: hsl(var(--primary-foreground));
+  background-color: hsl(var(--primary));
+}
+.question-draft > button::after {position: absolute; inset: -.3125rem; content: ''}
+.question-draft > button:disabled {color: hsl(var(--muted-foreground)); background-color: hsl(var(--well))}
+@media (pointer: coarse) {.question-draft {font-size: 1rem}}
+.chat-turn > * {transition: opacity 180ms}
+.chat-question:has(.question-editor) ~ *, .chat-turn:has(.question-editor) ~ .chat-turn {opacity: .35}
 /* Offered questions share the shape of the sent message they turn into. */
 .suggestions {display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem}
 .suggestions button {
@@ -991,7 +1030,7 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
   .chat-turn[data-live] :is(.artifact, .thinking) {animation: rise 280ms cubic-bezier(.2,.8,.25,1)}
   .suggestions button {animation: rise 280ms cubic-bezier(.2,.8,.25,1) backwards}
   .chat-latest {animation: rise 200ms cubic-bezier(.2,.8,.25,1)}
-  .chat-send svg {animation: swap 200ms cubic-bezier(.2,.8,.25,1)}
+  .chat-send[type=button] svg {animation: swap 200ms cubic-bezier(.2,.8,.25,1)}
   :where(button, a.chat-icon):not(:disabled):active {scale: .97}
   :where(.history-action, .history-title, [data-row]):active {scale: .985 !important}
   :where(button) {transition: scale 140ms ease-out}
@@ -1002,8 +1041,8 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
     transition: block-size 220ms cubic-bezier(.2,.8,.25,1), opacity 180ms, content-visibility 220ms allow-discrete;
   }
   details[open]::details-content {block-size: auto; opacity: 1}
-  ::view-transition-old(.page-out) {animation: appear 90ms ease-out reverse forwards}
-  ::view-transition-new(.page-in) {animation: page-in 260ms cubic-bezier(.2,.8,.25,1) 40ms backwards}
+  /* A new page keeps its bar and composer still. What lies between them arrives, unless it was just sent. */
+  .chat-bar + :not(:has([data-anchor])) {animation: page-in 220ms cubic-bezier(.2,.8,.25,1) backwards}
 }
 ::view-transition {pointer-events: none}
 [data-theming]::view-transition-old(root) {animation: none}
@@ -1015,7 +1054,7 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
 @keyframes rise-far {from {translate: 0 60px; opacity: 0}}
 @keyframes sent {from {opacity: 0; translate: 0 28px; scale: .96}}
 @keyframes swap {from {opacity: 0; scale: .5}}
-@keyframes page-in {from {opacity: 0; transform: translateY(14px)}}
+@keyframes page-in {from {opacity: 0; transform: translateY(8px)}}
 @keyframes drawer-in {from {translate: -100% 0}}
 @keyframes drawer-out {to {translate: -100% 0}}
 

@@ -5,9 +5,8 @@ import * as React from 'react'
 import { Command as CommandPrimitive } from 'cmdk'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useRouter } from 'next/navigation'
-import { Chat, Plus, Search } from '@/components/icons'
+import { Compose, Search } from '@/components/icons'
 
-import { cn } from '@/lib/utils'
 import { isRecord } from '@/lib/json'
 import { useChatPrefetch } from '@/hooks/use-chat-prefetch'
 
@@ -32,17 +31,13 @@ interface ChatHistoryDialogBodyProps {
   onOpenChange: (open: boolean) => void
 }
 
-/**
- * Scira-inspired cmdk history palette backed by `/api/chats`. Each result prefetches on
- * hover so switching chats feels instant. Lazily loaded by `ChatHistoryDialog`, which owns
- * the open state and the global Cmd/Ctrl+K hotkey.
- */
+/** Jumps to a chat by name. `ChatHistoryDialog` loads it on the first Cmd/Ctrl+K. */
 export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHistoryDialogBodyProps) {
   const router = useRouter()
   const [chats, setChats] = React.useState<ChatSummary[]>([])
   const [loading, setLoading] = React.useState(false)
   const [query, setQuery] = React.useState('')
-  const { prefetchOnHover, prefetchOnFocus } = useChatPrefetch()
+  const { rest, leave } = useChatPrefetch()
 
   React.useEffect(() => {
     if (!open) return
@@ -72,115 +67,60 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
     router.push(path)
   }
 
+  const row =
+    'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-[.9375rem] aria-selected:bg-secondary'
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay
-          className={cn(
-            'fixed inset-0 z-50 bg-background/70 backdrop-blur-sm',
-            'data-[state=open]:animate-in data-[state=closed]:animate-out',
-            'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0'
-          )}
-        />
+        <DialogPrimitive.Overlay className="shade fixed inset-0 z-50 bg-background/70" />
         <DialogPrimitive.Content
-          className={cn(
-            'fixed left-1/2 top-[16vh] z-50 w-[min(640px,92vw)] -translate-x-1/2',
-            'rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-xl',
-            'data-[state=open]:animate-in data-[state=closed]:animate-out',
-            'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-            'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95'
-          )}
+          aria-describedby={undefined}
+          className="rise fixed inset-x-0 top-[max(1rem,14dvh)] z-50 mx-auto w-[min(36rem,100%-2rem)] rounded-[1.25rem] bg-popover p-2 text-popover-foreground shadow-float"
         >
-          <DialogPrimitive.Title className="sr-only">Chat history</DialogPrimitive.Title>
-          <DialogPrimitive.Description className="sr-only">
-            Search and jump to any previous conversation.
-          </DialogPrimitive.Description>
-          <CommandPrimitive
-            loop
-            label="Chat history"
-            className="flex flex-col overflow-hidden rounded-2xl"
-          >
-            <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3">
-              <Search className="h-4 w-4 text-muted-foreground" aria-hidden />
+          <DialogPrimitive.Title className="sr-only">search chats</DialogPrimitive.Title>
+          <CommandPrimitive loop label="search chats">
+            <div className="mb-1 flex min-h-12 items-center gap-3 rounded-xl bg-well px-3 shadow-press">
+              <Search size={18} className="shrink-0 text-muted-foreground" />
               <CommandPrimitive.Input
                 value={query}
                 onValueChange={setQuery}
                 autoFocus
-                placeholder="search chats, or press Enter for a new one"
-                className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                placeholder="search chats"
+                className="w-full bg-transparent text-base outline-none placeholder:text-muted-foreground focus-visible:!outline-none"
               />
-              <kbd className="pointer-events-none hidden select-none rounded bg-muted px-1.5 py-0.5 text-[.75rem] font-medium text-muted-foreground sm:inline">
-                esc
-              </kbd>
             </div>
-
-            <CommandPrimitive.List className="max-h-[60vh] overflow-y-auto p-2">
-              {loading && (
-                <Bones of="chats" widths={[52, 71, 44, 63]} className="gap-7 px-3 py-5" />
+            <CommandPrimitive.List className="max-h-[min(24rem,55dvh)] overflow-y-auto overscroll-contain">
+              <CommandPrimitive.Item value="new chat" onSelect={() => go('/')} className={row}>
+                <Compose size={18} className="shrink-0" />
+                new chat
+              </CommandPrimitive.Item>
+              {loading && !chats.length ? (
+                <Bones of="chats" widths={[52, 71, 44, 63]} className="gap-7 px-3 py-4" />
+              ) : (
+                <CommandPrimitive.Empty className="px-3 py-6 text-center text-muted-foreground">
+                  no matching chats
+                </CommandPrimitive.Empty>
               )}
-
-              <CommandPrimitive.Empty className="px-4 py-8 text-center text-sm text-muted-foreground">
-                no chats match “{query}”
-              </CommandPrimitive.Empty>
-
-              <CommandPrimitive.Group
-                heading="actions"
-                className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[.75rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
-              >
-                <CommandPrimitive.Item
-                  value="__new_chat__"
-                  onSelect={() => go('/')}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
-                >
-                  <Plus className="h-4 w-4" aria-hidden />
-                  <span>start new chat</span>
-                  <span className="ml-auto text-[.75rem] text-muted-foreground">⇧⌘O</span>
-                </CommandPrimitive.Item>
-              </CommandPrimitive.Group>
-
-              {chats.length > 0 && (
-                <CommandPrimitive.Group
-                  heading="recent"
-                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[.75rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground"
-                >
-                  {chats.map(chat => {
-                    const path = chat.path || `/chat/${chat.id}`
-                    const title = chat.title?.trim() || 'untitled chat'
-                    return (
-                      <CommandPrimitive.Item
-                        key={chat.id}
-                        value={`${title} ${chat.id}`}
-                        onSelect={() => go(path)}
-                        onMouseEnter={() => prefetchOnHover(chat.id)}
-                        onFocus={() => prefetchOnFocus(chat.id)}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
-                      >
-                        <Chat className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                        <span className="truncate">{title}</span>
-                        <span className="ml-auto shrink-0 text-[.75rem] text-muted-foreground">
-                          {formatRelative(chat.updatedAt || chat.createdAt)}
-                        </span>
-                      </CommandPrimitive.Item>
-                    )
-                  })}
-                </CommandPrimitive.Group>
-              )}
+              {chats.map(chat => {
+                const path = chat.path || `/chat/${chat.id}`
+                const title = chat.title?.trim() || 'untitled chat'
+                return (
+                  <CommandPrimitive.Item
+                    key={chat.id}
+                    value={`${title} ${chat.id}`}
+                    onSelect={() => go(path)}
+                    onMouseEnter={() => rest(path)}
+                    onMouseLeave={leave}
+                    className={row}
+                  >
+                    <span className="truncate">{title}</span>
+                    <span className="ml-auto shrink-0 text-[.8125rem] text-muted-foreground">
+                      {formatRelative(chat.updatedAt || chat.createdAt)}
+                    </span>
+                  </CommandPrimitive.Item>
+                )
+              })}
             </CommandPrimitive.List>
-
-            <div className="flex items-center justify-between border-t border-border/60 px-3 py-2 text-[.75rem] text-muted-foreground">
-              <div className="flex items-center gap-3">
-                <span>
-                  <kbd className="rounded bg-muted px-1 py-0.5">↑</kbd>
-                  <kbd className="ml-0.5 rounded bg-muted px-1 py-0.5">↓</kbd> nav
-                </span>
-                <span>
-                  <kbd className="rounded bg-muted px-1 py-0.5">↵</kbd> open
-                </span>
-              </div>
-              <span>
-                <kbd className="rounded bg-muted px-1 py-0.5">⌘K</kbd> toggle
-              </span>
-            </div>
           </CommandPrimitive>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

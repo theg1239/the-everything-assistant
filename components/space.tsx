@@ -1,6 +1,6 @@
 'use client'
 
-import { ViewTransition, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import { Compose, Panel as PanelIcon, Search } from '@/components/icons'
 import { MusicMark } from '@/components/music/music-row'
@@ -24,14 +24,12 @@ export function Space({ children }: { children: ReactNode }) {
   )
 }
 
-/** One page inside the panel. It rises in as the previous one leaves. */
+/** One page inside the panel. Only what is under its bar moves in, see `.chat-bar + *`. */
 export function Page({ children, ...props }: { children: ReactNode; 'data-study'?: boolean }) {
   return (
-    <ViewTransition default="none" enter="page-in" exit="page-out">
-      <div className="space-page" {...props}>
-        {children}
-      </div>
-    </ViewTransition>
+    <div className="space-page" {...props}>
+      {children}
+    </div>
   )
 }
 

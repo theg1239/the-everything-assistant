@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button'
 import { HomeSuggestions } from '@/components/home-suggestions'
 import { Greeting } from '@/components/greeting'
 import { Page, PageBar } from '@/components/space'
+import { forgetSavedPages } from '@/lib/saved-pages'
 import { glide } from '@/lib/motion'
 import { PdfDockButton } from '@/components/pdf-dock'
 import { MultimodalInput } from '@/components/multimodal-input'
@@ -738,6 +739,14 @@ function PureChatInterfaceComponent({
       window.clearTimeout(timer)
     }
   }, [resumeId, resolvedChatId, setUiMessages])
+  // From the moment a question is sent until its answer is saved, the copy of this chat is old.
+  const answered = useRef(false)
+  useEffect(() => {
+    if (isLoading) answered.current = true
+    if (!answered.current) return
+    forgetSavedPages()
+    return forgetSavedPages
+  }, [isLoading])
   const guestLimitReached = isGuest && !isLoading && guest.quota?.remaining === 0
 
   const scrollToBottom = () => {
@@ -1193,6 +1202,7 @@ function PureChatInterfaceComponent({
             })
           )
           void addToolOutput({ tool, toolCallId, output })
+          forgetSavedPages()
           if (earlierMessages.length)
             setEarlierMessages(current =>
               current.map(message => {

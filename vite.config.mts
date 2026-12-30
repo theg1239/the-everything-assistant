@@ -34,7 +34,8 @@ export default defineConfig({
     ],
   },
   plugins: [
-    vinext(),
+    // Next's own `reactCompiler` option does nothing here.
+    vinext({ react: { compiler: true } }),
     cloudflare({ viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] } }),
   ],
 })

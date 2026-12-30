@@ -52,8 +52,12 @@ export class AccessState extends DurableObject implements AccessClient {
     return this.#subject.claimStep(step)
   }
 
-  issueEmail(hash: string) {
-    return this.#subject.issueEmail(hash)
+  reserveEmail(id: string) {
+    return this.#subject.reserveEmail(id)
+  }
+
+  finishEmail(id: string, hash: string | null) {
+    return this.#subject.finishEmail(id, hash)
   }
 
   takeEmail(hash: string) {

@@ -19,7 +19,7 @@ interface MFAContextType {
   completeVerification: () => Promise<void>
   /**
    * Shows the MFA challenge as a dialog for a step-up (sensitive change). Resolves `true` once
-   * verified, `false` if the user cancels. Resolves `true` immediately without MFA.
+   * verified, `false` if the user cancels.
    */
   requestStepUp: () => Promise<boolean>
 }
@@ -100,7 +100,6 @@ export function MFAProvider({ children }: { children: React.ReactNode }) {
   }
 
   const requestStepUp = () => {
-    if (!requiresMFA) return Promise.resolve(true)
     return new Promise<boolean>(resolve => {
       pendingStepUps.current.push(resolve)
       if (!stepUpOpen) preloadMfaStatus()

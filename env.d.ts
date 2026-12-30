@@ -15,6 +15,7 @@ declare namespace NodeJS {
     /** base64 32-byte AES-256-GCM key for stored VTOP passwords (`openssl rand -base64 32`). Required in production. */
     VTOP_CREDENTIALS_KEY?: string
     MFA_SECRETS_KEY?: string
+    MFA_SECRETS_KEY_PREVIOUS?: string
     /** The previous VTOP_CREDENTIALS_KEY while rotating; rows are re-encrypted on read. */
     VTOP_CREDENTIALS_KEY_PREVIOUS?: string
 

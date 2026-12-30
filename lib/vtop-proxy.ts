@@ -236,20 +236,16 @@ export function vtopProxyHeaders(): Record<string, string> {
   }
 }
 
-/**
- * POSTs to the proxy and validates the body. HTTP error statuses still carry a result body
- * (`success: false`, `errorKind`, ...), which is returned rather than thrown.
- */
-export async function callVtopProxy(
-  path: '/vtop' | '/vtop/continue',
-  body: VtopRunRequest | VtopContinueRequest,
-  { timeoutMs = 330_000 }: { timeoutMs?: number } = {}
-): Promise<VtopProxyResult> {
+async function postVtop(
+  path: '/vtop' | '/vtop/continue' | '/sync',
+  body: VtopRunRequest | VtopContinueRequest | (VtopCredentialFields & { commands: readonly string[] }),
+  { headers, timeoutMs = 330_000 }: { headers?: Record<string, string>; timeoutMs?: number }
+) {
   let response: Response
   try {
     response = await fetch(`${vtopProxyBaseUrl()}${path}`, {
       method: 'POST',
-      headers: vtopProxyHeaders(),
+      headers: headers ?? vtopProxyHeaders(),
       redirect: 'manual',
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
@@ -266,6 +262,28 @@ export async function callVtopProxy(
     .text()
     .then(text => JSON.parse(text, omitVtopCredentials))
     .catch(() => null)
+  return { ok: response.ok, status: response.status, payload }
+}
+
+export function callVtopSync(
+  { username, password }: VtopCredentialFields,
+  commands: readonly string[],
+  headers: Record<string, string>
+) {
+  return postVtop('/sync', { username, password, commands }, { headers })
+}
+
+/**
+ * POSTs to the proxy and validates the body. HTTP error statuses still carry a result body
+ * (`success: false`, `errorKind`, ...), which is returned rather than thrown.
+ */
+export async function callVtopProxy(
+  path: '/vtop' | '/vtop/continue',
+  body: VtopRunRequest | VtopContinueRequest,
+  options: { timeoutMs?: number } = {}
+): Promise<VtopProxyResult> {
+  const response = await postVtop(path, body, options)
+  const { payload } = response
   const parsed = vtopProxyResultSchema.safeParse(payload)
   if (parsed.success) return parsed.data
   const errorBody = vtopProxyErrorSchema.safeParse(payload)

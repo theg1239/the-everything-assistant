@@ -32,7 +32,8 @@ async function probe(request, _env, ctx) {
   )
   const steps = await race(() => store.getByName('totp').claimStep(123))
   const email = store.getByName('email')
-  const issued = await race(() => email.issueEmail('aa11'))
+  const issued = await race(() => email.reserveEmail('attempt'))
+  await email.finishEmail('attempt', 'aa11')
   const taken = await race(() => email.takeEmail('aa11'))
   const challenge = store.getByName('challenge')
   await challenge.putChallenge({ userId: 'user', challenge: 'nonce' })
@@ -53,7 +54,7 @@ async function probe(request, _env, ctx) {
     allowed: chats.filter(c => c.rate.allowed).length,
     windows: windows.filter(Boolean).length,
     steps: steps.filter(Boolean).length,
-    issued: issued.filter(x => x === 'issued').length,
+    issued: issued.filter(x => x === 'reserved').length,
     taken: taken.filter(Boolean).length,
     challenges: challenges.filter(x => x === 'nonce').length,
     times,

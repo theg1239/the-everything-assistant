@@ -24,7 +24,12 @@ export type SubjectRow = { expiresAt: number } & (
   | { kind: 'chat'; buckets?: Buckets; guest?: Counter }
   | { kind: 'window'; count: number }
   | { kind: 'step'; step: number }
-  | { kind: 'email'; sends: Counter; code?: { hash: string; sentAt: number } }
+  | {
+      kind: 'email'
+      sends: Counter
+      pending?: { id: string; startedAt: number }
+      code?: { hash: string; sentAt: number }
+    }
   | { kind: 'session'; verification: SessionMfaVerification }
   | { kind: 'challenge'; value: Challenge }
 )
@@ -179,11 +184,14 @@ export class AccessSubject {
     return true
   }
 
-  async issueEmail(hash: string): Promise<EmailCodeIssue> {
+  async reserveEmail(id: string) {
     const now = this.now()
     const row = this.live(now)
     const previous = row?.kind === 'email' ? row : undefined
-    if (previous?.code && now - previous.code.sentAt < EMAIL_CODE_RESEND_COOLDOWN_MS) {
+    if (
+      (previous?.pending && now - previous.pending.startedAt < EMAIL_CODE_RESEND_COOLDOWN_MS) ||
+      (previous?.code && now - previous.code.sentAt < EMAIL_CODE_RESEND_COOLDOWN_MS)
+    ) {
       return 'cooldown'
     }
     const sends = consume(previous?.sends, EMAIL_CODE_SEND_LIMIT, now)
@@ -191,10 +199,32 @@ export class AccessSubject {
     await this.storage.write({
       kind: 'email',
       sends,
-      code: { hash, sentAt: now },
-      expiresAt: Math.max(sends.expiresAt, now + EMAIL_CODE_TTL_SECONDS * 1000),
+      pending: { id, startedAt: now },
+      code: previous?.code,
+      expiresAt: Math.max(
+        sends.expiresAt,
+        previous?.expiresAt ?? 0,
+        now + EMAIL_CODE_RESEND_COOLDOWN_MS
+      ),
     })
-    return 'issued'
+    return 'reserved'
+  }
+
+  async finishEmail(id: string, hash: string | null) {
+    const now = this.now()
+    const row = this.live(now)
+    if (row?.kind !== 'email' || row.pending?.id !== id) return false
+    const code = hash ? { hash, sentAt: now } : row.code
+    await this.storage.write({
+      kind: 'email',
+      sends: row.sends,
+      code,
+      expiresAt: Math.max(
+        row.sends.expiresAt,
+        code ? code.sentAt + EMAIL_CODE_TTL_SECONDS * 1000 : 0
+      ),
+    })
+    return true
   }
 
   async takeEmail(hash: string) {
@@ -208,11 +238,7 @@ export class AccessSubject {
     ) {
       return false
     }
-    await this.storage.write(
-      row.sends.expiresAt > now
-        ? { kind: 'email', sends: row.sends, expiresAt: row.sends.expiresAt }
-        : undefined
-    )
+    await this.storage.write({ ...row, code: undefined })
     return true
   }
 

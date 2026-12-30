@@ -2,7 +2,6 @@
 
 import { headers } from 'next/headers'
 import * as z from 'zod'
-import bcrypt from 'bcryptjs'
 import {
   generateRegistrationOptions,
   verifyRegistrationResponse,
@@ -30,6 +29,7 @@ import {
   consumeRateLimit,
   consumeVerificationAttempt,
   EMAIL_CODE_TTL_SECONDS,
+  hashSessionToken,
   resetVerificationAttempts,
   type MfaKv,
 } from '@/lib/mfa-state'
@@ -73,6 +73,7 @@ type Context = {
   user: NonNullable<Awaited<ReturnType<typeof readUser>>>
   kv: MfaKv
   token: string
+  tokenHash: string
   headers: Headers
 }
 
@@ -91,7 +92,10 @@ function runMfa<S extends z.ZodType, T>(
       return { ok: false, code: 'step_up_required' }
     }
     try {
-      return await run({ user, kv, token, headers: await headers() }, value)
+      return await run(
+        { user, kv, token, tokenHash: hashSessionToken(token), headers: await headers() },
+        value
+      )
     } catch {
       // Database errors can contain the attempted write, including the session token.
       return { ok: false, code: 'unavailable' }
@@ -114,7 +118,14 @@ export async function startMfa(input: StartMfa): Promise<Result<Pending>> {
     input,
     async (ctx, { method, changing }) => {
       const { user, kv } = ctx
-      if (!user.email || user.mfaEnabled !== changing || user.mfaMethod === method) {
+      if (
+        !user.email ||
+        user.mfaEnabled !== changing ||
+        (user.mfaEnabled && user.mfaMethod === method) ||
+        (user.tempMfaExpires &&
+          user.tempMfaExpires.getTime() > Date.now() &&
+          !user.tempMfaSecret?.startsWith(`${ctx.tokenHash}$`))
+      ) {
         return { ok: false, code: 'conflict' }
       }
       if (
@@ -138,7 +149,7 @@ export async function startMfa(input: StartMfa): Promise<Result<Pending>> {
         pending = { method }
       } else if (method === 'authenticator') {
         const secret = generateTOTPSecret()
-        tempMfaSecret = await encryptTotpSecret(user.id, secret)
+        tempMfaSecret = await encryptTotpSecret(user.id, secret, ctx.tokenHash)
         pending = {
           method,
           manualEntryKey: secret,
@@ -161,9 +172,9 @@ export async function startMfa(input: StartMfa): Promise<Result<Pending>> {
       }
       const ttl = method === 'email' ? EMAIL_CODE_TTL_SECONDS : 900
       const { count } = await prisma.user.updateMany({
-        where: currentFactor(ctx),
+        where: { ...currentFactor(ctx), tempMfaSecret: user.tempMfaSecret },
         data: {
-          tempMfaSecret,
+          tempMfaSecret: `${ctx.tokenHash}$${tempMfaSecret}`,
           tempMfaMethod: method,
           tempMfaExpires: new Date(Date.now() + ttl * 1000),
         },
@@ -175,7 +186,7 @@ export async function startMfa(input: StartMfa): Promise<Result<Pending>> {
 }
 
 async function verifyFactor(
-  { user, kv }: Context,
+  { user, kv, tokenHash }: Context,
   input: ConfirmMfa,
   stored: string
 ): Promise<Factor | null> {
@@ -196,22 +207,20 @@ async function verifyFactor(
     return result?.verified && key && key.id === input.credential.id ? { method, key } : null
   }
   if (method === 'email') {
-    // An enrollment already in flight at cutover can still finish with its original code.
-    if (stored.startsWith('$2'))
-      return (await bcrypt.compare(input.code, stored)) ? { method } : null
     const codeHash = hashEmailCode(`setup:${input.code}`, getMfaPepper())
     return stored === codeHash && (await consumeEmailLoginCode(kv, { userId: user.id, codeHash }))
       ? { method }
       : null
   }
-  const secret = await readTotpSecret(user.id, stored)
+  const { secret, replacement } = await readTotpSecret(user.id, stored, tokenHash)
   const match = matchTOTP(input.code, secret)
   if (
+    !replacement ||
     !match ||
     !(await claimTotpTimeStep(kv, { userId: user.id, secret, timeStep: match.timeStep }))
   )
     return null
-  return { method, secret: await encryptTotpSecret(user.id, secret) }
+  return { method, secret: replacement }
 }
 
 async function commitFactor(
@@ -295,14 +304,18 @@ export async function confirmMfa(input: ConfirmMfa): Promise<Result<{ backupCode
     if (
       value.changing !== user.mfaEnabled ||
       user.tempMfaMethod !== value.method ||
-      !user.tempMfaSecret ||
+      !user.tempMfaSecret?.startsWith(`${ctx.tokenHash}$`) ||
       !user.tempMfaExpires ||
       user.tempMfaExpires.getTime() <= Date.now()
     )
       return { ok: false, code: 'conflict' }
     const attempt = { userId: user.id, ip: requestIp(ctx) }
     if (!(await consumeVerificationAttempt(kv, attempt))) return { ok: false, code: 'limited' }
-    const factor = await verifyFactor(ctx, value, user.tempMfaSecret)
+    const factor = await verifyFactor(
+      ctx,
+      value,
+      user.tempMfaSecret.slice(ctx.tokenHash.length + 1)
+    )
     if (!factor) {
       await logSecurityEvent(user.id, 'MFA_VERIFICATION_FAILED', { method: value.method }, ctx)
       return { ok: false, code: 'invalid' }

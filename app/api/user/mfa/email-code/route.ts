@@ -32,7 +32,7 @@ export async function POST() {
     )
     if (issued === 'unavailable') {
       return NextResponse.json(
-        { error: 'Email codes are unavailable. Try a backup code or try again later.' },
+        { error: 'Could not send a code. Try again.' },
         { status: 503 }
       )
     }
@@ -40,12 +40,12 @@ export async function POST() {
       return NextResponse.json({
         success: true,
         sent: false,
-        message: 'A code was sent less than a minute ago. Check your email.',
+        message: 'Check your email or retry in a minute.',
       })
     }
     if (issued === 'rate_limited') {
       return NextResponse.json(
-        { error: 'Too many codes requested. Please try again later.' },
+        { error: 'Too many requests. Try again later.' },
         { status: 429 }
       )
     }
@@ -53,7 +53,7 @@ export async function POST() {
     return NextResponse.json({
       success: true,
       sent: true,
-      message: 'Verification code sent to your email',
+      message: 'Code sent.',
     })
   } catch {
     return mfaUnavailableResponse()

@@ -19,6 +19,33 @@ export function base64ToBytes(value: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
+export async function createSecretKeyring<T>(
+  keys: { current: string; previous?: string },
+  name: string,
+  importKey: (raw: Uint8Array<ArrayBuffer>) => Promise<T>,
+  ConfigError: new (message: string) => Error = Error
+) {
+  function decode(value: string, label: string) {
+    let raw: Uint8Array<ArrayBuffer>
+    try {
+      raw = base64ToBytes(value)
+    } catch {
+      throw new ConfigError(`${label} is not valid base64`)
+    }
+    if (raw.length !== 32) {
+      raw.fill(0)
+      throw new ConfigError(`${label} must decode to 32 bytes`)
+    }
+    return importKey(raw)
+  }
+
+  const value = keys.current.trim()
+  const current = await decode(value, name)
+  const old = keys.previous?.trim()
+  const previous = old && old !== value ? await decode(old, `${name}_PREVIOUS`) : null
+  return { current, previous }
+}
+
 export async function importSecretKey(raw: Uint8Array<ArrayBuffer>) {
   try {
     if (raw.length !== 32) throw new Error('Expected a 32-byte encryption key')

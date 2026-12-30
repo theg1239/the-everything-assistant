@@ -89,7 +89,7 @@ test('an IP denial still charges the cookie, even when chat rate limits are disa
 test('only one concurrent email send clears the cooldown', async () => {
   const store = createMemoryAccessStore()
   const results = await race(() =>
-    issueEmailLoginCode(store, { userId: 'a', codeHash: 'aa11', now: Date.now() })
+    issueEmailLoginCode(store, { userId: 'a', codeHash: 'aa11' }, async () => true)
   )
   assert.equal(results.filter(r => r === 'issued').length, 1)
   assert.equal(results.filter(r => r === 'cooldown').length, 31)

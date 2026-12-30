@@ -11,7 +11,7 @@
  * relabelled with another username) fails authentication.
  */
 
-import { base64ToBytes, decryptSecret, encryptSecret, importSecretKey } from './secret-crypto'
+import { createSecretKeyring, decryptSecret, encryptSecret, importSecretKey } from './secret-crypto'
 
 const KEY_BYTES = 32
 const AAD_PREFIX = 'vtop:v1'
@@ -83,35 +83,12 @@ export async function importVTOPKey(raw: Uint8Array<ArrayBuffer>): Promise<VTOPK
   }
 }
 
-function decodeEnvKey(value: string, name: string): Uint8Array<ArrayBuffer> {
-  let raw: Uint8Array<ArrayBuffer>
-  try {
-    raw = base64ToBytes(value.trim())
-  } catch {
-    throw new VTOPCredentialsConfigError(
-      `${name} is not valid base64; generate one with \`openssl rand -base64 32\``
-    )
-  }
-  if (raw.length !== KEY_BYTES) {
-    raw.fill(0)
-    throw new VTOPCredentialsConfigError(
-      `${name} must decode to ${KEY_BYTES} bytes (got ${raw.length}); generate one with \`openssl rand -base64 32\``
-    )
-  }
-  return raw
-}
-
 /** Builds a keyring from base64 key strings (as found in the env). */
 export async function createVTOPKeyring(keys: {
   current: string
   previous?: string | undefined
 }): Promise<VTOPKeyring> {
-  const current = await importVTOPKey(decodeEnvKey(keys.current, 'VTOP_CREDENTIALS_KEY'))
-  const previousValue = keys.previous?.trim()
-  const previous = previousValue
-    ? await importVTOPKey(decodeEnvKey(previousValue, 'VTOP_CREDENTIALS_KEY_PREVIOUS'))
-    : null
-  return { current, previous: previous && previous.version !== current.version ? previous : null }
+  return createSecretKeyring(keys, 'VTOP_CREDENTIALS_KEY', importVTOPKey, VTOPCredentialsConfigError)
 }
 
 async function deriveDevKey(seed: string): Promise<VTOPKey> {

@@ -7,12 +7,10 @@ export async function sendMfaEmail(
   user: { id: string; name: string | null; email: string },
   purpose: 'setup' | 'login'
 ) {
-  if (!resendClient) return 'unavailable'
+  const client = resendClient
+  if (!client) return 'unavailable'
   const code = generateEmailCode()
   const codeHash = hashEmailCode(purpose === 'setup' ? `setup:${code}` : code, getMfaPepper())
-  const issued = await issueEmailLoginCode(kv, { userId: user.id, codeHash, now: Date.now() })
-  if (issued !== 'issued') return issued
-
   const name = user.name
     ?.replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -20,16 +18,14 @@ export async function sendMfaEmail(
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
   const action = purpose === 'setup' ? 'set up verification' : 'sign in'
-  try {
-    const { error } = await resendClient.emails.send({
+  const issued = await issueEmailLoginCode(kv, { userId: user.id, codeHash }, async () => {
+    const { error } = await client.emails.send({
       from: resendFrom,
       to: user.email,
       subject: 'Your Everything Assistant verification code',
       html: `<p>Hello${name ? ' ' + name : ''},</p><p>Use this code to ${action} in The Everything Assistant.</p><h2>${code}</h2><p>It expires in 10 minutes. If you did not request it, ignore this email.</p>`,
     })
-    if (!error) return { codeHash }
-  } catch {
-    // Provider errors may include the email body.
-  }
-  return 'unavailable'
+    return !error
+  })
+  return issued === 'issued' ? { codeHash } : issued
 }

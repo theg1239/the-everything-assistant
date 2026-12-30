@@ -23,7 +23,7 @@ Use `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG
 
 ## Sign-in and VTOP
 
-Generate `MFA_SECRETS_KEY` once with `openssl rand -base64 32`. Use a separate key from `VTOP_CREDENTIALS_KEY`. Back it up securely before enabling authenticator setup. Preserve it across releases. Replacing or losing it makes enrolled secrets unreadable. New and pending authenticator secrets use AES-256-GCM with the user ID as authenticated data. A successful code check upgrades a legacy plaintext secret in place.
+Generate `MFA_SECRETS_KEY` with `openssl rand -base64 32`. Keep it separate from `VTOP_CREDENTIALS_KEY` and back it up. To rotate, set the optional `MFA_SECRETS_KEY_PREVIOUS` to the old value and install a new current key. A successful authenticator check upgrades a legacy plaintext secret or re-encrypts an old secret. Keep the previous key until all affected accounts have migrated. Pending authenticator setup also requires the session that started it.
 
 Enable `RESEND_API_KEY` and set `RESEND_FROM` to a verified sender before serving accounts that use email MFA. If delivery is unavailable, existing factors stay enrolled and students can use backup codes. Check `WEBAUTHN_ORIGIN` and `WEBAUTHN_RP_ID` against the public origin and domain. Configure an HTTPS `VTOP_PROXY_URL` and `VTOP_PROXY_API_KEY` for production.
 

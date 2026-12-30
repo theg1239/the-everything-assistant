@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { authAllowingPendingMfa } from '@/lib/auth'
+import { canEncryptTotpSecret } from '@/lib/mfa-secret'
 import { prisma } from '@/lib/prisma'
 
 /** MFA status. Also used by the MFA challenge, so it accepts sessions pending MFA. */
@@ -32,7 +33,7 @@ export async function GET() {
         ? {
             availability: {
               email: Boolean(process.env.RESEND_API_KEY?.trim()),
-              authenticator: Boolean(process.env.MFA_SECRETS_KEY?.trim()),
+              authenticator: await canEncryptTotpSecret(),
               security_key: true,
             },
           }

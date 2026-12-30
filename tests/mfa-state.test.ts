@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test, { mock } from 'node:test'
+import test, { mock, type TestContext } from 'node:test'
 import { generateSync, createGuardrails } from 'otplib'
 import { createMemoryAccessStore } from '../lib/access-state'
 import { generateTOTPSecret, matchTOTP } from '../lib/mfa'
@@ -286,9 +286,9 @@ test('a successful verification resets the user+IP counter but not the per-user 
 /* Emailed codes ------------------------------------------------------------------------------ */
 
 test('emailed codes are single use', async () => {
-  const { kv, now } = fakeStore()
+  const { kv } = fakeStore()
   assert.equal(
-    await issueEmailLoginCode(kv, { userId: USER, codeHash: 'aa11', now: now() }),
+    await issueEmailLoginCode(kv, { userId: USER, codeHash: 'aa11' }, async () => true),
     'issued'
   )
 
@@ -302,8 +302,8 @@ test('emailed codes are single use', async () => {
 })
 
 test('parallel redemption of an emailed code: exactly one wins', async () => {
-  const { kv, now } = fakeStore()
-  await issueEmailLoginCode(kv, { userId: USER, codeHash: 'cc33', now: now() })
+  const { kv } = fakeStore()
+  await issueEmailLoginCode(kv, { userId: USER, codeHash: 'cc33' }, async () => true)
   const results = await Promise.all(
     Array.from({ length: 5 }, () => consumeEmailLoginCode(kv, { userId: USER, codeHash: 'cc33' }))
   )
@@ -311,13 +311,13 @@ test('parallel redemption of an emailed code: exactly one wins', async () => {
 })
 
 test('emailed codes expire, enforce a resend cooldown and a send limit', async () => {
-  const { kv, now, advance } = fakeStore()
+  const { kv, advance } = fakeStore()
   assert.equal(
-    await issueEmailLoginCode(kv, { userId: USER, codeHash: 'dd44', now: now() }),
+    await issueEmailLoginCode(kv, { userId: USER, codeHash: 'dd44' }, async () => true),
     'issued'
   )
   assert.equal(
-    await issueEmailLoginCode(kv, { userId: USER, codeHash: 'ee55', now: now() }),
+    await issueEmailLoginCode(kv, { userId: USER, codeHash: 'ee55' }, async () => true),
     'cooldown'
   )
 
@@ -328,11 +328,11 @@ test('emailed codes expire, enforce a resend cooldown and a send limit', async (
     'expired'
   )
 
-  const { kv: kv2, now: now2, advance: advance2 } = fakeStore()
+  const { kv: kv2, advance: advance2 } = fakeStore()
   const outcomes = []
   for (let i = 0; i < EMAIL_CODE_SEND_LIMIT.max + 1; i++) {
     outcomes.push(
-      await issueEmailLoginCode(kv2, { userId: USER, codeHash: `ff0${i}`, now: now2() })
+      await issueEmailLoginCode(kv2, { userId: USER, codeHash: `ff0${i}` }, async () => true)
     )
     advance2(EMAIL_CODE_RESEND_COOLDOWN_MS)
   }
@@ -340,10 +340,10 @@ test('emailed codes expire, enforce a resend cooldown and a send limit', async (
   assert.equal(outcomes.at(-1), 'rate_limited')
 
   // A newer code replaces the previous one.
-  const { kv: kv3, now: now3, advance: advance3 } = fakeStore()
-  await issueEmailLoginCode(kv3, { userId: USER, codeHash: 'a0a0', now: now3() })
+  const { kv: kv3, advance: advance3 } = fakeStore()
+  await issueEmailLoginCode(kv3, { userId: USER, codeHash: 'a0a0' }, async () => true)
   advance3(EMAIL_CODE_RESEND_COOLDOWN_MS)
-  await issueEmailLoginCode(kv3, { userId: USER, codeHash: 'b0b0', now: now3() })
+  await issueEmailLoginCode(kv3, { userId: USER, codeHash: 'b0b0' }, async () => true)
   assert.equal(await consumeEmailLoginCode(kv3, { userId: USER, codeHash: 'a0a0' }), false)
   assert.equal(await consumeEmailLoginCode(kv3, { userId: USER, codeHash: 'b0b0' }), true)
 })
@@ -361,7 +361,7 @@ test('WebAuthn assertion challenges are per session, per user and single use', a
   assert.equal(await takeWebAuthnChallenge(kv, token, USER), null)
 })
 
-test('setup and login share the send quota and never send when the store fails', async t => {
+async function emailProvider(t: TestContext) {
   const env = process.env
   process.env = { ...env, RESEND_API_KEY: 'test', MFA_BACKUP_CODE_PEPPER: 'test' }
   t.after(() => {
@@ -370,6 +370,11 @@ test('setup and login share the send quota and never send when the store fails',
   const { resendClient } = await import('../lib/email/resend')
   const { sendMfaEmail } = await import('../lib/mfa-email')
   assert.ok(resendClient)
+  return { resendClient, sendMfaEmail }
+}
+
+test('setup and login share the send quota and never send when the store fails', async t => {
+  const { resendClient, sendMfaEmail } = await emailProvider(t)
   const send = t.mock.method(resendClient.emails, 'send', async () => ({
     data: { id: 'test' },
     error: null,
@@ -398,14 +403,7 @@ test('setup and login share the send quota and never send when the store fails',
 })
 
 test('a failed resend keeps the delivered code, allows retry and counts toward the limit', async t => {
-  const env = process.env
-  process.env = { ...env, RESEND_API_KEY: 'test', MFA_BACKUP_CODE_PEPPER: 'test' }
-  t.after(() => {
-    process.env = env
-  })
-  const { resendClient } = await import('../lib/email/resend')
-  const { sendMfaEmail } = await import('../lib/mfa-email')
-  assert.ok(resendClient)
+  const { resendClient, sendMfaEmail } = await emailProvider(t)
   let fail = false
   t.mock.method(resendClient.emails, 'send', async () =>
     fail ? { error: { message: 'offline' } } : { data: { id: 'ok' }, error: null }
@@ -422,14 +420,7 @@ test('a failed resend keeps the delivered code, allows retry and counts toward t
 })
 
 test('a late provider failure cannot undo a newer delivery', async t => {
-  const env = process.env
-  process.env = { ...env, RESEND_API_KEY: 'test', MFA_BACKUP_CODE_PEPPER: 'test' }
-  t.after(() => {
-    process.env = env
-  })
-  const { resendClient } = await import('../lib/email/resend')
-  const { sendMfaEmail } = await import('../lib/mfa-email')
-  assert.ok(resendClient)
+  const { resendClient, sendMfaEmail } = await emailProvider(t)
   const started = Promise.withResolvers<void>()
   const stalled = Promise.withResolvers<never>()
   let first = true

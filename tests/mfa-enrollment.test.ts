@@ -12,15 +12,19 @@ const user = {
   id: 'student',
   email: 'student@example.test',
   mfaEnabled: false,
-  mfaMethod: null as string | null,
+  mfaMethod: 'authenticator',
   mfaSecret: null as string | null,
+  tempMfaSecret: null as string | null,
   backupCodes: [],
 }
 const auth = async () => ({ user, mfa: { required: false } })
-const prisma = {
+const db = {
   user: {
     findUnique: () => ({ ...user }),
-    updateMany({ data }: { data: object }) {
+    updateMany({ where, data }: { where: Partial<typeof user>; data: object }) {
+      for (const field of ['mfaSecret', 'tempMfaSecret'] as const) {
+        if (field in where && where[field] !== user[field]) return { count: 0 }
+      }
       Object.assign(user, data)
       return { count: 1 }
     },
@@ -32,7 +36,10 @@ const prisma = {
     deleteMany() {},
   },
   securityLog: { create() {} },
-  $transaction: (run: (tx: typeof prisma) => Promise<unknown>): Promise<unknown> => run(prisma),
+}
+const prisma = {
+  ...db,
+  $transaction: (run: (tx: typeof db) => Promise<unknown>) => run(db),
 }
 
 // Exercise the actions and routes with request cookies and an in-memory account.
@@ -58,6 +65,8 @@ test.beforeEach(() => {
     MFA_BACKUP_CODE_PEPPER: 'test',
   }
   delete process.env.MFA_SECRETS_KEY_PREVIOUS
+  user.mfaEnabled = false
+  user.tempMfaSecret = null
   token = 'a'
 })
 
@@ -88,19 +97,17 @@ test('a successful login rotates the authenticator secret before the old key is 
   const secret = generateTOTPSecret()
   process.env.MFA_SECRETS_KEY = previous
   user.mfaEnabled = true
-  user.mfaMethod = 'authenticator'
   user.mfaSecret = await encryptTotpSecret(user.id, secret)
   process.env.MFA_SECRETS_KEY = current
   process.env.MFA_SECRETS_KEY_PREVIOUS = previous
   assert.equal((await login(secret)).status, 200)
   delete process.env.MFA_SECRETS_KEY_PREVIOUS
-  assert.equal(await readTotpSecret(user.id, user.mfaSecret), secret)
+  assert.equal((await readTotpSecret(user.id, user.mfaSecret)).secret, secret)
 })
 
 test('an invalid key disables setup but a legacy authenticator still signs in', async () => {
   const { GET } = await import('../app/api/user/mfa/route')
   user.mfaEnabled = true
-  user.mfaMethod = 'authenticator'
   for (const badKey of ['invalid!', Buffer.alloc(16).toString('base64')]) {
     process.env.MFA_SECRETS_KEY = badKey
     user.mfaSecret = generateTOTPSecret()

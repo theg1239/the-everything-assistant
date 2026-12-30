@@ -121,7 +121,7 @@ export type MfaChallengeResponse = z.infer<typeof mfaChallengeResponseSchema>
 
 /**
  * `POST /api/user/mfa/email-code`: emails a single-use 6-digit code (valid 10 min) for users
- * whose method is `email`. `sent: false` means a code was sent less than a minute ago.
+ * whose method is `email`. `sent: false` means a send is in progress or on cooldown.
  */
 export const mfaEmailCodeResponseSchema = z.object({
   success: z.literal(true),

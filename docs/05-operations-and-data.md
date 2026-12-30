@@ -127,6 +127,7 @@ Do not use `--fresh` as an automatic update: it drops the entire table, includin
 | `RATE_LIMIT_ADMIN_EMAIL`                       | Grants access to `/mgmt` and mgmt APIs.                                    |
 | `RESEND_API_KEY`, `RESEND_FROM` | Enable email codes with a verified Resend sender. |
 | `MFA_SECRETS_KEY` | Dedicated base64-encoded 32-byte key for authenticator secrets. |
+| `MFA_SECRETS_KEY_PREVIOUS` | Optional previous key while authenticator secrets rotate on successful verification. |
 
 Check `.env.example` for additional optional vars (Chrome path overrides, Resend fallback, OAuth defaults).
 

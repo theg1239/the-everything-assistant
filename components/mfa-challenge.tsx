@@ -24,6 +24,7 @@ const SUPPORTED_AUTHENTICATOR_TRANSPORTS: AuthenticatorTransport[] = [
   'usb',
   'nfc',
   'ble',
+  'hybrid',
   'internal',
 ]
 
@@ -395,9 +396,10 @@ function MfaChallengeCard({
 }
 
 /** Loads the user's MFA method (`GET /api/user/mfa`, which accepts sessions pending MFA). */
-function useMfaStatus(): MfaStatusResponse | null {
+function useMfaStatus() {
   const { data: session } = useSession()
-  const [mfaStatus, setMFAStatus] = useState<MfaStatusResponse | null>(null)
+  const [status, setStatus] = useState<MfaStatusResponse | 'error' | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const userId = session?.user?.id
 
   useEffect(() => {
@@ -405,24 +407,40 @@ function useMfaStatus(): MfaStatusResponse | null {
     let cancelled = false
     loadMfaStatus().then(
       data => {
-        if (!cancelled) setMFAStatus(data)
+        if (!cancelled) setStatus(data)
       },
-      (error: unknown) => {
-        console.error('Failed to fetch MFA status:', error)
-        toast.error('Failed to load MFA information')
+      () => {
+        if (!cancelled) setStatus('error')
       }
     )
     return () => {
       cancelled = true
     }
-  }, [userId])
+  }, [userId, attempt])
 
-  return mfaStatus
+  function retry() {
+    setStatus(null)
+    setAttempt(n => n + 1)
+  }
+
+  return { status, retry }
+}
+
+function StatusError({ retry }: { retry: () => void }) {
+  return (
+    <div className="relative z-10 space-y-3 text-center text-white">
+      <p role="alert">could not load verification</p>
+      <Button onClick={retry}>retry</Button>
+      <Button variant="ghost" onClick={() => void signOut({ callbackUrl: '/login' })}>
+        sign out
+      </Button>
+    </div>
+  )
 }
 
 /** Full-screen challenge shown by `MFAGate` until the session passes MFA. */
 export function MFAChallenge() {
-  const loadedStatus = useMfaStatus()
+  const { status: loadedStatus, retry } = useMfaStatus()
   const { data: session } = useSession()
   const { completeVerification } = useMFA()
   // The session already carries the MFA method, so render the challenge right away (and send
@@ -430,7 +448,7 @@ export function MFAChallenge() {
   // status (backup-code counts) replaces this placeholder when it arrives.
   const sessionMethod = session?.user?.mfaMethod ?? null
   const mfaStatus: MfaStatusResponse | null =
-    loadedStatus ??
+    (loadedStatus === 'error' ? null : loadedStatus) ??
     (sessionMethod
       ? { mfaEnabled: true, mfaMethod: sessionMethod, hasBackupCodes: true, backupCodesCount: 1 }
       : null)
@@ -438,9 +456,13 @@ export function MFAChallenge() {
   if (!mfaStatus) {
     return (
       <LoginFloatingBackground>
-        <div className="text-center text-white">
-          <div className="text-4xl font-light drop-shadow-lg">the everything assistant</div>
-        </div>
+        {loadedStatus === 'error' ? (
+          <StatusError retry={retry} />
+        ) : (
+          <div className="text-center text-4xl font-light text-white drop-shadow-lg">
+            the everything assistant
+          </div>
+        )}
       </LoginFloatingBackground>
     )
   }
@@ -466,6 +488,11 @@ export function MFAChallenge() {
             </CardTitle>
           }
         />
+        {loadedStatus === 'error' && (
+          <Button variant="ghost" className="mt-2 w-full text-white" onClick={retry}>
+            retry loading details
+          </Button>
+        )}
       </motion.div>
     </LoginFloatingBackground>
   )
@@ -482,7 +509,7 @@ export function MfaStepUpDialog({
   onVerified: () => void
   onCancel: () => void
 }) {
-  const mfaStatus = useMfaStatus()
+  const { status: mfaStatus, retry } = useMfaStatus()
 
   return (
     <Dialog open onOpenChange={open => !open && onCancel()}>
@@ -490,7 +517,12 @@ export function MfaStepUpDialog({
         <DialogDescription className="sr-only">
           Confirm it's you with your second factor to continue.
         </DialogDescription>
-        {mfaStatus ? (
+        {mfaStatus === 'error' ? (
+          <>
+            <DialogTitle className="sr-only">verification</DialogTitle>
+            <StatusError retry={retry} />
+          </>
+        ) : mfaStatus ? (
           <MfaChallengeCard
             mfaStatus={mfaStatus}
             onVerified={onVerified}

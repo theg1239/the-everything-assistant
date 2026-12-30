@@ -237,11 +237,11 @@ test('authenticator secrets support legacy rows and reject a ciphertext moved to
   const original = process.env.MFA_SECRETS_KEY
   try {
     process.env.MFA_SECRETS_KEY = Buffer.alloc(32, 7).toString('base64')
-    const secret = await readTotpSecret('a', LEGACY_10_BYTE_SECRET)
+    const { secret } = await readTotpSecret('a', LEGACY_10_BYTE_SECRET)
     const stored = await encryptTotpSecret('a', secret)
     assert.match(stored, /^enc1\$/)
     assert.ok(!stored.includes(secret))
-    assert.equal(await readTotpSecret('a', stored), LEGACY_10_BYTE_SECRET)
+    assert.equal((await readTotpSecret('a', stored)).secret, LEGACY_10_BYTE_SECRET)
     await assert.rejects(readTotpSecret('b', stored))
     delete process.env.MFA_SECRETS_KEY
     await assert.rejects(encryptTotpSecret('a', secret))

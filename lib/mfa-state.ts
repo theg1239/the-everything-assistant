@@ -180,9 +180,17 @@ export async function claimTotpTimeStep(
 
 export async function issueEmailLoginCode(
   kv: MfaKv,
-  input: { userId: string; codeHash: string; now: number }
-): Promise<EmailCodeIssue> {
-  return kv.getByName(keys.emailCode(input.userId)).issueEmail(input.codeHash)
+  input: { userId: string; codeHash: string },
+  deliver: () => Promise<boolean>
+): Promise<EmailCodeIssue | 'unavailable'> {
+  const subject = kv.getByName(keys.emailCode(input.userId))
+  const id = crypto.randomUUID()
+  const reservation = await subject.reserveEmail(id)
+  if (reservation !== 'reserved') return reservation
+  // Provider errors may include the email body.
+  const sent = await deliver().catch(() => false)
+  const committed = await subject.finishEmail(id, sent ? input.codeHash : null)
+  return sent && committed ? 'issued' : 'unavailable'
 }
 
 export async function consumeEmailLoginCode(

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import type * as z from 'zod'
 import { useSession, signOut } from 'next-auth/react'
 import { clearLegacyVTOPClientState } from '@/lib/vtop-credentials'
@@ -17,7 +17,6 @@ import {
   Bell,
   User,
   Palette,
-  Globe,
   Archive,
   Trash2,
   LogOut,
@@ -70,11 +69,6 @@ import {
   webAuthnCreationOptionsSchema,
   type MfaMethod,
 } from '@/types/api/mfa'
-import {
-  chatgptLoginStartSchema,
-  chatgptStatusSchema,
-  type ChatgptStatus,
-} from '@/types/api/chatgpt'
 import {
   chatBulkActionResponseSchema,
   chatSummariesResponseSchema,
@@ -146,15 +140,6 @@ const GridPreview = dynamic(() => import('@/components/backgrounds/grid'), {
   loading: () => null,
 })
 
-/** ChatGPT status as shown in settings; `error` is set when the status couldn't be read. */
-type ChatgptStatusResponse = ChatgptStatus & { error?: string }
-
-interface ChatgptDeviceFlowState {
-  loginId: string | null
-  deviceCode: string
-  verificationUrl: string | null
-}
-
 type SelectableBackgroundType = Exclude<BackgroundType, 'null'>
 
 const BACKGROUND_TYPE_VALUES = [
@@ -214,44 +199,6 @@ async function fetchJsonIfOk<S extends z.ZodType>(
   return response.ok ? readJson(response, schema) : null
 }
 
-const EMPTY_CHATGPT_STATUS: ChatgptStatusResponse = {
-  available: true,
-  connected: false,
-  authMode: null,
-  email: null,
-  planType: null,
-  planUsage: null,
-  pendingLoginId: null,
-  lastLoginError: null,
-  requiresOpenaiAuth: null,
-}
-
-const clampPercent = (value: number): number => {
-  if (!Number.isFinite(value)) return 0
-  if (value < 0) return 0
-  if (value > 100) return 100
-  return value
-}
-
-const getUsageBarTone = (remainingPercent: number | null): string => {
-  if (remainingPercent === null) return 'bg-muted-foreground/30'
-  if (remainingPercent >= 60) return 'bg-emerald-500'
-  if (remainingPercent >= 30) return 'bg-amber-500'
-  return 'bg-destructive'
-}
-
-const formatRateLimitReset = (resetsAt: number | null): string | null => {
-  if (resetsAt === null || !Number.isFinite(resetsAt)) return null
-  const resetDate = new Date(resetsAt * 1000)
-  if (Number.isNaN(resetDate.getTime())) return null
-  return resetDate.toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
-
 interface SettingsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -297,13 +244,6 @@ export function SettingsDialog({
   const [updatingBriefing, setUpdatingBriefing] = useState(false)
   const [currentPreferences, setCurrentPreferences] = useState<UserPreferences | null>(null)
   const [sendingTestBriefing, setSendingTestBriefing] = useState(false)
-  const [chatgptStatus, setChatgptStatus] = useState<ChatgptStatusResponse>(EMPTY_CHATGPT_STATUS)
-  const [loadingChatgptStatus, setLoadingChatgptStatus] = useState(false)
-  const [startingChatgptLogin, setStartingChatgptLogin] = useState(false)
-  const [cancelingChatgptLogin, setCancelingChatgptLogin] = useState(false)
-  const [disconnectingChatgpt, setDisconnectingChatgpt] = useState(false)
-  const [chatgptDeviceFlow, setChatgptDeviceFlow] = useState<ChatgptDeviceFlowState | null>(null)
-  const previousPendingChatgptLoginId = useRef<string | null>(null)
 
   const [touchStartY, setTouchStartY] = useState(0)
   const [touchStartScrollTop, setTouchStartScrollTop] = useState(0)
@@ -675,202 +615,6 @@ export function SettingsDialog({
     return () => controller.abort()
   }, [open, session?.user?.id])
 
-  const fetchChatgptStatus = async (options?: { silent?: boolean }) => {
-    const silent = options?.silent ?? false
-    if (!session?.user?.id) {
-      setChatgptStatus(EMPTY_CHATGPT_STATUS)
-      return EMPTY_CHATGPT_STATUS
-    }
-
-    if (!silent) {
-      setLoadingChatgptStatus(true)
-    }
-
-    try {
-      const response = await fetch('/api/auth/chatgpt/status', { cache: 'no-store' })
-      if (!response.ok) {
-        const { error } = await readApiMessage(response)
-        throw new Error(error || 'Unable to read ChatGPT status')
-      }
-      const data = await readJson(response, chatgptStatusSchema)
-      setChatgptStatus(data)
-      setChatgptDeviceFlow(current => {
-        if (!data.pendingLoginId || data.connected) {
-          return null
-        }
-        if (!current) {
-          return null
-        }
-        if (current.loginId && current.loginId !== data.pendingLoginId) {
-          return null
-        }
-        return current
-      })
-      return data
-    } catch (error) {
-      const fallback: ChatgptStatusResponse = {
-        ...EMPTY_CHATGPT_STATUS,
-        available: false,
-        error: errorMessage(error) || 'Unable to reach Codex app-server',
-      }
-      setChatgptStatus(fallback)
-      setChatgptDeviceFlow(null)
-      return fallback
-    } finally {
-      if (!silent) {
-        setLoadingChatgptStatus(false)
-      }
-    }
-  }
-
-  const handleStartChatgptLogin = async () => {
-    setStartingChatgptLogin(true)
-    try {
-      const response = await fetch('/api/auth/chatgpt/start', {
-        method: 'POST',
-      })
-      if (!response.ok) {
-        const { error } = await readApiMessage(response)
-        throw new Error(error || 'Unable to start ChatGPT login')
-      }
-      const data = await readJson(response, chatgptLoginStartSchema)
-
-      setChatgptStatus(data.status)
-      const verificationUrl = data.verificationUrl ?? data.authUrl
-      const deviceFlowState = data.deviceCode
-        ? {
-            loginId: data.loginId ?? data.status.pendingLoginId ?? null,
-            deviceCode: data.deviceCode,
-            verificationUrl,
-          }
-        : null
-      setChatgptDeviceFlow(deviceFlowState)
-
-      if (deviceFlowState) {
-        toast.success('device code ready. copy it first, then open the sign-in page.')
-        return
-      }
-
-      if (verificationUrl) {
-        const opened = window.open(verificationUrl, '_blank', 'noopener,noreferrer')
-        if (!opened) {
-          try {
-            await navigator.clipboard.writeText(verificationUrl)
-            toast.info('Popup blocked. ChatGPT login URL copied to clipboard.')
-          } catch {
-            toast.error('Popup blocked. Please allow popups and try again.')
-          }
-        }
-      }
-
-      toast.success('Complete ChatGPT sign-in in the opened browser tab.')
-    } catch (error) {
-      console.error('Error starting ChatGPT login:', error)
-      toast.error(errorMessage(error) || 'Unable to start ChatGPT login')
-    } finally {
-      setStartingChatgptLogin(false)
-    }
-  }
-
-  const handleCopyChatgptDeviceCode = async () => {
-    if (!chatgptDeviceFlow?.deviceCode) return
-    try {
-      await navigator.clipboard.writeText(chatgptDeviceFlow.deviceCode)
-      toast.success('device code copied')
-    } catch {
-      toast.error('unable to copy device code')
-    }
-  }
-
-  const handleOpenChatgptVerification = async () => {
-    const verificationUrl = chatgptDeviceFlow?.verificationUrl
-    if (!verificationUrl) return
-    const opened = window.open(verificationUrl, '_blank', 'noopener,noreferrer')
-    if (!opened) {
-      try {
-        await navigator.clipboard.writeText(verificationUrl)
-        toast.info('Popup blocked. ChatGPT login URL copied to clipboard.')
-      } catch {
-        toast.error('Popup blocked. Please allow popups and try again.')
-      }
-    }
-  }
-
-  const handleCancelChatgptLogin = async () => {
-    setCancelingChatgptLogin(true)
-    try {
-      const response = await fetch('/api/auth/chatgpt/cancel', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          loginId: chatgptStatus.pendingLoginId,
-        }),
-      })
-      if (!response.ok) {
-        const { error } = await readApiMessage(response)
-        throw new Error(error || 'Unable to cancel ChatGPT login')
-      }
-      const data = await readJson(response, chatgptStatusSchema)
-      setChatgptStatus(data)
-      setChatgptDeviceFlow(null)
-      toast.success('ChatGPT login canceled')
-    } catch (error) {
-      console.error('Error canceling ChatGPT login:', error)
-      toast.error(errorMessage(error) || 'Unable to cancel ChatGPT login')
-    } finally {
-      setCancelingChatgptLogin(false)
-    }
-  }
-
-  const handleDisconnectChatgpt = async () => {
-    setDisconnectingChatgpt(true)
-    try {
-      const response = await fetch('/api/auth/chatgpt/disconnect', {
-        method: 'POST',
-      })
-      if (!response.ok) {
-        const { error } = await readApiMessage(response)
-        throw new Error(error || 'Unable to disconnect ChatGPT')
-      }
-      const data = await readJson(response, chatgptStatusSchema)
-      setChatgptStatus(data)
-      setChatgptDeviceFlow(null)
-      toast.success('ChatGPT disconnected')
-    } catch (error) {
-      console.error('Error disconnecting ChatGPT:', error)
-      toast.error(errorMessage(error) || 'Unable to disconnect ChatGPT')
-    } finally {
-      setDisconnectingChatgpt(false)
-    }
-  }
-
-  useEffect(() => {
-    if (!(open && session?.user?.id)) return
-    void fetchChatgptStatus()
-  }, [open, session?.user?.id])
-
-  useEffect(() => {
-    if (!(open && session?.user?.id && chatgptStatus.pendingLoginId)) return
-
-    const interval = window.setInterval(() => {
-      void fetchChatgptStatus({ silent: true })
-    }, 2500)
-
-    return () => window.clearInterval(interval)
-  }, [open, session?.user?.id, chatgptStatus.pendingLoginId])
-
-  useEffect(() => {
-    const previous = previousPendingChatgptLoginId.current
-    if (previous && !chatgptStatus.pendingLoginId) {
-      setChatgptDeviceFlow(null)
-      if (chatgptStatus.connected) {
-        toast.success('ChatGPT connected to Codex')
-      } else if (chatgptStatus.lastLoginError) {
-        toast.error(chatgptStatus.lastLoginError)
-      }
-    }
-    previousPendingChatgptLoginId.current = chatgptStatus.pendingLoginId
-  }, [chatgptStatus.pendingLoginId, chatgptStatus.connected, chatgptStatus.lastLoginError])
 
   const savePreferences = async (newPreferences: Partial<UserPreferences>) => {
     if (!session?.user?.id) return
@@ -1486,7 +1230,6 @@ export function SettingsDialog({
 
   const menuItems: SettingsMenuItem[] = [
     { id: 'general', label: 'general', icon: Settings },
-    { id: 'integrations', label: 'integrations', icon: Globe },
     { id: 'personalization', label: 'personalization', icon: User },
     { id: 'vtop', label: 'VTOP integration', icon: Key },
     { id: 'data', label: 'data controls', icon: Archive },
@@ -1819,288 +1562,6 @@ export function SettingsDialog({
           </div>
         )
 
-      case 'integrations': {
-        const chatgptConnectionState = chatgptStatus.connected
-          ? 'connected'
-          : chatgptStatus.pendingLoginId
-            ? 'connecting'
-            : 'ready to connect'
-        const chatgptStatusTone = chatgptStatus.connected
-          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-          : chatgptStatus.pendingLoginId
-            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-            : 'bg-muted text-muted-foreground'
-        const primaryPlanWindow = chatgptStatus.planUsage?.primary ?? null
-        const secondaryPlanWindow = chatgptStatus.planUsage?.secondary ?? null
-        const remainingPercentRaw = primaryPlanWindow?.remainingPercent
-        const usedPercentRaw = primaryPlanWindow?.usedPercent
-        const remainingPercent =
-          typeof remainingPercentRaw === 'number' ? clampPercent(remainingPercentRaw) : null
-        const usedPercent = typeof usedPercentRaw === 'number' ? clampPercent(usedPercentRaw) : null
-        const usageBarTone = getUsageBarTone(remainingPercent)
-        const secondaryRemainingPercentRaw = secondaryPlanWindow?.remainingPercent
-        const secondaryUsedPercentRaw = secondaryPlanWindow?.usedPercent
-        const secondaryRemainingPercent =
-          typeof secondaryRemainingPercentRaw === 'number'
-            ? clampPercent(secondaryRemainingPercentRaw)
-            : null
-        const secondaryUsedPercent =
-          typeof secondaryUsedPercentRaw === 'number' ? clampPercent(secondaryUsedPercentRaw) : null
-        const secondaryUsageBarTone = getUsageBarTone(secondaryRemainingPercent)
-        const planResetsAtLabel = formatRateLimitReset(primaryPlanWindow?.resetsAt ?? null)
-        const secondaryPlanResetsAtLabel = formatRateLimitReset(secondaryPlanWindow?.resetsAt ?? null)
-        const chatgptBusy =
-          loadingChatgptStatus || startingChatgptLogin || cancelingChatgptLogin || disconnectingChatgpt
-        const activeChatgptDeviceFlow =
-          chatgptStatus.pendingLoginId && chatgptDeviceFlow?.deviceCode ? chatgptDeviceFlow : null
-
-        return (
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-lg md:text-xl font-semibold mb-4">integrations</h3>
-
-              <div className="overflow-hidden rounded-2xl border border-border bg-background/70 shadow-sm">
-                <div className="relative border-b border-border/60 px-5 py-4">
-                  <div className="absolute inset-0 bg-gradient-to-r from-primary/12 via-primary/5 to-transparent" />
-                  <div className="relative flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="flex items-start gap-3">
-                      <div className="mt-0.5 rounded-lg border border-primary/20 bg-primary/10 p-2 text-primary">
-                        <Globe className="h-4 w-4" />
-                      </div>
-                      <div className="space-y-1">
-                        <h4 className="font-semibold text-base">connect ChatGPT</h4>
-                        <p className="text-xs md:text-sm text-muted-foreground">
-                          use your ChatGPT plan in this app while staying signed in with Google.
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={cn(
-                        'inline-flex h-fit items-center rounded-full px-2.5 py-1 text-[11px] font-semibold',
-                        chatgptStatusTone
-                      )}
-                    >
-                      {chatgptConnectionState}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-4 p-5">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2.5">
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        account
-                      </p>
-                      <p className="mt-1 text-sm font-medium">{chatgptStatus.email || 'not linked yet'}</p>
-                    </div>
-                    <div className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2.5">
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        plan
-                      </p>
-                      <p className="mt-1 text-sm font-medium">{chatgptStatus.planType || 'unknown'}</p>
-                    </div>
-                  </div>
-
-                  {chatgptStatus.connected && (
-                    <div className="rounded-xl border border-border/70 bg-muted/20 px-3 py-2.5">
-                      <div className="space-y-3">
-                        <div>
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                              weekly remaining
-                            </p>
-                            <p className="text-xs font-medium">
-                              {remainingPercent === null ? 'unavailable' : `${remainingPercent}%`}
-                            </p>
-                          </div>
-
-                          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
-                            <div
-                              className={cn('h-full rounded-full transition-all', usageBarTone)}
-                              style={{ width: `${remainingPercent ?? 0}%` }}
-                            />
-                          </div>
-
-                          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                            {usedPercent !== null && <span>{usedPercent}% used</span>}
-                            {typeof primaryPlanWindow?.windowDurationMins === 'number' && (
-                              <span>{primaryPlanWindow.windowDurationMins}m window</span>
-                            )}
-                            {planResetsAtLabel && <span>resets {planResetsAtLabel}</span>}
-                            {chatgptStatus.planUsage?.creditsBalance && (
-                              <span>credits {chatgptStatus.planUsage.creditsBalance}</span>
-                            )}
-                          </div>
-                        </div>
-
-                        {secondaryPlanWindow && (
-                          <div className="border-t border-border/50 pt-3">
-                            <div className="flex items-center justify-between gap-3">
-                              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                                5h remaining
-                              </p>
-                              <p className="text-xs font-medium">
-                                {secondaryRemainingPercent === null
-                                  ? 'unavailable'
-                                  : `${secondaryRemainingPercent}%`}
-                              </p>
-                            </div>
-
-                            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
-                              <div
-                                className={cn('h-full rounded-full transition-all', secondaryUsageBarTone)}
-                                style={{ width: `${secondaryRemainingPercent ?? 0}%` }}
-                              />
-                            </div>
-
-                            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                              {secondaryUsedPercent !== null && <span>{secondaryUsedPercent}% used</span>}
-                              {typeof secondaryPlanWindow.windowDurationMins === 'number' && (
-                                <span>{secondaryPlanWindow.windowDurationMins}m window</span>
-                              )}
-                              {secondaryPlanResetsAtLabel && (
-                                <span>resets {secondaryPlanResetsAtLabel}</span>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="rounded-xl border border-border/60 bg-muted/10 px-3 py-2.5">
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      your Google login keeps this app session active. ChatGPT is used only for
-                      managed AI usage and does not replace your app account login.
-                    </p>
-                  </div>
-
-                  {!chatgptStatus.available && (
-                    <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-                      {chatgptStatus.error ||
-                        'chatgpt connection service is unavailable right now. please try again shortly.'}
-                    </p>
-                  )}
-
-                  {chatgptStatus.lastLoginError && (
-                    <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-                      {chatgptStatus.lastLoginError}
-                    </p>
-                  )}
-
-                  {activeChatgptDeviceFlow && (
-                    <div className="rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-3.5">
-                      <div className="space-y-3">
-                        <div>
-                          <p className="text-sm font-semibold">finish ChatGPT sign-in</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            copy your one-time code first, then open the ChatGPT sign-in page.
-                          </p>
-                        </div>
-
-                        <div className="rounded-lg border border-border/70 bg-background/90 p-3">
-                          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                            step 1: copy code
-                          </p>
-                          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-                            <code className="inline-flex min-h-10 items-center rounded-md border border-border bg-background px-3 font-mono text-base tracking-[0.35em]">
-                              {activeChatgptDeviceFlow.deviceCode.toUpperCase()}
-                            </code>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={handleCopyChatgptDeviceCode}
-                              className="h-9"
-                            >
-                              <Copy className="mr-1.5 h-3.5 w-3.5" />
-                              copy code
-                            </Button>
-                          </div>
-                        </div>
-
-                        <div className="rounded-lg border border-border/70 bg-background/90 p-3">
-                          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                            step 2: open sign-in page
-                          </p>
-                          <div className="mt-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={handleOpenChatgptVerification}
-                              className="h-9"
-                            >
-                              continue to ChatGPT
-                            </Button>
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-muted-foreground">
-                          keep this page open after entering the code. we will connect automatically.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap gap-2">
-                    {!chatgptStatus.connected && !chatgptStatus.pendingLoginId && (
-                      <Button
-                        size="sm"
-                        onClick={handleStartChatgptLogin}
-                        disabled={chatgptBusy || !chatgptStatus.available}
-                        className="bg-foreground text-background hover:bg-foreground/90"
-                      >
-                        {(loadingChatgptStatus || startingChatgptLogin) && (
-                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        )}
-                        show device code
-                      </Button>
-                    )}
-
-                    {Boolean(chatgptStatus.pendingLoginId) && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleCancelChatgptLogin}
-                        disabled={cancelingChatgptLogin || startingChatgptLogin}
-                      >
-                        {cancelingChatgptLogin && (
-                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        )}
-                        cancel login
-                      </Button>
-                    )}
-
-                    {chatgptStatus.connected && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleDisconnectChatgpt}
-                        disabled={disconnectingChatgpt}
-                      >
-                        {disconnectingChatgpt && (
-                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        )}
-                        disconnect
-                      </Button>
-                    )}
-
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        void fetchChatgptStatus()
-                      }}
-                      disabled={loadingChatgptStatus}
-                    >
-                      refresh status
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-      }
 
       case 'appearance':
         return (

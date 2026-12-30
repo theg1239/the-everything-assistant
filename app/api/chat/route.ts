@@ -1,12 +1,10 @@
 import {
-  createUIMessageStream,
   createUIMessageStreamResponse,
   generateId,
   isStepCount,
   consumeStream,
   streamText,
   type InferUIMessageChunk,
-  type ModelMessage,
   type StepResult,
   type StreamTextEndEvent,
   type ToolSet,
@@ -39,14 +37,6 @@ import {
 import type { Attachment } from '@/types/attachment'
 import { fetchMCPTools, closeMCPClients } from '@/lib/mcp-server'
 import type { MCPClientConfig } from '@/lib/mcp-config'
-import {
-  invalidateChatgptStatus,
-  isChatgptConnectedCached,
-  isCodexConfigured,
-  runChatgptManagedTurn,
-  type CodexToolEvent,
-  type RunChatgptTurnResult,
-} from '@/lib/codex/app-server'
 
 import { createDirectToolCallStream } from './lib/messages'
 import { parseChatRequestPayload } from './lib/request'
@@ -86,21 +76,6 @@ const jsonResponse = (body: unknown, status: number) =>
     headers: { 'Content-Type': 'application/json' },
   })
 
-const buildCodexPromptFromMessages = (messages: ModelMessage[]): string => {
-  const conversation = messages
-    .filter(message => message.role !== 'system')
-    .map(message => ({ role: message.role, content: message.content }))
-  const serialized = JSON.stringify(conversation)
-
-  return [
-    'Use the conversation payload below as the canonical chat history.',
-    'Answer as the assistant to the latest user message.',
-    serialized,
-  ]
-    .filter(Boolean)
-    .join('\n\n')
-}
-
 /** Reads `record.providerMetadata.attachmentName` / `record.providerOptions.attachmentName`. */
 const readAttachmentName = (record: Record<string, unknown>, key: string) => {
   const container = record[key]
@@ -132,15 +107,6 @@ function extractAttachmentsFromParts(parts: LegacyMessage['parts']): Attachment[
 
     return [{ url, name, contentType: mediaType }]
   })
-}
-
-type CodexToolInvocation = {
-  toolCallId: string
-  toolName: string
-  args?: Record<string, unknown>
-  result?: unknown
-  state: 'call' | 'result' | 'error'
-  error?: string
 }
 
 /** A tool result from the model run, or the request's direct tool call. */
@@ -295,11 +261,10 @@ export async function POST(req: Request) {
         : Promise.resolve(true)
     background.track('save user message', userMessageSaved)
 
-    // Every path below spends money: the chat model, Codex, or a direct tool call
+    // Every path below spends money: the chat model or a direct tool call
     // (queryVTOP's result is formatted by an LLM). The (single round-trip) check runs
     // concurrently with chat setup; the direct tool call waits for it, and the
     // Promise.all below rejects with UserRateLimitError before any model starts.
-    const codexConfigured = isCodexConfigured()
     const rateLimitCheck = enforceUserRateLimit(userId)
     // Handled where it is awaited; this only prevents an unhandled-rejection report meanwhile.
     rateLimitCheck.catch(() => undefined)
@@ -308,7 +273,6 @@ export async function POST(req: Request) {
 
     let parallelReads: [
       Awaited<typeof chatSetupPromise>,
-      boolean,
       Awaited<ReturnType<typeof buildMemoryContext>>,
       Awaited<ReturnType<typeof executeDirectToolCall>> | null,
       LoadedMCPTools,
@@ -317,7 +281,6 @@ export async function POST(req: Request) {
     try {
       parallelReads = await Promise.all([
         chatSetupPromise,
-        codexConfigured ? isChatgptConnectedCached(userId) : Promise.resolve(false),
         buildMemoryContext(userId),
         directToolCall
           ? rateLimitCheck.then(() => executeDirectToolCall({ directToolCall, messages, userId }))
@@ -334,7 +297,6 @@ export async function POST(req: Request) {
     }
     const [
       { chat, generatedTitle },
-      useCodexManagedUsage,
       { context: memoryContext, isEnabled: isMemoryEnabled },
       directToolCallOutcome,
       mcpResult,
@@ -359,7 +321,7 @@ export async function POST(req: Request) {
     const directToolCallResult: DirectToolCallResult | null = directToolCallOutcome?.result ?? null
     const directToolCallExecuted = directToolCallOutcome?.executed ?? false
 
-    if (!useCodexManagedUsage && !process.env.OPENAI_API_KEY) {
+    if (!process.env.OPENAI_API_KEY) {
       closeMCPClientsLater(background, mcpClients)
       return jsonResponse(
         {
@@ -512,169 +474,6 @@ export async function POST(req: Request) {
           'X-Chat-Path': `/chat/${chat.id}`,
           'X-Chat-Title': chat.title,
         },
-      })
-    }
-
-    if (useCodexManagedUsage) {
-      const codexPrompt = buildCodexPromptFromMessages(finalMessages)
-      const codexBaseInstructions = systemMessages
-        .map(message => message.content.trim())
-        .filter(Boolean)
-        .join('\n\n')
-      const codexDeveloperInstructions =
-        'You are the in-product assistant for The Everything Assistant. Avoid claiming to be Codex unless the user explicitly asks about underlying runtime.'
-
-      const stream = createUIMessageStream({
-        originalMessages: uiMessages,
-        generateId,
-        onError: error => {
-          console.error('[Chat] Codex managed stream error:', error)
-          return CLIENT_ERROR_MESSAGE
-        },
-        execute: async ({ writer }) => {
-          try {
-            const textPartId = `codex-${generateId()}`
-            let streamedText = ''
-            const codexToolInvocationsById = new Map<string, CodexToolInvocation>()
-            const inputArgs = (input: unknown) => (isRecord(input) ? input : undefined)
-
-            writer.write({ type: 'text-start', id: textPartId })
-
-            const codexResult: RunChatgptTurnResult = await runChatgptManagedTurn(userId, {
-              prompt: codexPrompt,
-              baseInstructions: codexBaseInstructions || undefined,
-              developerInstructions: codexDeveloperInstructions,
-              personality: 'none',
-              tools,
-              toolExecutionMessages: finalMessages,
-              onToolEvent: (event: CodexToolEvent) => {
-                if (event.phase === 'input-available') {
-                  writer.write({
-                    type: 'tool-input-available',
-                    toolCallId: event.toolCallId,
-                    toolName: event.toolName,
-                    input: event.input,
-                  })
-                  codexToolInvocationsById.set(event.toolCallId, {
-                    toolCallId: event.toolCallId,
-                    toolName: event.toolName,
-                    args: inputArgs(event.input),
-                    state: 'call',
-                  })
-                  return
-                }
-
-                if (event.phase === 'output-available') {
-                  writer.write({
-                    type: 'tool-output-available',
-                    toolCallId: event.toolCallId,
-                    output: event.output,
-                  })
-                  const existing = codexToolInvocationsById.get(event.toolCallId)
-                  codexToolInvocationsById.set(event.toolCallId, {
-                    toolCallId: event.toolCallId,
-                    toolName: event.toolName,
-                    args: existing?.args ?? inputArgs(event.input),
-                    result: event.output,
-                    state: 'result',
-                  })
-                  return
-                }
-
-                writer.write({
-                  type: 'tool-output-error',
-                  toolCallId: event.toolCallId,
-                  errorText: event.errorText,
-                })
-                const existing = codexToolInvocationsById.get(event.toolCallId)
-                codexToolInvocationsById.set(event.toolCallId, {
-                  toolCallId: event.toolCallId,
-                  toolName: event.toolName,
-                  args: existing?.args ?? inputArgs(event.input),
-                  state: 'error',
-                  error: event.errorText,
-                })
-              },
-              onTextDelta: delta => {
-                if (!delta) return
-                streamedText += delta
-                writer.write({
-                  type: 'text-delta',
-                  id: textPartId,
-                  delta,
-                })
-              },
-            }).catch((error: unknown) => {
-              // The cached "connected" flag may be stale (e.g. token revoked); re-check next time.
-              background.track('invalidate codex status', invalidateChatgptStatus(userId))
-              throw error
-            })
-
-            if (!streamedText && codexResult.text) {
-              streamedText = codexResult.text
-              writer.write({
-                type: 'text-delta',
-                id: textPartId,
-                delta: codexResult.text,
-              })
-            }
-
-            writer.write({ type: 'text-end', id: textPartId })
-
-            const assistantText = (streamedText || codexResult.text || '').trim()
-            const persistedText = assistantText || CLIENT_ERROR_MESSAGE
-            const responseId = `codex-${codexResult.turnId || Date.now()}`
-            const safeInvocations = sanitizeToolInvocations(
-              Array.from(codexToolInvocationsById.values())
-            )
-
-            await userMessageSaved
-            try {
-              await saveMessage(chat.id, 'assistant', persistedText, safeInvocations, responseId)
-            } catch (error) {
-              console.error('Failed to save codex managed message:', error)
-            }
-
-            const usage = codexResult.usage
-            if (usage) {
-              background.track(
-                'save codex usage',
-                saveTokenUsage({
-                  userId,
-                  chatId: chat.id,
-                  model: codexResult.model || 'codex/chatgpt-managed',
-                  stepIndex: null,
-                  inputTokens: usage.inputTokens,
-                  outputTokens: usage.outputTokens,
-                  totalTokens: usage.totalTokens,
-                  meta: {
-                    type: 'final',
-                    provider: 'codex-app-server',
-                    authMode: 'chatgpt',
-                    cachedInputTokens: usage.cachedInputTokens,
-                    reasoningOutputTokens: usage.reasoningOutputTokens,
-                  },
-                })
-              )
-            }
-
-            // No title metadata on this path either: keep the DB title ready by stream end.
-            if (titleReady) await titleReady
-          } finally {
-            closeMCPClientsLater(background, mcpClients)
-          }
-        },
-      })
-
-      return createUIMessageStreamResponse({
-        headers: {
-          'X-Chat-Id': chat.id,
-          'X-Chat-Path': `/chat/${chat.id}`,
-          'X-Chat-Title': chat.title,
-          'X-Chat-Provider': 'codex-chatgpt',
-        },
-        stream,
-        consumeSseStream: consumeStream,
       })
     }
 

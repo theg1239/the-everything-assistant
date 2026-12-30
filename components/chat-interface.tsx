@@ -46,7 +46,6 @@ import { useSidebar } from '@/contexts/sidebar-context'
 import { StreamingErrorDisplay } from '@/components/streaming-error-display'
 import { DynamicLoadingIndicator } from '@/components/dynamic-loading-indicator'
 import { GuestLimitDialog } from '@/components/guest-limit-dialog'
-import { CHATGPT_CONNECT_ANNOUNCEMENT_SEEN_KEY } from '@/components/chatgpt-connect-announcement-storage'
 import {
   HUB_BRIEFING_ACTION_EVENT,
   HUB_BRIEFING_ACTION_PARAM,
@@ -68,13 +67,6 @@ const loadHub = () => import('@/components/hub/hub')
 const Hub = dynamic(loadHub, { ssr: false })
 const OnboardingDialog = dynamic(
   () => import('@/components/onboarding-dialog').then(mod => mod.OnboardingDialog),
-  { ssr: false }
-)
-const ChatgptConnectAnnouncementModal = dynamic(
-  () =>
-    import('@/components/chatgpt-connect-announcement-modal').then(
-      mod => mod.ChatgptConnectAnnouncementModal
-    ),
   { ssr: false }
 )
 
@@ -2162,15 +2154,6 @@ function PureChatInterfaceComponent({
   if (hubOpen && !hubMounted) setHubMounted(true)
   const [onboardingMounted, setOnboardingMounted] = useState(false)
   if (showOnboarding && !onboardingMounted) setOnboardingMounted(true)
-  const [chatgptAnnouncementEligible, setChatgptAnnouncementEligible] = useState(false)
-  useEffect(() => {
-    if (isGuest) return
-    try {
-      if (window.localStorage.getItem(CHATGPT_CONNECT_ANNOUNCEMENT_SEEN_KEY) !== 'true') {
-        setChatgptAnnouncementEligible(true)
-      }
-    } catch {}
-  }, [isGuest])
 
   const handleQuote = useCallback((text: string) => {
     setQuotedText(text)
@@ -2782,7 +2765,6 @@ function PureChatInterfaceComponent({
   return (
     <HubStoreProvider initialState={hubStatePromise}>
       {hubLayout}
-      {chatgptAnnouncementEligible && <ChatgptConnectAnnouncementModal enabled={!isGuest} />}
       <GuestLimitDialog
         open={showGuestLimitModal}
         onClose={() => setShowGuestLimitModal(false)}

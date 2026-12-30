@@ -1,6 +1,6 @@
 'use client'
 
-import { hasAnswerTag } from '@/lib/answers/detect'
+import { answerStart, hasAnswerTag } from '@/lib/answers/detect'
 import { webUrl, imageUrl } from '@/lib/output-url'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
@@ -11,13 +11,13 @@ import { SourceUrlPart } from './message-parts/source-url-part'
 import { MusicPlayerToolHandler } from './music-player-tool-handler'
 import { MessageActions } from './message-actions'
 import { SelectionMenu } from './selection-menu'
-import { memo, useMemo, useState, useEffect, useId, useRef, type ComponentProps } from 'react'
+import { lazy, Suspense, memo, useMemo, useState, useEffect, useId, useRef, type ComponentProps } from 'react'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
 import { ChevronDown, FileIcon, Loader2 } from 'lucide-react'
 import { generateId, isToolUIPart } from 'ai'
 import type { Attachment } from '@/types/attachment'
 
-const InteractiveAnswer = dynamic(() => import('./interactive-answer'))
+const InteractiveAnswer = lazy(() => import('./interactive-answer'))
 const ToolCallDisplay = dynamic(() => import('./tool-call-display').then(mod => mod.ToolCallDisplay))
 
 export type NormalizedToolInvocation = {
@@ -575,13 +575,20 @@ const PureMessageBubble = ({
               return null
             }
             if (orderedSegments.some(s => s.content && hasAnswerTag(s.content))) {
+              const prefix = orderedSegments.map((segment, index) =>
+                render(segment.content
+                  ? { ...segment, content: segment.content.split(answerStart, 1)[0] }
+                  : segment, index)
+              )
               return (
-                <InteractiveAnswer
-                  id={message.id}
-                  segments={orderedSegments}
-                  render={render}
-                  ask={message.metadata?.sharedHistory ? undefined : onAsk}
-                />
+                <Suspense fallback={prefix}>
+                  <InteractiveAnswer
+                    id={message.id}
+                    segments={orderedSegments}
+                    render={render}
+                    ask={message.metadata?.sharedHistory ? undefined : onAsk}
+                  />
+                </Suspense>
               )
             }
             return orderedSegments.map(render)

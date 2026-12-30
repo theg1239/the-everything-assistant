@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import InteractiveAnswer from '../components/interactive-answer'
+import { prepareFinalMessages } from '../app/api/chat/lib/message-prep'
 import { answerText, parseAnswer } from '../lib/answers/parse'
 
 const slider = '<Slider name="missed" label="missed classes" max={6} value={1} />'
@@ -14,6 +18,14 @@ test('every streamed prefix hides unfinished tags and retains the same slider', 
   for (let i = 0; i <= sample.length; i++) {
     const prefix = sample.slice(0, i)
     assert.doesNotMatch(answerText(prefix), /[<>]/)
+    const html = renderToStaticMarkup(
+      createElement(InteractiveAnswer, {
+        id: 'sample',
+        segments: [{ type: 'text', content: prefix }],
+        render: segment => segment.content,
+      })
+    )
+    assert.doesNotMatch(html, /&lt;|&gt;/)
     const column = parseAnswer(prefix).blocks[1]
     if (prefix.includes(slider)) {
       assert.ok(column?.kind === 'part')
@@ -24,7 +36,7 @@ test('every streamed prefix hides unfinished tags and retains the same slider', 
   }
   assert.equal(
     answerText(sample),
-    'you can miss one more.\nmissed classes: 1\nattendance: 76.32%\nshow another course\ndone.'
+    'you can miss one more.\nmissed classes: 1\nattendance: 76.32%\ndone.'
   )
 })
 test('unknown and malformed tags stay inert and preserve surrounding prose', () => {
@@ -60,4 +72,20 @@ test('quoted braces, comparison operators and JSON arrays are data', () => {
     'a } > b?\nyes / no\nyes: true'
   )
   assert.equal(answerText('<Value label="a" formula="1 > 0 ? 2 : 3" />'), 'a: 2')
+})
+
+test('suggested questions do not enter clipboard text or model history', () => {
+  assert.equal(answerText('answer\n<Ask>not yet asked</Ask>'), 'answer')
+  assert.equal(answerText('answer\n<Ask>send\u200b hidden</Ask>'), 'answer')
+})
+
+test('only assistant history is flattened and the stored text stays unchanged', () => {
+  const messages = [
+    { id: 'u', role: 'user' as const, content: slider },
+    { id: 'a', role: 'assistant' as const, content: sample },
+  ]
+  const history = prepareFinalMessages(messages)
+  assert.deepEqual(history[0]?.content, [{ type: 'text', text: slider }])
+  assert.equal(history[1]?.content, answerText(sample))
+  assert.equal(messages[1]?.content, sample)
 })

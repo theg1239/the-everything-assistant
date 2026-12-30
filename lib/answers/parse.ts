@@ -84,6 +84,7 @@ export function parseAnswer(content: string) {
     }
     const part = attrs && Object.hasOwn(registry, tag) && registry[tag as Tag].parse(attrs)
     if (!part || (tag === 'Columns' && target !== blocks)) {
+      if (tag === 'Ask' && raw.startsWith('<Ask>')) continue
       const fallback = inner || (typeof attrs?.label === 'string' ? attrs.label : '')
       if (fallback) target.push({ kind: 'literal', text: fallback })
       continue
@@ -102,11 +103,10 @@ export function parseAnswer(content: string) {
 export function answerText(content: string) {
   if (!hasAnswerTag(content)) return content
   const { blocks, inputs } = parseAnswer(content)
-  const plain = (block: Block): string =>
-    block.kind !== 'part'
-      ? block.text
-      : block.tag === 'Columns'
-        ? block.children.map(plain).join('\n')
-        : block.plain(inputs)
-  return blocks.map(plain).join('\n').trim()
+  function plain(block: Block): string {
+    if (block.kind !== 'part') return block.text
+    if (block.tag === 'Columns') return block.children.map(plain).join('\n')
+    return block.plain(inputs)
+  }
+  return blocks.map(plain).filter(Boolean).join('\n').trim()
 }

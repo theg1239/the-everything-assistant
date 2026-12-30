@@ -39,7 +39,7 @@ export function Field({ data, inputs, change }: Props<'Slider' | 'NumberField'>)
   )
 }
 
-export function Choice({ data, inputs, change }: Props<'Choice'>) {
+export function Choice({ id, data, inputs, change }: Props<'Choice'>) {
   return (
     <fieldset className={panel}>
       <legend>{data.label}</legend>
@@ -47,6 +47,7 @@ export function Choice({ data, inputs, change }: Props<'Choice'>) {
         <label key={i} className="flex min-h-11 items-center gap-2">
           <input
             type="radio"
+            name={id}
             checked={inputs.get(data.name) === i}
             onChange={() => change(data.name, i)}
           />

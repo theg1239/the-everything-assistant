@@ -697,7 +697,8 @@
   margin-inline: auto;
 }
 .chat-thread {padding-top: 16px; line-height: 1.6}
-.chat-turn[data-latest] {min-height: calc(100cqh - 16px); padding-bottom: 16px}
+.chat-turn[data-latest] {padding-bottom: 16px}
+.chat-thread[data-anchor] .chat-turn[data-latest] {min-height: calc(100cqh - 16px)}
 .chat-thread > * + :is(.chat-question,.chat-turn) {margin-top: 28px}
 .chat-question + .chat-answer {margin-top: 8px}
 .chat-compose {position: relative; flex: none; padding: 8px 0 max(12px,env(safe-area-inset-bottom))}

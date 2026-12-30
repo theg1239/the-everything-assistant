@@ -781,7 +781,8 @@ function PureChatInterfaceComponent({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [resolvedChatId, setResolvedChatId] = useState(() => chatId ?? generateUUID())
-  const [persisted, setPersisted] = useState(initialMessages.length > 0)
+  const shared = initialMessages[0]?.metadata?.sharedHistory === true
+  const [persisted, setPersisted] = useState(initialMessages.length > 0 && !shared)
   const guestRef = useRef<ReturnType<typeof useGuestSession> | null>(null)
   const guestTurn = useRef({ prompt: '', start: 0 })
   // Latest committed transcript, for callbacks (useChat's onFinish, composer autocomplete).
@@ -796,7 +797,7 @@ function PureChatInterfaceComponent({
     return () => window.removeEventListener('openChatHub', open)
   }, [])
   useVTOPCredentialBootstrap(!isGuest)
-  const shareableChatId = !isGuest ? resolvedChatId : undefined
+  const shareableChatId = !isGuest && persisted ? resolvedChatId : undefined
   const { showOnboarding, closeOnboarding } = useOnboarding()
   const fallbackTitle = useMemo(
     () => chatTitle || extractTitleFromContent(initialMessages[0]?.content || 'new chat'),
@@ -976,7 +977,7 @@ function PureChatInterfaceComponent({
             if (response.ok && id) {
               replyId.current = id
               if (queuedStop.current) void requestStop(id)
-              if (window.location.pathname === '/') {
+              if (window.location.pathname === '/' || window.location.pathname.startsWith('/share/')) {
                 const path = '/chat/' + encodeURIComponent(resolvedChatId)
                 setPersisted(true)
                 window.history.pushState(null, '', path)
@@ -1125,7 +1126,7 @@ function PureChatInterfaceComponent({
   })
   guestRef.current = guest
   const streaming = status === 'submitted' || status === 'streaming'
-  const resumeId = !isGuest && !streaming && latest?.role === 'assistant' &&
+  const resumeId = !isGuest && !latest?.metadata?.sharedHistory && !streaming && latest?.role === 'assistant' &&
     (latest.metadata?.status === 'generating' || latest.metadata?.status === 'stopping') ? latest.id : null
   const isLoading = streaming || !!resumeId
   useEffect(() => {
@@ -1169,14 +1170,16 @@ function PureChatInterfaceComponent({
       view.removeEventListener('scroll', check)
     }
   }, [showFullChat])
+  const anchorQuestion = revision > 0 || lastQuestion?.id !== initialMessages.findLast(m => m.role === 'user')?.id ||
+    initialUiMessages.at(-1)?.metadata?.status === 'generating'
   useLayoutEffect(() => {
     const content = contentRef.current
     const view = content?.parentElement
     if (!content || !view) return
     const turn = content.querySelector('[data-latest]')
-    if (turn) view.scrollTop += turn.getBoundingClientRect().top - view.getBoundingClientRect().top - 16
+    if (turn && anchorQuestion) view.scrollTop += turn.getBoundingClientRect().top - view.getBoundingClientRect().top - 16
     else jumpToBottom(view)
-  }, [showFullChat, lastQuestion?.id, revision])
+  }, [showFullChat, lastQuestion?.id, revision, anchorQuestion])
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -1707,13 +1710,13 @@ function PureChatInterfaceComponent({
                       <path d="M0 .5C26 .5 18 40 48 40V0H0Z" fill="hsl(var(--sidebar))" />
                       <path d="M0 .5C26 .5 18 40 48 40" stroke="hsl(var(--edge))" fill="none" />
                     </svg>
-                    <button aria-label="share chat" onClick={() => setShareOpen(true)} disabled={!persisted || isLoading}><Share size={18} /></button>
+                    {!shared && <button aria-label="share chat" onClick={() => setShareOpen(true)} disabled={!persisted || isLoading}><Share size={18} /></button>}
                     <button aria-label="open settings" className="desktop-control" onClick={() => window.dispatchEvent(new Event('openChatSettings'))}><SlidersHorizontal size={18} /></button>
                   </div>
                 )}
               </header>
               <div className="chat-scroll" data-allow-touch-scroll role="region" aria-label="conversation" tabIndex={0}>
-                <div className="chat-thread" ref={contentRef}>
+                <div className="chat-thread" data-anchor={anchorQuestion || undefined} ref={contentRef}>
                   <SelectionMenu containerRef={contentRef} onQuote={handleQuote} />
                   {importNotice}
                   {!isGuest && <RateLimitErrorDisplay />}
@@ -1734,7 +1737,7 @@ function PureChatInterfaceComponent({
                   conversationHistory={conversationHistory}
                   onSuggestionClick={submitQuestion}
                   onDismissSuggestions={handleDismissFollowUps}
-                  onRevise={isGuest || isLoading || expired || chatId?.startsWith('share-') ? undefined : revise}
+                  onRevise={isGuest || isLoading || expired ? undefined : revise}
                   firstEditableId={messages[0]?.id}
                   working={resumeId ? 'resuming reply' : (isLoading || vtopLoading) && !hasStreamingText ? 'working' : undefined}
                   hasEarlier={hasMoreEarlier}
@@ -1752,11 +1755,9 @@ function PureChatInterfaceComponent({
         )}
       </VTOPToolHandler>
       {shareOpen && <ShareModal
-        open={shareOpen}
         onOpenChange={setShareOpen}
         chatId={shareableChatId ?? resolvedChatId}
         title={currentChatTitle}
-        previewMessages={messages}
       />}
     </HubStoreProvider>
   )

@@ -1,3 +1,4 @@
+import { generateUUID } from '@/lib/utils'
 import { notFound } from 'next/navigation'
 import { getChatShareWithMessages } from '@/lib/db'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
@@ -15,8 +16,8 @@ export default async function SharePage({ params }: SharePageProps) {
     notFound()
   }
 
-  const title = shared.share.title || shared.chat.title || 'Shared chat'
-  const messages: LegacyMessage[] = shared.messages.map(msg => ({
+  const title = shared.share.title || shared.chat.title || 'shared chat'
+  const messages: LegacyMessage[] = shared.messages.filter(msg => msg.role !== 'system').map(msg => ({
     id: msg.id,
     role: msg.role,
     content: msg.content,
@@ -27,12 +28,12 @@ export default async function SharePage({ params }: SharePageProps) {
   }))
 
   return (
-    <main className="flex min-h-screen flex-col bg-transparent">
+    <main id="main-content" className="flex min-h-screen flex-col bg-transparent">
       <div className="flex flex-1 overflow-hidden">
         <div className="relative flex flex-1 flex-col overflow-hidden">
           <ChatInterface
             initialMessages={messages}
-            chatId={`share-${id}`}
+            chatId={generateUUID()}
             chatTitle={title}
           />
         </div>

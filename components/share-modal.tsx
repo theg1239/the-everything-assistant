@@ -1,245 +1,92 @@
 'use client'
 
-import { useEffect, useMemo, useState, type SVGProps } from 'react'
-import { Drawer } from 'vaul'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { SharePreviewCard, deriveSharePreview } from '@/components/share-preview-card'
-import { useMediaQuery } from '@/hooks/use-media-query'
-import { Link2, Loader2, Share2, Send } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
+import { Link2, Share2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { shareChat } from '@/app/actions/chats'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
+import { chatHistoryPageResponseSchema } from '@/lib/chat-history'
+import { readJson } from '@/lib/http'
+import { SharePreviewCard } from './share-preview-card'
 
 interface ShareModalProps {
   chatId: string
-  open: boolean
   onOpenChange: (open: boolean) => void
-  title?: string
-  previewMessages?: LegacyMessage[]
+  title: string
 }
 
-function ShareContent({
-  title,
-  shareUrl,
-  isLoading,
-  onCopy,
-  onNativeShare,
-  onLinkedIn,
-  onReddit,
-  previewMessages,
-}: {
-  title?: string
-  shareUrl: string
-  isLoading: boolean
-  onCopy: () => void
-  onNativeShare: () => void
-  onLinkedIn: () => void
-  onReddit: () => void
-  previewMessages: LegacyMessage[]
-}) {
-  return (
-    <div className="space-y-5">
-      <div className="text-center space-y-2">
-        <DialogTitle className="text-2xl font-semibold tracking-tight">{title || 'Share chat'}</DialogTitle>
-      </div>
-
-      <SharePreviewCard title={title || 'Shared chat'} messages={previewMessages} hideTitle />
-      <p className="text-center text-sm text-muted-foreground">later messages stay private</p>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Button
-          variant="secondary"
-          className="w-full justify-center"
-          onClick={onCopy}
-          disabled={!shareUrl || isLoading}
-        >
-          {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
-          {isLoading ? 'preparing…' : 'copy link'}
-        </Button>
-        <Button
-          variant="ghost"
-          className="w-full justify-center"
-          onClick={onNativeShare}
-          disabled={!shareUrl || isLoading}
-        >
-          <Share2 className="h-4 w-4" />
-          share
-        </Button>
-        <Button
-          variant="ghost"
-          className="w-full justify-center"
-          onClick={onLinkedIn}
-          disabled={!shareUrl || isLoading}
-        >
-          <LinkedInIcon className="h-4 w-4" />
-          linkedin
-        </Button>
-        <Button
-          variant="ghost"
-          className="w-full justify-center"
-          onClick={onReddit}
-          disabled={!shareUrl || isLoading}
-        >
-          <Send className="h-4 w-4" />
-          reddit
-        </Button>
-      </div>
-
-      {shareUrl && (
-        <div className="rounded-xl border border-white/10 bg-muted/30 px-4 py-3 text-xs text-muted-foreground break-all">
-          {shareUrl}
-        </div>
-      )}
-    </div>
-  )
+async function snapshot(chatId: string, signal: AbortSignal) {
+  const result = await shareChat(chatId)
+  if (!result.ok) throw Error(result.code)
+  const url = new URL('/share/' + encodeURIComponent(result.data.shareId), window.location.origin).href
+  const pages: LegacyMessage[][] = []
+  let before = ''
+  do {
+    const response = await fetch('/api/chat/' + encodeURIComponent(chatId) + '/messages' + before, {
+      cache: 'no-store', signal,
+    })
+    if (!response.ok) throw Error('couldn’t load preview')
+    const page = await readJson(response, chatHistoryPageResponseSchema)
+    pages.push(page.messages)
+    before = page.hasMore && page.messages[0] ? '?before=' + encodeURIComponent(page.messages[0].id) : ''
+  } while (before)
+  return { url, messages: pages.reverse().flat() }
 }
 
-export function ShareModal({
-  chatId,
-  open,
-  onOpenChange,
-  title,
-  previewMessages = [],
-}: ShareModalProps) {
-  const [shareUrl, setShareUrl] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [lastFetchedChatId, setLastFetchedChatId] = useState<string | null>(null)
-  const isMobile = useMediaQuery('(max-width: 768px)')
-
+export function ShareModal({ chatId, onOpenChange, title }: ShareModalProps) {
+  const [share, setShare] = useState<Awaited<ReturnType<typeof snapshot>>>()
   useEffect(() => {
-    setShareUrl('')
-    setLastFetchedChatId(null)
-  }, [chatId])
-
-  const preview = useMemo(() => deriveSharePreview(previewMessages), [previewMessages])
-
-  useEffect(() => {
-    if (!open) return
-    if (!chatId) {
-      toast.error('try again after the first reply.')
+    const controller = new AbortController()
+    snapshot(chatId, controller.signal).then(setShare, () => {
+      if (controller.signal.aborted) return
+      toast.error('couldn’t prepare this link')
       onOpenChange(false)
-      return
-    }
-    if (lastFetchedChatId === chatId && shareUrl) return
+    })
+    return () => controller.abort()
+  }, [chatId, onOpenChange])
 
-    let cancelled = false
-    const createShare = async () => {
-      try {
-        setIsLoading(true)
-        const result = await shareChat(chatId)
-        if (cancelled) return
-        if (!result.ok) {
-          if (result.code === 'unauthorized') {
-            toast.error('sign in to share this chat.')
-            onOpenChange(false)
-            return
-          }
-          throw new Error(result.code)
-        }
-        const origin = process.env.NEXT_PUBLIC_BASE_URL || window.location.origin
-        setShareUrl(new URL(`/share/${encodeURIComponent(result.data.shareId)}`, origin).href)
-        setLastFetchedChatId(chatId)
-      } catch (error) {
-        if (cancelled) return
-        console.error('failed to create share link', error)
-        toast.error('could not generate a share link. please try again.')
-      } finally {
-        if (!cancelled) setIsLoading(false)
-      }
-    }
-
-    void createShare()
-    return () => { cancelled = true }
-  }, [open, chatId, lastFetchedChatId, shareUrl, onOpenChange])
-
-  const handleCopy = async () => {
-    if (!shareUrl) return
+  const copy = async () => {
+    if (!share) return
     try {
-      await navigator.clipboard.writeText(shareUrl)
+      await navigator.clipboard.writeText(share.url)
       toast.success('link copied')
     } catch {
-      toast.error('copy the link manually')
+      toast.error('copy the link below')
     }
   }
 
-  const handleNativeShare = async () => {
-    if (!shareUrl) return
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: title || 'shared chat',
-          text: preview.question || 'Check out this conversation',
-          url: shareUrl,
-        })
-        return
-      } catch {
-        // fallback to copy
-      }
-    }
-    handleCopy()
-  }
-
-  const handleLinkedIn = () => {
-    if (!shareUrl) return
-    const url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
-
-  const handleReddit = () => {
-    if (!shareUrl) return
-    const url = `https://www.reddit.com/submit?url=${encodeURIComponent(shareUrl)}&title=${encodeURIComponent(title || 'Shared chat')}`
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
-
-  const content = (
-    <ShareContent
-      title={title}
-      shareUrl={shareUrl}
-      isLoading={isLoading}
-      onCopy={handleCopy}
-      onNativeShare={handleNativeShare}
-      onLinkedIn={handleLinkedIn}
-      onReddit={handleReddit}
-      previewMessages={previewMessages}
-    />
-  )
-
-  if (isMobile) {
-    return (
-      <Drawer.Root open={open} onOpenChange={onOpenChange}>
-        <Drawer.Portal>
-          <Drawer.Overlay className="fixed inset-0 bg-black/70 backdrop-blur-sm" />
-          <Drawer.Content
-            aria-label="Share chat"
-            className="fixed inset-x-0 bottom-0 z-[70] max-h-[85vh] rounded-t-3xl border border-border/50 bg-background/95 p-5 shadow-2xl"
-          >
-            <div className="mx-auto max-w-xl flex flex-col max-h-[calc(85vh-40px)]">
-              <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-border/60 flex-shrink-0" />
-              <div className="overflow-y-auto flex-1 min-h-0">
-                {content}
+  return (
+    <Dialog.Root open onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[65] bg-black/[.47]" />
+        <Dialog.Content className="space-sheet fixed inset-x-0 bottom-0 z-[70] mx-auto flex max-h-[85dvh] max-w-[480px] flex-col gap-3 rounded-t-[26px] bg-popover px-5 pb-6 pt-4 shadow-float min-[761px]:bottom-auto min-[761px]:top-1/2 min-[761px]:-translate-y-1/2 min-[761px]:rounded-[24px]">
+          <div className="flex shrink-0 items-center gap-2">
+            <Dialog.Title className="min-w-0 flex-1 truncate text-lg font-semibold" title={title}>{title}</Dialog.Title>
+            <Dialog.Close className="chat-icon" aria-label="close share"><X size={18} /></Dialog.Close>
+          </div>
+          <Dialog.Description className="shrink-0 text-sm text-muted-foreground">
+            anyone with the link can see this chat. later messages stay private.
+          </Dialog.Description>
+          {share ? (
+            <>
+              <SharePreviewCard messages={share.messages} />
+              <input readOnly aria-label="share link" className="min-h-11 w-full shrink-0 rounded-[10px] bg-well px-3 shadow-press" value={share.url} onFocus={e => e.target.select()} />
+              <div className="flex shrink-0 flex-wrap items-center gap-2 text-sm">
+                <button className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-3 text-primary-foreground" onClick={copy}><Link2 size={16}/>copy link</button>
+                <button className="flex min-h-11 items-center gap-2 px-2" onClick={() => {
+                  if (!navigator.share) return void copy()
+                  void navigator.share({ title, url: share.url }).catch(error => {
+                    if (error.name !== 'AbortError') void copy()
+                  })
+                }}><Share2 size={16}/>share</button>
+                <a target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-1" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(share.url)}`}>linkedin</a>
+                <a target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-1" href={`https://www.reddit.com/submit?url=${encodeURIComponent(share.url)}&title=${encodeURIComponent(title)}`}>reddit</a>
               </div>
-            </div>
-          </Drawer.Content>
-        </Drawer.Portal>
-      </Drawer.Root>
-    )
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto bg-background p-6 text-foreground">
-        {content}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// lucide-react 1.0 dropped brand icons; inline the LinkedIn mark instead.
-function LinkedInIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
-      <path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z" />
-    </svg>
+            </>
+          ) : <p role="status">preparing…</p>}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

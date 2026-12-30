@@ -514,7 +514,7 @@ const PureMessageBubble = ({
         })()}
 
       {/* Handle music player tool commands */}
-      <MusicPlayerToolHandler toolInvocations={toolInvocations} />
+      {!message.metadata?.sharedHistory && <MusicPlayerToolHandler toolInvocations={toolInvocations} />}
 
       {isUser &&
         (editing && onRevise ? (
@@ -551,7 +551,7 @@ const PureMessageBubble = ({
             </div>
           </form>
         ) : (
-          <div className="flex min-w-0 items-center justify-end gap-1">
+          <div className="flex min-h-[44px] min-w-0 items-center justify-end gap-1">
             {onRevise && (
               <button
                 className="chat-icon chat-edit"

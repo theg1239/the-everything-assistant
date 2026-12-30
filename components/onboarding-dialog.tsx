@@ -24,7 +24,7 @@ const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     id: 'ask',
     title: 'ask about campus',
     description:
-      'Search past papers, check the mess menu, and look up attendance, marks, timetables, and grades from one chat.',
+      'search past papers, check the mess menu, and look up attendance, marks, timetables, and grades from one chat.',
     examples: [
       'find BCSE302L past papers',
       'what is on the mess menu today',
@@ -35,13 +35,13 @@ const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     id: 'vtop',
     title: 'link vtop',
     description:
-      'Your VTOP password is encrypted on our server, never stored in plaintext, and you can unlink any time in settings.',
+      'your VTOP password is encrypted on the server. unlink it in settings.',
   },
   {
     id: 'hub',
     title: 'open the hub',
     description:
-      'Use the hub to view your next class, attendance projections, mess menu, and past papers directly.',
+      'use the hub to see your next class, attendance projections, mess menu, and past papers directly.',
   },
 ]
 
@@ -104,19 +104,19 @@ export function OnboardingDialog({ isOpen, onClose }: OnboardingDialogProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={open => !open && completeAndClose()} modal={true}>
-      <DialogContent className="w-[calc(100vw-32px)] max-w-md rounded-[20px] border border-border bg-card p-6 text-foreground shadow-none">
+      <DialogContent data-allow-touch-scroll className="space-sheet max-h-[85dvh] w-[calc(100vw-32px)] max-w-[480px] overflow-y-auto rounded-[24px] border-0 bg-popover p-6 text-foreground shadow-float [&>button]:size-11">
         <div className="space-y-4">
           <div className="flex items-center justify-between pr-8">
-            <span className="text-[13px] text-muted-foreground tabular-nums">
+            <span className="text-[.8125rem] text-muted-foreground tabular-nums">
               {currentStep + 1} / {totalSteps}
             </span>
           </div>
 
           <div className="space-y-2">
-            <DialogTitle className="text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-foreground">
+            <DialogTitle className="text-[1.375rem] font-semibold leading-[1.25] tracking-[-0.02em] text-foreground">
               {step.title}
             </DialogTitle>
-            <DialogDescription className="text-[15px] leading-[1.45] text-muted-foreground">
+            <DialogDescription className="text-[.9375rem] leading-[1.45] text-muted-foreground">
               {step.description}
             </DialogDescription>
           </div>
@@ -128,7 +128,7 @@ export function OnboardingDialog({ isOpen, onClose }: OnboardingDialogProps) {
                   key={example}
                   type="button"
                   onClick={() => handleSelectExample(example)}
-                  className="w-full min-h-[44px] py-2.5 flex items-center justify-between gap-3 text-left text-[15px] text-foreground hover:bg-secondary/50 transition-colors duration-150"
+                  className="w-full min-h-[44px] py-2.5 flex items-center justify-between gap-3 text-left text-[.9375rem] text-foreground hover:bg-secondary/50 transition-colors duration-150"
                 >
                   <span>{example}</span>
                   <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -137,7 +137,7 @@ export function OnboardingDialog({ isOpen, onClose }: OnboardingDialogProps) {
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
             <div className="flex items-center" role="tablist" aria-label="Tutorial steps">
               {ONBOARDING_STEPS.map((item, index) => (
                 <button
@@ -167,7 +167,7 @@ export function OnboardingDialog({ isOpen, onClose }: OnboardingDialogProps) {
                   type="button"
                   variant="outline"
                   onClick={prevStep}
-                  className="min-h-[44px] px-4 rounded-[10px] border-border text-[15px]"
+                  className="min-h-[44px] px-4 rounded-[10px] border-border text-[.9375rem]"
                 >
                   back
                 </Button>
@@ -176,7 +176,7 @@ export function OnboardingDialog({ isOpen, onClose }: OnboardingDialogProps) {
                 <Button
                   type="button"
                   onClick={completeAndClose}
-                  className="min-h-[44px] px-5 rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/90 text-[15px] font-medium"
+                  className="min-h-[44px] px-5 rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/90 text-[.9375rem] font-medium"
                 >
                   done
                 </Button>
@@ -184,7 +184,7 @@ export function OnboardingDialog({ isOpen, onClose }: OnboardingDialogProps) {
                 <Button
                   type="button"
                   onClick={nextStep}
-                  className="min-h-[44px] px-5 rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/90 text-[15px] font-medium"
+                  className="min-h-[44px] px-5 rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/90 text-[.9375rem] font-medium"
                 >
                   next
                 </Button>

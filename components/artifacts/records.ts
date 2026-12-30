@@ -12,7 +12,7 @@ export type RecordRow = {
   notes?: string[]
 }
 export type Table = { heading?: string; headers: string[]; rows: string[][] }
-export type Records = { rows: RecordRow[]; tables?: Table[]; empty?: string }
+export type Records = { rows: readonly RecordRow[]; tables?: readonly Table[]; empty?: string }
 
 export function text(value: unknown): string {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value)

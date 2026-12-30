@@ -3,7 +3,7 @@ import { Course, FFCSToolData, getCourseData } from '@/lib/ffcs-tool'
 import TimetableGrid, { TimetableEntry, TimetableSchema } from '../timetable-grid'
 import { v4 as uuidv4 } from 'uuid'
 import { Calendar, X } from 'lucide-react'
-import { isRecord } from './artifact-data'
+import { isRecord } from '../narrow'
 import { readPreHydrationValue, useHydrationSafeField } from '@/lib/hydration-safe'
 
 const isTimetableEntry = (value: unknown): value is TimetableEntry =>

@@ -233,7 +233,7 @@ export function normalizePart(part: CampusPart, raw: unknown, at: Date): CampusD
   )
     return null
   const data = asRecord(raw.structured_data) ?? raw
-  const output = getRawText(raw)
+  const output = getRawText(raw) || (typeof raw.summary === 'string' ? raw.summary : '')
   const table = tableRows(data, output)
   switch (part) {
     case 'timetable':

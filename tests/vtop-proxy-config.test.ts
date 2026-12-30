@@ -41,7 +41,7 @@ test('sync refuses a redirect without forwarding credentials', async t => {
   const paths: string[] = []
   const server = createServer((request, response) => {
     paths.push(request.url ?? '')
-    if (request.url === '/sync') response.writeHead(307, { Location: '/other' })
+    if (request.url === '/sync?stream=1') response.writeHead(307, { Location: '/other' })
     response.end('{}')
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -52,8 +52,8 @@ test('sync refuses a redirect without forwarding credentials', async t => {
   assert.ok(address && typeof address === 'object')
   process.env.VTOP_PROXY_URL = `http://127.0.0.1:${address.port}`
   await assert.rejects(
-    callVtopSync({ username: 'student', password: 'test' }, ['marks'], vtopProxyHeaders()),
+    callVtopSync({ username: 'student', password: 'test' }, ['marks']),
     /redirect/
   )
-  assert.deepEqual(paths, ['/sync'])
+  assert.deepEqual(paths, ['/sync?stream=1'])
 })

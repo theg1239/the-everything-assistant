@@ -42,7 +42,7 @@ This document captures how the Everything Assistant is wired at the platform lay
 
 ### Account Lifecycle
 
-- `app/actions/account.ts` exposes `deleteAccountAction` to purge user rows plus dependent tables (memories, chats, MFA credentials, hub snapshots). Audit logs recorded via `logSecurityEvent`.
+- `app/actions/account.ts` exposes `deleteAccountAction` to purge user rows plus dependent tables (memories, chats, MFA credentials, hub snapshots).
 
 ---
 
@@ -103,8 +103,6 @@ Below is a non-exhaustive, categorized table—refer to the path column while de
 |                              | `GET/PATCH /memories/settings`        | `.../settings/route.ts`                      | Toggle auto-save, token budget, filters.                                                                                     |
 | **User Prefs & MFA**         | `GET/PATCH /user/preferences`         | `app/api/user/preferences/route.ts`          | Persist UI prefs + daily briefing options.                                                                                   |
 |                              | `/user/mfa/**/*`                      | see §2                                       | Full MFA lifecycle (status, setup, verify, backup codes, WebAuthn).                                                          |
-| **Hub + VTOP**               | `POST /hub`                           | `app/api/hub/route.ts`                       | Execute any tool by name (used by hub quick actions).                                                                        |
-|                              | `POST /hub/vtop`                      | `.../vtop/route.ts`                          | Dedicated VTOP streaming endpoint returning `vtopResultSchema`-validated JSON.                                               |
 | **Knowledge & Tools**        | `GET /knowledge`                      | `app/api/knowledge/route.ts`                 | Dumps all `vit_rag_chunks` (admin helper).                                                                                   |
 |                              | `POST /suggestions`                   | `app/api/suggestions/route.ts`               | Generate follow-up questions.                                                                                                |
 |                              | `POST /feedback`                      | `app/api/feedback/route.ts`                  | Create GitHub issues for feedback or KB contributions.                                                                       |
@@ -146,7 +144,7 @@ The Worker runs `runBriefingBatch` every five minutes. The `sendBriefing` action
 
 See `04-multi-channel-and-services.md` for deep dives, but from the platform’s POV:
 
-- `/api/hub/vtop` communicates with the **VTOP proxy service** (`services/proxy-service`) which performs CLI invocations. The proxy shares `hub-capabilities.json` via the `HUB_CAPABILITIES_PATH` fallback.
+- The hub uses `app/actions/hub.ts` to communicate with the **VTOP proxy service** (`services/proxy-service`) which performs CLI invocations. The proxy shares `hub-capabilities.json` via the `HUB_CAPABILITIES_PATH` fallback.
 
 ---
 

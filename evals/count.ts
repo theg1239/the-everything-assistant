@@ -50,12 +50,10 @@ async function count() {
     .replace('${currentVITInfo}', () => context), task('followUp', { user, answer, capabilities: ['attendance'] }))
   row('Portal parser', template(chatDir + 'vtop-parser.ts').replace('${userContext}', user).replace('${command}', command)
     .replace('${JSON.stringify(rawData)}', json).replace('${describeDownloadInfo(rawData)}', ''), task('parser', { command, raw, user }))
-  for (const [path, start] of [['app/actions/hub.ts', 'const prompt = ['], ['app/api/hub/vtop/route.ts', 'prompt: [']] as const) {
-    const parts = strings(path, start).split('\n')
-    parts.splice(1, 0, 'Command: attendance')
-    parts.splice(path.includes('actions') ? parts.length : parts.length - 1, 0, JSON.stringify(raw, null, 2))
-    row(path, parts.join('\n'), task('hub', { command, raw }))
-  }
+  const hub = strings('app/actions/hub.ts', 'const prompt = [').split('\n')
+  hub.splice(1, 0, 'Command: attendance')
+  hub.push(JSON.stringify(raw, null, 2))
+  row('app/actions/hub.ts', hub.join('\n'), task('hub', { command, raw }))
   row('Placement', template('lib/scrapers/placement-scraper.ts').replace('${userContext}', '').replace('${rawData.year}', '2026-27')
     .replace('${JSON.stringify(rawData.data)}', '{}'), task('placement', { year: '2026-27', data: {} }))
   const request = 'choose calculus'

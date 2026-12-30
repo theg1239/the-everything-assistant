@@ -11,7 +11,7 @@ import { useSession, signIn } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
 import type { MaximizedItem } from '@/components/message-bubble'
 import { motion } from 'framer-motion'
-import { Download, Plus, ChevronDown, GraduationCap, Share, LogIn } from 'lucide-react'
+import { Download, Plus, ChevronDown, Share, LogIn } from 'lucide-react'
 import { HamburgerButton } from '@/components/hamburger-button'
 import { Button } from '@/components/ui/button'
 import { SuggestedQuestions } from '@/components/suggested-questions'
@@ -272,7 +272,6 @@ interface ChatInterfaceProps {
   chatTitle?: string
 }
 
-const DAILY_BRIEFING_STORAGE_KEY = 'ea.hub.daily-briefing-date'
 const GUEST_STORAGE_KEY = 'ea.guest-session'
 const GUEST_MESSAGE_LIMIT = 2
 
@@ -1040,7 +1039,6 @@ function PureChatInterfaceComponent({
   const { isOpen: sidebarOpen, toggle: toggleSidebar } = useSidebar()
   const [hubOpen, setHubOpen] = useState(false)
   const [pendingBriefingAction, setPendingBriefingAction] = useState<HubVTOPCommand | null>(null)
-  const [showDailyBriefingLabel, setShowDailyBriefingLabel] = useState(false)
   const [loadedHub, setLoadedHub] = useState<Promise<PersonalHubState>>()
   const hubStatePromise = hubActions ? loadedHub : EMPTY_HUB_STATE_PROMISE
   const requestedHub = useRef(false)
@@ -1205,28 +1203,6 @@ function PureChatInterfaceComponent({
     window.addEventListener('chatTitleUpdated', handleTitleUpdate)
     return () => window.removeEventListener('chatTitleUpdated', handleTitleUpdate)
   }, [resolvedChatId])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const updateLabel = () => {
-      const now = new Date()
-      const todayKey = `${now.getFullYear()}-${`${now.getMonth() + 1}`.padStart(2, '0')}-${`${now
-        .getDate()
-        .toString()
-        .padStart(2, '0')}`}`
-      const lastSeen = window.localStorage.getItem(DAILY_BRIEFING_STORAGE_KEY)
-      setShowDailyBriefingLabel(!lastSeen || lastSeen !== todayKey)
-    }
-    updateLabel()
-    const seenListener = () => updateLabel()
-    const resetListener = () => updateLabel()
-    window.addEventListener('ea.dailyBriefingSeen', seenListener)
-    window.addEventListener('ea.dailyBriefingReset', resetListener)
-    return () => {
-      window.removeEventListener('ea.dailyBriefingSeen', seenListener)
-      window.removeEventListener('ea.dailyBriefingReset', resetListener)
-    }
-  }, [])
 
   useEffect(() => {
     if (!searchParams) return
@@ -2291,136 +2267,6 @@ function PureChatInterfaceComponent({
                   </p>
                 )}{' '}
               </div>
-
-              {/*
-              <div className="w-full max-w-5xl flex justify-center -mt-3">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 0.2, ease: 'easeOut' }}
-                >
-                  <button
-                    onClick={() => {
-                      if (isGuest) {
-                        handleLoginClick()
-                        return
-                      }
-                      setHubOpen(true)
-                      if (showDailyBriefingLabel && typeof window !== 'undefined') {
-                        window.setTimeout(() => {
-                          try {
-                            window.localStorage.removeItem(DAILY_BRIEFING_STORAGE_KEY)
-                            window.dispatchEvent(new CustomEvent('ea.dailyBriefingReset'))
-                          } catch (error) {
-                            console.warn('failed to reset daily briefing flag', error)
-                          }
-                        }, 50)
-                      }
-                      setShowDailyBriefingLabel(false)
-                    }}
-                    aria-label="Open hub"
-                    className="hub-gradient-btn"
-                    style={{ minWidth: '320px', paddingLeft: '32px', paddingRight: '32px' }}
-                  >
-                    <span className="hub-gradient-inner">
-                      <GraduationCap className="h-4 w-4 mr-2" />
-                      <span>
-                        {isGuest
-                          ? 'sign in'
-                          : showDailyBriefingLabel
-                            ? 'daily briefing'
-                            : 'hub'}
-                      </span>
-                    </span>
-                  </button>
-                </motion.div>
-
-                <style jsx>{`
-                  .hub-gradient-btn {
-                    position: relative;
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    height: 40px;
-                    padding: 0 14px;
-                    border-radius: 9999px;
-                    border: 1px solid rgba(255, 255, 255, 0.08);
-                    cursor: pointer;
-                    color: var(--card-foreground);
-                    background: linear-gradient(
-                      90deg,
-                      rgba(110, 231, 249, 0.25) 0%,
-                      rgba(167, 139, 250, 0.25) 25%,
-                      rgba(244, 114, 182, 0.25) 50%,
-                      rgba(245, 158, 11, 0.25) 75%,
-                      rgba(110, 231, 249, 0.25) 100%
-                    );
-                    backdrop-filter: blur(8px);
-                    -webkit-backdrop-filter: blur(8px);
-                    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-                    transition:
-                      transform 160ms ease,
-                      box-shadow 200ms ease,
-                      border-color 200ms ease;
-                    overflow: hidden;
-                  }
-                  .hub-gradient-btn::before {
-                    content: '';
-                    position: absolute;
-                    inset: -2px;
-                    border-radius: inherit;
-                    background: linear-gradient(90deg, #6ee7f9, #a78bfa, #f472b6, #f59e0b, #6ee7f9);
-                    background-size: 200% 200%;
-                    filter: blur(10px);
-                    opacity: 0.45;
-                    z-index: 0;
-                    animation: hub-shine 5s linear infinite;
-                  }
-                  .hub-gradient-btn:hover {
-                    transform: translateY(-1px) scale(1.02);
-                    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
-                    border-color: rgba(255, 255, 255, 0.12);
-                  }
-                  .hub-gradient-inner {
-                    position: relative;
-                    z-index: 1;
-                    display: inline-flex;
-                    align-items: center;
-                    font-size: 0.9rem;
-                    line-height: 1;
-                    font-weight: 500;
-                    color: hsl(var(--foreground));
-                  }
-                  .hub-gradient-inner :global(svg) {
-                    color: hsl(var(--foreground));
-                  }
-                  .hub-gradient-btn::after {
-                    content: '';
-                    position: absolute;
-                    inset: 0;
-                    border-radius: inherit;
-                    background: radial-gradient(
-                      120% 120% at 50% 100%,
-                      rgba(255, 255, 255, 0.06) 0%,
-                      transparent 55%
-                    );
-                    z-index: 1;
-                    pointer-events: none;
-                  }
-                  @keyframes hub-shine {
-                    0% {
-                      background-position: 0% 50%;
-                    }
-                    50% {
-                      background-position: 100% 50%;
-                    }
-                    100% {
-                      background-position: 0% 50%;
-                    }
-                  }
-                `}</style>
-              </div>
-              */}
 
               {errorMessage && <StreamingErrorDisplay message={errorMessage} />}
 

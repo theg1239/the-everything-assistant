@@ -95,9 +95,9 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
 
 - `app/actions/hub.ts` orchestrates everything server-side:
   - `loadPersonalHubState` builds the current `PersonalHubState` from Prisma `VTOPSnapshot` rows (`lib/vtop-snapshots.ts`).
-  - `syncCoreHubSnapshots` hits the proxy batch endpoint to refresh the nine “core” commands (profile, timetable, attendance, marks, cgpa, exams, da, etc.).
+  - `syncHubSnapshotsBatch` refreshes the requested commands in one proxy call. Without arguments it refreshes profile, timetable, attendance, marks, CGPA, exams and assignments.
   - `refreshVTOPSnapshotAction` executes a single VTOP tool call when the user taps “Refresh” in the UI.
-  - `runHubToolAction` proxies any other tool defined in `lib/tools.ts`.
+  - `runHubToolAction` permits only faculty, placement, past paper, syllabus and mess menu lookups.
 - Capabilities, parser hints, auto-sync flags, and interactive requirements are defined in `hub-capabilities.json` + `lib/hub/capabilities.ts`. Adding a new VTOP CLI command requires updating both.
 
 ### Daily Briefing

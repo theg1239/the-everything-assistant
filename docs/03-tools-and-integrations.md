@@ -94,7 +94,7 @@ All of these tools return structured JSON that the assistant can render as markd
 1. The assistant (or hub) calls the `queryVTOP` tool with `command` and optional exact flags (`semester` index or `"list"`, option indices, `materials` index grammar, application fields). Multi-step commands return `needs_selection` / `needs_input` / `needs_confirmation` with the full `step.options` list and a `continuation`; the model (or the workflow card) continues with `continuation` + `choice` (option id(s), a value, or `true`/`false`).
 2. `lib/tools.ts` resolves credentials (stored per user or via `VTOPCredentialsDialog`), builds a payload, and calls the proxy service (`services/proxy-service`, default `http://localhost:3001`).
 3. The proxy runs the CLI (`POST /vtop`), continues workflows (`POST /vtop/continue`, which rejects anything that is not an offered option id with `400 invalid_input` + `validIds`), and returns raw JSON + temporary download links.
-4. `app/api/hub/vtop/route.ts` (or server actions in `app/actions/hub.ts`) parse the raw output via `lib/hub/parsers/*`, or falls back to Gemini to format into the shared `vtopResultSchema`.
+4. Server actions in `app/actions/hub.ts` parse output with `lib/hub/parsers/*` and fall back to the configured formatter for the shared `vtopResultSchema`.
 5. Snapshots are stored in Prisma (`VTOPSnapshot`).
 6. Hub panels and the daily briefing overlay (`components/hub/daily-briefing-overlay.tsx`) render structured content or quick insight summaries.
 

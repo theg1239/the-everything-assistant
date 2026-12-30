@@ -286,11 +286,6 @@ export default function HubShell({
     const reference = nowTick ? new Date(nowTick) : new Date()
     try {
       window.localStorage.setItem(DAILY_BRIEFING_STORAGE_KEY, formatLocalDateKey(reference))
-      window.dispatchEvent(
-        new CustomEvent('ea.dailyBriefingSeen', {
-          detail: { date: formatLocalDateKey(reference) },
-        })
-      )
     } catch (error) {
       console.warn('[hub] failed to persist briefing seen flag', error)
     }
@@ -499,20 +494,6 @@ export default function HubShell({
     }
     launchDailyBriefing()
   }, [visible, launchDailyBriefing, forceDailyBriefing])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const handleReset = () => {
-      if (!visible) {
-        pendingBriefingResetRef.current = true
-        setState({ dailyBriefingTriggered: false })
-        return
-      }
-      forceDailyBriefing()
-    }
-    window.addEventListener('ea.dailyBriefingReset', handleReset)
-    return () => window.removeEventListener('ea.dailyBriefingReset', handleReset)
-  }, [forceDailyBriefing, visible, setState])
 
   useEffect(() => {
     if (linked) {

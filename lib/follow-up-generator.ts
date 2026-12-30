@@ -1,6 +1,9 @@
 import { taskPrompt } from '@/lib/prompts'
 import { generateText } from 'ai'
 import { languageModel, providerOptions } from '@/lib/ai'
+import { saveTokenUsage } from '@/lib/db'
+import { getModelConfig } from '@/lib/model-registry'
+import { normalizeTokenUsage } from '@/lib/token-usage'
 import { descriptions } from './tool-descriptions'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
 
@@ -35,6 +38,12 @@ export async function generateFollowUpSuggestions(
       providerOptions: providerOptions('followUps'),
     })
 
+    await saveTokenUsage({
+      userId,
+      model: getModelConfig('followUps').modelId,
+      ...normalizeTokenUsage(result.usage),
+      meta: { type: 'suggestions' },
+    })
     const suggestions = result.text
       .split('\n')
       .filter((line: string) => line.trim().length > 0)

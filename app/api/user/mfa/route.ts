@@ -1,3 +1,4 @@
+import { emailBinding } from '@/lib/runtime'
 import { NextResponse } from 'next/server'
 import { authAllowingPendingMfa } from '@/lib/auth'
 import { canEncryptTotpSecret } from '@/lib/mfa-secret'
@@ -32,7 +33,7 @@ export async function GET() {
       ...(!session.mfa.required || session.mfa.verified
         ? {
             availability: {
-              email: Boolean(process.env.RESEND_API_KEY?.trim()),
+              email: Boolean(emailBinding()),
               authenticator: await canEncryptTotpSecret(),
               security_key: true,
             },

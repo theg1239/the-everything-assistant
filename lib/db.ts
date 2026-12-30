@@ -1,3 +1,4 @@
+import { webUrl } from './output-url'
 import * as z from 'zod'
 import { prisma } from './prisma'
 import { sanitizeToolInvocations } from './sanitize-tools'
@@ -31,7 +32,7 @@ const storedToolInvocationSchema = z.looseObject({
 export type StoredToolInvocation = z.infer<typeof storedToolInvocationSchema>
 
 const attachmentSchema = z.object({
-  url: z.string(),
+  url: z.string().refine(value => Boolean(webUrl(value))),
   name: z.string().nullish(),
   contentType: z.string(),
 })
@@ -495,7 +496,7 @@ export async function saveMessage(
       role,
       content,
       tool_invocations: safeToolInvocations,
-      attachments,
+      attachments: attachments?.filter(file => webUrl(file.url)),
     },
     select: { id: true, created_at: true },
   })

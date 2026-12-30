@@ -1,12 +1,13 @@
 'use client'
 
+import { webUrl } from '@/lib/output-url'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ChevronDown, ChevronUp, ListChecks, Copy, ExternalLink } from 'lucide-react'
 import React from 'react'
 import { OptimizedMarkdown } from '@/components/optimized-markdown'
-import { asArray, asRecord, asString, asText, type UnknownRecord } from './artifact-data'
+import { asArray, asRecord, asText, type UnknownRecord } from './artifact-data'
 
 export default function QuestionPatternsArtifact({ data }: { data: unknown }) {
   const [expanded, setExpanded] = React.useState<Record<number, boolean>>({})
@@ -218,9 +219,9 @@ export default function QuestionPatternsArtifact({ data }: { data: unknown }) {
                           key={sidx}
                           className="text-xs sm:text-sm text-muted-foreground p-2.5 rounded-md bg-card/40 border border-border/30 hover:border-border/50 transition-colors"
                         >
-                          {sp.url ? (
+                          {webUrl(sp.url) ? (
                             <a
-                              href={asString(sp.url)}
+                              href={webUrl(sp.url)}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center justify-between w-full gap-2 hover:text-foreground transition-colors group"

@@ -1,5 +1,6 @@
 'use client'
 
+import { webUrl, openWebUrl } from '@/lib/output-url'
 import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -66,7 +67,7 @@ const parseRegistrationResult = (value: unknown): RegistrationResult => {
   return {
     success: asBoolean(record.success),
     message: asString(record.message),
-    registrationUrl: asString(record.registrationUrl),
+    registrationUrl: webUrl(record.registrationUrl),
     event: event && {
       id: textOf(event.id),
       name: textOf(event.name),
@@ -181,7 +182,7 @@ export default function GravitasEventRegistrationArtifact({ data: rawData }: { d
                 <Button
                   size="sm"
                   className="h-8 w-full sm:w-auto"
-                  onClick={() => window.open(registrationUrl, '_blank')}
+                  onClick={() => openWebUrl(registrationUrl)}
                 >
                   <ExternalLink className="h-3.5 w-3.5 mr-1" />
                   Open Registration
@@ -244,7 +245,7 @@ export default function GravitasEventRegistrationArtifact({ data: rawData }: { d
                     variant="ghost"
                     size="sm"
                     className="h-8 w-full sm:w-auto"
-                    onClick={() => window.open(`${base}/${alt.id}`, '_blank')}
+                    onClick={() => openWebUrl(`${base}/${alt.id}`)}
                   >
                     Get Link
                     <ChevronRight className="h-3.5 w-3.5 ml-1" />

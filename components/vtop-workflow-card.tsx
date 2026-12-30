@@ -1,5 +1,6 @@
 'use client'
 
+import { webUrl } from '@/lib/output-url'
 import { useMemo, useState } from 'react'
 import * as z from 'zod'
 import {
@@ -274,7 +275,7 @@ export function VTOPFilesList({ files, bundle }: { files: VtopFile[]; bundle?: W
   return (
     <div className="space-y-2">
       <ul className="divide-y rounded-lg border" role="list">
-        {files.map(file => (
+        {files.filter(file => webUrl(file.url)).map(file => (
           <li key={file.id} className="flex items-center gap-3 px-3 py-2 text-sm">
             <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             <span className="min-w-0 flex-1">
@@ -305,7 +306,7 @@ export function VTOPFilesList({ files, bundle }: { files: VtopFile[]; bundle?: W
           </li>
         ))}
       </ul>
-      {bundle && files.length > 1 && (
+      {bundle && webUrl(bundle.url) && files.length > 1 && (
         <Button asChild size="sm" variant="outline">
           <a href={bundle.url} download={bundle.name} rel="noopener noreferrer">
             <Download className="mr-1 h-3.5 w-3.5" aria-hidden />
@@ -390,7 +391,7 @@ export function VTOPWorkflowCard({ data }: { data: unknown }) {
 
       {result.links && result.links.length > 0 && (
         <ul className="space-y-1 text-sm" role="list">
-          {result.links.map(link => (
+          {result.links.filter(link => webUrl(link.url)).map(link => (
             <li key={link.url} className="flex items-center gap-2">
               <Link2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
               <a

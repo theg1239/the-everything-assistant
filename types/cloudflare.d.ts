@@ -22,6 +22,16 @@ declare module 'cloudflare:workers' {
     VECTOR_HYPERDRIVE: { connectionString: string }
     PUBLIC_LOOKUPS: { limit(input: { key: string }): Promise<{ success: boolean }> }
     ASSETS: { fetch(url: Request | string): Promise<Response> }
-    UPLOADS: { put(key: string, body: ArrayBuffer, options: UploadMetadata): Promise<unknown> }
+    EMAIL?: import('../lib/email/send').EmailBinding
+    UPLOADS: {
+      put(key: string, body: Blob, options: UploadMetadata): Promise<unknown>
+      get(
+        key: string
+      ): Promise<{
+        body: ReadableStream
+        httpMetadata?: Partial<UploadMetadata['httpMetadata']>
+      } | null>
+      delete(key: string): Promise<void>
+    }
   }
 }

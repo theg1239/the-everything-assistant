@@ -1,5 +1,6 @@
 'use client'
 
+import { webUrl, imageUrl } from '@/lib/output-url'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import dynamic from 'next/dynamic'
@@ -595,7 +596,8 @@ const PureMessageBubble = ({
           {attachments.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-2">
               {attachments.map(att => {
-                const isImage = att.contentType?.startsWith('image/')
+                if (!webUrl(att.url)) return null
+                const isImage = att.contentType?.startsWith('image/') && imageUrl(att.url)
                 const isPdf = att.contentType === 'application/pdf'
                 const fileName = att.name || att.url.split('/').pop() || 'file'
                 const fileType = isPdf ? 'PDF' : isImage ? 'Image' : 'File'

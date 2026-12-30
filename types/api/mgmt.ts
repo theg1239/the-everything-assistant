@@ -107,16 +107,3 @@ export const mgmtUserMessagesResponseSchema = z.object({
     })
   ),
 })
-
-/** `POST /api/hub/send-briefing` (success body). */
-export const sendBriefingResponseSchema = z.object({
-  ok: z.literal(true),
-  user: z.object({ id: z.string(), email: z.string(), name: z.string().nullable() }),
-  briefing: z.object({
-    greeting: z.string(),
-    messages: z.number(),
-    actions: z.number(),
-    scheduledAt: z.string().nullable(),
-    referenceTime: z.string(),
-  }),
-})

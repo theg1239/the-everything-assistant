@@ -17,14 +17,20 @@ The root app uses [vinext](https://developers.cloudflare.com/workers/framework-g
 Use `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG_KEY` at build time. Keep the uppercase prefix. Preserve the existing authentication secret and VTOP key material across releases.
 
 - `ASSETS` serves public files, including datasets used by server tools.
-- `UPLOADS` stores public chat files in the existing `the-everything-assistant` R2 bucket. The Worker returns URLs under `cdn.everything-assistant.com` by default. Only Node development uses S3 credentials.
+- `UPLOADS` requires a private `the-everything-assistant-private-uploads` R2 bucket. Keep public access disabled. Use `R2_PRIVATE_UPLOAD_BUCKET` for Node development. The app serves files to their owner and grants the model five minutes of read access. Existing public files require separate migration.
 - `NEXT_INC_CACHE_R2_BUCKET` reserves `the-everything-assistant-next-cache` for future shared caching. Leave it out of `WORKER_OPTIONAL_BINDINGS` until a cache adapter needs it. The base port uses no shared route cache.
 
 ## Sign-in and VTOP
 
 Generate `MFA_SECRETS_KEY` with `openssl rand -base64 32`. Keep it separate from `VTOP_CREDENTIALS_KEY` and back it up. To rotate, set the optional `MFA_SECRETS_KEY_PREVIOUS` to the old value and install a new current key. A successful authenticator check upgrades a legacy plaintext secret or re-encrypts an old secret. Keep the previous key until all affected accounts have migrated. Pending authenticator setup also requires the session that started it.
 
-Enable `RESEND_API_KEY` and set `RESEND_FROM` to a verified sender before serving accounts that use email MFA. If delivery is unavailable, existing factors stay enrolled and students can use backup codes. Check `WEBAUTHN_ORIGIN` and `WEBAUTHN_RP_ID` against the public origin and domain. Configure an HTTPS `VTOP_PROXY_URL` and `VTOP_PROXY_API_KEY` for production.
+Verify `mail.everything-assistant.com` for Cloudflare Email Sending. The `EMAIL` binding allows only `assistant@mail.everything-assistant.com`. Without the binding, email MFA is unavailable and scheduled delivery stops. If delivery is unavailable, existing factors stay enrolled and students can use backup codes. Check `WEBAUTHN_ORIGIN` and `WEBAUTHN_RP_ID` against the public origin and domain. Configure an HTTPS `VTOP_PROXY_URL` and `VTOP_PROXY_API_KEY` for production.
+
+## Daily briefing
+
+Set `EMAIL_DAILY_LIMIT` to a conservative daily allowance within the account quota. Without it, only verification codes can be sent. Briefings stop when total attempts reach 75% of the configured allowance per UTC day. Verification codes can use the remaining allowance. Set `NEXT_PUBLIC_BASE_URL` to the public app origin for email links.
+
+The Worker checks opted-in students every five minutes in India time and processes up to 25 due students per run. A claim in preferences prevents duplicate scheduled sends. A provider rejection releases the claim for retry. A crash during delivery leaves the claim in place for that day to avoid duplicate mail.
 
 ## Access state
 

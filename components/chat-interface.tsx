@@ -11,7 +11,7 @@ import { useSession, signIn } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
 import type { MaximizedItem } from '@/components/message-bubble'
 import { motion } from 'framer-motion'
-import { Download, Plus, ChevronDown, GraduationCap, Share, LogIn } from 'lucide-react'
+import { Download, Plus, ChevronDown, Share, LogIn } from 'lucide-react'
 import { HamburgerButton } from '@/components/hamburger-button'
 import { Button } from '@/components/ui/button'
 import { SuggestedQuestions } from '@/components/suggested-questions'
@@ -20,7 +20,6 @@ import { ChatHeader } from '@/components/chat-header'
 import { MobilePdfDockButton, DesktopPdfDockButton } from '@/components/pdf-dock'
 import { MultimodalInput } from '@/components/multimodal-input'
 import type { HubActionHandlers } from '@/components/hub/hub'
-import { loadPersonalHubSnapshots } from '@/app/actions/hub'
 import { HubStoreProvider } from '@/components/hub/hub-store'
 import { ShareModal } from '@/components/share-modal'
 import { HUB_COMMANDS } from '@/types/hub'
@@ -248,7 +247,6 @@ const areHubActionsEqual = (a?: HubActionHandlers, b?: HubActionHandlers) => {
   if (!a || !b) return false
   return (
     a.refreshState === b.refreshState &&
-    a.syncCore === b.syncCore &&
     a.syncBatch === b.syncBatch &&
     a.refreshVTOP === b.refreshVTOP &&
     a.runTool === b.runTool
@@ -261,14 +259,11 @@ interface ChatInterfaceProps {
   /** Whether older persisted messages exist beyond `initialMessages`. */
   hasEarlierMessages?: boolean
   chatId?: string
-  autoResume?: boolean
   /** Link status streams with the page. The drawer requests snapshots on first open. */
-  hubState?: Promise<PersonalHubState>
   hubActions?: HubActionHandlers
   chatTitle?: string
 }
 
-const DAILY_BRIEFING_STORAGE_KEY = 'ea.hub.daily-briefing-date'
 
 /** Calls `fn`, swallowing anything it throws. */
 /** Scrolls a container to its end instantly (no smooth scrolling). */
@@ -355,7 +350,7 @@ const loadEarlierHistoryPage = async (
     }
   } catch (error) {
     console.error('Failed to load earlier messages:', error)
-    toast.error("couldn't load earlier messages — please try again")
+    toast.error("couldn't load earlier messages, please try again")
     return null
   }
 }
@@ -453,7 +448,7 @@ const uploadAttachmentFile = async (file: File): Promise<Attachment | null> => {
   } catch (err) {
     console.error('attachment upload failed', err)
     // One toast however many files hit the same (likely network) failure.
-    toast.error('upload failed — please try again', { id: 'attachment-upload-failed' })
+    toast.error('upload failed, please try again', { id: 'attachment-upload-failed' })
     return null
   }
 }
@@ -772,7 +767,6 @@ function PureChatInterfaceComponent({
   initialMessages = [],
   hasEarlierMessages = false,
   chatId,
-  hubState,
   hubActions,
   chatTitle,
 }: ChatInterfaceProps) {
@@ -796,43 +790,33 @@ function PureChatInterfaceComponent({
   const { isOpen: sidebarOpen, toggle: toggleSidebar } = useSidebar()
   const [hubOpen, setHubOpen] = useState(false)
   const [pendingBriefingAction, setPendingBriefingAction] = useState<HubVTOPCommand | null>(null)
-  const [showDailyBriefingLabel, setShowDailyBriefingLabel] = useState(false)
-  const hubSeed = hubState ?? EMPTY_HUB_STATE_PROMISE
   const [loadedHub, setLoadedHub] = useState<Promise<PersonalHubState>>()
-  const hubStatePromise = hubActions ? loadedHub : hubSeed
-  const loadedSeed = useRef<Promise<PersonalHubState> | null>(null)
+  const hubStatePromise = hubActions ? loadedHub : EMPTY_HUB_STATE_PROMISE
+  const requestedHub = useRef(false)
   useEffect(() => {
-    if (!hubOpen || !hubActions || loadedSeed.current === hubSeed) return
-    loadedSeed.current = hubSeed
+    if (!hubOpen) {
+      requestedHub.current = false
+      return
+    }
+    if (!hubActions || requestedHub.current) return
+    requestedHub.current = true
     setLoadedHub(
-      Promise.all([hubSeed, loadPersonalHubSnapshots()])
-        .then(([seed, data]) => ({ ...seed, ...data }))
-        .catch(() => {
-          if (loadedSeed.current === hubSeed) loadedSeed.current = null
-          return hubSeed
-        })
+      hubActions.refreshState()
+        .then(result => result.ok ? result.data : EMPTY_HUB_STATE_PROMISE)
+        .catch(() => EMPTY_HUB_STATE_PROMISE)
     )
-  }, [hubOpen, hubActions, hubSeed])
+  }, [hubOpen, hubActions])
 
   const hubActionHandlers = useMemo<HubActionHandlers>(() => {
     if (hubActions) return hubActions
+    const unavailable = async () => ({ ok: false, code: 'unauthorized' } as const)
     return {
-      refreshState: () => hubSeed,
-      syncCore: () => hubSeed,
-      syncBatch: async () => ({
-        state: await hubSeed,
-        updated: [],
-        failed: [],
-        requiresCredentials: false,
-      }),
-      refreshVTOP: async () => {
-        throw new Error('hub actions are unavailable in this context')
-      },
-      runTool: async () => {
-        throw new Error('hub actions are unavailable in this context')
-      },
+      refreshState: unavailable,
+      syncBatch: unavailable,
+      refreshVTOP: async () => ({ ok: false, requiresCredentials: true, error: 'Sign in to use the hub.' }),
+      runTool: unavailable,
     }
-  }, [hubActions, hubSeed])
+  }, [hubActions])
   const [vtopLoading, setVtopLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [hasUserInitiatedConversation, setHasUserInitiatedConversation] = useState(false)
@@ -969,28 +953,6 @@ function PureChatInterfaceComponent({
     window.addEventListener('chatTitleUpdated', handleTitleUpdate)
     return () => window.removeEventListener('chatTitleUpdated', handleTitleUpdate)
   }, [resolvedChatId])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const updateLabel = () => {
-      const now = new Date()
-      const todayKey = `${now.getFullYear()}-${`${now.getMonth() + 1}`.padStart(2, '0')}-${`${now
-        .getDate()
-        .toString()
-        .padStart(2, '0')}`}`
-      const lastSeen = window.localStorage.getItem(DAILY_BRIEFING_STORAGE_KEY)
-      setShowDailyBriefingLabel(!lastSeen || lastSeen !== todayKey)
-    }
-    updateLabel()
-    const seenListener = () => updateLabel()
-    const resetListener = () => updateLabel()
-    window.addEventListener('ea.dailyBriefingSeen', seenListener)
-    window.addEventListener('ea.dailyBriefingReset', resetListener)
-    return () => {
-      window.removeEventListener('ea.dailyBriefingSeen', seenListener)
-      window.removeEventListener('ea.dailyBriefingReset', resetListener)
-    }
-  }, [])
 
   useEffect(() => {
     if (!searchParams) return
@@ -1578,6 +1540,11 @@ function PureChatInterfaceComponent({
 
   const handleRemoveAttachment = useCallback((url: string) => {
     setAttachments(prev => prev.filter(att => att.url !== url))
+    const file = new URL(url, location.origin)
+    if (file.origin !== location.origin || file.pathname !== '/api/files/upload') return
+    void fetch(file, { method: 'DELETE' }).then(response => {
+      if (!response.ok) toast.error('Could not delete the upload')
+    }).catch(() => toast.error('Could not delete the upload'))
   }, [])
 
   const submitQuestion = useCallback(
@@ -2326,9 +2293,7 @@ const PureChatInterface = memo(PureChatInterfaceComponent, (prevProps, nextProps
   return (
     prevProps.chatId === nextProps.chatId &&
     prevProps.hasEarlierMessages === nextProps.hasEarlierMessages &&
-    prevProps.autoResume === nextProps.autoResume &&
     prevProps.chatTitle === nextProps.chatTitle &&
-    prevProps.hubState === nextProps.hubState &&
     areHubActionsEqual(prevProps.hubActions, nextProps.hubActions) &&
     prevProps.initialMessages?.length === nextProps.initialMessages?.length &&
     (prevProps.initialMessages?.every(
@@ -2343,8 +2308,6 @@ export const ChatInterface = memo(
     initialMessages = [],
     hasEarlierMessages,
     chatId,
-    autoResume = true,
-    hubState,
     hubActions,
     chatTitle,
   }: ChatInterfaceProps) => {
@@ -2355,8 +2318,6 @@ export const ChatInterface = memo(
             initialMessages={initialMessages}
             hasEarlierMessages={hasEarlierMessages}
             chatId={chatId}
-            autoResume={autoResume}
-            hubState={hubState}
             hubActions={hubActions}
             chatTitle={chatTitle}
           />
@@ -2368,9 +2329,7 @@ export const ChatInterface = memo(
     return (
       prevProps.chatId === nextProps.chatId &&
       prevProps.hasEarlierMessages === nextProps.hasEarlierMessages &&
-      prevProps.autoResume === nextProps.autoResume &&
       prevProps.chatTitle === nextProps.chatTitle &&
-      prevProps.hubState === nextProps.hubState &&
       areHubActionsEqual(prevProps.hubActions, nextProps.hubActions) &&
       prevProps.initialMessages?.length === nextProps.initialMessages?.length &&
       (prevProps.initialMessages?.every(

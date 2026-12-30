@@ -40,12 +40,13 @@ type Storage = {
 }
 
 // Saturate at the cap. Rejections never extend a fixed window.
-function consume(counter: Counter | undefined, limit: RateLimit, now: number) {
+function consume(counter: Counter | undefined, limit: RateLimit, now: number, amount = 1) {
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > limit.max) return null
   if (counter && counter.expiresAt > now) {
-    if (counter.count >= limit.max) return null
-    return { count: counter.count + 1, expiresAt: counter.expiresAt }
+    if (counter.count + amount > limit.max) return null
+    return { count: counter.count + amount, expiresAt: counter.expiresAt }
   }
-  return { count: 1, expiresAt: now + limit.windowSeconds * 1000 }
+  return { count: amount, expiresAt: now + limit.windowSeconds * 1000 }
 }
 
 function chatBuckets(
@@ -169,9 +170,13 @@ export class AccessSubject {
     return row?.kind === 'window' ? { count: row.count, resetAt: row.expiresAt } : null
   }
 
-  async consumeWindow(limit: RateLimit) {
-    const result = await this.increment(limit.windowSeconds, limit.max)
-    return result.allowed ? result.count : null
+  async consumeWindow(limit: RateLimit, amount = 1) {
+    const now = this.now()
+    const row = this.live(now)
+    const counter = consume(row?.kind === 'window' ? row : undefined, limit, now, amount)
+    if (!counter) return null
+    await this.storage.write({ kind: 'window', ...counter })
+    return counter.count
   }
 
   async resetWindow() {

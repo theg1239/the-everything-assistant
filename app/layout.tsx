@@ -18,7 +18,7 @@ import ScrollToTop from '@/components/scroll-to-top'
 import { PdfDockProvider } from '@/contexts/pdf-dock-context'
 import PdfDock from '@/components/pdf-dock'
 import { PerformanceMonitor } from '@/components/performance-monitor'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { authAllowingPendingMfa } from '@/lib/auth'
 import {
   GlobalBroadcastDialog,
@@ -135,7 +135,12 @@ export default async function RootLayout({
 }>) {
   // Seed the client session even while an MFA challenge is pending (auth() returns null
   // then), so the MFA gate can render the challenge instead of bouncing to /login.
-  const [session, cookieStore] = await Promise.all([authAllowingPendingMfa(), cookies()])
+  const [session, cookieStore, requestHeaders] = await Promise.all([
+    authAllowingPendingMfa(),
+    cookies(),
+    headers(),
+  ])
+  const nonce = requestHeaders.get('x-nonce') ?? undefined
   const isFullySignedIn = Boolean(session && (!session.mfa.required || session.mfa.verified))
   const sidebarCookie = cookieStore.get(SIDEBAR_OPEN_COOKIE)?.value
   const initialSidebarOpen = sidebarCookie === undefined ? undefined : sidebarCookie === 'true'
@@ -144,6 +149,7 @@ export default async function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
@@ -287,6 +293,7 @@ export default async function RootLayout({
         </a>
         <SessionProvider session={session}>
           <ThemeProvider
+            nonce={nonce}
             attribute="class"
             defaultTheme="dark"
             enableSystem

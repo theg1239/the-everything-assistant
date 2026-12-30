@@ -83,6 +83,16 @@ export const getArtifactConfig = (rawResult: unknown, toolName?: string, toolCal
   // Non-object results have no readable fields; they still flow through as `data` below.
   const result: UnknownRecord = asRecord(rawResult) ?? {}
 
+  if (toolName?.startsWith('mcp_')) {
+    return {
+      type: 'general' as const,
+      title: 'Tool result',
+      icon: <FileSearch className="h-5 w-5 text-slate-400" />,
+      data: rawResult,
+      source: toolName,
+    }
+  }
+
   if (toolName === 'searchCourseCatalog' || toolName === 'lookupCourseCode') {
     return null
   }

@@ -33,7 +33,6 @@ export default async function SharePage({ params }: SharePageProps) {
           <ChatInterface
             initialMessages={messages}
             chatId={`share-${id}`}
-            autoResume={false}
             chatTitle={title}
           />
         </div>

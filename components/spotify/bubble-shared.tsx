@@ -1,5 +1,6 @@
 'use client'
 
+import { webUrl } from '@/lib/output-url'
 import {
   useCallback,
   useEffect,
@@ -28,7 +29,7 @@ export const selectCurrentTrack = (state: MiniPlayerState): Track | null =>
 export function getTrackUrl(track: Track | null): string | undefined {
   if (!track) return undefined
   const raw = track.url || (track.id ? `https://www.youtube.com/watch?v=${track.id}` : '')
-  if (!raw) return undefined
+  if (!webUrl(raw)) return undefined
   try {
     const u = new URL(raw)
     // Only normalize YouTube links

@@ -74,12 +74,7 @@ Do not use `--fresh` as an automatic update: it drops the entire table, includin
 
 ### Daily Briefing Operations
 
-- Enable per user by toggling `preferences.dailyBriefing.emailEnabled` (via `/api/user/preferences`).
-- Admin-run job: `triggerDailyBriefingWorkflowAction` (server action) or `POST /api/(mgmt)/hub/send-briefing`.
-- Emails dispatched through Resend (`lib/email/resend.tsx`). CTA parameters:
-  - `hub=briefing` marks that the user arrived from the email.
-  - `briefingAction=<command>` instructs the client to auto-open a hub snapshot.
-- Keep `RESEND_API_KEY` and `RESEND_FROM` secret; set `BRIEFING_APP_URL` if you need different deep links.
+Students opt in through settings. See [the Worker configuration](cloudflare-workers.md#daily-briefing) for the sending budget and schedule.
 
 ---
 
@@ -122,14 +117,12 @@ Do not use `--fresh` as an automatic update: it drops the entire table, includin
 | `GOOGLE_CLIENT_ID/SECRET`                      | NextAuth login.                                                            |
 | `OPENAI_API_KEY` / `OPENAI_API_KEYS`           | All language, vision, embedding, image, and hosted-search model calls.     |
 | `PARALLEL_API_KEY`                             | Required on Workers. Web search and page extraction in chat.                |
-| `RESEND_API_KEY`, `RESEND_FROM`                | Daily briefing emails.                                                     |
 | `VTOP_PROXY_URL`                               | Production requires HTTPS and `VTOP_PROXY_API_KEY`. |
 | `RATE_LIMIT_ADMIN_EMAIL`                       | Grants access to `/mgmt` and mgmt APIs.                                    |
-| `RESEND_API_KEY`, `RESEND_FROM` | Enable email codes with a verified Resend sender. |
 | `MFA_SECRETS_KEY` | Dedicated base64-encoded 32-byte key for authenticator secrets. |
 | `MFA_SECRETS_KEY_PREVIOUS` | Optional previous key while authenticator secrets rotate on successful verification. |
 
-Check `.env.example` for additional optional vars (Chrome path overrides, Resend fallback, OAuth defaults).
+Check `.env.example` for additional optional vars (Chrome path overrides, OAuth defaults).
 
 When changing `OPENAI_EMBEDDING_MODEL`, `RAG_EMBEDDING_MODEL`, or the configured vector
 dimension, rebuild the affected indexes. Embeddings produced by different models must not be mixed
@@ -168,7 +161,7 @@ in the same vector index.
 1. **Update context** (lib/data + knowledge base) whenever academic calendars or policies change.
 2. **Verify RAG sync** after the production build and confirm the expected deployment became live.
 3. **Monitor rate limits** via `/api/(mgmt)/rate-limit-status` and rotate keys if needed.
-4. **Verify workflows** by sending yourself a `POST /hub/daily-briefing-email/test`.
+4. **Verify briefing delivery** with the test button in settings.
 5. **Audit MFA** by checking `/api/user/mfa` responses and `SecurityLog`.
 6. **Back up data** using `scripts/dump-db-to-csv.js` before running destructive migrations.
 

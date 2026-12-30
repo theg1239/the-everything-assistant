@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
-import { storeUpload } from '@/lib/upload-storage'
+import { getAccessStore } from '@/lib/access-store'
+import { fileId, modelReadKey, reserveUpload, uploadKey, uploadPath } from '@/lib/upload-access'
+import { storeUpload, readUpload, deleteUpload } from '@/lib/upload-storage'
 import { nanoid } from 'nanoid'
 import { auth } from '@/lib/auth'
 
@@ -10,7 +12,7 @@ type UploadType = { contentType: string; inline: boolean }
 /**
  * Content type from the file's magic bytes; the client-claimed type is not
  * trusted. Only raster images are served inline; PDFs are served as attachments.
- * Everything else (SVG, HTML, ...) is rejected: the bucket is public.
+ * Everything else (SVG, HTML, ...) is rejected.
  */
 function detectUploadType(bytes: Uint8Array): UploadType | null {
   const startsWith = (signature: number[], offset = 0) =>
@@ -43,43 +45,62 @@ export async function POST(request: Request) {
 
   // formData() buffers the whole body, so an oversized one must be refused before it is read.
   const contentLength = Number(request.headers.get('content-length'))
-  if (!contentLength) {
+  if (
+    !Number.isSafeInteger(contentLength) ||
+    contentLength <= 0 ||
+    request.headers.has('transfer-encoding')
+  ) {
     return NextResponse.json({ error: 'Content-Length is required' }, { status: 411 })
   }
   if (contentLength > (MAX_FILE_MB + 1) * 1024 * 1024) {
     return NextResponse.json({ error: `File size exceeds ${MAX_FILE_MB}MB limit` }, { status: 413 })
   }
 
+  if (!/^multipart\/form-data;/i.test(request.headers.get('content-type') ?? '')) {
+    return NextResponse.json({ error: 'Expected a file upload' }, { status: 415 })
+  }
+  const formData = await request.formData().catch(() => null)
+  if (!formData) return NextResponse.json({ error: 'Invalid upload' }, { status: 400 })
   try {
-    const formData = await request.formData()
     const file = formData.get('file')
 
-    if (!(file instanceof File)) {
+    if (!(file instanceof File) || !file.size || Array.from(formData.keys()).length !== 1) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 })
     }
 
     const sizeMb = file.size / (1024 * 1024)
-    if (sizeMb > MAX_FILE_MB) {
-      return NextResponse.json({ error: `File size exceeds ${MAX_FILE_MB}MB limit` }, { status: 400 })
+    if (file.size > contentLength || sizeMb > MAX_FILE_MB) {
+      return NextResponse.json(
+        { error: `File size exceeds ${MAX_FILE_MB}MB limit` },
+        { status: 413 }
+      )
     }
 
-    const arrayBuffer = await file.arrayBuffer()
-    const buffer = new Uint8Array(arrayBuffer)
+    const buffer = new Uint8Array(await file.slice(0, 12).arrayBuffer())
 
     const detected = detectUploadType(buffer)
-    if (!detected) {
+    if (
+      !detected ||
+      (file.type && file.type !== 'application/octet-stream' && file.type !== detected.contentType)
+    ) {
       return NextResponse.json(
         { error: 'Only PNG, JPEG, WebP, GIF images and PDFs are supported right now' },
         { status: 415 }
       )
     }
 
-    const safeName = file.name?.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80) || 'upload'
-    const key = `${session.user.id}/${Date.now()}-${nanoid()}-${safeName}`
-
-    const url = await storeUpload({
-      key,
-      body: arrayBuffer,
+    const store = getAccessStore()
+    if (!store) return NextResponse.json({ error: 'Upload unavailable' }, { status: 503 })
+    if (!(await reserveUpload(store, session.user.id, file.size))) {
+      return NextResponse.json({ error: 'Upload limit reached. Try again later.' }, { status: 429 })
+    }
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80) || 'upload'
+    const id = nanoid()
+    const url = new URL(uploadPath, process.env.NEXTAUTH_URL || request.url)
+    url.searchParams.set('id', id)
+    await storeUpload({
+      key: uploadKey(session.user.id, id),
+      body: file,
       httpMetadata: {
         contentType: detected.contentType,
         contentDisposition: `${detected.inline ? 'inline' : 'attachment'}; filename="${safeName}"`,
@@ -88,8 +109,7 @@ export async function POST(request: Request) {
     })
 
     return NextResponse.json({
-      url,
-      key,
+      url: url.href,
       contentType: detected.contentType,
       name: safeName,
     })
@@ -97,4 +117,35 @@ export async function POST(request: Request) {
     console.error('File upload failed', error)
     return NextResponse.json({ error: 'Upload failed' }, { status: 500 })
   }
+}
+
+export async function GET(request: Request) {
+  const url = new URL(request.url)
+  const id = fileId(url)
+  if (!id) return new Response(null, { status: 404 })
+  let key = modelReadKey(url)
+  if (!key) {
+    const session = await auth()
+    if (!session?.user.id) return new Response(null, { status: 401 })
+    key = uploadKey(session.user.id, id)
+  }
+  const object = await readUpload(key)
+  if (!object) return new Response(null, { status: 404 })
+  return new Response(object.body, {
+    headers: {
+      'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
+      'Content-Disposition': object.httpMetadata?.contentDisposition ?? 'attachment',
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
+}
+
+export async function DELETE(request: Request) {
+  const session = await auth()
+  if (!session?.user.id) return new Response(null, { status: 401 })
+  const id = fileId(new URL(request.url))
+  if (!id) return new Response(null, { status: 404 })
+  await deleteUpload(uploadKey(session.user.id, id))
+  return new Response(null, { status: 204 })
 }

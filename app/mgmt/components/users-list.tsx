@@ -4,11 +4,10 @@ import { useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { RefreshCw, Search, Send } from 'lucide-react'
-import { toast } from 'sonner'
-import { readApiMessage, readJson } from '@/lib/http'
-import { mgmtUsersResponseSchema, sendBriefingResponseSchema } from '@/types/api/mgmt'
-import { errorMessage, type MgmtUser } from '../types'
+import { RefreshCw, Search } from 'lucide-react'
+import { readJson } from '@/lib/http'
+import { mgmtUsersResponseSchema } from '@/types/api/mgmt'
+import { type MgmtUser } from '../types'
 import { useHydrationSafeField } from '@/lib/hydration-safe'
 
 interface UsersListProps {
@@ -23,7 +22,6 @@ export default function UsersList({
   resettingUserId,
 }: UsersListProps) {
   const { id: queryInputId, value: query, setValue: setQuery } = useHydrationSafeField()
-  const [sendingId, setSendingId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const {
     data,
@@ -49,36 +47,6 @@ export default function UsersList({
   })
   const users = data?.pages.flat() ?? []
   const submitSearch = () => (search === query ? void refetch() : setSearch(query))
-
-  const handleSendBriefing = async (user: MgmtUser) => {
-    if (!user?.id && !user?.email) {
-      toast.error('user record missing id/email')
-      return
-    }
-    setSendingId(user.id ?? user.email ?? null)
-    try {
-      // Route groups like `(mgmt)` aren't part of the URL.
-      const res = await fetch('/api/hub/send-briefing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user.id, email: user.email }),
-      })
-      if (!res.ok) {
-        const { error } = await readApiMessage(res)
-        throw new Error(error || 'failed to send briefing')
-      }
-      const json = await readJson(res, sendBriefingResponseSchema)
-      toast.success(
-        json.briefing.scheduledAt
-          ? `briefing scheduled for ${json.briefing.scheduledAt}`
-          : 'briefing email sent'
-      )
-    } catch (error) {
-      toast.error(errorMessage(error, 'failed to send briefing'))
-    } finally {
-      setSendingId(null)
-    }
-  }
 
   return (
     <div className="space-y-3">
@@ -124,21 +92,6 @@ export default function UsersList({
                   {resettingUserId === u.id ? 'resetting…' : 'reset limits'}
                 </Button>
               )}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleSendBriefing(u)}
-                disabled={sendingId === (u.id || u.email)}
-                className="gap-1"
-              >
-                {sendingId === (u.id || u.email) ? (
-                  'sending…'
-                ) : (
-                  <>
-                    <Send className="w-3.5 h-3.5" /> send briefing
-                  </>
-                )}
-              </Button>
             </div>
           </div>
         ))}

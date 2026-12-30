@@ -1,31 +1,33 @@
-import { resendClient, resendFrom } from './email/resend'
+import { emailText, sendEmail } from './email/send'
+import { emailBinding } from '@/lib/runtime'
 import { generateEmailCode, getMfaPepper, hashEmailCode } from './mfa'
 import { issueEmailLoginCode, type MfaKv } from './mfa-state'
 
 export async function sendMfaEmail(
   kv: MfaKv,
   user: { id: string; name: string | null; email: string },
-  purpose: 'setup' | 'login'
+  purpose: 'setup' | 'login',
+  binding = emailBinding()
 ) {
-  const client = resendClient
-  if (!client) return 'unavailable'
+  if (!binding) return 'unavailable'
   const code = generateEmailCode()
   const codeHash = hashEmailCode(purpose === 'setup' ? `setup:${code}` : code, getMfaPepper())
-  const name = user.name
-    ?.replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
   const action = purpose === 'setup' ? 'set up verification' : 'sign in'
+  const name = emailText(user.name ?? '').slice(0, 60)
   const issued = await issueEmailLoginCode(kv, { userId: user.id, codeHash }, async () => {
-    const { error } = await client.emails.send({
-      from: resendFrom,
-      to: user.email,
-      subject: 'Your Everything Assistant verification code',
-      html: `<p>Hello${name ? ' ' + name : ''},</p><p>Use this code to ${action} in The Everything Assistant.</p><h2>${code}</h2><p>It expires in 10 minutes. If you did not request it, ignore this email.</p>`,
-    })
-    return !error
+    const result = await sendEmail(
+      kv,
+      'login',
+      user.email,
+      'your verification code',
+      [
+        `hello${name ? ' ' + name : ''},`,
+        `use ${code} to ${action}. it expires in 10 minutes.`,
+        'ignore this email if you did not request a code.',
+      ],
+      binding
+    )
+    return result === 'sent'
   })
   return issued === 'issued' ? { codeHash } : issued
 }

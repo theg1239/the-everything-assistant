@@ -1,5 +1,6 @@
 'use client'
 
+import { webUrl } from '@/lib/output-url'
 import { memo } from 'react'
 import { ExternalLink } from 'lucide-react'
 
@@ -15,6 +16,7 @@ interface SourceUrlPartProps {
  * let the containing `<Message>` stack them if it needs to.
  */
 export const SourceUrlPart = memo(function SourceUrlPart({ url, title }: SourceUrlPartProps) {
+  if (!webUrl(url)) return null
   let display = title
   if (!display) {
     try {

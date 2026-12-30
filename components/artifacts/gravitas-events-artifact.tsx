@@ -1,5 +1,6 @@
 'use client'
 
+import { imageUrl } from '@/lib/output-url'
 import React, { useState, useMemo, useEffect, useSyncExternalStore } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -456,7 +457,7 @@ const EventCard: React.FC<{
           {event.image && (
             <div className="mt-3">
               <img
-                src={event.image}
+                src={imageUrl(event.image)}
                 alt={event.name}
                 className="w-full h-32 object-cover rounded-md border border-border/50"
                 onError={e => {

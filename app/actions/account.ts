@@ -2,7 +2,6 @@
 
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { logSecurityEvent } from '@/lib/mfa'
 import { clearCurrentSessionVerification, hasFreshMfa } from '@/lib/session'
 import { MFA_STEP_UP_REQUIRED, type DeleteAccountResult } from '@/types/api/mfa'
 
@@ -38,6 +37,5 @@ export async function deleteAccountAction(): Promise<DeleteAccountResult> {
   })
 
   await clearCurrentSessionVerification()
-  await logSecurityEvent(userId, 'ACCOUNT_DELETED', { by: 'user' })
   return { ok: true }
 }

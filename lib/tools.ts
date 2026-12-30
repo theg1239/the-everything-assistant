@@ -691,9 +691,9 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       }),
       execute: async ({ year, companyFilter, combineWitch, campus }, { abortSignal }) => {
         const raw = await scrapePlacementInfo(year, companyFilter, combineWitch, campus)
-        if (!raw.success) return { ...raw, campus }
+        if (!raw.success || !userId) return { ...raw, campus }
         abortSignal?.throwIfAborted()
-        const parsed = await parsePlacementData(raw, companyFilter, abortSignal)
+        const parsed = await parsePlacementData(raw, userId, companyFilter, abortSignal)
         if (!parsed.success) return { ...raw, campus }
         return {
           ...raw,

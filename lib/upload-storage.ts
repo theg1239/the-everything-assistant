@@ -1,8 +1,14 @@
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
+import {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand,
+  NoSuchKey,
+} from '@aws-sdk/client-s3'
 
 export type ChatUpload = {
   key: string
-  body: ArrayBuffer
+  body: File
   httpMetadata: { contentType: string; contentDisposition: string }
   customMetadata: { uploader: string; originalName: string }
 }
@@ -26,31 +32,41 @@ const getS3Client = () => {
   })
 }
 
-const buildPublicUrl = (bucket: string, key: string) => {
-  const base = process.env.R2_PUBLIC_BASE_URL || process.env.R2_ENDPOINT
-  if (!base) return ''
-
-  const trimmed = base.replace(/\/$/, '')
-  if (process.env.R2_PUBLIC_BASE_URL) {
-    return `${trimmed}/${encodeURIComponent(key)}`
-  }
-  return `${trimmed}/${bucket}/${encodeURIComponent(key)}`
+function location(key: string) {
+  const Bucket = process.env.R2_PRIVATE_UPLOAD_BUCKET
+  if (!Bucket) throw new Error('Private upload bucket is not configured')
+  return { Bucket, Key: key }
 }
 
-// Node development uses the S3 API. The Worker build uses its native R2 binding.
-export async function storeUpload(upload: ChatUpload): Promise<string> {
-  const bucket = process.env.R2_UPLOAD_BUCKET
-  if (!bucket) throw new Error('R2_UPLOAD_BUCKET is not configured')
-  const client = getS3Client()
-  await client.send(
+export async function storeUpload(upload: ChatUpload) {
+  await getS3Client().send(
     new PutObjectCommand({
-      Bucket: bucket,
-      Key: upload.key,
-      Body: new Uint8Array(upload.body),
+      ...location(upload.key),
+      Body: new Uint8Array(await upload.body.arrayBuffer()),
       ContentType: upload.httpMetadata.contentType,
       ContentDisposition: upload.httpMetadata.contentDisposition,
       Metadata: upload.customMetadata,
     })
   )
-  return buildPublicUrl(bucket, upload.key)
+}
+
+export async function readUpload(key: string) {
+  try {
+    const object = await getS3Client().send(new GetObjectCommand(location(key)))
+    if (!object.Body) return null
+    return {
+      body: object.Body.transformToWebStream(),
+      httpMetadata: {
+        contentType: object.ContentType,
+        contentDisposition: object.ContentDisposition,
+      },
+    }
+  } catch (error) {
+    if (error instanceof NoSuchKey) return null
+    throw error
+  }
+}
+
+export async function deleteUpload(key: string) {
+  await getS3Client().send(new DeleteObjectCommand(location(key)))
 }

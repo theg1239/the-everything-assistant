@@ -209,24 +209,22 @@ test('WebAuthn assertion challenges are scoped to session and user and are singl
 
 async function emailProvider(t: TestContext) {
   const env = process.env
-  process.env = { ...env, RESEND_API_KEY: 'test', MFA_BACKUP_CODE_PEPPER: 'test' }
+  process.env = { ...env, MFA_BACKUP_CODE_PEPPER: 'test' }
   t.after(() => {
     process.env = env
   })
-  const { resendClient } = await import('../lib/email/resend')
-  const { sendMfaEmail } = await import('../lib/mfa-email')
-  assert.ok(resendClient)
-  return { resendClient, sendMfaEmail }
+  const { sendMfaEmail: send } = await import('../lib/mfa-email')
+  const binding: import('../lib/email/send').EmailBinding = { send: async () => ({ messageId: 'test' }) }
+  const sendMfaEmail = (kv: MfaKv, user: Parameters<typeof send>[1], purpose: 'login' | 'setup') =>
+    send(kv, user, purpose, binding)
+  return { binding, sendMfaEmail }
 }
 
 test('setup and login share the send quota and never send when the store fails', async t => {
-  const { resendClient, sendMfaEmail } = await emailProvider(t)
-  const send = t.mock.method(resendClient.emails, 'send', async () => ({
-    data: { id: 'test' },
-    error: null,
-  }))
+  const { binding, sendMfaEmail } = await emailProvider(t)
+  const send = t.mock.method(binding, 'send')
   const { kv, advance } = fakeStore()
-  const user = { id: USER, email: 'student@example.test', name: '<student&>' }
+  const user = { id: USER, email: 'student@example.test', name: 'VIT <Student&>' }
   for (let i = 0; i < EMAIL_CODE_SEND_LIMIT.max; i++) {
     assert.equal(typeof (await sendMfaEmail(kv, user, 'setup')), 'object')
     assert.equal(await sendMfaEmail(kv, user, 'login'), 'cooldown')
@@ -249,11 +247,12 @@ test('setup and login share the send quota and never send when the store fails',
 })
 
 test('a failed resend keeps the delivered code, allows retry and counts toward the limit', async t => {
-  const { resendClient, sendMfaEmail } = await emailProvider(t)
+  const { binding, sendMfaEmail } = await emailProvider(t)
   let fail = false
-  t.mock.method(resendClient.emails, 'send', async () =>
-    fail ? { error: { message: 'offline' } } : { data: { id: 'ok' }, error: null }
-  )
+  t.mock.method(binding, 'send', async () => {
+    if (fail) throw new Error('offline')
+    return {messageId:'ok'}
+  })
   const { kv, advance } = fakeStore()
   const send = () => sendMfaEmail(kv, { id: USER, email: 'a@example.test', name: null }, 'login')
   const first = await send()
@@ -266,12 +265,12 @@ test('a failed resend keeps the delivered code, allows retry and counts toward t
 })
 
 test('a late provider failure cannot undo a newer delivery', async t => {
-  const { resendClient, sendMfaEmail } = await emailProvider(t)
+  const { binding, sendMfaEmail } = await emailProvider(t)
   const started = Promise.withResolvers<void>()
   const stalled = Promise.withResolvers<never>()
   let first = true
-  t.mock.method(resendClient.emails, 'send', async () => {
-    if (!first) return { data: { id: 'ok' }, error: null }
+  t.mock.method(binding, 'send', async () => {
+    if (!first) return {messageId:'ok'}
     first = false
     started.resolve()
     return stalled.promise

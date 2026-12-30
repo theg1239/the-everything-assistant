@@ -3,7 +3,7 @@
 import { useMemo, useEffect, useCallback, useRef, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { formatDistance } from 'date-fns'
-import * as z from 'zod'
+import { sendBriefing } from '@/app/actions/briefing'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -38,19 +38,15 @@ import type {
   PersonalHubState,
   HubVTOPCommand,
   HubVTOPRefreshResult,
-  VTOPCredentialPayload,
 } from '@/types/hub'
 import type { HubActionHandlers } from './hub'
 import { listHubCapabilities, type HubCapability } from '@/lib/hub/capabilities'
 import {
   hasVTOPCredentials as clientHasVTOPCredentials,
-  getFormattedVTOPCredentials as clientGetFormattedVTOPCredentials,
 } from '@/lib/vtop-credentials'
 import { useHubStore, type HubPage, type DailyHydrationState } from './hub-store'
 import { shallow } from 'zustand/shallow'
 import {
-  DailyBriefingMessage,
-  DailyBriefingAction,
   ExamPrompt,
   Persona,
   NextClassComputation,
@@ -73,12 +69,8 @@ import {
 } from '@/lib/hub/daily-briefing'
 import { toast } from 'sonner'
 import { HUB_BRIEFING_ACTION_EVENT } from '@/lib/hub/constants'
-import { readApiMessage, readJson } from '@/lib/http'
 import type { HubToolArgs } from './types'
 import { asRecord, readRecords, readString, readText } from '@/components/narrow'
-
-/** Success body of `POST /api/hub/daily-briefing-email`. */
-const briefingEmailSentSchema = z.object({ ok: z.literal(true) })
 
 const isHubCommand = (value: unknown): value is HubVTOPCommand =>
   HUB_COMMANDS.some(command => command === value)
@@ -139,37 +131,6 @@ type HubShellProps = {
 
 type DailyExamAction = 'syllabus' | 'papers' | 'materials' | 'skip'
 
-type BriefingEmailPayload = {
-  greeting: string
-  messages: DailyBriefingMessage[]
-  actions: DailyBriefingAction[]
-}
-
-type BriefingEmailRequest = BriefingEmailPayload & {
-  scheduledAt?: string
-}
-
-/** POSTs the briefing email; rejects with the server's message on failure. */
-const postBriefingEmail = async (payload: BriefingEmailRequest): Promise<void> => {
-  const response: Response = await fetch('/api/hub/daily-briefing-email', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  })
-  if (!response.ok) {
-    const { error } = await readApiMessage(response)
-    throw new Error(error || `status ${response.status}`)
-  }
-  // consume body to keep connection clean if server returns payload
-  try {
-    await readJson(response, briefingEmailSentSchema)
-  } catch {
-    // ignore non-JSON / unexpected success payloads
-  }
-}
-
 export default function HubShell({
   actions,
   syncing: externalSyncing = false,
@@ -207,8 +168,6 @@ export default function HubShell({
     setState,
     setHubState,
   } = store
-  const emailSentRef = useRef(false)
-  const emailPlanRef = useRef<string | null>(null)
   const pendingBriefingResetRef = useRef(false)
   const manualBriefingRef = useRef(false)
   const capabilities = useMemo(() => listHubCapabilities(), [])
@@ -242,8 +201,6 @@ export default function HubShell({
 
   useEffect(() => {
     if (dailyBriefingActive) {
-      emailSentRef.current = false
-      emailPlanRef.current = null
       setState({ hydrationCurrentCommand: null })
     }
   }, [dailyBriefingActive, setState])
@@ -295,17 +252,8 @@ export default function HubShell({
   }, [hubState.isLinked, setHubState])
 
   const runVtopCommand = useCallback(
-    async (command: HubVTOPCommand, extras?: Record<string, unknown>) => {
-      let credentials: VTOPCredentialPayload | undefined
-      try {
-        const formatted = clientGetFormattedVTOPCredentials()
-        if (formatted) {
-          credentials = formatted
-        }
-      } catch (error) {
-        console.warn('[hub] failed to read cached VTOP credentials', error)
-      }
-      const result = await actions.refreshVTOP(command, extras, credentials)
+    async (command: HubVTOPCommand) => {
+      const result = await actions.refreshVTOP(command)
       if (!result.ok) throw new HubVTOPCommandError(result)
       updateSnapshot(result.snapshot)
       return result.snapshot
@@ -314,8 +262,13 @@ export default function HubShell({
   )
 
   const toolExecutor = useCallback(
-    (toolName: string, args?: HubToolArgs) => {
-      return actions.runTool(toolName, args || {})
+    async (toolName: string, args?: HubToolArgs) => {
+      const result = await actions.runTool(toolName, args)
+      if (result.ok) return result.data
+      if (result.code === 'invalid') {
+        throw new Error(toolName === 'getMessMenu' ? 'Choose a valid date in YYYY-MM-DD format.' : 'Check your search fields.')
+      }
+      throw new Error(result.code === 'limited' ? 'Please wait before trying again.' : 'Unable to load results.')
     },
     [actions]
   )
@@ -324,7 +277,7 @@ export default function HubShell({
     setState({ syncing: true })
     await actions
       .refreshState()
-      .then(next => setHubState(next))
+      .then(result => { if (result.ok) setHubState(result.data) })
       .finally(() => setState({ syncing: false }))
   }, [actions, setHubState, setState])
 
@@ -333,11 +286,6 @@ export default function HubShell({
     const reference = nowTick ? new Date(nowTick) : new Date()
     try {
       window.localStorage.setItem(DAILY_BRIEFING_STORAGE_KEY, formatLocalDateKey(reference))
-      window.dispatchEvent(
-        new CustomEvent('ea.dailyBriefingSeen', {
-          detail: { date: formatLocalDateKey(reference) },
-        })
-      )
     } catch (error) {
       console.warn('[hub] failed to persist briefing seen flag', error)
     }
@@ -373,8 +321,12 @@ export default function HubShell({
 
     setState({ syncing: true, syncCommand: null })
     await actions
-      .syncCore()
-      .then(nextState => setHubState(nextState))
+      .syncBatch()
+      .then(result => {
+        if (!result.ok) return toast.error('Unable to sync. Please try again later.')
+        if (result.data.requiresCredentials) return handleLinkIntent()
+        setHubState(result.data.state)
+      })
       .catch((error: unknown) => console.error('[hub] failed to run sync batch', error))
     setState({ syncCommand: null, syncing: false })
   }, [actions, linked, handleLinkIntent, setHubState, setState])
@@ -471,87 +423,19 @@ export default function HubShell({
   )
   const terseName = useMemo(() => deriveTerseName(profileSnapshot), [profileSnapshot])
 
-  const buildEmailPayload = useCallback((): BriefingEmailPayload => {
-    const reference = nowTick ? new Date(nowTick) : new Date()
-    if (dailyMessages.length) {
-      return {
-        greeting: dailyGreeting || buildGreeting(reference, terseName),
-        messages: dailyMessages,
-        actions: dailyBriefingActions,
-      }
-    }
-    const fallback = buildDailyBriefingContext(hubState.snapshots, reference)
-    return {
-      greeting: dailyGreeting || buildGreeting(reference, terseName),
-      messages: fallback.messages,
-      actions: fallback.actions,
-    }
-  }, [dailyMessages, dailyBriefingActions, dailyGreeting, hubState.snapshots, nowTick, terseName])
-
-  const sendBriefingEmail = useCallback(
-    async ({
-      force = false,
-      silent = false,
-      scheduledAt,
-    }: {
-      force?: boolean
-      silent?: boolean
-      scheduledAt?: string | Date
-    } = {}) => {
-      const scheduleToken =
-        scheduledAt instanceof Date
-          ? scheduledAt.toISOString()
-          : typeof scheduledAt === 'string' && scheduledAt.trim().length
-            ? scheduledAt
-            : undefined
-
-      if (scheduleToken && emailPlanRef.current === scheduleToken && !force) {
-        if (!silent) toast.message('briefing email already scheduled')
-        return false
-      }
-
-      if (emailSentRef.current && !force && !scheduleToken) {
-        if (!silent) toast.message('briefing already sent')
-        return false
-      }
-
-      const emailPayload = buildEmailPayload()
-      if (!emailPayload.messages.length) {
-        if (!silent) toast.error('briefing not ready — wait for sync to finish')
-        return false
-      }
-
-      const payload: BriefingEmailRequest = scheduleToken
-        ? { ...emailPayload, scheduledAt: scheduleToken }
-        : emailPayload
-
-      try {
-        await postBriefingEmail(payload)
-        if (scheduleToken) {
-          emailPlanRef.current = scheduleToken
-          emailSentRef.current = true
-        } else {
-          emailSentRef.current = true
-          emailPlanRef.current = null
-        }
-        if (!silent) toast.success('briefing emailed to your inbox')
-        return true
-      } catch (error) {
-        console.error('[hub/daily-briefing] email dispatch failed', error)
-        if (!silent) toast.error('failed to send briefing email')
-        return false
-      }
-    },
-    [buildEmailPayload]
-  )
-
   const handleSendEmailNow = useCallback(async () => {
     if (sendingBriefingEmail) return
     setState({ sendingBriefingEmail: true })
-    await sendBriefingEmail({ force: true }).finally(() =>
+    try {
+      const result = await sendBriefing({})
+      if (result.ok) toast.success('briefing emailed to your inbox')
+      else toast.error(result.code === 'limited' ? 'Try again in an hour.' : 'Failed to send briefing')
+    } catch {
+      toast.error('Failed to send briefing')
+    } finally {
       setState({ sendingBriefingEmail: false })
-    )
-  }, [sendBriefingEmail, sendingBriefingEmail, setState])
+    }
+  }, [sendingBriefingEmail, setState])
 
   const launchDailyBriefing = useCallback(
     (options?: { force?: boolean }) => {
@@ -568,7 +452,7 @@ export default function HubShell({
         }
         return
       }
-      if (!options?.force && dailyBriefingTriggered && alreadySeen) {
+      if (!options?.force && dailyBriefingTriggered) {
         return
       }
       try {
@@ -602,16 +486,6 @@ export default function HubShell({
   }, [launchDailyBriefing, setState])
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const reference = nowTick ? new Date(nowTick) : new Date()
-    const todayKey = formatLocalDateKey(reference)
-    const lastSeen = window.localStorage.getItem(DAILY_BRIEFING_STORAGE_KEY)
-    if (lastSeen !== todayKey && dailyBriefingTriggered) {
-      setState({ dailyBriefingTriggered: false })
-    }
-  }, [nowTick, dailyBriefingTriggered, setState])
-
-  useEffect(() => {
     if (!visible) return
     if (pendingBriefingResetRef.current) {
       pendingBriefingResetRef.current = false
@@ -620,20 +494,6 @@ export default function HubShell({
     }
     launchDailyBriefing()
   }, [visible, launchDailyBriefing, forceDailyBriefing])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const handleReset = () => {
-      if (!visible) {
-        pendingBriefingResetRef.current = true
-        setState({ dailyBriefingTriggered: false })
-        return
-      }
-      forceDailyBriefing()
-    }
-    window.addEventListener('ea.dailyBriefingReset', handleReset)
-    return () => window.removeEventListener('ea.dailyBriefingReset', handleReset)
-  }, [forceDailyBriefing, visible, setState])
 
   useEffect(() => {
     if (linked) {
@@ -698,7 +558,7 @@ export default function HubShell({
   }, [handleRefreshState, launchDailyBriefing, setState, visible])
 
   useEffect(() => {
-    if (!dailyBriefingActive || !linked || overlayMode !== 'briefing') return
+    if (dailyBriefingReady || !dailyBriefingActive || !linked || overlayMode !== 'briefing') return
     if (!hydrationQueue.length) {
       setState({ dailyBriefingReady: true })
       return
@@ -732,6 +592,7 @@ export default function HubShell({
   }, [
     dailyBriefingActive,
     linked,
+    dailyBriefingReady,
     overlayMode,
     hydrationQueue,
     actions,
@@ -806,34 +667,6 @@ export default function HubShell({
     const timeout = window.setTimeout(() => dismissDailyBriefing(), diff)
     return () => window.clearTimeout(timeout)
   }, [dailyBriefingActive, overlayMode, briefingPrefs.dismissTime, nowTick, dismissDailyBriefing])
-
-  useEffect(() => {
-    if (!dailyBriefingActive || overlayMode !== 'briefing') return
-    if (!briefingPrefs.emailEnabled) return
-    const payload = buildEmailPayload()
-    if (!payload.messages.length) return
-    const timeValue = briefingPrefs.emailTime || briefingPrefs.dismissTime
-    if (!timeValue) return
-    const reference = nowTick ? new Date(nowTick) : new Date()
-    const target = parsePreferenceTime(timeValue, reference)
-    if (!target) return
-    if (target.getTime() <= reference.getTime()) {
-      void sendBriefingEmail({ silent: true })
-      return
-    }
-    const iso = target.toISOString()
-    if (emailPlanRef.current === iso) return
-    void sendBriefingEmail({ silent: true, scheduledAt: iso })
-  }, [
-    dailyBriefingActive,
-    overlayMode,
-    briefingPrefs.emailEnabled,
-    briefingPrefs.emailTime,
-    briefingPrefs.dismissTime,
-    buildEmailPayload,
-    sendBriefingEmail,
-    nowTick,
-  ])
 
   const Panel = useMemo(() => {
     switch (page) {
@@ -1616,7 +1449,9 @@ async function hydrateDailyBriefing(
   commands: HubVTOPCommand[]
 ): Promise<{ state: PersonalHubState | null; requiresCredentials: boolean }> {
   try {
-    const result = await actions.syncBatch(commands)
+    const response = await actions.syncBatch(commands)
+    if (!response.ok) return { state: null, requiresCredentials: false }
+    const result = response.data
     if (result.failed.length) {
       console.error('[hub/daily-briefing] some commands failed to sync', result.failed)
     }

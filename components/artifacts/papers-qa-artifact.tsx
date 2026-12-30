@@ -1,8 +1,9 @@
 'use client'
 
+import { webUrl } from '@/lib/output-url'
 import { Card, CardContent } from '@/components/ui/card'
 import { OptimizedMarkdown } from '@/components/optimized-markdown'
-import { asArray, asRecord, asString, asText } from './artifact-data'
+import { asArray, asRecord, asText } from './artifact-data'
 
 export default function PapersQAArtifact({ data }: { data: unknown }) {
   const record = asRecord(data)
@@ -50,7 +51,7 @@ export default function PapersQAArtifact({ data }: { data: unknown }) {
                 return (
                   <a
                     key={idx}
-                    href={asString(source.url) || asString(source.link) || '#'}
+                    href={webUrl(source.url) || webUrl(source.link)}
                     target="_blank"
                     rel="noreferrer"
                     className="block p-2 rounded border border-border/40 hover:border-primary/40 hover:bg-primary/5 transition-colors text-xs break-words"

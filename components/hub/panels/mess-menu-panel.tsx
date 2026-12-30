@@ -29,7 +29,9 @@ export default function MessMenuPanel() {
   const { run, loading, error, result, reset } = useHubTool('getMessMenu')
   const [hostelType, setHostelType] = useState<HostelType | ''>('')
   const [messType, setMessType] = useState<MessType | ''>('')
-  const [date, setDate] = useState('')
+  const [date, setDate] = useState(() =>
+    new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  )
   const [mealType, setMealType] = useState('all')
 
   const onRun = async () => {
@@ -91,12 +93,7 @@ export default function MessMenuPanel() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="date">date</Label>
-            <Input
-              id="date"
-              placeholder="optional (e.g., today)"
-              value={date}
-              onChange={e => setDate(e.target.value)}
-            />
+            <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="meal">meal</Label>
@@ -133,7 +130,9 @@ export default function MessMenuPanel() {
         </div>
 
         {error && (
-          <div className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">{error}</div>
+          <div role="alert" className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">
+            {error}
+          </div>
         )}
 
         {meals && (

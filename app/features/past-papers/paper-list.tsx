@@ -67,6 +67,8 @@ export function PaperList({
     })
   }, [papers, activeExam, activeYear])
 
+  // Papers of one course usually share its name, so lead with what tells them apart.
+  const sameTitle = papers.every(paper => paper.title === papers[0]?.title)
   const visiblePapers = showAll ? filtered : filtered.slice(0, DEFAULT_VISIBLE_LIMIT)
   const remainingCount = filtered.length - visiblePapers.length
   const grouped = useMemo(() => groupPapersByExamAndYear(visiblePapers), [visiblePapers])
@@ -202,9 +204,9 @@ export function PaperList({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="text-[15px] leading-[1.45] text-foreground group-hover:text-primary transition-colors duration-150 break-words">
-                          {paper.title}
+                          {sameTitle ? [paper.year, paper.metadata].filter(Boolean).join('  ') || paper.title : paper.title}
                         </div>
-                        {(paper.year || paper.metadata) && (
+                        {!sameTitle && (paper.year || paper.metadata) && (
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-muted-foreground">
                             {paper.year && <span className="tabular-nums">{paper.year}</span>}
                             {paper.metadata && <span className="truncate">{paper.metadata}</span>}

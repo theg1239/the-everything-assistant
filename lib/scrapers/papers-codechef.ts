@@ -36,6 +36,8 @@ export async function searchCodeChef(
     })
   )
   return pages.flat().flatMap(paper => {
+    // Name the campus only when it is not the one these students attend.
+    const campus = /^vellore$/i.test(paper.campus.trim()) ? '' : paper.campus
     const [, title = paper.subject, code = ''] = /^(.*?)\s*\[([^\]]+)\]/.exec(paper.subject) ?? []
     const courseCode = code.trim().toUpperCase()
     if (!codes.includes(courseCode)) return []
@@ -46,7 +48,7 @@ export async function searchCodeChef(
       title: title.trim(),
       url: paper.file_url,
       source: CODECHEF_SOURCE,
-      metadata: [paper.slot, paper.semester, paper.campus].filter(Boolean).join(' '),
+      metadata: [paper.slot, paper.semester.replace(/ semester$/i, ''), campus].filter(Boolean).join(' '),
       examType: paper.exam,
       year: paper.year,
     }

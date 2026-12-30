@@ -37,4 +37,9 @@ test('drafts survive a chat switch and stay recoverable while sending', () => {
     open('sql', 'typed before hydration').store.getState().input,
     'typed before hydration'
   )
+  values.set('math', 'what is a set?')
+  const answered = createChatInputStore()
+  syncChatDraft(answered, 'math', () => false, storage, 'what is a set?')
+  assert.equal(answered.getState().input, '', 'a question already in the chat is not a draft')
+  assert.equal(values.has('math'), false)
 })

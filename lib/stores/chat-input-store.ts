@@ -19,7 +19,8 @@ export function syncChatDraft(
   store: ChatInputStore,
   key: string,
   sending: () => boolean,
-  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+  asked?: string
 ) {
   function save({ input }: ChatInputState) {
     try {
@@ -32,7 +33,8 @@ export function syncChatDraft(
   if (state.input) save(state)
   else {
     const draft = storage.getItem(key)
-    if (draft) state.setInput(draft)
+    if (draft && draft === asked) storage.removeItem(key)
+    else if (draft) state.setInput(draft)
   }
   return store.subscribe(save)
 }

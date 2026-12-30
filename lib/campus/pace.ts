@@ -20,6 +20,7 @@ const keepFor: Record<CampusPart, number> = {
 
 export const visitGap = 3 * hour
 export const askGap = 10 * 60_000
+const retryGap = 3 * 60_000
 
 export const askWait = (visited: string | null, now: number) =>
   visited ? Math.max(0, Date.parse(visited) + askGap - now) : 0
@@ -36,6 +37,9 @@ export function shouldRead(
   const since = (time: Date | null | undefined) => (time ? now - +time : Infinity)
   const due = outdated(part, read.at, now)
   if (read.asked)
-    return since(read.at) >= askGap && ((due && !read.failed) || since(read.visited) >= askGap)
+    return (
+      since(read.at) >= askGap &&
+      since(read.visited) >= (!due ? askGap : read.failed ? retryGap : 0)
+    )
   return due && ((!read.at && !read.failed) || since(read.visited) >= visitGap)
 }

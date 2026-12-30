@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { overallAttendance } from '../lib/campus/brief'
 import { campusFacts } from '../lib/campus/facts'
 import { joinCampus, lectureRows, normalizePart } from '../lib/campus/normalize'
 import { snapshotRows } from '../lib/campus/snapshot'
@@ -267,10 +268,13 @@ test('new marks keep the course on each table even when the display text disagre
     ],
   }
   const marks = normalizePart('marks', { structured_data }, now)
-  assert.deepEqual(marks?.courses?.map(c => [c.title, c.marks[0]?.scored]), [
-    ['Machines', 40],
-    ['Drawing', 8],
-  ])
+  assert.deepEqual(
+    marks?.courses?.map(c => [c.title, c.marks[0]?.scored]),
+    [
+      ['Machines', 40],
+      ['Drawing', 8],
+    ]
+  )
   const empty = { schema: 2, messages: ['No data found'] }
   assert.equal(normalizePart('marks', { structured_data: empty }, now), null)
   assert.deepEqual(normalizePart('marks', { structured_data: { schema: 2, empty: true } }, now), {
@@ -364,4 +368,29 @@ test('chat gives the whole sessions a student can miss or needs to attend at 75%
   assert.match(advice.Drawing!, /can miss 1 lab/)
   assert.match(advice.Statistics!, /can miss 0 classes/)
   assert.match(advice.Mechanics!, /can miss 0 labs.*attend 2 labs/)
+})
+
+test('overall attendance adds the hours, and credits come with the cgpa', () => {
+  const held = [
+    [8, 9],
+    [9, 12],
+    [8, 8],
+    [6, 9],
+    [11, 11],
+    [5, 5],
+    [6, 8],
+  ].map(([attended, total]) => ({ attendance: { attended, total } as never }))
+  assert.equal(overallAttendance(held), '53/62 hours (85.5%)')
+  assert.equal(overallAttendance([{ attendance: null }]), undefined)
+  const lines = ['Credits Registered: 92.0', 'Credits Earned: 89.0', 'CGPA: 8.12']
+  const saved = {
+    command: 'cgpa',
+    structured_data: { schema: 2, cgpa: '8.12', messages: lines },
+  }
+  const credits = { registered: 92, earned: 89 }
+  assert.deepEqual(normalizePart('cgpa', saved, new Date()), { cgpa: 8.12, credits })
+  assert.deepEqual(
+    normalizePart('cgpa', { command: 'cgpa', summary: lines.join('\n') }, new Date()),
+    { cgpa: 8.12, credits }
+  )
 })

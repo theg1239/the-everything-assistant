@@ -391,6 +391,8 @@ function PureChatInterfaceComponent({
 
   const draftScope = persisted ? resolvedChatId : shareId ? 'share:' + shareId : 'new'
   const draftKey = `chat-draft:${session?.user?.id}:${draftScope}`
+  const lastAsked = initialMessages.findLast(message => message.role === 'user')
+  const askedLast = useRef(lastAsked && messageText(lastAsked))
   const sendingDraft = useRef<string | null>(null)
   const pendingQuestion = useRef('')
   const queuedStop = useRef(false)
@@ -402,7 +404,8 @@ function PureChatInterfaceComponent({
         inputStore,
         draftKey,
         () => sendingDraft.current === draftKey,
-        sessionStorage
+        sessionStorage,
+        askedLast.current
       )
     } catch {
       return
@@ -544,7 +547,7 @@ function PureChatInterfaceComponent({
         }
 
         sendingDraft.current = null
-        if (!inputStore.getState().input) setInput(pendingQuestion.current)
+        if (!replyId.current && !inputStore.getState().input) setInput(pendingQuestion.current)
         const problem = classifyChatError(err)
         if (problem.kind === 'session_expired') setExpired(true)
         else if (problem.kind === 'rate_limit' || problem.kind === 'paused') setLimit(problem)

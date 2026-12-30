@@ -115,7 +115,7 @@ export const descriptions = {
   },
   queryVTOP: {
     description:
-      'Open VTOP for a record missing from the saved ones, an earlier semester, or a requested refresh. Covers personal records, assignment deadlines (da), grades, leave status and class messages (msg). Use previous or a named semester directly. Omit semester for current. Use fresh only for explicit refresh.',
+      'Open VTOP for a record missing from the saved ones, an earlier semester, or a requested refresh. Covers personal records, assignment deadlines (da), grades, leave status and class messages (msg). Use previous or a named semester directly. Omit semester for current. Use fresh only for explicit refresh. cgpa also has credits registered and earned. course-allocation lists who teaches a curriculum course, with slots and rooms, never credits.',
   },
   getVTOPFiles: {
     description:
@@ -123,7 +123,7 @@ export const descriptions = {
   },
   requestVTOP: {
     description:
-      'Draft a leave, night slip or facility request. Fill only known details. Resolve dates in IST. The student reviews and submits in the card. Never claim submission or ask for fields separately.',
+      'Draft a leave, night slip or facility request, only when they want to apply. A bare “nightslip” or “leave” asks for the status of theirs. Fill only known details. Resolve dates in IST. The student reviews and submits in the card. Never claim submission or ask for fields separately.',
   },
   continueVTOP: {
     description:

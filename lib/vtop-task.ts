@@ -6,7 +6,7 @@ import { pauseLogin, whenFree, withCampusLogin, type Login } from './campus/logi
 import { queryCampus } from './campus/query'
 import { readCampus } from './campus/store'
 import { listVTOPSnapshots } from './vtop-snapshots'
-import { attendanceAdvice } from './campus/brief'
+import { attendanceAdvice, overallAttendance } from './campus/brief'
 import { campusPart, normalizePart, timetableSections } from './campus/normalize'
 import { dayMs } from './campus/time'
 import { intent, taskCard, type Intent, type TaskCard, type StudentAction } from './vtop-contract'
@@ -50,6 +50,9 @@ function commandOf(input: Intent): VtopCommand {
   return files[input.kind]
 }
 
+const flagsOf = (command: string) =>
+  capabilities.find(item => item.command === command)?.params ?? []
+
 const failures: Record<string, string> = {
   account_locked: 'vtop locked your account. unlock it on the portal before linking again.',
   invalid_credentials: 'vtop rejected your login. update it to continue.',
@@ -62,6 +65,7 @@ const failures: Record<string, string> = {
   cli_unavailable: 'the portal client is unavailable. try again later.',
   unsupported_command: 'this form is unavailable here. open vtop to complete it.',
   captcha_failed: 'the sign-in check failed. try again later.',
+  recent_failure: 'vtop didn’t answer a moment ago. try again in about 3 minutes.',
   vtop_unavailable: 'vtop isn’t responding. try again later.',
   file_save_failed: 'the file couldn’t be saved. try again.',
 }
@@ -84,7 +88,10 @@ function records(command: string, result: VtopProxyResult): View {
   if (command === 'attendance') {
     const courses = normalizePart('attendance', result, new Date())?.courses
     if (!courses) return { status: 'error', message: 'couldn’t read attendance. try again later.' }
-    const data = courses.map(c => c.title + ' · ' + attendanceAdvice(c.attendance!)).join('\n')
+    const data = [
+      ...courses.map(c => c.title + ' · ' + attendanceAdvice(c.attendance!)),
+      ...(courses.length ? ['all courses together · ' + overallAttendance(courses)] : []),
+    ].join('\n')
     return { status: 'completed', message, data: data || 'no attendance listed yet' }
   }
   let data = result.data
@@ -387,7 +394,12 @@ async function recentGrades(userId: string, state: State): Promise<View | undefi
 
 async function portal(ctx: Context, state: State, event?: StudentAction): Promise<View> {
   const { input, card, attempted } = state
-  if ('command' in input && !input.semester && !input.course && !input.category) {
+  if (
+    'command' in input &&
+    !input.semester &&
+    !input.category &&
+    (!input.course || !flagsOf(input.command).includes('course'))
+  ) {
     const part = campusPart(input.command)
     if (part) {
       const result = await queryCampus(ctx.userId, part, input.fresh, ctx.signal)

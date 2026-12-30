@@ -22,6 +22,7 @@ export type CampusData = Partial<
     | 'dues'
     | 'leave'
     | 'cgpa'
+    | 'credits'
     | 'profile'
     | 'lectures'
     | 'messages'
@@ -464,7 +465,16 @@ export function normalizePart(part: CampusPart, raw: unknown, at: Date): CampusD
     }
     case 'cgpa': {
       const cgpa = numeric(data.cgpa ?? table.find(row => row.cgpa)?.cgpa)
-      return cgpa !== null && cgpa <= 10 ? { cgpa } : null
+      if (cgpa === null || cgpa > 10) return null
+      const lines = [getRawText(raw), raw.summary, ...(Array.isArray(data.messages) ? data.messages : [])]
+        .map(line => stripAnsiCodes(asText(line) ?? ''))
+        .join('\n')
+      const [registered, earned] = ['registered', 'earned'].map(name =>
+        numeric(lines.match(new RegExp(`credits ${name}\\s*:\\s*([\\d.]+)`, 'i'))?.[1])
+      ) as [number | null, number | null]
+      return registered === null && earned === null
+        ? { cgpa }
+        : { cgpa, credits: { registered, earned } }
     }
     case 'profile': {
       const fields = table.length

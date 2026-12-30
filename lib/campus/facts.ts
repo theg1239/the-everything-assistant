@@ -204,6 +204,8 @@ export function campusFacts(state: CampusState, now: Date, calendar = keyDates):
   }
   add('library_dues', state.dues, 'library dues in rupees')
   add('cgpa', state.cgpa, 'cumulative grade point average')
+  add('credits_earned', state.credits?.earned, 'credits earned so far')
+  add('credits_registered', state.credits?.registered, 'credits registered so far')
   for (const leave of state.leave ?? []) {
     const prefix = 'leave_' + shortId(leave.from + '/' + leave.to)
     add(

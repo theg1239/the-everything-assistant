@@ -125,6 +125,7 @@ export type CampusState = {
   dues?: number
   leave?: Leave[]
   cgpa?: number
+  credits?: { registered: number | null; earned: number | null }
   profile?: Record<string, string>
   changes: CampusChange[]
   pages: HubPage[]

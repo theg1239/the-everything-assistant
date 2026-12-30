@@ -38,6 +38,14 @@ export function attendanceAdvice(a: Attendance) {
   return `${a.attended}/${a.total} hours (${a.percent}%), ${unit}. can miss ${sessions(a.canMiss)}${limit}`
 }
 
+export function overallAttendance(courses: readonly { attendance: Attendance | null }[]) {
+  const held = courses.flatMap(course => course.attendance ?? [])
+  const total = held.reduce((sum, a) => sum + a.total, 0)
+  if (!total) return undefined
+  const attended = held.reduce((sum, a) => sum + a.attended, 0)
+  return `${attended}/${total} hours (${Math.round((1000 * attended) / total) / 10}%)`
+}
+
 export function campusBrief(state: CampusState, now: Date) {
   const { parts } = state.sync
   const read = CAMPUS_PARTS.filter(part => parts[part].syncedAt)
@@ -77,6 +85,7 @@ export function campusBrief(state: CampusState, now: Date) {
           .map(lecture => lecture.topic)
       ),
     })),
+    overallAttendance: overallAttendance(state.courses),
     assignments: known(
       'da',
       state.deadlines
@@ -101,6 +110,7 @@ export function campusBrief(state: CampusState, now: Date) {
     ),
     libraryDues: state.dues,
     cgpa: state.cgpa,
+    credits: state.credits,
     leave: some((state.leave ?? []).slice(0, 5)),
   }
 }

@@ -44,9 +44,9 @@ export function chatInstructions(session: Session, now: Date) {
         session.linked === undefined
           ? ''
           : session.linked
-            ? `VTOP linked. their saved records are in the reference, with the time each part was read. answer from them straight away. call VTOP only for something not in there, or when asked to refresh, and never for several things at once. say how old a record is only if that could change the answer. an empty list means nothing is published yet, so don't call it an error.
+            ? `VTOP linked. their saved records are in the reference, with the time each part was read. answer from them straight away. call VTOP only for something not in there, or when asked to refresh, and never for several things at once. say how old a record is only if that could change the answer. an empty list means nothing is published yet, so don't call it an error. to change the login: settings, VTOP, unlink, then link again.
 for plans, advice and "what should i do", use their own courses, dates, attendance and deadlines by name, and work around their classes and days off. if a plan could belong to any student, it's not done.`
-            : 'VTOP unlinked.',
+            : 'VTOP unlinked. they can link it in settings under VTOP or from the button on a card. it opens inside the page, so pop-up settings do not matter.',
       ]
         .filter(Boolean)
         .join(' ')

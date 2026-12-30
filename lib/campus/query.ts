@@ -59,9 +59,11 @@ export async function queryCampus(
     if (!data || !normalizePart(part, data, row.fetchedAt)) return null
     const minutes = Math.round((asked - +row.fetchedAt) / 60_000)
     const message =
-      force && +row.fetchedAt < asked
-        ? `not refreshed: VTOP was already checked ${minutes < 1 ? 'less than a minute' : minutes + ' min'} ago and is read at most every 10 minutes. tell the student when this was read.`
-        : 'records ready'
+      old && !force && outdated(part, row.fetchedAt, asked)
+        ? 'not refreshed: VTOP did not answer. tell the student when this was read.'
+        : force && +row.fetchedAt < asked
+          ? `not refreshed: VTOP was already checked ${minutes < 1 ? 'less than a minute' : minutes + ' min'} ago and is read at most every 10 minutes. tell the student when this was read.`
+          : 'records ready'
     return {
       success: true,
       message,
@@ -75,7 +77,7 @@ export async function queryCampus(
     if (cached) return cached
   }
   const code = await whenFree(() => readFirst(userId, part, signal), signal)
-  if (code === 'ok') {
+  if (code === 'ok' || !force) {
     const stored = await read(true)
     if (stored) return stored
   }
@@ -85,7 +87,13 @@ export async function queryCampus(
     success: false,
     requiresCredentials: code === 'link',
     errorKind:
-      code === 'link' ? 'missing_credentials' : code === 'busy' ? 'busy' : 'vtop_unavailable',
+      code === 'link'
+        ? 'missing_credentials'
+        : code === 'busy'
+          ? 'busy'
+          : code === 'ok'
+            ? 'recent_failure'
+            : 'vtop_unavailable',
     error:
       code === 'link'
         ? 'link your account to continue'

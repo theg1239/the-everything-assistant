@@ -36,7 +36,7 @@ const PureAttachmentPreview = ({ attachment, isUploading, onRemove, className }:
         </div>
 
         {isUploading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-[1px]">
+          <div className="absolute inset-0 flex items-center justify-center bg-black/70">
             <div className="flex flex-col items-center gap-1">
               <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               <span className="text-[10px] text-white/90">uploading</span>
@@ -45,7 +45,7 @@ const PureAttachmentPreview = ({ attachment, isUploading, onRemove, className }:
         )}
 
         {label && !isUploading && (
-          <div className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-1 py-0.5 text-[10px] text-white">
+          <div className="absolute inset-x-0 bottom-0 truncate bg-black/75 px-1 py-0.5 text-[10px] text-white">
             {label}
           </div>
         )}
@@ -56,7 +56,7 @@ const PureAttachmentPreview = ({ attachment, isUploading, onRemove, className }:
         <Button
           size="icon"
           variant="destructive"
-          className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full p-0 shadow-md z-10 hover:scale-110 transition-transform"
+          type="button" className="absolute -top-2 -right-2 size-11 rounded-full bg-popover p-0 text-foreground shadow-lift hover:bg-secondary"
           onClick={() => onRemove(attachment.url)}
           aria-label="Remove attachment"
         >

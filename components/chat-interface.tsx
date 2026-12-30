@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, useLayoutEffect, memo, useCallback, useMemo, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useState, useRef, useEffect, useLayoutEffect, memo, useCallback, useMemo } from 'react'
 import dynamic from 'next/dynamic'
 import { useStore } from 'zustand'
 import { useChat } from '@ai-sdk/react'
@@ -9,15 +8,13 @@ import { DefaultChatTransport } from 'ai'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useSession, signIn } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
-import type { MaximizedItem } from '@/components/message-bubble'
-import { motion } from 'framer-motion'
-import { Download, Plus, ChevronDown, Share, LogIn } from 'lucide-react'
+import { Download, SquarePen, ChevronDown, Share, LogIn, PanelLeft, Search, SlidersHorizontal } from 'lucide-react'
+import { SelectionMenu } from './selection-menu'
 import { HamburgerButton } from '@/components/hamburger-button'
 import { Button } from '@/components/ui/button'
 import { SuggestedQuestions } from '@/components/suggested-questions'
-import { FollowUpSuggestions } from '@/components/follow-up-suggestions'
 import { ChatHeader } from '@/components/chat-header'
-import { MobilePdfDockButton, DesktopPdfDockButton } from '@/components/pdf-dock'
+import { PdfDockButton } from '@/components/pdf-dock'
 import { MultimodalInput } from '@/components/multimodal-input'
 import type { HubActionHandlers } from '@/components/hub/hub'
 import { HubStoreProvider } from '@/components/hub/hub-store'
@@ -27,7 +24,6 @@ import { extractTitleFromContent, generateUUID } from '@/lib/utils'
 import { classifyChatError } from '@/lib/chat-errors'
 import { sanitizeVtopFields } from '@/lib/sanitize-tools'
 import { classifyVtopFailure } from '@/lib/vtop-errors'
-import UpsellBanner from '@/components/upsell-banner'
 import { VTOPToolHandler } from '@/components/vtop-tool-handler'
 import { VTOPProvider, useVTOP } from '@/contexts/vtop-context'
 import { RateLimitProvider, useRateLimit } from '@/contexts/rate-limit-context'
@@ -37,14 +33,9 @@ import { toast } from 'sonner'
 import { readJson } from '@/lib/http'
 import { usePreferences } from '@/hooks/use-preferences'
 import { chatTitleResponseSchema } from '@/types/api/chats'
-import ScrollToTopButton from '@/components/scroll-to-top-button'
 import { cn } from '@/lib/utils'
-import { useThrottle } from '@/hooks/use-debounce'
 
-import { useOptimizedScroll } from '@/hooks/use-optimized-scroll'
 import { useSidebar } from '@/contexts/sidebar-context'
-import { StreamingErrorDisplay } from '@/components/streaming-error-display'
-import { DynamicLoadingIndicator } from '@/components/dynamic-loading-indicator'
 import { GuestSuggestions } from '@/components/guest-welcome'
 import { GuestTurnstile } from '@/components/guest-turnstile'
 import { useVTOPCredentialBootstrap } from '@/lib/vtop-credentials'
@@ -128,60 +119,17 @@ const legacyToMutableMessage = (message: LegacyMessage): MutableAppMessage => ({
   parts: message.parts ?? [],
 })
 
-const useViewportHeight = () => {
-  const mainRef = useRef<HTMLDivElement>(null)
-
+function useViewportHeight() {
   useEffect(() => {
-    let timeoutId: NodeJS.Timeout
-
-    const setVh = () => {
-      clearTimeout(timeoutId)
-      timeoutId = setTimeout(() => {
-        requestAnimationFrame(() => {
-          const vh = window.innerHeight * 0.01
-          document.documentElement.style.setProperty('--vh', `${vh}px`)
-          const viewport = window.visualViewport
-          const height = viewport ? viewport.height : window.innerHeight
-          document.documentElement.style.setProperty('--app-height', `${height}px`)
-          if (mainRef.current) {
-            mainRef.current.style.height = `calc(var(--vh, 1vh) * 100)`
-          }
-          if (
-            window.innerWidth <= 768 &&
-            (!window.visualViewport || window.visualViewport.scale <= 1)
-          ) {
-            window.scrollTo(0, 0)
-          }
-        })
-      }, 25)
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const measure = () => {
+      if (viewport.scale === 1) document.documentElement.style.setProperty('--app-height', viewport.height + 'px')
     }
-
-    const handleVisualViewportChange = () => setVh()
-    let orientationTimeoutId: ReturnType<typeof setTimeout> | undefined
-    const handleOrientationChange = () => {
-      clearTimeout(orientationTimeoutId)
-      orientationTimeoutId = setTimeout(setVh, 50)
-    }
-
-    setVh()
-    window.addEventListener('resize', setVh, { passive: true })
-    window.addEventListener('orientationchange', handleOrientationChange, { passive: true })
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', handleVisualViewportChange)
-    }
-
-    return () => {
-      clearTimeout(timeoutId)
-      clearTimeout(orientationTimeoutId)
-      window.removeEventListener('resize', setVh)
-      window.removeEventListener('orientationchange', handleOrientationChange)
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener('resize', handleVisualViewportChange)
-      }
-    }
+    measure()
+    viewport.addEventListener('resize', measure)
+    return () => viewport.removeEventListener('resize', measure)
   }, [])
-
-  return mainRef
 }
 
 import {
@@ -193,9 +141,6 @@ import {
   type LegacyToolInvocation,
   type AppUIMessage,
 } from '@/lib/ai-message-conversion'
-
-const getLegacyMessageText = (message: LegacyMessage | null | undefined): string =>
-  message?.content ?? ''
 
 type ConversationTurn = { role: 'user' | 'assistant'; content: string }
 
@@ -265,7 +210,6 @@ interface ChatInterfaceProps {
 }
 
 
-/** Calls `fn`, swallowing anything it throws. */
 /** Scrolls a container to its end instantly (no smooth scrolling). */
 const jumpToBottom = (container: HTMLElement) => {
   container.scrollTop = container.scrollHeight
@@ -819,26 +763,20 @@ function PureChatInterfaceComponent({
   }, [hubActions])
   const [vtopLoading, setVtopLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [hasUserInitiatedConversation, setHasUserInitiatedConversation] = useState(false)
-  const [isInitialRender, setIsInitialRender] = useState(true)
-  const [isMobile, setIsMobile] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [expired, setExpired] = useState(false)
   const [isFirstMessageInNewChat, setIsFirstMessageInNewChat] = useState(false)
-  const [isZoomed, setIsZoomed] = useState(false)
   const [showFollowUpSuggestions, setShowFollowUpSuggestions] = useState(false)
   const [lastAssistantMessage, setLastAssistantMessage] = useState<string>('')
   const { data: userPreferences = {} } = usePreferences()
-  const [chatCreatedEventDispatched, setChatCreatedEventDispatched] = useState(false)
-  const [maximizedArtifact, setMaximizedArtifact] = useState<MaximizedItem | null>(null)
   const [isAtBottom, setIsAtBottom] = useState(true)
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [canInstall, setCanInstall] = useState(false)
   const [isInstalled, setIsInstalled] = useState(false)
-  const [autoScrollEnabled, setAutoScrollEnabled] = useState(true)
   const [promptHistory, setPromptHistory] = useState<string[]>([])
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [uploadingAttachments, setUploadingAttachments] = useState<Array<{ id: string; name: string; contentType: string }>>([])
   const [quotedText, setQuotedText] = useState<string | null>(null)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const pathname = usePathname()
@@ -853,32 +791,27 @@ function PureChatInterfaceComponent({
   const currentChatIdRef = useRef<string | undefined>(chatId)
   const guestRef = useRef<ReturnType<typeof useGuestSession> | null>(null)
   const guestTurn = useRef({ prompt: '', start: 0 })
-  const lastUserMessageIdRef = useRef<string | null>(null)
   // Latest committed transcript, for callbacks (useChat's onFinish, composer autocomplete).
   const messagesRef = useRef<LegacyMessage[]>([])
   const { updateToolResult, clearToolResult } = useVTOP()
-  const { rateLimitError, clearRateLimitError, checkForRateLimitError } = useRateLimit()
+  const { clearRateLimitError, checkForRateLimitError } = useRateLimit()
   const { data: session } = useSession()
   const isGuest = !session?.user
+  useEffect(() => {
+    const open = () => setHubOpen(true)
+    window.addEventListener('openChatHub', open)
+    return () => window.removeEventListener('openChatHub', open)
+  }, [])
   useVTOPCredentialBootstrap(!isGuest)
   const shareableChatId = !isGuest ? resolvedChatId : undefined
   const { showOnboarding, closeOnboarding } = useOnboarding()
   const fallbackTitle = useMemo(
-    () => chatTitle || extractTitleFromContent(initialMessages[0]?.content || 'shared chat'),
+    () => chatTitle || extractTitleFromContent(initialMessages[0]?.content || 'new chat'),
     [chatTitle, initialMessages]
   )
   const [currentChatTitle, setCurrentChatTitle] = useState(fallbackTitle)
   const [shareOpen, setShareOpen] = useState(false)
-  const headerButtonClass = 'h-9 px-4 rounded-md border border-border/60 hover:bg-border/10 disabled:opacity-100 disabled:text-muted-foreground/50 disabled:cursor-not-allowed'
-  const headerIconButtonClass = 'h-9 w-9 !px-0 rounded-md border border-border/60 hover:bg-border/10 disabled:opacity-100 disabled:text-muted-foreground/50 disabled:cursor-not-allowed flex items-center justify-center'
-
-  const mainRef = useViewportHeight()
-
-  const [vtopDisclaimer, setVtopDisclaimer] = useState<{
-    toolCallId: string
-    command: string
-    message: string
-  } | null>(null)
+  useViewportHeight()
 
   useEffect(() => {
     const onBeforeInstallPrompt = (e: Event) => {
@@ -1010,64 +943,9 @@ function PureChatInterfaceComponent({
   }
 
   useEffect(() => {
-    const onDisclaimer = (e: Event) => {
-      const d = customEventDetail(e)
-      if (!d) return
-      setVtopDisclaimer({
-        toolCallId: readString(d.toolCallId) ?? '',
-        command: readString(d.command) ?? '',
-        message: readString(d.message) ?? '',
-      })
-    }
-    window.addEventListener('vtopCredentialsDisclaimer', onDisclaimer)
-    return () =>
-      window.removeEventListener('vtopCredentialsDisclaimer', onDisclaimer)
-  }, [])
-
-  useEffect(() => {
-    let timeoutId: NodeJS.Timeout
-    const checkMobile = () => {
-      clearTimeout(timeoutId)
-      timeoutId = setTimeout(() => {
-        const isMobileNow = window.innerWidth <= 768
-        if (isMobileNow !== isMobile) {
-          setIsMobile(isMobileNow)
-        }
-      }, 100)
-    }
-    const checkZoom = () => {
-      if (window.visualViewport) {
-        const scale = window.visualViewport.scale || 1
-        const isZoomedNow = scale > 1.1
-        if (isZoomedNow !== isZoomed) {
-          setIsZoomed(isZoomedNow)
-        }
-      }
-    }
-    checkMobile()
-    checkZoom()
-    window.addEventListener('resize', checkMobile, { passive: true })
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', checkZoom, { passive: true })
-    }
-    if (window.innerWidth <= 768 && document.readyState === 'complete') {
-      setTimeout(() => window.scrollTo(0, 0), 50)
-    }
-    return () => {
-      clearTimeout(timeoutId)
-      window.removeEventListener('resize', checkMobile)
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener('resize', checkZoom)
-      }
-    }
-  }, [isMobile, isZoomed])
-
-  useEffect(() => {
     currentChatIdRef.current = resolvedChatId
   }, [resolvedChatId])
   useEffect(() => {
-    const hasUser = initialMessages.some(m => m.role === 'user')
-    setHasUserInitiatedConversation(hasUser)
     setIsFirstMessageInNewChat(initialMessages.length === 0)
   }, [initialMessages])
 
@@ -1076,15 +954,62 @@ function PureChatInterfaceComponent({
     [initialMessages]
   )
 
+  const draftKey = `chat-draft:${session?.user?.id}:${chatId ?? 'new'}`
+  const pendingQuestion = useRef('')
+  const queuedStop = useRef(false)
+  const replyId = useRef<string | null>(null)
+  useEffect(() => {
+    if (isGuest) return
+    try {
+      const draft = sessionStorage.getItem(draftKey)
+      if (draft && !inputStore.getState().input) setInput(draft)
+    } catch {}
+  }, [draftKey, inputStore, isGuest, setInput])
+
+  const requestStop = useCallback(async (messageId: string) => {
+    const response = await fetch(`/api/chat/${encodeURIComponent(resolvedChatId)}/stop`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messageId }),
+    }).catch(() => null)
+    if (!response?.ok) toast.error('couldn’t stop. try again.')
+  }, [resolvedChatId])
+
   const chatTransport = useMemo(() => {
     return new DefaultChatTransport<MutableAppMessage>({
       api: isGuest ? '/api/guest-chat' : '/api/chat',
       credentials: 'same-origin',
       fetch: isGuest
         ? (input, init) => guestRef.current!.guestFetch(input, init)
-        : undefined,
+        : async (input, init) => {
+            const response = await fetch(input, init)
+            if (response.status === 401) throw new Error('{"error":"SESSION_EXPIRED"}')
+            const id = response.headers.get('X-Message-Id')
+            if (response.ok && id) {
+              replyId.current = id
+              if (queuedStop.current) void requestStop(id)
+              if (!currentChatIdRef.current && window.location.pathname === '/') {
+                const path = '/chat/' + encodeURIComponent(resolvedChatId)
+                currentChatIdRef.current = resolvedChatId
+                setOptimisticChatId(resolvedChatId)
+                window.history.pushState(null, '', path)
+                const title = extractTitleFromContent(pendingQuestion.current)
+                setCurrentChatTitle(title)
+                const now = new Date().toISOString()
+                window.dispatchEvent(new CustomEvent('newChatCreated', {
+                  detail: { id: resolvedChatId, title, path, createdAt: now, updatedAt: now },
+                }))
+              }
+              try { sessionStorage.removeItem(draftKey) } catch {}
+            }
+            return response
+          },
       prepareSendMessagesRequest: ({ messages: outgoingMessages, body, ...rest }) => {
         if (isGuest) return { ...rest, body: { messages: outgoingMessages, id: resolvedChatId } }
+        queuedStop.current = false
+        replyId.current = null
+        const question = outgoingMessages.at(-1)
+        pendingQuestion.current = question ? uiMessageToLegacyMessage(question).content : ''
         // Get current music player state to pass to tools
         const playerStore = useMiniPlayerStore.getState()
         const currentTrack = playerStore.currentIndex >= 0 && playerStore.currentIndex < playerStore.tracks.length 
@@ -1122,7 +1047,7 @@ function PureChatInterfaceComponent({
         }
       },
     })
-  }, [resolvedChatId, isGuest])
+  }, [resolvedChatId, isGuest, requestStop, draftKey])
 
   const [throttleText, setThrottleText] = useState(false)
   const {
@@ -1131,78 +1056,25 @@ function PureChatInterfaceComponent({
     stop,
     regenerate,
     setMessages: setUiMessages,
-    error,
     status,
   } = useChat<MutableAppMessage>({
     id: resolvedChatId,
     messages: initialUiMessages,
     throttle: throttleText ? 100 : undefined,
     transport: chatTransport,
-    onFinish: ({ message }) => {
-      if (isGuest) return
-      const currentChatId = currentChatIdRef.current
-      const metadata: Record<string, unknown> = message.metadata || {}
-      const metadataChatIdRaw = readString(metadata.chatId)
-      const metadataChatTitle = readString(metadata.chatTitle)
-
-      const metadataChatId = metadataChatIdRaw || resolvedChatId
-      const metadataChatPath =
-        typeof metadata.chatPath === 'string' && metadata.chatPath.length > 0
-          ? metadata.chatPath
-          : metadataChatId
-            ? `/chat/${metadataChatId}`
-            : undefined
-
-      const shouldNavigate =
-        Boolean(metadataChatPath) && metadataChatPath !== pathname && !chatCreatedEventDispatched
-
-      if (metadataChatId && metadataChatPath && shouldNavigate) {
-        setOptimisticChatId(metadataChatId)
-        currentChatIdRef.current = metadataChatId
-        setChatCreatedEventDispatched(true)
-        const targetPath = metadataChatPath
-        router.push(targetPath)
-        window.history.replaceState({}, '', targetPath)
-        window.dispatchEvent(
-          new CustomEvent('newChatCreated', {
-            detail: {
-              id: metadataChatId,
-              title:
-                metadataChatTitle ||
-                extractTitleFromContent(messagesRef.current[0]?.content || 'New Chat'),
-              path: targetPath,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            },
-          })
-        )
-      } else if (!shouldNavigate && metadataChatId && !chatCreatedEventDispatched) {
-        setOptimisticChatId(metadataChatId)
-        currentChatIdRef.current = metadataChatId
-        setChatCreatedEventDispatched(true)
-      }
-
-      if (message.role === 'assistant') {
-        const legacyMessage = uiMessageToLegacyMessage(message)
-        if (legacyMessage.content) {
-          setLastAssistantMessage(getLegacyMessageText(legacyMessage))
-          if (userPreferences.followUpSuggestions !== false) {
-            setShowFollowUpSuggestions(true)
-          }
-        }
-      }
-      if ((currentChatId || metadataChatIdRaw) && isFirstMessageInNewChat) {
+    onFinish: ({ message, isError }) => {
+      if (isGuest || isError || message.role !== 'assistant') return
+      if (isFirstMessageInNewChat) {
         setIsFirstMessageInNewChat(false)
-        const targetChatId = currentChatId || metadataChatIdRaw
-        if (targetChatId) {
-          const newTitle = metadataChatTitle || 'New Chat'
-          window.dispatchEvent(
-            new CustomEvent('chatTitleUpdated', {
-              detail: { chatId: targetChatId, title: newTitle },
-            })
-          )
-          void pollChatTitle(targetChatId)
-        }
+        const title = readString(message.metadata?.chatTitle)
+        if (title) dispatchChatTitle(resolvedChatId, title)
+        else void pollChatTitle(resolvedChatId)
+      }
+      if (message.metadata?.retryable) return
+      const answer = uiMessageToLegacyMessage(message).content
+      if (answer) {
+        setLastAssistantMessage(answer)
+        setShowFollowUpSuggestions(userPreferences.followUpSuggestions !== false)
       }
     },
     onError: err => {
@@ -1220,23 +1092,15 @@ function PureChatInterfaceComponent({
         return
       }
 
-      const classified = classifyChatError(err)
-
-      if (classified.kind === 'session_expired') {
-        setErrorMessage('sign in again to retry.')
-        return
+      const draft = pendingQuestion.current
+      if (draft) {
+        try { sessionStorage.setItem(draftKey, draft) } catch {}
+        if (!inputStore.getState().input) setInput(draft)
       }
-
-      let isRateLimit = false
-      try {
-        isRateLimit = checkForRateLimitError(err)
-      } catch (e) {
-      }
-
-      const contextRateLimit = !!rateLimitError?.isRateLimit
-
-      if (!isRateLimit && !contextRateLimit) {
-        setErrorMessage('couldn’t send. try again.')
+      if (classifyChatError(err).kind === 'session_expired') {
+        setExpired(true)
+      } else if (!checkForRateLimitError(err)) {
+        setErrorMessage(navigator.onLine ? 'couldn’t send' : 'you’re offline')
       }
     },
   })
@@ -1252,14 +1116,6 @@ function PureChatInterfaceComponent({
 
   const showFullChat = fullChatRequested || (initialMessages.length > 0 && messages.length > 0)
 
-  useEffect(() => {
-    const lastUser = [...uiMessages].reverse().find(m => m.role === 'user')
-    if (!lastUser) return
-    if (lastUserMessageIdRef.current !== lastUser.id) {
-      lastUserMessageIdRef.current = lastUser.id
-    }
-  }, [uiMessages])
-
   // The composer only needs recent messages when an autocomplete request fires; read them lazily
   // through a stable getter so streaming ticks don't re-render the input.
   useEffect(() => {
@@ -1271,19 +1127,6 @@ function PureChatInterfaceComponent({
     setShowFullChat(initialMessages.length > 0)
   }, [initialMessages.length, setShowFullChat])
 
-  const handleSendPendingPostSignInQuestion = useCallback(
-    (question: string) => {
-      setShowFullChat(true)
-      setShowFollowUpSuggestions(false)
-      setLastUserMessage(question)
-      setHasUserInitiatedConversation(true)
-      void sendMessage({ text: question }).catch(err => {
-        console.error('Failed to send carried-over question after sign-in:', err)
-      })
-    },
-    [sendMessage, setShowFullChat, setShowFollowUpSuggestions, setLastUserMessage, setHasUserInitiatedConversation]
-  )
-
   const guest = useGuestSession({
     isGuest,
     resolvedChatId,
@@ -1291,126 +1134,62 @@ function PureChatInterfaceComponent({
     inputStore,
     setUiMessages,
     setShowFullChat,
-    onSendPendingQuestion: handleSendPendingPostSignInQuestion,
+    onSendPendingQuestion: setInput,
   })
   guestRef.current = guest
-  const isLoading = status === 'submitted' || status === 'streaming'
+  const streaming = status === 'submitted' || status === 'streaming'
+  const resumeId = !isGuest && !streaming && latest?.role === 'assistant' &&
+    (latest.metadata?.status === 'generating' || latest.metadata?.status === 'stopping') ? latest.id : null
+  const isLoading = streaming || !!resumeId
+  useEffect(() => {
+    if (!resumeId) return
+    let cancelled = false
+    let timer: number
+    async function refresh() {
+      const page = await fetchPersistedChatMessages(resolvedChatId).catch(() => null)
+      if (cancelled) return
+      if (page) {
+        const saved = legacyMessagesToUiMessages(page)
+        const reply = saved.at(-1)
+        if (reply?.id !== resumeId || !['generating', 'stopping'].includes(String(reply.metadata?.status))) {
+          setUiMessages(saved)
+          return
+        }
+      }
+      timer = window.setTimeout(refresh, 1200)
+    }
+    timer = window.setTimeout(refresh, 600)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [resumeId, resolvedChatId, setUiMessages])
   const guestLimitReached = isGuest && !isLoading && guest.quota?.remaining === 0
 
-  // Use Scira's rAF + near-bottom scroll helper to avoid fighting the user.
-  const scrollContainerRef = useRef<HTMLElement | null>(null)
-  useEffect(() => {
-    scrollContainerRef.current = contentRef.current?.parentElement ?? null
-  })
-  const { scrollToBottom: optimizedScrollToBottom } = useOptimizedScroll(
-    scrollContainerRef
-  )
-
-  const scrollToBottom = useCallback(() => {
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    // Active streaming or reduced-motion users: fast instant jump via the
-    // shared optimized hook (matches Scira behavior).
-    if (isLoading || prefersReducedMotion) {
-      optimizedScrollToBottom()
-      setIsAtBottom(true)
-      return
-    }
-    // Idle state still uses a smooth scroll — nicer when the user taps the
-    // "scroll to latest" pill.
-    if (!messagesEndRef.current) return
-    const container = contentRef.current?.parentElement
-    if (container && isMobile) {
-      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
-    } else {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' })
-    }
-    setIsAtBottom(true)
-  }, [isMobile, isLoading, optimizedScrollToBottom])
-
-  const checkScrollPosition = useCallback(() => {
-    const container = contentRef.current?.parentElement
-    if (!container) return
-
-    const threshold = 100
-    const isAtBottomNow =
-      container.scrollHeight - container.scrollTop - container.clientHeight < threshold
-    setIsAtBottom(isAtBottomNow)
-  }, [])
-
-  useEffect(() => {
-    const container = contentRef.current?.parentElement
-    if (!container) return
-
-    const handleScroll = () => {
-      checkScrollPosition()
-    }
-
-    container.addEventListener('scroll', handleScroll, { passive: true })
-    return () => container.removeEventListener('scroll', handleScroll)
-  }, [checkScrollPosition])
-
-  useEffect(() => {
-    const container = contentRef.current?.parentElement
-    const contentNode = contentRef.current
-    if (!container || !contentNode || typeof window === 'undefined') return
-
-    let rafId: number | null = null
-    const scheduleCheck = () => {
-      if (rafId !== null) return
-      rafId = window.requestAnimationFrame(() => {
-        checkScrollPosition()
-        rafId = null
-      })
-    }
-
-    const resizeObserver =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => scheduleCheck()) : null
-    resizeObserver?.observe(container)
-    resizeObserver?.observe(contentNode)
-
-    const mutationObserver =
-      typeof MutationObserver !== 'undefined' ? new MutationObserver(() => scheduleCheck()) : null
-    mutationObserver?.observe(contentNode, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['style', 'class', 'data-state'],
-    })
-    scheduleCheck()
-
-    return () => {
-      resizeObserver?.disconnect()
-      mutationObserver?.disconnect()
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId)
-      }
-    }
-  }, [checkScrollPosition])
-
-  useEffect(() => {
-    if (isLoading) {
-      setAutoScrollEnabled(false)
-    } else {
-      setAutoScrollEnabled(true)
-    }
-  }, [isLoading])
-
+  const scrollToBottom = () => {
+    const view = contentRef.current?.parentElement
+    if (view) jumpToBottom(view)
+  }
+  const lastQuestion = messages.findLast(m => m.role === 'user')
   useLayoutEffect(() => {
-    if (!isInitialRender && initialMessages.length > 0 && showFullChat) {
-      const container = contentRef.current?.parentElement
-      if (container) {
-        jumpToBottom(container)
-      } else if (messagesEndRef.current) {
-        messagesEndRef.current.scrollIntoView({ behavior: 'auto', block: 'end' })
-      }
-      setIsAtBottom(true)
+    const content = contentRef.current
+    const view = content?.parentElement
+    if (!content || !view) return
+    const check = () => setIsAtBottom(view.scrollHeight - view.clientHeight - view.scrollTop <= 64)
+    const observer = new ResizeObserver(check)
+    observer.observe(view)
+    observer.observe(content)
+    view.addEventListener('scroll', check, { passive: true })
+    return () => {
+      observer.disconnect()
+      view.removeEventListener('scroll', check)
     }
-  }, [initialMessages.length, showFullChat, isInitialRender])
-
-  const throttledScrollToBottom = useThrottle(scrollToBottom, 50)
+  }, [showFullChat])
+  useLayoutEffect(() => {
+    const content = contentRef.current
+    const view = content?.parentElement
+    if (!content || !view) return
+    const turn = content.querySelector('[data-latest]')
+    if (turn) view.scrollTop += turn.getBoundingClientRect().top - view.getBoundingClientRect().top - 16
+    else jumpToBottom(view)
+  }, [showFullChat, lastQuestion?.id, revision])
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -1440,68 +1219,6 @@ function PureChatInterfaceComponent({
     document.addEventListener('keydown', handleGlobalKeyDown)
     return () => document.removeEventListener('keydown', handleGlobalKeyDown)
   }, [])
-
-  useEffect(() => {
-    if (isInitialRender) {
-      setIsInitialRender(false)
-
-      if (isMobile) {
-        setTimeout(() => {
-          window.scrollTo(0, 0)
-        }, 100)
-      }
-    }
-  }, [isInitialRender, isMobile])
-
-  useEffect(() => {
-    if (!isInitialRender && messages.length > 0 && messages.at(-1)?.role === 'user') {
-      throttledScrollToBottom()
-    }
-  }, [messages, isLoading, isInitialRender, throttledScrollToBottom])
-
-  useEffect(() => {
-    if (!isInitialRender && messages.length > 0 && isLoading && autoScrollEnabled) {
-      throttledScrollToBottom()
-    }
-  }, [messages, isLoading, isInitialRender, throttledScrollToBottom, autoScrollEnabled])
-
-  useEffect(() => {
-    if (isLoading && !isInitialRender && autoScrollEnabled) {
-      const targetNode = contentRef.current
-      if (!targetNode) return
-
-      const observer = new MutationObserver(throttledScrollToBottom)
-
-      observer.observe(targetNode, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-        attributes: false,
-      })
-
-      return () => {
-        observer.disconnect()
-      }
-    }
-    return undefined
-  }, [isLoading, isInitialRender, throttledScrollToBottom, autoScrollEnabled])
-
-  useEffect(() => {
-    if (isMobile && !isInitialRender && messages.length > 0 && autoScrollEnabled) {
-      const timeoutId = setTimeout(() => {
-        throttledScrollToBottom()
-      }, 200)
-
-      return () => clearTimeout(timeoutId)
-    }
-    return undefined
-  }, [messages.length, isMobile, isInitialRender, throttledScrollToBottom, autoScrollEnabled])
-
-  useEffect(() => {
-    if (!isGuest && error) {
-      checkForRateLimitError(error)
-    }
-  }, [error, checkForRateLimitError, isGuest])
 
   const handleAttachmentsSelected = useCallback(
     async (files: FileList | File[]) => {
@@ -1550,7 +1267,14 @@ function PureChatInterfaceComponent({
   const submitQuestion = useCallback(
     async (suggestion?: string) => {
       const trimmed = suggestion ?? inputStore.getState().input.trim()
-      if (!trimmed && !quotedText) return
+      if (isLoading || expired || (!trimmed && !quotedText)) return
+      if (!isGuest && errorMessage && latest?.role === 'user') {
+        setErrorMessage(null)
+        setInput('')
+        if (trimmed === latest.content) await regenerate()
+        else await sendMessage({ messageId: latest.id, text: trimmed })
+        return
+      }
       if (!suggestion && uploadingAttachments.length > 0) {
         toast.info('files are still uploading')
         return
@@ -1581,7 +1305,6 @@ function PureChatInterfaceComponent({
       }
       setErrorMessage(null)
       clearRateLimitError()
-      setHasUserInitiatedConversation(true)
 
       try {
         setInput('')
@@ -1614,7 +1337,6 @@ function PureChatInterfaceComponent({
       setShowFollowUpSuggestions,
       setLastUserMessage,
       setErrorMessage,
-      setHasUserInitiatedConversation,
       sendMessage,
       isGuest,
       guest,
@@ -1623,6 +1345,8 @@ function PureChatInterfaceComponent({
       messages,
       regenerate,
       isLoading,
+      expired,
+      errorMessage,
       attachments,
       setAttachments,
       uploadingAttachments,
@@ -1651,7 +1375,6 @@ function PureChatInterfaceComponent({
       setShowFollowUpSuggestions(false)
       setErrorMessage(null)
       clearRateLimitError()
-      setHasUserInitiatedConversation(true)
       sendMessage(
         { text: display },
         {
@@ -1678,31 +1401,33 @@ function PureChatInterfaceComponent({
     setShowFollowUpSuggestions,
     setErrorMessage,
     clearRateLimitError,
-    setHasUserInitiatedConversation,
   ])
 
-  const resetToHome = () => {
-    if (window.location.pathname !== '/') {
-      try {
-        window.history.replaceState({}, '', '/')
-      } catch {}
-      router.push('/')
+  const newChat = () => {
+    if (isGuest) guest.resetGuestConversation()
+    else if (chatId) return router.push('/')
+    else {
+      window.history.pushState(null, '', '/')
       setUiMessages([])
-      resetChatStore()
-      setInput('')
-      setHasUserInitiatedConversation(false)
-      setIsFirstMessageInNewChat(false)
-      setShowFollowUpSuggestions(false)
-      setLastAssistantMessage('')
       setOptimisticChatId(undefined)
-      setChatCreatedEventDispatched(false)
-      setErrorMessage(null)
-      clearRateLimitError()
-      clearToolResult('')
-    } else {
-      router.push('/')
+      currentChatIdRef.current = undefined
+      setFallbackChatId(generateUUID())
     }
+    resetChatStore()
+    setInput('')
+    setAttachments([])
+    setQuotedText(null)
+    setErrorMessage(null)
+    setShowFollowUpSuggestions(false)
+    clearRateLimitError()
+    setIsFirstMessageInNewChat(true)
   }
+
+  useEffect(() => {
+    const reset = () => newChat()
+    window.addEventListener('startChat', reset)
+    return () => window.removeEventListener('startChat', reset)
+  })
 
   const createCanvasFromMessage = useCallback((_content: string) => {
     setHubOpen(true)
@@ -1800,47 +1525,6 @@ function PureChatInterfaceComponent({
     })
 
   useEffect(() => {
-    if (persistedChatId) {
-      window.scrollTo(0, 0)
-
-      setTimeout(() => {
-        window.scrollTo(0, 0)
-      }, 100)
-    }
-  }, [persistedChatId])
-
-  useEffect(() => {
-    if (persistedChatId) {
-      const forceScrollToTop = () => {
-        window.scrollTo(0, 0)
-      }
-
-      forceScrollToTop()
-
-      const timeoutId = setTimeout(forceScrollToTop, 50)
-
-      return () => {
-        clearTimeout(timeoutId)
-      }
-    }
-    return undefined
-  }, [persistedChatId])
-
-  useEffect(() => {
-    if (showFullChat && isMobile && isFirstMessageInNewChat) {
-      setTimeout(() => {
-        window.scrollTo(0, 0)
-      }, 50)
-    }
-  }, [showFullChat, isMobile, isFirstMessageInNewChat])
-
-  useEffect(() => {
-    if (!persistedChatId) {
-      setChatCreatedEventDispatched(false)
-    }
-  }, [persistedChatId])
-
-  useEffect(() => {
     if (messages && messages.length > 0) {
       const lastMessage = messages[messages.length - 1]
       if (lastMessage && lastMessage.toolInvocations) {
@@ -1872,19 +1556,33 @@ function PureChatInterfaceComponent({
       <button className="underline" onClick={guest.retryImport}>retry import</button>
     </div>
   )
-  const stopReply = async () => {
-    const reply = uiMessages.at(-1)
-    // Nothing has arrived yet, so there is no reply id to stop on the server.
-    if (reply?.role !== 'assistant') return void stop()
-    const response = await fetch(`/api/chat/${encodeURIComponent(resolvedChatId)}/stop`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messageId: reply.id }),
-    }).catch(() => null)
-    if (!response?.ok) toast.error('couldn’t stop. try again.')
+  const stopReply = () => {
+    const id = resumeId ?? replyId.current
+    if (id) void requestStop(id)
+    else queuedStop.current = true
   }
 
-  const composer = guestLimitReached ? (
+  const revise = useCallback((message: LegacyMessage, text?: string) => {
+    setShowFollowUpSuggestions(false)
+    setErrorMessage(null)
+    clearRateLimitError()
+    setRevision(count => count + 1)
+    if (text !== undefined) {
+      const parts = [...(message.parts ?? []).filter(part => part.type === 'file'), { type: 'text' as const, text }]
+      setLastUserMessage(text)
+      void sendMessage({ messageId: message.id, parts }, { body: { replaceFrom: message.id } })
+    } else {
+      const retry = message.metadata?.retryable === true && message.id === messagesRef.current.at(-1)?.id
+      void regenerate({ messageId: message.id, body: retry ? {} : { replaceFrom: message.id } })
+    }
+  }, [sendMessage, regenerate, setLastUserMessage, clearRateLimitError])
+
+  const composer = expired ? (
+    <button className="mx-auto block min-h-11 text-primary" onClick={() => {
+      try { sessionStorage.setItem('prefilled-query', pendingQuestion.current) } catch {}
+      window.location.assign('/login')
+    }}>sign in again to retry</button>
+  ) : guestLimitReached ? (
     <div className="mx-auto max-w-3xl px-4 py-3">
       <Button className="w-full min-h-11" onClick={() => guest.signIn()}>
         sign in to continue
@@ -1892,6 +1590,12 @@ function PureChatInterfaceComponent({
     </div>
   ) : (
     <>
+      {!isGuest && errorMessage && (
+        <div role="alert" className="flex items-center justify-center gap-3 text-sm">
+          {errorMessage}
+          <button className="min-h-11 text-primary" onClick={() => void submitQuestion()}>retry</button>
+        </div>
+      )}
       {isGuest && guest.error && (
         <div role="alert" className="flex items-center justify-center gap-3 text-sm">
           {guest.error}
@@ -1906,6 +1610,7 @@ function PureChatInterfaceComponent({
         </div>
       )}
       <MultimodalInput
+        inChat={showFullChat}
         inputStore={inputStore}
         handleSubmit={handleFormSubmit}
         isLoading={isLoading}
@@ -1936,26 +1641,14 @@ function PureChatInterfaceComponent({
     </>
   )
 
-  let hubLayout: ReactNode
-
-  if (!showFullChat) {
-    hubLayout = (
-      <VTOPToolHandler
-        toolInvocations={messages[messages.length - 1]?.toolInvocations}
-        onCredentialsSubmit={handleVTOPCredentials}
-      >
-        {/*<UpsellBanner /> */}
-        {!isGuest && onboardingMounted && (
-          <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />
-        )}
+  return (
+    <HubStoreProvider initialState={hubStatePromise}>
+      <VTOPToolHandler toolInvocations={latest?.toolInvocations} onCredentialsSubmit={handleVTOPCredentials}>
+        {!isGuest && onboardingMounted && <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />}
         {!isGuest && hubMounted && (
-          <Hub
-            isOpen={hubOpen}
-            actions={hubActionHandlers}
-            onLink={handleLoginClick}
-            onClose={handleCloseHub}
-          />
+          <Hub isOpen={hubOpen} actions={hubActionHandlers} onLink={handleLoginClick} onClose={handleCloseHub} />
         )}
+        {!showFullChat ? (
         <div
           className={cn(
             'flex flex-col h-[100dvh] bg-transparent text-foreground relative overflow-hidden mobile-viewport-fix transition-[padding] duration-200 ease-in-out',
@@ -1984,15 +1677,8 @@ function PureChatInterfaceComponent({
               ) : <ChatHeader />}
               <div className="w-full max-w-3xl">{composer}</div>
 
-              {!isGuest && errorMessage && <StreamingErrorDisplay message={errorMessage} />}
 
               {!isGuest && <RateLimitErrorDisplay />}
-
-              <DynamicLoadingIndicator
-                messages={messages}
-                isLoading={isLoading || vtopLoading}
-                showForFirstMessage={true}
-              />
 
               {isGuest ? (
                 !guestLimitReached && !isLoading && <GuestSuggestions onQuestionClick={submitQuestion} />
@@ -2006,176 +1692,46 @@ function PureChatInterfaceComponent({
             </div>
           </div>
         </div>
-      </VTOPToolHandler>
-    )
-  } else {
-    hubLayout = (
-      <VTOPToolHandler
-        toolInvocations={messages[messages.length - 1]?.toolInvocations}
-        onCredentialsSubmit={handleVTOPCredentials}
-      >
-        {/* <UpsellBanner /> */}
-        {!isGuest && onboardingMounted && (
-          <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />
-        )}
-        {!isGuest && hubMounted && (
-          <Hub
-            isOpen={hubOpen}
-            actions={hubActionHandlers}
-            onLink={handleLoginClick}
-            onClose={handleCloseHub}
-          />
-        )}
-        <div
-          ref={mainRef}
-          className={cn(
-            'flex flex-col h-[calc(var(--vh,1vh)*100)] bg-transparent text-foreground overflow-hidden mobile-viewport-fix transition-[padding] duration-200 ease-in-out',
-            sidebarOpen && 'md:pl-[280px] md:pr-10'
-          )}
-          style={{
-            height: 'var(--app-height, 100dvh)',
-            position: 'relative',
-            width: '100%',
-            overflowX: 'hidden',
-          }}
-        >
-          <header
-            className={cn(
-              'flex-shrink-0 sticky top-0 z-40 bg-background/85 backdrop-blur-sm border-b border-border/60 chat-page-header',
-              isMobile && 'mobile-header-sticky',
-              guestLimitReached && '!hidden'
-            )}
-          >
-            <div className="flex w-full h-14 items-center px-4 gap-2">
-              {!sidebarOpen && !isGuest && <HamburgerButton onClick={toggleSidebar} className="md:block" />}
-              <div className="flex items-center gap-2 ml-auto">
-                {!sidebarOpen && !guestLimitReached && (
-                  <Button
-                    variant="ghost"
-                    disabled={isGuest && isLoading}
-                    onClick={() => {
-                      if (isGuest) {
-                        guest.resetGuestConversation()
-                        setInput('')
-                        setHasUserInitiatedConversation(false)
-                        setIsFirstMessageInNewChat(false)
-                        setLastAssistantMessage('')
-                        setLastUserMessage('')
-                        return
-                      }
-                      if (window.location.pathname !== '/') {
-                        try {
-                          window.history.replaceState({}, '', '/')
-                        } catch {}
-                        router.replace('/')
-                        setUiMessages([])
-                        setInput('')
-                        setShowFullChat(false)
-                        setHasUserInitiatedConversation(false)
-                        setIsFirstMessageInNewChat(false)
-                        setShowFollowUpSuggestions(false)
-                        setLastAssistantMessage('')
-                        setLastUserMessage('')
-                        setOptimisticChatId(undefined)
-                        setChatCreatedEventDispatched(false)
-                        setErrorMessage(null)
-                        clearRateLimitError()
-                        clearToolResult('')
-                      } else {
-                        router.push('/')
-                      }
-                    }}
-                    className={
-                      isGuest
-                        ? 'min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-lg border border-border/70 hover:bg-accent/70 text-sm font-normal text-foreground touch-manipulation select-none'
-                        : isMobile
-                          ? headerIconButtonClass
-                          : headerButtonClass
-                    }
-                    title="new chat"
-                    aria-label="New chat"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span className={cn('ml-1.5', !isGuest && isMobile && 'hidden')}>new chat</span>
-                  </Button>
-                )}
+        ) : (
+          <div className={cn('chat-floor', sidebarOpen && !isGuest && 'history-open')}>
+            <div className="chat-panel">
+              <header className="chat-bar">
                 {!isGuest && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => setShareOpen(true)}
-                    className={isMobile ? headerIconButtonClass : headerButtonClass}
-                    disabled={!shareableChatId || messages.length === 0}
-                    title={
-                      messages.length === 0
-                        ? 'send a message first to generate a shareable link'
-                        : 'share this chat'
-                    }
-                  >
-                    <Share className="h-4 w-4" />
-                    {!isMobile && <span className="ml-2">share</span>}
-                  </Button>
+                  <button aria-label={sidebarOpen ? 'close sidebar' : 'open sidebar'} onClick={toggleSidebar}>
+                    <PanelLeft size={19} />
+                  </button>
                 )}
-                {canInstall && !isInstalled && (
-                  <Button
-                    variant="ghost"
-                    onClick={handleInstallClick}
-                    className={`${headerButtonClass} hidden md:inline-flex`}
-                  >
-                    <Download className="h-4 w-4 mr-2" />
-                    install app
-                  </Button>
+                {!sidebarOpen && !isGuest && (
+                  <button className="desktop-control" aria-label="search chats" onClick={() => {
+                    toggleSidebar()
+                    window.dispatchEvent(new Event('focusChatSearch'))
+                  }}><Search size={18} /></button>
                 )}
-                {canInstall && !isInstalled && (
-                  <Button
-                    variant="ghost"
-                    onClick={handleInstallClick}
-                    className={`${headerIconButtonClass} md:hidden`}
-                    title="install app"
-                  >
-                    <Download className="h-4 w-4" />
-                  </Button>
+                {(!sidebarOpen || isGuest) && (
+                  <button className="new-chat" aria-label="new chat" disabled={isGuest && isLoading} onClick={newChat}>
+                    <SquarePen size={18} />
+                  </button>
                 )}
-                {!isGuest && (
-                  <>
-                    <div className="hidden md:block">
-                      <DesktopPdfDockButton />
-                    </div>
-                    <div className="md:hidden">
-                      <MobilePdfDockButton />
-                    </div>
-                  </>
-                )}
+                <h1 title={currentChatTitle}>{isGuest ? 'guest chat' : currentChatTitle}</h1>
+                {!isGuest && <PdfDockButton />}
+                {canInstall && !isInstalled && <button aria-label="install app" onClick={handleInstallClick}><Download size={18} /></button>}
                 {signInButton}
-              </div>
-            </div>
-          </header>{' '}
-          <div className="flex-1 relative overflow-hidden">
-            <div
-              className={cn(
-                'absolute inset-0 overflow-y-auto chat-content',
-                // Anchor server-rendered history at the bottom until JS takes over scrolling.
-                isInitialRender && initialMessages.length > 0 && 'flex flex-col-reverse',
-                isMobile && 'mobile-chat-container',
-                isMobile && isFirstMessageInNewChat && 'mobile-prevent-auto-scroll'
-              )}
-            >
-              {' '}
-              <div
-                ref={contentRef}
-                className="w-full max-w-3xl shrink-0 min-h-full mx-auto px-4 space-y-6 pt-3 pb-8 md:pt-5 md:pb-10"
-              >
-                {importNotice}
-                {!isGuest && errorMessage && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="bg-destructive/10 border border-destructive/20 text-destructive rounded-xl p-4 text-center"
-                  >
-                    {errorMessage}
-                  </motion.div>
+                {!isGuest && (
+                  <div className="chat-notch">
+                    <svg aria-hidden="true" viewBox="0 0 48 42" width="48" height="42">
+                      <path d="M0 .5C26 .5 18 40 48 40V0H0Z" fill="hsl(var(--sidebar))" />
+                      <path d="M0 .5C26 .5 18 40 48 40" stroke="hsl(var(--edge))" fill="none" />
+                    </svg>
+                    <button aria-label="share chat" onClick={() => setShareOpen(true)} disabled={!persistedChatId || isLoading}><Share size={18} /></button>
+                    <button aria-label="open settings" className="desktop-control" onClick={() => window.dispatchEvent(new Event('openChatSettings'))}><SlidersHorizontal size={18} /></button>
+                  </div>
                 )}
-                {!isGuest && <RateLimitErrorDisplay />}{' '}
-
+              </header>
+              <div className="chat-scroll" data-allow-touch-scroll role="region" aria-label="conversation" tabIndex={0}>
+                <div className="chat-thread" ref={contentRef}>
+                  <SelectionMenu containerRef={contentRef} onQuote={handleQuote} />
+                  {importNotice}
+                  {!isGuest && <RateLimitErrorDisplay />}
                 <VirtualizedMessages
                   messages={transcriptMessages}
                   chatId={persistedChatId ?? resolvedChatId}
@@ -2185,9 +1741,6 @@ function PureChatInterfaceComponent({
                   onCreateCanvas={createCanvasFromMessage}
                   onLoginClick={handleLoginClick}
                   onPlacementSearch={handlePlacementSearch}
-                  maximizedItem={maximizedArtifact}
-                  setMaximizedItem={setMaximizedArtifact}
-                  // Pass follow-up suggestions props for desktop inline display
                   showFollowUpSuggestions={
                     !isGuest && showFollowUpSuggestions && userPreferences.followUpSuggestions !== false
                   }
@@ -2196,88 +1749,23 @@ function PureChatInterfaceComponent({
                   conversationHistory={conversationHistory}
                   onSuggestionClick={submitQuestion}
                   onDismissSuggestions={handleDismissFollowUps}
-                  isMobile={isMobile}
-                  onQuote={handleQuote}
+                  onRevise={isGuest || isLoading || expired || chatId?.startsWith('share-') ? undefined : revise}
+                  firstEditableId={messages[0]?.id}
+                  working={resumeId ? 'resuming reply' : (isLoading || vtopLoading) && !hasStreamingText ? 'working' : undefined}
                   hasEarlier={hasMoreEarlier}
                   loadingEarlier={loadingEarlier}
                   onLoadEarlier={loadEarlierMessages}
                 />
-                <DynamicLoadingIndicator
-                  messages={messages}
-                  isLoading={isLoading || vtopLoading}
-                  isAssistantStreaming={status === 'streaming'}
-                />
-                <div
-                  ref={messagesEndRef}
-                  className={isLoading ? 'h-20' : 'h-0'}
-                  aria-hidden="true"
-                />
+                </div>
+              </div>
+              <div className="chat-compose">
+                {!isAtBottom && <button className="chat-latest" onClick={scrollToBottom} aria-label="scroll to latest message"><ChevronDown size={20} /></button>}
+                {composer}
               </div>
             </div>
           </div>
-          <ScrollToTopButton />
-          <div
-            className={cn(
-              'flex-shrink-0 sticky bottom-0 z-30',
-              isMobile ? 'input-area mobile-input-area' : 'input-area bg-background/95 backdrop-blur-sm pt-2'
-            )}
-          >
-            {!maximizedArtifact && (
-              <div className="relative z-10">
-                {/* Mobile only: show follow-up suggestions above input */}
-                {isMobile && !isGuest && (
-                  <FollowUpSuggestions
-                    lastAssistantMessage={lastAssistantMessage}
-                    lastUserMessage={lastUserMessage}
-                    conversationHistory={conversationHistory}
-                    isVisible={showFollowUpSuggestions && !isLoading}
-                    onSuggestionClick={submitQuestion}
-                    onDismiss={handleDismissFollowUps}
-                    isMobile={true}
-                  />
-                )}
-                {composer}
-                {!isGuest && (
-                  <div className="px-2 sm:px-4 pt-1 pb-0.5 hidden sm:block">
-                    <p className="text-[10px] sm:text-xs text-muted-foreground text-center leading-tight">
-                      the assistant can make mistakes. please verify information.
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-        {!isAtBottom &&
-          !showFollowUpSuggestions &&
-          typeof window !== 'undefined' &&
-          createPortal(
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              className="fixed bottom-24 left-1/2 transform -translate-x-1/2 z-40"
-              style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
-            >
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={scrollToBottom}
-                className="h-11 w-11 sm:h-10 sm:w-10 rounded-full bg-card/90 hover:bg-card border border-border/70 shadow-sm backdrop-blur-sm"
-                aria-label="Scroll to latest message"
-              >
-                <ChevronDown className="h-5 w-5 text-foreground/70" />
-              </Button>
-            </motion.div>,
-            document.body
-          )}
+        )}
       </VTOPToolHandler>
-    )
-  }
-
-  return (
-    <HubStoreProvider initialState={hubStatePromise}>
-      {hubLayout}
       {shareOpen && <ShareModal
         open={shareOpen}
         onOpenChange={setShareOpen}
@@ -2288,20 +1776,6 @@ function PureChatInterfaceComponent({
     </HubStoreProvider>
   )
 }
-
-const PureChatInterface = memo(PureChatInterfaceComponent, (prevProps, nextProps) => {
-  return (
-    prevProps.chatId === nextProps.chatId &&
-    prevProps.hasEarlierMessages === nextProps.hasEarlierMessages &&
-    prevProps.chatTitle === nextProps.chatTitle &&
-    areHubActionsEqual(prevProps.hubActions, nextProps.hubActions) &&
-    prevProps.initialMessages?.length === nextProps.initialMessages?.length &&
-    (prevProps.initialMessages?.every(
-      (msg, index) => msg.id === nextProps.initialMessages?.[index]?.id
-    ) ??
-      true)
-  )
-})
 
 export const ChatInterface = memo(
   ({
@@ -2314,7 +1788,7 @@ export const ChatInterface = memo(
     return (
       <RateLimitProvider>
         <VTOPProvider>
-          <PureChatInterface
+          <PureChatInterfaceComponent
             initialMessages={initialMessages}
             hasEarlierMessages={hasEarlierMessages}
             chatId={chatId}

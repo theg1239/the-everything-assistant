@@ -4,18 +4,14 @@ import type React from 'react'
 import { useRef, useEffect, useCallback, memo, useState } from 'react'
 import {
   ArrowUpIcon,
-  StopCircleIcon,
+  Square,
   PaperclipIcon,
-  MicIcon,
-  ImageIcon,
   XIcon,
-  FileIcon,
   BrainIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
 import { warmChatMarkdown } from './chat-markdown'
 import type { Attachment } from '@/types/attachment'
 import { AttachmentPreview } from '@/components/attachment-preview'
@@ -30,6 +26,7 @@ type RecentMessage = { role: 'user' | 'assistant'; content: string }
 
 interface MultimodalInputProps {
   /** Composer text lives in this store so typing doesn't re-render the owner of the input. */
+  inChat: boolean
   inputStore: ChatInputStore
   handleSubmit: (e: React.FormEvent<HTMLFormElement>) => void
   isLoading: boolean
@@ -257,6 +254,7 @@ const convertDocLikeToPdf = async (file: File): Promise<File | null> => {
 
 const PureMultimodalInput = ({
   inputStore,
+  inChat,
   handleSubmit,
   isLoading,
   lastPrompt,
@@ -295,16 +293,16 @@ const PureMultimodalInput = ({
   const inputDisabled = disabled || isLoading
 
   const adjustHeight = useCallback(() => {
-    if (textareaRef.current) {
+    if (textareaRef.current && !CSS.supports('field-sizing', 'content')) {
       textareaRef.current.style.height = 'auto'
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight + 2, 200)}px`
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight + 2, 128)}px`
     }
   }, [])
 
   const resetHeight = useCallback(() => {
-    if (textareaRef.current) {
+    if (textareaRef.current && !CSS.supports('field-sizing', 'content')) {
       textareaRef.current.style.height = 'auto'
-      textareaRef.current.style.height = '60px'
+      textareaRef.current.style.height = ''
     }
   }, [])
 
@@ -644,16 +642,12 @@ const PureMultimodalInput = ({
     <div className={cn('relative w-full flex justify-center', className)}>
       <form
         onSubmit={onSubmit}
-        className="relative max-w-3xl w-full px-4"
+        className={inChat ? 'chat-form' : 'relative max-w-3xl w-full px-4'}
         aria-label="Chat composer"
       >
         <div
-          className={cn(
-            'relative flex flex-col w-full rounded-2xl bg-card/90 dark:bg-card/95 overflow-hidden transition-colors duration-150 border border-border dark:border-white/20',
-            isFocused && 'border-primary/80 dark:border-primary/80'
-          )}
+          className="space-composer" data-allow-touch-scroll
         >
-
           {/* Attachments row - above the input */}
           {quotedText && (
             <div className="flex items-start gap-3 px-4 pt-4 pb-3 border-b border-border/30 bg-muted/20">
@@ -669,7 +663,7 @@ const PureMultimodalInput = ({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 -mt-1 hover:bg-background/50"
+                className="size-11 shrink-0" aria-label="remove quote"
                 onClick={onClearQuote}
               >
                 <XIcon className="h-3 w-3" />
@@ -701,11 +695,11 @@ const PureMultimodalInput = ({
           )}
 
           {/* Main input area */}
-          <div className={cn("relative flex-1", !isSignedIn && "pr-16")}>
+          <div className="relative flex-1">
             {ghostSuggestion && isFocused && !isLoading && (
               <div
                 aria-hidden
-                className="absolute inset-0 px-3 sm:px-4 py-3 text-sm whitespace-pre-wrap break-words text-muted-foreground/55 pointer-events-none"
+                className="absolute inset-0 px-2 py-2.5 text-base whitespace-pre-wrap break-words text-muted-foreground/55 pointer-events-none"
               >
                 <span className="invisible">{safeInput || ' '}</span>
                 <button
@@ -739,114 +733,46 @@ const PureMultimodalInput = ({
               onBlur={() => setIsFocused(false)}
               placeholder={placeholder}
               enterKeyHint="send"
-              className="min-h-[52px] max-h-[200px] w-full resize-none border-0 bg-transparent px-3.5 sm:px-4 py-3 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+              rows={1}
+              className="block max-h-32 min-h-11 w-full resize-none rounded-xl border-0 bg-transparent px-2 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
               disabled={inputDisabled}
               autoComplete="off"
-              style={{ height: '66px' }}
               maxLength={maxLength}
               aria-label="Message input"
               aria-describedby={isSignedIn && showCharacterCount && maxLength ? 'composer-charcount' : undefined}
             />
           </div>
 
-          <div className={cn(
-            'flex items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5',
-            isSignedIn ? 'border-t border-border/30' : 'absolute bottom-1 right-0'
-          )}>
-            <div className="flex items-center gap-1">
-              {showAttachments && allowAttachments && (
-                <div className={cn(disabled && 'pointer-events-none opacity-50')}>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-9 w-9 rounded-lg hover:bg-muted/50"
-                          onClick={handleFileButton}
-                          disabled={disabled || isLoading || attachments.length >= maxAttachments}
-                          aria-label="Attach files"
-                        >
-                          <PaperclipIcon className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>attach image or pdf</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*,application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    multiple
-                    className="hidden"
-                    onChange={handleFileChange}
-                  />
-                </div>
-              )}
-
-              {isSignedIn && onThinkHarderChange && (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className={cn(
-                          "h-8 px-2 text-muted-foreground hover:text-foreground transition-all",
-                          thinkHarder && "text-blue-500 hover:text-blue-600 bg-blue-50/50 dark:bg-blue-950/20"
-                        )}
-                        onClick={() => onThinkHarderChange(!thinkHarder)}
-                        disabled={disabled || isLoading}
-                        aria-label={thinkHarder ? "Disable think harder mode" : "Enable think harder mode"}
-                        aria-pressed={thinkHarder}
-                      >
-                        <BrainIcon className="w-4 h-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {thinkHarder ? "think harder mode enabled" : "think harder"}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              )}
-            </div>
-
-            {/* Right side - character count and send button */}
-            <div className="flex items-center gap-2 sm:gap-3">
-              {showCharacterCount && maxLength && isSignedIn && (
-                <span
-                  className={cn(
-                    'text-[11px] sm:text-[10px] tabular-nums',
-                    isNearLimit ? 'inline text-amber-500' : 'hidden sm:inline text-muted-foreground/70'
-                  )}
-                  aria-live="polite"
-                  id="composer-charcount"
-                >
+          <div className="flex flex-wrap items-center gap-1 text-muted-foreground">
+            {showAttachments && allowAttachments && (
+              <>
+                <button type="button" className="chat-icon" onClick={handleFileButton}
+                  disabled={inputDisabled || attachments.length >= maxAttachments} aria-label="attach files">
+                  <PaperclipIcon size={18} />
+                </button>
+                <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileChange}
+                  accept="image/*,application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+              </>
+            )}
+            {isSignedIn && onThinkHarderChange && (
+              <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-[.8125rem] hover:bg-secondary aria-pressed:text-primary"
+                onClick={() => onThinkHarderChange(!thinkHarder)} disabled={inputDisabled} aria-pressed={thinkHarder}>
+                <BrainIcon size={18} />{inChat ? 'think harder' : <span className="sr-only">think harder</span>}
+              </button>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              {showCharacterCount && isSignedIn && (
+                <span className={cn('text-[.8125rem] tabular-nums', isNearLimit ? 'text-warning' : 'hidden sm:inline')} id="composer-charcount">
                   {characterCount}/{maxLength}
                 </span>
               )}
-              
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      key={isLoading ? 'stop' : 'send'}
-                      type={isLoading ? 'button' : 'submit'}
-                      size="icon"
-                      variant={isLoading ? 'destructive' : 'default'}
-                      disabled={!isLoading && (!safeInput.trim() || inputDisabled)}
-                      onClick={isLoading ? stop : undefined}
-                      className="h-11 w-11 sm:h-9 sm:w-9 rounded-xl sm:rounded-lg disabled:opacity-40 touch-manipulation"
-                      aria-label={isLoading ? 'Stop generating' : 'Send message'}
-                    >
-                      {isLoading ? <StopCircleIcon className="h-4 w-4" /> : <ArrowUpIcon className="h-4 w-4" />}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{isLoading ? 'stop generating' : 'send message'}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <button key={isLoading ? 'stop' : 'send'} type={isLoading ? 'button' : 'submit'}
+                disabled={!isLoading && (!safeInput.trim() || disabled || !!uploadingAttachments.length)}
+                onClick={isLoading ? stop : undefined}
+                className="chat-send grid size-[44px] place-items-center rounded-full bg-primary text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
+                aria-label={isLoading ? 'Stop generating' : 'Send message'}>
+                {isLoading ? <Square size={16} fill="currentColor" /> : <ArrowUpIcon size={21} />}
+              </button>
             </div>
           </div>
         </div>

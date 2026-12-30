@@ -1,3 +1,4 @@
+import { TURN_TIMEOUT_MS } from '@/lib/chat-errors'
 import {
   generateId,
   getToolName,
@@ -8,6 +9,7 @@ import {
   type UITools,
   type UIMessagePart,
 } from 'ai'
+import { webSources } from './chat-sources'
 import { isRecord } from './json'
 
 export interface LegacyToolInvocation {
@@ -92,8 +94,22 @@ export function legacyMessageToUiMessage(message: LegacyMessage): AppUIMessage {
     })
   }
 
+  let metadata = message.metadata
+  const seen = new Set<string>()
   if (Array.isArray(message.toolInvocations)) {
     for (const toolInvocation of message.toolInvocations) {
+      if (toolInvocation.toolName === 'chatTurn' && isRecord(toolInvocation.result)) {
+        const { status } = toolInvocation.result
+        const expired =
+          message.createdAt && Date.now() - new Date(message.createdAt).getTime() >= TURN_TIMEOUT_MS
+        metadata = { ...metadata, ...toolInvocation.result }
+        if (expired && (status === 'generating' || status === 'stopping')) {
+          metadata.status = 'failed'
+          metadata.error = 'GENERATION_FAILED'
+        }
+        continue
+      }
+      parts.push(...webSources(toolInvocation.toolName, toolInvocation.result, seen))
       const toolCallId = toolInvocation.toolCallId || generateId()
       const state = LEGACY_TO_UI_STATE[toolInvocation.state || 'result'] || 'output-available'
       const partType = `tool-${toolInvocation.toolName}` as const
@@ -125,7 +141,7 @@ export function legacyMessageToUiMessage(message: LegacyMessage): AppUIMessage {
   return {
     id: message.id || generateId(),
     role: message.role,
-    metadata: message.metadata,
+    metadata,
     parts,
   }
 }
@@ -173,14 +189,14 @@ export function uiMessageToLegacyMessage(message: AppUIMessage): LegacyMessage {
       if (isToolUIPart(part)) {
         const state =
           part.type === 'dynamic-tool'
-            ? DYNAMIC_TO_LEGACY_STATE[part.state] ??
+            ? (DYNAMIC_TO_LEGACY_STATE[part.state] ??
               (part.errorText
                 ? 'error'
                 : part.output !== undefined
                   ? 'result'
                   : part.input !== undefined
                     ? 'call'
-                    : undefined)
+                    : undefined))
             : UI_TO_LEGACY_STATE[part.state || 'output-available']
         toolInvocations.push({
           toolCallId: part.toolCallId || generateId(),
@@ -226,11 +242,7 @@ export function uiMessageToLegacyMessage(message: AppUIMessage): LegacyMessage {
   return legacy
 }
 
-function extractTextFromParts(
-  parts: UIMessagePart<UIDataTypes, AppUITools>[] | undefined
-): string {
+function extractTextFromParts(parts: UIMessagePart<UIDataTypes, AppUITools>[] | undefined): string {
   if (!Array.isArray(parts)) return ''
-  return parts
-    .flatMap(part => (part.type === 'text' ? [part.text] : []))
-    .join('')
+  return parts.flatMap(part => (part.type === 'text' ? [part.text] : [])).join('')
 }

@@ -227,7 +227,10 @@ export function StudyHub({ initial }: { initial: Initial }) {
       className="fixed inset-0 z-[61] flex h-dvh flex-col bg-background text-foreground tabular-nums [overflow-wrap:anywhere]"
       style={{ height: 'var(--app-height,100dvh)' }}
     >
-      <header className={width + ' flex min-h-[60px] shrink-0 items-center gap-1'}>
+      <nav
+        aria-label="study hub"
+        className={width + ' flex min-h-[60px] shrink-0 items-center gap-1'}
+      >
         <button
           aria-haspopup="dialog"
           aria-label={'pages, ' + (page?.key === 'today' ? 'today' : (page?.title ?? 'study hub'))}
@@ -263,7 +266,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
             <X size={19} />
           </button>
         </div>
-      </header>
+      </nav>
       <div
         ref={scroll}
         data-allow-touch-scroll

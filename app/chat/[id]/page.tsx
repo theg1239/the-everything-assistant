@@ -4,6 +4,7 @@ import { getChat, getMessagesPage } from '@/lib/db'
 import { CHAT_HISTORY_PAGE_SIZE, toClientMessage } from '@/lib/chat-history'
 import { ChatInterface } from '@/components/chat-interface'
 import {
+  loadInitialHubState,
   loadPersonalHubState,
   syncCoreHubSnapshots,
   syncHubSnapshotsBatch,
@@ -27,7 +28,7 @@ export default async function ChatPage({ params }: ChatPageProps) {
 
   const fallbackHubState: PersonalHubState = { isLinked: false, snapshots: [], lastSyncedAt: null }
   // Streamed, not awaited: the hub drawer is closed by default and waits for this itself.
-  const hubState = loadPersonalHubState().catch(() => fallbackHubState)
+  const hubState = loadInitialHubState().catch(() => fallbackHubState)
   // Ownership check and the newest page of messages are independent reads: run them together.
   // Messages are only rendered once `getChat` has confirmed the chat belongs to the user. Older
   // history is fetched on demand ("show earlier messages").

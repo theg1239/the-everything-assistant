@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth'
 import { ChatInterface } from '@/components/chat-interface'
 import { generateUUID } from '@/lib/utils'
 import {
+  loadInitialHubState,
   loadPersonalHubState,
   syncCoreHubSnapshots,
   syncHubSnapshotsBatch,
@@ -31,7 +32,7 @@ export default async function Home({ searchParams }: HomeProps) {
   // The latest broadcast is rendered by the root layout; only hub state is needed here. It is
   // streamed, not awaited: the hub drawer is closed by default and waits for it itself.
   const hubState = isAuthenticated
-    ? loadPersonalHubState().catch(() => fallbackHubState)
+    ? loadInitialHubState().catch(() => fallbackHubState)
     : undefined
 
   return (

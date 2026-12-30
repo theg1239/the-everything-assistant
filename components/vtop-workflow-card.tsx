@@ -31,7 +31,7 @@ import {
   type VtopCommand,
   type VtopStep,
 } from '@/lib/vtop-proxy'
-import { VTOP_WORKFLOW_CHOICE_EVENT, type VtopWorkflowChoice } from '@/lib/vtop-tool'
+import { VTOP_WORKFLOW_CHOICE_EVENT, type VtopWorkflowChoice } from '@/lib/vtop-workflow-choice'
 
 /** queryVTOP tool output, as far as this card needs it (validated, unknown keys ignored). */
 const workflowResultSchema = z

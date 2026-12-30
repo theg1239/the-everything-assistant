@@ -132,10 +132,15 @@ async function requireUser() {
 
 async function buildHubState(userId: string): Promise<PersonalHubState> {
   // Status by user id: the caller already ran auth(), which isn't memoised in server actions.
-  const [{ linked }, rows] = await Promise.all([
+  const [{ linked }, data] = await Promise.all([
     getUserVTOPCredentialStatus(userId),
-    listVTOPSnapshots(userId),
+    readHubSnapshots(userId),
   ])
+  return { isLinked: linked, ...data }
+}
+
+async function readHubSnapshots(userId: string) {
+  const rows = await listVTOPSnapshots(userId)
   const snapshots: PersonalHubSnapshot[] = rows.map(row => {
     const parsed = storedSnapshotSchema.safeParse(row.data)
     const data = parsed.success ? parsed.data : null
@@ -154,7 +159,6 @@ async function buildHubState(userId: string): Promise<PersonalHubState> {
     null
   )
   return {
-    isLinked: linked,
     lastSyncedAt: lastSyncedAt ? lastSyncedAt.toISOString() : null,
     snapshots,
   }
@@ -468,9 +472,18 @@ export async function syncHubSnapshotsBatch(requested: readonly string[]): Promi
   return result({ updated, failed, requiresCredentials: false })
 }
 
-export async function loadPersonalHubState() {
-  const userId = await requireUser()
-  return buildHubState(userId)
+export async function loadPersonalHubState(): Promise<PersonalHubState> {
+  return buildHubState(await requireUser())
+}
+
+/** Link status only: pages render with the drawer closed, and it loads snapshots when opened. */
+export async function loadInitialHubState(): Promise<PersonalHubState> {
+  const { linked } = await getUserVTOPCredentialStatus(await requireUser())
+  return { isLinked: linked, snapshots: [], lastSyncedAt: null }
+}
+
+export async function loadPersonalHubSnapshots() {
+  return readHubSnapshots(await requireUser())
 }
 
 export async function runHubToolAction(

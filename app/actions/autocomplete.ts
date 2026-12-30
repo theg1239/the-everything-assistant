@@ -1,4 +1,4 @@
-'use server'
+import 'server-only'
 
 import { auth } from '@/lib/auth'
 import { generateText } from 'ai'
@@ -18,16 +18,17 @@ const AUTOCOMPLETE_SYSTEM_PROMPT = [
 
 type RecentMessage = { role: 'user' | 'assistant'; content: string }
 
-export async function getAutocompleteSuggestionAction(input: {
-  partial: string
-  recentMessages?: RecentMessage[]
-}): Promise<string> {
+export async function getAutocompleteSuggestion(
+  input: {
+    partial: string
+    recentMessages?: RecentMessage[]
+  },
+  signal: AbortSignal
+): Promise<string | null> {
   const session = await auth()
   const userId = session?.user?.id
 
-  if (!userId) {
-    throw new Error('Unauthorized')
-  }
+  if (!userId) return null
 
   const trimmed = (input?.partial || '').trim()
   if (trimmed.length < 6) return ''
@@ -56,10 +57,14 @@ export async function getAutocompleteSuggestionAction(input: {
       .filter(Boolean)
       .join('\n')
 
+    signal.throwIfAborted()
     await enforceUserRateLimit(userId)
+    signal.throwIfAborted()
     // No `temperature`: the reasoning models reject it (the old wrapper stripped it).
     const result = await generateText({
       model: languageModel('chatAutocomplete'),
+      abortSignal: signal,
+      maxRetries: 0,
       providerOptions: defaultProviderOptions,
       instructions: AUTOCOMPLETE_SYSTEM_PROMPT,
       prompt,
@@ -71,7 +76,7 @@ export async function getAutocompleteSuggestionAction(input: {
     const suggestion = result.text.replace(/\s+/g, ' ').trim()
     return suggestion
   } catch (error) {
-    console.error('[autocomplete] failed to generate suggestion', error)
+    if (!signal.aborted) console.error('[autocomplete] failed to generate suggestion', error)
     return ''
   }
 }

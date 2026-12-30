@@ -5,8 +5,8 @@ import {
   buildVtopFlags,
   queryVTOPInputSchema,
   toQueryVTOPResult,
-  vtopWorkflowChoiceSchema,
 } from '../lib/vtop-tool'
+import { vtopWorkflowChoiceSchema } from '../lib/vtop-workflow-choice'
 
 const courseStep: VtopProxyResult = {
   success: true,

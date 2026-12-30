@@ -1,7 +1,7 @@
 'use client'
 
 import type React from 'react'
-import { useRef, useEffect, useCallback, memo, useState, useTransition } from 'react'
+import { useRef, useEffect, useCallback, memo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowUpIcon,
@@ -17,8 +17,8 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
+import { warmChatMarkdown } from './chat-markdown'
 import { ToolsDropdown } from '@/components/tools-dropdown'
-import { getAutocompleteSuggestionAction } from '@/app/actions/autocomplete'
 import type { Attachment } from '@/types/attachment'
 import { AttachmentPreview } from '@/components/attachment-preview'
 import type { MCPClientConfig } from '@/lib/mcp-config'
@@ -292,14 +292,13 @@ const PureMultimodalInput = ({
   const input = useStore(inputStore, state => state.input)
   const setInput = useStore(inputStore, state => state.setInput)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const autoFocusing = useRef(false)
   const [isFocused, setIsFocused] = useState(false)
   const [introPlayed, setIntroPlayed] = useState(false)
   const [historyIndex, setHistoryIndex] = useState<number>(-1)
   const [ghostSuggestion, setGhostSuggestion] = useState('')
-  const [, startSuggestionTransition] = useTransition()
   const borderRef = useRef<HTMLDivElement | null>(null)
-  const suggestionRequestRef = useRef(0)
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const autocomplete = useRef<AbortController | null>(null)
   const [borderMetrics, setBorderMetrics] = useState<{
     width: number
     height: number
@@ -365,11 +364,17 @@ const PureMultimodalInput = ({
   useEffect(() => {
     if (textareaRef.current) {
       adjustHeight()
+      if (textareaRef.current === document.activeElement || inputStore.getState().input) {
+        warmChatMarkdown()
+      }
       if (autoFocus && window.innerWidth >= 768) {
+        // Desktop autofocus alone is not a reason to fetch the renderer.
+        autoFocusing.current = true
         textareaRef.current.focus()
+        autoFocusing.current = false
       }
     }
-  }, [adjustHeight, autoFocus])
+  }, [adjustHeight, autoFocus, inputStore])
 
   useEffect(() => {
     const handleResize = () => {
@@ -396,11 +401,11 @@ const PureMultimodalInput = ({
       if (inputDisabled) return
       const value = e.target.value
       if (maxLength && value.length <= maxLength) {
+        warmChatMarkdown()
         setInput(value)
         // Clear ghost suggestion immediately on input change to avoid stale suggestions
         setGhostSuggestion('')
-        // Cancel any pending autocomplete request
-        suggestionRequestRef.current++
+        autocomplete.current?.abort()
         adjustHeight()
       }
     },
@@ -537,6 +542,7 @@ const PureMultimodalInput = ({
       e.preventDefault()
       if (inputDisabled) return
       if (input.trim() && !isLoading) {
+        autocomplete.current?.abort()
         handleSubmit(e)
         setInput('')
         setGhostSuggestion('')
@@ -690,69 +696,40 @@ const PureMultimodalInput = ({
   }, [])
 
   useEffect(() => {
-    // Clear any pending debounce timer
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current)
-      debounceTimerRef.current = null
-    }
+    const partial = safeInput.trim()
+    const field = textareaRef.current
+    setGhostSuggestion('')
+    if (!isSignedIn || !isFocused || inputDisabled || partial.length < 6 || /[.!?]$/.test(partial)) return
+    if (field?.selectionStart !== safeInput.length || field.selectionEnd !== safeInput.length) return
 
-    if (!isFocused || isLoading || disabled) {
-      setGhostSuggestion('')
-      return
-    }
-
-    const trimmed = safeInput.trim()
-    if (trimmed.length < 6) {
-      setGhostSuggestion('')
-      return
-    }
-
-    const caretAtEnd =
-      textareaRef.current &&
-      textareaRef.current.selectionStart === safeInput.length &&
-      textareaRef.current.selectionEnd === safeInput.length
-
-    if (!caretAtEnd) return
-
-    const requestId = ++suggestionRequestRef.current
-    
-    // Debounce: wait 400ms after user stops typing before fetching suggestion
-    debounceTimerRef.current = setTimeout(() => {
-      startSuggestionTransition(async () => {
-        // Don't clear suggestion immediately to avoid flicker
-        const recentMessages = getRecentMessages ? getRecentMessages() : []
-        try {
-          const suggestion = await getAutocompleteSuggestionAction({
-            partial: trimmed,
-            recentMessages,
-          })
-          // Only update if this is still the latest request
-          if (suggestionRequestRef.current === requestId) {
-            setGhostSuggestion(suggestion)
-          }
-        } catch (error) {
-          if (suggestionRequestRef.current === requestId) {
-            setGhostSuggestion('')
-          }
-        }
-      })
-    }, 400)
-
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current)
-        debounceTimerRef.current = null
+    const controller = new AbortController()
+    autocomplete.current = controller
+    const { signal } = controller
+    const timer = setTimeout(async () => {
+      const recentMessages = (getRecentMessages?.() ?? []).slice(-6).map(({ role, content }) => ({
+        role,
+        content: content.replace(/\s+/g, ' ').trim().slice(0, 240),
+      }))
+      try {
+        const response = await fetch('/autocomplete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ partial, recentMessages }),
+          priority: 'low',
+          signal,
+        })
+        const suggestion = response.ok ? await response.text() : ''
+        if (!signal.aborted) setGhostSuggestion(suggestion)
+      } catch {
+        // Suggestions are optional. A failed request must leave the draft alone.
       }
-    }
-  }, [safeInput, isFocused, isLoading, disabled, startSuggestionTransition, getRecentMessages])
+    }, 400)
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+    return () => controller.abort()
+  }, [safeInput, isSignedIn, isFocused, inputDisabled, getRecentMessages])
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: 'easeOut' }}
-      className={cn('relative w-full flex justify-center', className)}
-    >
+    <div className={cn('relative w-full flex justify-center', className)}>
       <form
         onSubmit={onSubmit}
         className="relative max-w-3xl w-full px-4"
@@ -889,13 +866,17 @@ const PureMultimodalInput = ({
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              onFocus={() => setIsFocused(true)}
+              onPointerDown={warmChatMarkdown}
+              onFocus={() => {
+                if (!autoFocusing.current) warmChatMarkdown()
+                setIsFocused(true)
+              }}
               onBlur={() => setIsFocused(false)}
               placeholder={getPlaceholderText()}
               className="min-h-[52px] max-h-[200px] w-full resize-none border-0 bg-transparent px-3 sm:px-4 py-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
               disabled={inputDisabled}
               autoComplete="off"
-              style={{ height: '52px' }}
+              style={{ height: '66px' }}
               maxLength={maxLength}
               aria-label="Message input"
               aria-describedby={showCharacterCount && maxLength ? 'composer-charcount' : undefined}
@@ -1045,7 +1026,7 @@ const PureMultimodalInput = ({
 
         <div className="h-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-hidden />
       </form>
-    </motion.div>
+    </div>
   )
 }
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, memo, useCallback, useMemo, type ReactNode } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, memo, useCallback, useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import dynamic from 'next/dynamic'
 import { useStore } from 'zustand'
@@ -20,6 +20,7 @@ import { ChatHeader } from '@/components/chat-header'
 import { MobilePdfDockButton, DesktopPdfDockButton } from '@/components/pdf-dock'
 import { MultimodalInput } from '@/components/multimodal-input'
 import type { HubActionHandlers } from '@/components/hub/hub'
+import { loadPersonalHubSnapshots } from '@/app/actions/hub'
 import { HubStoreProvider } from '@/components/hub/hub-store'
 import { ShareModal } from '@/components/share-modal'
 import { HUB_COMMANDS } from '@/types/hub'
@@ -61,7 +62,7 @@ import { CHAT_COMPOSER_INPUT_ID, createChatInputStore } from '@/lib/stores/chat-
 import { readPreHydrationValue } from '@/lib/hydration-safe'
 import { CHAT_HISTORY_PAGE_SIZE, chatHistoryPageResponseSchema } from '@/lib/chat-history'
 import { mapWithConcurrency } from '@/components/concurrency'
-import { VTOP_WORKFLOW_CHOICE_EVENT, vtopWorkflowChoiceSchema } from '@/lib/vtop-tool'
+import { VTOP_WORKFLOW_CHOICE_EVENT, vtopWorkflowChoiceSchema } from '@/lib/vtop-workflow-choice'
 
 // Rarely-opened, client-only overlays: loaded on first open instead of with the chat route.
 const loadHub = () => import('@/components/hub/hub')
@@ -275,10 +276,7 @@ interface ChatInterfaceProps {
   hasEarlierMessages?: boolean
   chatId?: string
   autoResume?: boolean
-  /**
-   * The user's hub state, streamed from the server (not awaited before render): the hub drawer
-   * is closed by default and waits for it itself.
-   */
+  /** Link status streams with the page. The drawer requests snapshots on first open. */
   hubState?: Promise<PersonalHubState>
   hubActions?: HubActionHandlers
   chatTitle?: string
@@ -1037,12 +1035,15 @@ function PureChatInterfaceComponent({
 }: ChatInterfaceProps) {
   // Composer text lives in a per-instance store (subscribed by MultimodalInput) so typing doesn't
   // re-render this whole tree; read it imperatively via `inputStore.getState().input`.
-  // Seed from the server-rendered composer so text typed before hydration survives.
-  const [inputStore] = useState(() =>
-    createChatInputStore(readPreHydrationValue(CHAT_COMPOSER_INPUT_ID))
-  )
+  const [inputStore] = useState(() => {
+    // Keep the server snapshot empty for hydration, then publish any early typing to subscribers.
+    const store = createChatInputStore()
+    const draft = readPreHydrationValue(CHAT_COMPOSER_INPUT_ID)
+    if (draft) store.getState().setInput(draft)
+    return store
+  })
   const setInput = useStore(inputStore, state => state.setInput)
-  const showFullChat = useChatStore(state => state.showFullChat)
+  const fullChatRequested = useChatStore(state => state.showFullChat)
   const setShowFullChat = useChatStore(state => state.setShowFullChat)
   const selectedTool = useChatStore(state => state.selectedTool)
   const setSelectedTool = useChatStore(state => state.setSelectedTool)
@@ -1055,14 +1056,30 @@ function PureChatInterfaceComponent({
   const [hubOpen, setHubOpen] = useState(false)
   const [pendingBriefingAction, setPendingBriefingAction] = useState<HubVTOPCommand | null>(null)
   const [showDailyBriefingLabel, setShowDailyBriefingLabel] = useState(false)
-  const hubStatePromise = hubState ?? EMPTY_HUB_STATE_PROMISE
+  const hubSeed = hubState ?? EMPTY_HUB_STATE_PROMISE
+  const [loadedHub, setLoadedHub] = useState<Promise<PersonalHubState>>()
+  const hubStatePromise = hubActions ? loadedHub : hubSeed
+  const loadedSeed = useRef<Promise<PersonalHubState> | null>(null)
+  useEffect(() => {
+    if (!hubOpen || !hubActions || loadedSeed.current === hubSeed) return
+    loadedSeed.current = hubSeed
+    setLoadedHub(
+      Promise.all([hubSeed, loadPersonalHubSnapshots()])
+        .then(([seed, data]) => ({ ...seed, ...data }))
+        .catch(() => {
+          if (loadedSeed.current === hubSeed) loadedSeed.current = null
+          return hubSeed
+        })
+    )
+  }, [hubOpen, hubActions, hubSeed])
+
   const hubActionHandlers = useMemo<HubActionHandlers>(() => {
     if (hubActions) return hubActions
     return {
-      refreshState: () => hubStatePromise,
-      syncCore: () => hubStatePromise,
+      refreshState: () => hubSeed,
+      syncCore: () => hubSeed,
       syncBatch: async () => ({
-        state: await hubStatePromise,
+        state: await hubSeed,
         updated: [],
         failed: [],
         requiresCredentials: false,
@@ -1074,7 +1091,7 @@ function PureChatInterfaceComponent({
         throw new Error('hub actions are unavailable in this context')
       },
     }
-  }, [hubActions, hubStatePromise])
+  }, [hubActions, hubSeed])
   const [vtopLoading, setVtopLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [hasUserInitiatedConversation, setHasUserInitiatedConversation] = useState(false)
@@ -1250,15 +1267,14 @@ function PureChatInterfaceComponent({
     params.delete(HUB_BRIEFING_ACTION_PARAM)
     const next = params.toString()
     const nextUrl = next ? `${pathname}?${next}` : pathname
-    router.replace(nextUrl, { scroll: false })
-  }, [searchParams, pathname, router])
+    window.history.replaceState(null, '', nextUrl)
+  }, [searchParams, pathname])
 
   useEffect(() => {
-    if (!pendingBriefingAction || !hubOpen) return
+    if (!pendingBriefingAction || !hubOpen || !hubStatePromise) return
     let cancelled = false
     let timeout: number | undefined
-    // The hub is lazy-loaded and waits for the streamed hub state: start the delay once both are
-    // in, so the hub shell is mounted and listening when the action fires.
+    // Wait for the drawer and its snapshots before dispatching a briefing command.
     Promise.all([loadHub().catch(() => undefined), hubStatePromise.catch(() => undefined)])
       .then(() => {
         if (cancelled) return
@@ -1433,6 +1449,7 @@ function PureChatInterfaceComponent({
     })
   }, [resolvedChatId, selectedTool, isGuest])
 
+  const [throttleText, setThrottleText] = useState(false)
   const {
     messages: uiMessages = [],
     sendMessage,
@@ -1446,7 +1463,7 @@ function PureChatInterfaceComponent({
   } = useChat<MutableAppMessage>({
     id: resolvedChatId,
     messages: initialUiMessages,
-    experimental_throttle: 100,
+    throttle: throttleText ? 100 : undefined,
     transport: chatTransport,
     resume: autoResume ?? true,
     onFinish: ({ message }) => {
@@ -1569,6 +1586,13 @@ function PureChatInterfaceComponent({
   // Per-message cached conversion: unchanged UI messages keep their legacy object, so only the
   // streaming message gets a new object each throttled tick and memoized bubbles skip the rest.
   const messages = useMemo(() => cachedUiMessagesToLegacyMessages(uiMessages), [uiMessages])
+  // A text-start or reasoning update can consume the SDK's leading notification.
+  // Start throttling only once this turn has actually rendered readable text.
+  const latest = messages.at(-1)
+  const hasStreamingText = status === 'streaming' && latest?.role === 'assistant' && !!latest.content.trim()
+  if (throttleText !== hasStreamingText) setThrottleText(hasStreamingText)
+
+  const showFullChat = fullChatRequested || (initialMessages.length > 0 && messages.length > 0)
 
   useEffect(() => {
     const lastUser = [...uiMessages].reverse().find(m => m.role === 'user')
@@ -1753,8 +1777,8 @@ function PureChatInterfaceComponent({
     }
   }, [isLoading])
 
-  useEffect(() => {
-    if (initialMessages.length > 0 && showFullChat) {
+  useLayoutEffect(() => {
+    if (!isInitialRender && initialMessages.length > 0 && showFullChat) {
       const container = contentRef.current?.parentElement
       if (container) {
         jumpToBottom(container)
@@ -1763,7 +1787,7 @@ function PureChatInterfaceComponent({
       }
       setIsAtBottom(true)
     }
-  }, [initialMessages.length, showFullChat])
+  }, [initialMessages.length, showFullChat, isInitialRender])
 
   const throttledScrollToBottom = useThrottle(scrollToBottom, 50)
 
@@ -2306,12 +2330,7 @@ function PureChatInterfaceComponent({
             </header>
             <div className="flex-1 flex flex-col items-center justify-center px-4 space-y-8 overflow-y-auto overflow-fix pt-6 md:pt-0">
               <ChatHeader />
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.2, ease: 'easeOut' }}
-                className="w-full max-w-3xl"
-              >
+              <div className="w-full max-w-3xl">
                 <MultimodalInput
                   inputStore={inputStore}
                   handleSubmit={handleFormSubmit}
@@ -2340,7 +2359,7 @@ function PureChatInterfaceComponent({
                     {guestMessagesRemaining === 1 ? '' : 's'} left · conversations move over when you sign in
                   </p>
                 )}{' '}
-              </motion.div>
+              </div>
 
               {/*
               <div className="w-full max-w-5xl flex justify-center -mt-3">
@@ -2515,7 +2534,7 @@ function PureChatInterfaceComponent({
             sidebarOpen && 'md:pl-[280px] md:pr-10'
           )}
           style={{
-            height: 'var(--app-height, 100vh)',
+            height: '100dvh',
             position: 'relative',
             width: '100%',
             overflowX: 'hidden',
@@ -2627,6 +2646,8 @@ function PureChatInterfaceComponent({
             <div
               className={cn(
                 'absolute inset-0 overflow-y-auto chat-content',
+                // Anchor server-rendered history at the bottom until JS takes over scrolling.
+                isInitialRender && initialMessages.length > 0 && 'flex flex-col-reverse',
                 isMobile && 'mobile-chat-container',
                 isMobile && isFirstMessageInNewChat && 'mobile-prevent-auto-scroll'
               )}
@@ -2634,7 +2655,7 @@ function PureChatInterfaceComponent({
               {' '}
               <div
                 ref={contentRef}
-                className={cn('max-w-3xl mx-auto px-4 space-y-6', isMobile ? 'pt-2 pb-6' : 'pt-5')}
+                className="w-full max-w-3xl shrink-0 min-h-full mx-auto px-4 space-y-6 pt-2 pb-6 md:pt-5 md:pb-0"
               >
                 {errorMessage && (
                   <motion.div

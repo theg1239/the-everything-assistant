@@ -94,11 +94,12 @@ export async function importLegacyVTOPCookiesForUser(
   return result
 }
 
-/** Imports (if applicable) then expires legacy cookies; for non-route-handler resolve paths. */
-async function migrateLegacyCookies(userId: string): Promise<void> {
-  if (!(await hasLegacyVTOPCookies())) return
+/** Imports and expires legacy cookies. Returns whether a migration was attempted. */
+async function migrateLegacyCookies(userId: string): Promise<boolean> {
+  if (!(await hasLegacyVTOPCookies())) return false
   try {
     await importLegacyVTOPCookiesForUser(userId)
+    return true
   } finally {
     await expireLegacyVTOPCookies()
   }
@@ -133,8 +134,7 @@ export async function getUserVTOPCredentialStatus(userId: string): Promise<VTOPC
   try {
     const store = getVTOPCredentialStore()
     const current = await store.status(userId)
-    if (current.linked) return current
-    await migrateLegacyCookies(userId)
+    if (current.linked || !(await migrateLegacyCookies(userId))) return current
     return await store.status(userId)
   } catch (error) {
     logFailure('reading link status', error)

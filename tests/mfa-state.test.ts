@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
 import { generateSync, createGuardrails } from 'otplib'
+import { createMemoryAccessStore } from '../lib/access-state'
 import { generateTOTPSecret, matchTOTP } from '../lib/mfa'
 import {
   DEFAULT_SESSION_TTL_SECONDS,
@@ -13,7 +14,6 @@ import {
   clearSessionVerification,
   consumeEmailLoginCode,
   consumeVerificationAttempt,
-  createMemoryMfaKv,
   hashSessionToken,
   isStepUpFresh,
   issueEmailLoginCode,
@@ -26,10 +26,9 @@ import {
   type MfaKv,
 } from '../lib/mfa-state'
 
-/** An in-memory Redis stand-in with a controllable clock, injected into the MFA state code. */
 function fakeStore(start = 1_800_000_000_000) {
   let now = start
-  const kv = createMemoryMfaKv(() => now)
+  const kv = createMemoryAccessStore(() => now)
   return {
     kv,
     now: () => now,
@@ -115,9 +114,8 @@ test('fail closed: no store, no token, a store error or a corrupt record all rea
   assert.equal(await readSessionVerificationOrNull(kv, null, USER), null)
 
   const broken: MfaKv = {
-    ...kv,
-    get: async () => {
-      throw new Error('redis down')
+    getByName() {
+      throw new Error('store down')
     },
   }
   const consoleError = mock.method(console, 'error', () => {})
@@ -128,11 +126,14 @@ test('fail closed: no store, no token, a store error or a corrupt record all rea
     consoleError.mock.restore()
   }
 
-  const corrupt: MfaKv = { ...kv, get: async () => '{"userId":"user-1","verifiedAt":"soon"}' }
+  const corrupt: MfaKv = {
+    getByName(name) {
+      const subject = kv.getByName(name)
+      subject.readSession = async () => JSON.parse('{"userId":"user-1","verifiedAt":"soon"}')
+      return subject
+    },
+  }
   assert.equal(await readSessionVerificationOrNull(corrupt, token, USER), null)
-  const notJson: MfaKv = { ...kv, get: async () => 'not json' }
-  assert.equal(await readSessionVerificationOrNull(notJson, token, USER), null)
-
   assert.notEqual(await readSessionVerificationOrNull(kv, token, USER), null)
 })
 

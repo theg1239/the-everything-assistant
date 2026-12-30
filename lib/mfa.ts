@@ -1,5 +1,6 @@
 import { createGuardrails, generateSecret, generateURI, verifySync } from 'otplib'
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'crypto'
+import { createHash, createHmac, randomBytes, randomInt } from 'crypto'
+import { hexEquals } from './code-hash'
 import qrcode from 'qrcode'
 import nodemailer from 'nodemailer'
 
@@ -91,12 +92,6 @@ function legacyBackupCodeHash(code: string): string {
   return createHash('sha256').update(code).digest('hex')
 }
 
-function hexEquals(a: string, b: string): boolean {
-  const left = Buffer.from(a, 'hex')
-  const right = Buffer.from(b, 'hex')
-  return left.length === right.length && left.length > 0 && timingSafeEqual(left, right)
-}
-
 export function hashBackupCode(code: string, pepper: string): string {
   return PEPPERED_BACKUP_CODE_PREFIX + hmacHex(pepper, 'backup-code', normalizeBackupCode(code))
 }
@@ -141,13 +136,9 @@ export function generateEmailCode(): string {
   return randomInt(100000, 1000000).toString()
 }
 
-/** Peppered hash of an emailed login code (what gets stored in Redis). */
+/** Peppered hash of an emailed login code. */
 export function hashEmailCode(code: string, pepper: string): string {
   return hmacHex(pepper, 'email-code', code.trim())
-}
-
-export function emailCodeHashesEqual(a: string, b: string): boolean {
-  return hexEquals(a, b)
 }
 
 export async function sendEmailCode(

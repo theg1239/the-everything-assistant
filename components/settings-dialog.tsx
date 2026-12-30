@@ -157,10 +157,6 @@ export function SettingsDialog({
   const { fetchWithStepUp } = useMFA()
   const { setIsOpen: setSidebarOpen } = useSidebar()
   const [activeSection, setActiveSection] = useState(initialSection ?? 'general')
-  const [pendingSection, setPendingSection] = useState<string | null>(null)
-  const [touchStartY, setTouchStartY] = useState(0)
-  const [touchStartScrollTop, setTouchStartScrollTop] = useState(0)
-  const [isDragging, setIsDragging] = useState(false)
 
   const [mfaEnabled, setMfaEnabled] = useState(false)
   const [mfaMethod, setMfaMethod] = useState<'email' | 'authenticator' | 'security_key'>('email')
@@ -1585,22 +1581,6 @@ export function SettingsDialog({
     }
   }
 
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    const touch = e.touches[0]
-    if (!touch) return
-    const scrollContainer = e.currentTarget
-    setTouchStartY(touch.clientY)
-    setTouchStartScrollTop(scrollContainer.scrollTop)
-    setIsDragging(true)
-  }
-  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!isDragging) return
-  }
-
-  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    setIsDragging(false)
-  }
-
   useEffect(() => {
     const handleOpenSettings = (event: Event) => {
       if (!(event instanceof CustomEvent)) return
@@ -1608,7 +1588,7 @@ export function SettingsDialog({
       const section = isRecord(detail) ? detail.section : undefined
       if (section === 'feedback') {
         onOpenChange(true)
-        setTimeout(() => setActiveSection('feedback'), 50)
+        setActiveSection('feedback')
       }
     }
 
@@ -1627,7 +1607,6 @@ export function SettingsDialog({
       cancelMfaMethodChange()
       setShowBackupCodes(false)
       setShowBackupCodesReveal(false)
-    } else if (activeSection !== 'general') {
       setActiveSection('general')
     }
   }, [open])

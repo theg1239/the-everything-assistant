@@ -271,7 +271,7 @@ export default function CustomBackground() {
   const isLoginPage = usePathname() === '/login'
   const {data, isLoading} = usePreferences(!isLoginPage)
   const backgroundConfig = normalizeBackgroundConfig(
-    isLoginPage ? {type:'aurora',enabled:true} : data?.backgroundConfig
+    isLoginPage ? { type: 'aurora', enabled: true } : data?.backgroundConfig
   )
 
   const renderBackground = () => {

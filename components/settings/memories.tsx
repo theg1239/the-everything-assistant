@@ -12,10 +12,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Loader2, Trash2, Edit, Save, X, Plus, Search, Star, Calendar, Tag } from 'lucide-react'
 import { toast } from 'sonner'
 import { readJson } from '@/lib/http'
-import { memoriesResponseSchema } from '@/types/api/memory'
+import { memoriesResponseSchema, type MemoryResponse as Memory } from '@/types/api/memory'
 import { errorMessage } from '@/components/narrow'
-
-import type { MemoryResponse as Memory } from '@/types/api/memory'
 
 type View = 'list' | 'edit' | 'new'
 
@@ -23,7 +21,7 @@ function MemoryManagement() {
   const { data: session } = useSession()
   const [view, setView] = useState<View>('list')
   const [searchQuery, setSearchQuery] = useState('')
-  const [busy, setIsLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
   const client = useQueryClient()
   const queryKey = ['memories', session?.user?.id]
 
@@ -41,7 +39,7 @@ function MemoryManagement() {
   } = useQuery({
     queryKey,
     queryFn: async ({ signal }) => {
-      const response = await fetch('/api/memories?pageSize=100', { signal })
+      const response = await fetch('/api/memories', { signal })
       if (!response.ok) throw new Error('Failed to fetch memories')
       return readJson(response, memoriesResponseSchema)
     },
@@ -60,7 +58,7 @@ function MemoryManagement() {
   const handleDeleteMemory = async (id: string) => {
     if (deletingMemoryId === id) {
       try {
-        setIsLoading(true)
+        setBusy(true)
         const response = await deleteMemory(id)
         if (!response.ok) {
           throw new Error('Failed to delete memory')
@@ -68,14 +66,14 @@ function MemoryManagement() {
 
         toast.success('Memory deleted')
         setDeletingMemoryId(null)
-        client.setQueryData(
-          queryKey,
-          memories.filter(memory => memory.id !== id)
+        await client.cancelQueries({ queryKey })
+        client.setQueryData<Memory[]>(queryKey, current =>
+          current?.filter(memory => memory.id !== id)
         )
       } catch (err) {
         toast.error(errorMessage(err))
       } finally {
-        setIsLoading(false)
+        setBusy(false)
       }
     } else {
       setDeletingMemoryId(id)
@@ -117,7 +115,7 @@ function MemoryManagement() {
     }
 
     try {
-      setIsLoading(true)
+      setBusy(true)
       const response = editingMemory
         ? await editMemory({ id: editingMemory.id, patch: memoryData })
         : await createMemory(memoryData)
@@ -128,16 +126,16 @@ function MemoryManagement() {
       toast.success(editingMemory ? 'Memory updated' : 'Memory saved')
       setView('list')
       const saved = response.data
-      client.setQueryData(
-        queryKey,
-        [saved, ...memories.filter(memory => memory.id !== saved.id)].sort(
+      await client.cancelQueries({ queryKey })
+      client.setQueryData<Memory[]>(queryKey, (current = []) =>
+        [saved, ...current.filter(memory => memory.id !== saved.id)].sort(
           (a, b) => b.importance - a.importance || b.lastUsedAt.localeCompare(a.lastUsedAt)
         )
       )
     } catch (err) {
       toast.error(errorMessage(err))
     } finally {
-      setIsLoading(false)
+      setBusy(false)
     }
   }
 

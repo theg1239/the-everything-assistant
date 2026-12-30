@@ -248,7 +248,7 @@ const PureMessageBubble = ({
   const visibleToolCalls = useMemo(() => {
     const filtered =
       toolInvocations?.filter(
-        t => t.toolName !== 'knowledgeBase' && t.toolName !== 'saveMemory'
+        t => t.toolName !== 'knowledgeBase' && t.toolName !== 'saveMemory' && t.toolName !== 'askToSignIn'
       ) || []
 
     return filtered
@@ -439,7 +439,7 @@ const PureMessageBubble = ({
         
         // Skip hidden tools
         const toolName = legacyToolName || deriveToolNameFromType(partType, 'tool')
-        if (toolName === 'knowledgeBase' || toolName === 'saveMemory' || toolName === 'musicPlayer') {
+        if (toolName === 'knowledgeBase' || toolName === 'saveMemory' || toolName === 'musicPlayer' || toolName === 'askToSignIn') {
           continue
         }
 
@@ -486,7 +486,8 @@ const PureMessageBubble = ({
     return segments
   }, [message.parts, message.content, reasoningText, visibleToolCalls, hasContent, hasVisibleToolCalls])
 
-  const guestPersonalQuestion = readString(message.metadata?.guestQuestion)
+  const signInRequest = toolInvocations?.find(t => t.toolName === 'askToSignIn')?.result
+  const guestPersonalQuestion = isRecord(signInRequest) ? readString(signInRequest.question) : undefined
 
   if (!isUser && !hasContent) {
     if (!hasVisibleToolCalls && !hasKnowledgeBaseInProgress && !reasoningText) {

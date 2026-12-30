@@ -1,7 +1,6 @@
 import * as z from 'zod'
 import { isRecord } from './json'
 import type { AppUIMessage } from './ai-message-conversion'
-import { sanitizePendingGuestQuestion } from './guest-personal'
 
 export const GUEST_STORAGE_KEY = 'ea.guest-session'
 const HANDOFF_KEY = 'ea.guest-signin-handoff'
@@ -15,6 +14,12 @@ const quotaSchema = z.object({
 export type GuestQuota = z.infer<typeof quotaSchema>
 type Handoff = { draft: string; pendingQuestion: string | null }
 type GuestSession = Handoff & { chatId: string; messages: AppUIMessage[]; quota: GuestQuota | null }
+
+function sanitizePendingGuestQuestion(raw: unknown) {
+  if (typeof raw !== 'string') return null
+  const text = raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim()
+  return text && text.length <= 500 ? text : null
+}
 
 function read(storage: StorageLike, key: string) {
   try {

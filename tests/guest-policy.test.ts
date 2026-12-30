@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createMemoryAccessStore } from '../lib/access-state'
-import { detectPersonalVtopIntent } from '../lib/guest-personal'
 import {
   guestPolicyStore,
   loadGuestPolicyConfig,
@@ -79,11 +78,4 @@ test('parallel turns cannot share a final search slot, unused slots return', asy
   assert.equal(admitted.length, 1)
   await admitted[0]!.refund()
   assert.ok((await send()).allowed)
-})
-
-test('personal records need sign-in while policy questions are public', () => {
-  assert.ok(detectPersonalVtopIntent('check my attendance'))
-  assert.ok(detectPersonalVtopIntent('show grades'))
-  assert.equal(detectPersonalVtopIntent('what is the minimum attendance rule?'), null)
-  assert.equal(detectPersonalVtopIntent('how does relative grading work?'), null)
 })

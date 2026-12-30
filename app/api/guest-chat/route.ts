@@ -5,10 +5,12 @@ import {
   isStepCount,
   consumeStream,
   streamText,
+  tool,
   type ModelMessage,
   type SystemModelMessage,
   type ToolSet,
 } from 'ai'
+import * as z from 'zod'
 import { cookies } from 'next/headers'
 import { defaultProviderOptions, languageModel, openai } from '@/lib/ai'
 import { parseChatRequestPayload } from '@/app/api/chat/lib/request'
@@ -39,7 +41,6 @@ import {
   reserveGuestSearch,
 } from '@/lib/guest-policy'
 import { verifyTurnstileToken } from '@/lib/guest-turnstile'
-import { detectPersonalVtopIntent } from '@/lib/guest-personal'
 
 const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'getMessMenu',
@@ -151,28 +152,6 @@ export async function POST(req: Request) {
       })
     }
 
-    const personal = detectPersonalVtopIntent(question.content)
-    if (personal) {
-      const status = await readGuestQuotaStatus(store, guestId, config)
-      const messageId = generateId()
-      return createUIMessageStreamResponse({
-        headers: { ...quotaHeaders(status, true), 'X-Chat-Id': guestChatId },
-        stream: createUIMessageStream({
-          execute({ writer }) {
-            writer.write({
-              type: 'start',
-              messageId,
-              messageMetadata: { guestQuestion: question.content },
-            })
-            writer.write({ type: 'text-start', id: messageId })
-            writer.write({ type: 'text-delta', id: messageId, delta: personal })
-            writer.write({ type: 'text-end', id: messageId })
-            writer.write({ type: 'finish', finishReason: 'stop' })
-          },
-        }),
-      })
-    }
-
     await enforceUserRateLimit(guestUserId)
     const quota = await reserveGuestQuota(store, guestId, ip, config)
     const headers = { ...quotaHeaders(quota.status, true), 'X-Chat-Id': guestChatId }
@@ -198,7 +177,7 @@ export async function POST(req: Request) {
       search.allowed
         ? 'For this turn web_search is enabled. Use it at most once for current information.'
         : 'Web search is unavailable. Flag dates needing verification.',
-      'Personal records require signing in and linking VTOP.',
+      "Only the student's own records need sign-in: call askToSignIn and say so in one line. Answer rules, calculations and general questions yourself.",
     ].join(' ')
 
     const instructions: SystemModelMessage[] = [
@@ -219,6 +198,13 @@ export async function POST(req: Request) {
       Object.entries(allTools).filter(([name]) => GUEST_TOOLS.has(name))
     )
 
+    const askedQuestion = question.content
+    tools.askToSignIn = tool({
+      description:
+        "Shows a sign-in button under your reply. Call it when the answer depends on this student's own attendance, marks, grades, timetable, fees, hostel or assignment records.",
+      inputSchema: z.object({}),
+      execute: async () => ({ question: askedQuestion }),
+    })
     if (search.allowed) tools.web_search = openai.tools.webSearch({ searchContextSize: 'low' })
 
     let finalStepUsageSaved: Promise<boolean> = Promise.resolve(false)

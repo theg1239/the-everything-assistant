@@ -125,6 +125,7 @@
     "@vitejs/plugin-rsc": "~0.5.41",
     "babel-plugin-react-compiler": "^1.0.0",
     "cf": "1.4.0",
+    "oxc-transform-react": "^0.164.0",
     "prettier": "^3.9.10",
     "prisma": "^7.10.1",
     "react-server-dom-webpack": "19.3.1",

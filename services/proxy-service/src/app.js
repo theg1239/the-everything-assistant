@@ -344,22 +344,25 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
   app.get('/stats', auth, (req, res) => res.json({ ...service.stats(), cli: latestJson.status() }))
 
   // ------------------------------------------------------------------ MCP (OAuth-protected)
-  const { setupMcpOAuth } = require('./oauth')
-  const oauth = setupMcpOAuth(app)
-  const mcp = require('./mcp/server').createMcpHandlers({ service, catalog, config, logger, requestContext, baseUrlFor })
-  const protectMcp = oauth && oauth.authMiddleware ? [oauth.authMiddleware] : config.authDisabled ? [] : [auth]
-  app.all('/mcp', ...protectMcp, (req, res) =>
-    requestContext.run({ baseUrl: baseUrlFor(config, req) }, () => mcp.handleMcpRequest(req, res)).catch(error => {
-      logger.error('[mcp] handler error')
-      if (!res.headersSent) res.status(500).json({ error: 'MCP handler failed' })
-    })
-  )
-  app.post('/mcp/messages', ...protectMcp, (req, res) =>
-    requestContext.run({ baseUrl: baseUrlFor(config, req) }, () => mcp.handleSseMessagePost(req, res)).catch(error => {
-      logger.error('[mcp] SSE message error')
-      if (!res.headersSent) res.status(500).send('SSE message handler failed')
-    })
-  )
+  let mcp
+  if (config.mcpEnabled) {
+    const { setupMcpOAuth } = require('./oauth')
+    const oauth = setupMcpOAuth(app)
+    mcp = require('./mcp/server').createMcpHandlers({ service, catalog, config, logger, requestContext, baseUrlFor })
+    const protectMcp = oauth && oauth.authMiddleware ? [oauth.authMiddleware] : config.authDisabled ? [] : [auth]
+    app.all('/mcp', ...protectMcp, (req, res) =>
+      requestContext.run({ baseUrl: baseUrlFor(config, req) }, () => mcp.handleMcpRequest(req, res)).catch(() => {
+        logger.error('[mcp] handler error')
+        if (!res.headersSent) res.status(500).json({ error: 'MCP handler failed' })
+      })
+    )
+    app.post('/mcp/messages', ...protectMcp, (req, res) =>
+      requestContext.run({ baseUrl: baseUrlFor(config, req) }, () => mcp.handleSseMessagePost(req, res)).catch(() => {
+        logger.error('[mcp] SSE message error')
+        if (!res.headersSent) res.status(500).send('SSE message handler failed')
+      })
+    )
+  }
 
   app.get('/', (req, res) => res.sendFile('index.html', { root: path.join(__dirname, '..', 'public') }))
 
@@ -382,7 +385,7 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
     latestJson,
     files,
     scheduler,
-    closeMcpSessions: () => mcp.closeMcpSessions(),
+    closeMcpSessions: () => mcp ? mcp.closeMcpSessions() : Promise.resolve(0),
     setShuttingDown() {
       shuttingDown = true
     },

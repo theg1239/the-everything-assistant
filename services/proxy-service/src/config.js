@@ -69,6 +69,7 @@ function loadConfig(env = process.env) {
   return {
     nodeEnv,
     isProduction,
+    mcpEnabled: bool(env.MCP_ENABLED, !isProduction || env.MCP_OAUTH_ENABLED !== 'false'),
     port: int(env.PORT, 3001),
     verboseLogs: !isProduction && bool(env.PROXY_VERBOSE_LOGS, false),
 
@@ -83,7 +84,7 @@ function loadConfig(env = process.env) {
     tokenSecretEphemeral,
     workflowTtlSeconds: int(env.WORKFLOW_TOKEN_TTL_SECONDS, 15 * 60),
     publicBaseUrl: (env.PROXY_PUBLIC_URL || '').replace(/\/+$/, ''),
-    trustProxy: env.TRUST_PROXY || false,
+    trustProxy: env.TRUST_PROXY === '1' ? 1 : env.TRUST_PROXY || false,
 
     // cli-top process management
     binaryPath: resolveBinaryPath(env),

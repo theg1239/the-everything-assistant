@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import { extractTool, searchTool } from '@parallel-web/ai-sdk-tools'
+import { getToolExecutor } from '../app/api/chat/lib/tool-helpers'
+import { getArtifactConfig } from '../components/artifacts/results'
+import { createVITTools } from '../lib/tools'
+
+const lookup = (name: string) => getToolExecutor(createVITTools('', { webEnabled: true }), name)!
+const card = async (name: string, args: object) => getArtifactConfig(await lookup(name)(args), name)
+
+async function placement(args: object) {
+  const result = await card('getPlacementInfo', args)
+  assert.equal(result.type, 'placements')
+  return result.data
+}
+
+test('company searches include other offers held by the same students', async () => {
+  const worldline = await placement({ companyFilter: 'Worldline', year: '2024' })
+  assert.equal(worldline.rows.find(row => row.title === 'total offers')?.value, '20')
+  assert.equal(worldline.rows.find(row => row.title === 'average ctc')?.value, '7.88 LPA')
+  const honeywell = await placement({ companyFilter: 'Honeywell' })
+  assert.equal(honeywell.rows.find(row => row.title === 'distinct students')?.value, '79')
+})
+
+test('TCS campus counts plus unknown match the offer count, separately from students', async () => {
+  const companyFilter = 'TCS'
+  const all = await placement({ companyFilter })
+  const counts = await Promise.all(
+    ['Vellore', 'Chennai', 'Amaravati', 'Bhopal'].map(async campus => {
+      const { rows } = await placement({ companyFilter, campus })
+      return Number(rows.find(row => row.title === 'total offers')?.value)
+    })
+  )
+  const unknown = Number(all.rows.find(row => row.title === 'unknown campus')?.value)
+  assert.deepEqual(counts, [935, 1008, 523, 346])
+  assert.equal(unknown, 452)
+  assert.equal(
+    Number(all.rows.find(row => row.title === 'total offers')?.value),
+    counts.reduce((a, b) => a + b, unknown)
+  )
+  assert.equal(all.rows.find(row => row.title === 'distinct students')?.value, '3263')
+})
+
+test('employer names use consistent spaces for grouping and matching', async () => {
+  for (const companyFilter of ['Bajaj', 'bajaj finserv health']) {
+    const { tables } = await placement({ companyFilter })
+    assert.deepEqual(
+      tables?.[0]?.rows.filter(row => row[0]?.includes('Finserv')).map(row => row.slice(0, 2)),
+      [['Bajaj Finserv Health', '9']]
+    )
+  }
+})
+
+test('missing periods and companies do not show unrelated or zero salaries', async () => {
+  const missing = await placement({ companyFilter: 'Worldline', year: '2026' })
+  assert.match(missing.rows[0]!.title, /no .*2026/)
+  assert.doesNotMatch(JSON.stringify(missing), /LPA/)
+  const empty = await placement({ companyFilter: 'ZZZZ902Q' })
+  assert.deepEqual(empty.rows, [{ title: 'no offers found' }])
+})
+
+test('a slot matches its class and tutorial together and shows the room', async t => {
+  const data = await readFile('public/ffcs/scope.json', 'utf8')
+  t.mock.method(globalThis, 'fetch', async () => new Response(data))
+  for (const [courseQuery, slot, room, count] of [
+    ['BCSE202L', 'e1', 'PRP330', 25],
+    ['BCSE307L', 'A1', 'SJT305', 18],
+  ] as const) {
+    const result = await card('getCourseInfo', { school: 'scope', courseQuery, slot })
+    assert.equal(result.type, 'records')
+    assert.equal(result.data.rows.length, count)
+    assert.ok(result.data.rows.some(row => row.detail?.includes(room)))
+    assert.ok(result.data.rows.every(row => row.value?.split('+').includes(slot.toUpperCase())))
+  }
+})
+
+test('paper filters include older papers and distinguish files before pagination', async t => {
+  delete process.env.PAPERS_DATABASE_URL
+  delete process.env.EXAMCOOKER_API_KEY
+  const papers = Array.from({ length: 23 }, (_, i) => ({
+    subject: 'Data Structures and Algorithms [BCSE202L]',
+    file_url: 'https://example.test/' + i + '.pdf',
+    exam: i < 20 ? 'FAT' : 'CAT-1',
+    year: i < 20 ? '2024-2025' : '2023-2024',
+    semester: i === 20 ? 'Fall Semester' : 'Winter Semester',
+    slot: 'B2',
+  }))
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: { papers } }))
+  const result = await card('findPastPapers', { course: 'BCSE202L' })
+  assert.equal(result.type, 'papers')
+  const older = result.data.items.filter(p => p.exam === 'CAT-1' && p.year === '2023-2024')
+  assert.equal(older.length, 3)
+  assert.deepEqual(
+    older.map(p => p.archive.toLowerCase()),
+    ['codechef · fall', 'codechef · winter · file 1', 'codechef · winter · file 2']
+  )
+})
+
+test('one dish lookup searches beyond a week and stops at the last published day', async t => {
+  const menu = [
+    { date: '2026-12-20', menu: [{ type: 2, menu: 'Rice' }] },
+    { date: '2026-12-31', menu: [{ type: 4, menu: 'Paneer masala, Rice' }] },
+  ]
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ mess: 2, hostel: 1, menu })
+  )
+  const args = { hostelType: 'mens', messType: 'veg', date: '2026-12-20' }
+  const match = await card('getMessMenu', { ...args, dish: 'paneer' })
+  assert.match(JSON.stringify(match), /2026-12-31/)
+  assert.match(JSON.stringify(match), /Paneer masala/i)
+  const missing = await card('getMessMenu', { ...args, dish: 'pizza' })
+  assert.equal(missing.type, 'records')
+  assert.equal(missing.data.rows.length, 1)
+  assert.match(missing.data.rows[0]!.title, /2026-12-31/)
+  assert.equal(fetch.mock.callCount(), 1)
+})
+
+test(
+  'a stalled PDF cannot hold back a completed page after twenty seconds',
+  { timeout: 2000 },
+  async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const url = 'https://example.test/done'
+    const slow = 'https://example.test/slow.pdf'
+    let signal: AbortSignal | undefined
+    t.mock.method(
+      extractTool,
+      'execute',
+      async ({ urls }: { urls: string[] }, options: { abortSignal: AbortSignal }) => {
+        if (urls.includes(slow)) {
+          signal = options.abortSignal
+          return new Promise(() => {})
+        }
+        return { results: [{ url, excerpts: ['chapter one'] }] }
+      }
+    )
+    const pending = lookup('webExtract')({ urls: [slow, url] })
+    await new Promise(resolve => setImmediate(resolve))
+    t.mock.timers.tick(20_000)
+    const output = await pending
+    assert.ok(signal?.aborted)
+    assert.match(JSON.stringify(output), /chapter one/)
+    assert.match(JSON.stringify(output), /1 page/)
+  }
+)
+
+test(
+  'web reads stop when chat stops, even if the provider ignores cancellation',
+  { timeout: 2000 },
+  async t => {
+    for (const [name, tool, input] of [
+      ['webSearch', searchTool, { search_queries: ['courses'] }],
+      ['webExtract', extractTool, { urls: ['https://example.test/paper'] }],
+    ] as const) {
+      const controller = new AbortController()
+      let signal: AbortSignal | undefined
+      t.mock.method(tool, 'execute', (_: unknown, options: { abortSignal: AbortSignal }) => {
+        signal = options.abortSignal
+        return new Promise(() => {})
+      })
+      const pending = lookup(name)(input, 'id', controller.signal)
+      await new Promise(resolve => setImmediate(resolve))
+      controller.abort()
+      await assert.rejects(pending, { name: 'AbortError' })
+      assert.ok(signal?.aborted)
+    }
+  }
+)

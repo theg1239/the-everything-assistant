@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 import { signIn } from 'next-auth/react'
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -17,6 +18,9 @@ function messageForError(code?: string): string | null {
   if (!code) return null
   return ERROR_MESSAGES[code] ?? 'couldn’t sign in. try again.'
 }
+
+const buttonClass =
+  'inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-[14px] px-[22px] text-[1rem] font-medium transition-colors duration-150'
 
 interface LoginFormProps {
   callbackUrl?: string
@@ -52,17 +56,17 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
   }
 
   return (
-    <div className="w-full max-w-[410px] rounded-[24px] bg-popover p-6 text-popover-foreground shadow-lift sm:p-8">
-      <h1 className="mb-7 text-center text-[1.75rem] font-light leading-[1.2] tracking-[-0.025em] text-foreground">
+    <div className="flex w-full flex-col items-center">
+      <h1 className="max-w-[9ch] text-balance text-center text-[2.625rem] font-light leading-[1.15] tracking-[-0.03em] sm:max-w-none sm:text-[3.75rem]">
         the everything assistant
       </h1>
 
-      <div className="flex flex-col gap-3">
+      <div className="mt-8 flex w-full max-w-[340px] flex-col gap-3 sm:mt-9 sm:w-auto sm:max-w-none sm:flex-row sm:gap-3.5">
         <button
           type="button"
           onClick={() => void handleGoogleSignIn()}
           disabled={signingIn}
-          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] bg-primary px-4 text-[0.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-default disabled:opacity-75"
+          className={`${buttonClass} bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-default disabled:opacity-75`}
         >
           <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -87,38 +91,16 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
 
         <Link
           href="/"
-          className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] border border-edge bg-transparent px-4 text-[0.9375rem] font-medium text-foreground transition-colors duration-150 hover:bg-secondary"
+          className={`${buttonClass} bg-white text-foreground shadow-lift hover:bg-[#f7f6fb] dark:bg-[#34405f] dark:hover:bg-[#3d4a6d]`}
         >
-          try the assistant
+          try without an account
+          <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
         </Link>
       </div>
 
-      {notice && (
-        <p role="status" className="mt-4 text-[0.875rem] leading-[1.45] text-muted-foreground">
-          {notice}
-        </p>
-      )}
-
-      <footer className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border pt-3">
-        <Link
-          href="/updates"
-          className="inline-flex min-h-[44px] items-center text-[0.8125rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
-        >
-          updates
-        </Link>
-        <Link
-          href="/guidelines/terms"
-          className="inline-flex min-h-[44px] items-center text-[0.8125rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
-        >
-          terms of service
-        </Link>
-        <Link
-          href="/guidelines/privacy"
-          className="inline-flex min-h-[44px] items-center text-[0.8125rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
-        >
-          privacy policy
-        </Link>
-      </footer>
+      <p role="status" className="mt-4 min-h-[1.45em] text-center text-[0.875rem] leading-[1.45] text-muted-foreground">
+        {notice}
+      </p>
     </div>
   )
 }

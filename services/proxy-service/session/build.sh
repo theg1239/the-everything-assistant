@@ -7,11 +7,11 @@ out=$(cd "$out" && pwd)
 git clone --no-checkout https://github.com/ACM-VIT/cli-top.git "$out/source"
 cd "$out/source"
 git checkout --detach 41738e96336c05c43a1f88b80a118190c6f5f465
-for patch in "$here"/0[1234]-*.patch; do
+for patch in "$here"/0[12345]-*.patch; do
   git apply "$patch"
 done
-go test ./cmd -run '^Test(ProxySession|InvalidSessionInput)$'
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-s -w -X cli-top/debug.Version=2.12.2+tea.session.1" -o "$out/cli-top" .
-git add -N docs/PROXY.md cmd/session*.go features/proxy_form.go features/nightslip_control_test.go
+go test ./cmd ./helpers -run '^Test(ProxySession|InvalidSessionInput|Pace)'
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-s -w -X cli-top/debug.Version=2.12.2+tea.session.2" -o "$out/cli-top" .
+git add -N docs/PROXY.md helpers/pace*.go cmd/session*.go features/proxy_form.go features/nightslip_control_test.go
 git ls-files -z | tar -czf "$out/source.tar.gz" --null -T -
 cp LICENSE "$out/LICENSE"

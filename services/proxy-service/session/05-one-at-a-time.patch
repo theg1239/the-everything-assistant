@@ -1,0 +1,103 @@
+diff --git a/cmd/session.go b/cmd/session.go
+index 2b0f829..1fc3577 100644
+--- a/cmd/session.go
++++ b/cmd/session.go
+@@ -57,6 +57,7 @@ func runSession(input io.Reader) {
+ 		return types.Cookies{}, "", errors.New("Session Timed Out")
+ 	})
+ 	defer restoreLogin()
++	defer helpers.PaceRequests(250 * time.Millisecond)()
+ 	fmt.Println("cli-top-session-v1")
+ 	for {
+ 		idleLimit := time.AfterFunc(90*time.Second, func() { os.Exit(1) })
+diff --git a/helpers/pace.go b/helpers/pace.go
+new file mode 100644
+index 0000000..b5e2419
+--- /dev/null
++++ b/helpers/pace.go
+@@ -0,0 +1,39 @@
++package helpers
++
++import (
++	"math/rand/v2"
++	"net/http"
++	"sync"
++	"time"
++)
++
++type pacedTransport struct {
++	sync.Mutex
++	next http.RoundTripper
++	min  time.Duration
++	last time.Time
++}
++
++func (p *pacedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
++	p.Lock()
++	defer p.Unlock()
++	wait := time.Until(p.last.Add(p.min + rand.N(p.min)))
++	if wait > 0 {
++		select {
++		case <-time.After(wait):
++		case <-req.Context().Done():
++			return nil, req.Context().Err()
++		}
++	}
++	response, err := p.next.RoundTrip(req)
++	p.last = time.Now()
++	return response, err
++}
++
++// PaceRequests sends one request at a time with a pause between them, the way one person
++// opens pages. The returned function restores the previous transport.
++func PaceRequests(min time.Duration) func() {
++	previous := sharedHTTPClient.Transport
++	sharedHTTPClient.Transport = &pacedTransport{next: previous, min: min}
++	return func() { sharedHTTPClient.Transport = previous }
++}
+diff --git a/helpers/pace_test.go b/helpers/pace_test.go
+new file mode 100644
+index 0000000..3c18431
+--- /dev/null
++++ b/helpers/pace_test.go
+@@ -0,0 +1,40 @@
++package helpers
++
++import (
++	"net/http"
++	"net/http/httptest"
++	"sync"
++	"sync/atomic"
++	"testing"
++	"time"
++)
++
++func TestPaceRequestsSendsOneAtATime(t *testing.T) {
++	var open, most atomic.Int32
++	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
++		if n := open.Add(1); n > most.Load() {
++			most.Store(n)
++		}
++		time.Sleep(5 * time.Millisecond)
++		open.Add(-1)
++	}))
++	defer server.Close()
++	defer PaceRequests(20 * time.Millisecond)()
++
++	start := time.Now()
++	var wg sync.WaitGroup
++	for range 4 {
++		wg.Go(func() {
++			response, err := GetHTTPClient().Get(server.URL)
++			if err != nil {
++				t.Error(err)
++				return
++			}
++			response.Body.Close()
++		})
++	}
++	wg.Wait()
++	if most.Load() != 1 || time.Since(start) < 60*time.Millisecond {
++		t.Fatalf("open=%d took=%s", most.Load(), time.Since(start))
++	}
++}

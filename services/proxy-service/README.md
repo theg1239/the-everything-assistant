@@ -1,7 +1,7 @@
 # VTOP Proxy Service
 
 The Everything Assistant calls this authenticated HTTP service for VTOP. The service runs
-[cli-top](https://cli-top.acmvit.in) 2.12.2+tea.session.1 (Linux amd64, committed as `./binary`).
+[cli-top](https://cli-top.acmvit.in) 2.12.2+tea.session.2 (Linux amd64, committed as `./binary`).
 The Cloudflare image disables the optional bot MCP and OAuth server.
 
 The [session build](session/README.md) takes credentials over stdin. A stock build

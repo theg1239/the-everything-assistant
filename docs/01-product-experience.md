@@ -34,7 +34,7 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
 
 ### Voting & Titles
 
-- Quick reactions call `/api/vote` to persist `Vote` rows.
+- Quick reactions call the `vote` server action to persist `Vote` rows.
 - Chat titles auto-generate via `generateChatTitle` inside `app/api/chat/route.ts` using OpenAI GPT-5.6 Luna with a 5-second guard; fallback is `extractTitleFromContent`.
 
 ### Broadcast Banner

@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { toast } from 'sonner'
+import { vote } from '@/app/actions/vote'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { ThumbsUp, ThumbsDown, Copy, GraduationCap } from 'lucide-react'
@@ -10,7 +12,6 @@ interface MessageActionsProps {
   messageId: string
   chatId: string
   content: string
-  role?: 'system' | 'user' | 'assistant' | string
   onCreateCanvas?: (content: string) => void
 }
 
@@ -18,30 +19,18 @@ export function MessageActions({
   messageId,
   chatId,
   content,
-  role = 'assistant',
   onCreateCanvas,
 }: MessageActionsProps) {
-  const [vote, setVote] = useState<boolean | null>(null)
+  const [isUpvoted, setIsUpvoted] = useState<boolean | null>(null)
   const [copied, setCopied] = useState(false)
 
-  const handleVote = async (isUpvoted: boolean) => {
-    try {
-      await fetch('/api/vote', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          chatId,
-          messageId,
-          isUpvoted,
-          messageContent: content,
-          messageRole: role,
-        }),
-      })
-      setVote(isUpvoted)
-    } catch (error) {
-      console.error('Error voting:', error)
+  const handleVote = async (next: boolean) => {
+    const previous = isUpvoted
+    setIsUpvoted(next)
+    const result = await vote({ chatId, messageId, isUpvoted: next }).catch(() => null)
+    if (!result?.ok) {
+      setIsUpvoted(previous)
+      toast.error('could not save your vote')
     }
   }
 
@@ -72,7 +61,7 @@ export function MessageActions({
               onClick={() => handleVote(true)}
               className={cn(
                 'h-8 w-8 p-0 text-slate-400 hover:text-green-400',
-                vote === true && 'text-green-400'
+                isUpvoted === true && 'text-green-400'
               )}
             >
               <ThumbsUp className="h-3 w-3" />
@@ -89,7 +78,7 @@ export function MessageActions({
               onClick={() => handleVote(false)}
               className={cn(
                 'h-8 w-8 p-0 text-slate-400 hover:text-red-400',
-                vote === false && 'text-red-400'
+                isUpvoted === false && 'text-red-400'
               )}
             >
               <ThumbsDown className="h-3 w-3" />

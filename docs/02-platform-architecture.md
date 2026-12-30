@@ -69,15 +69,14 @@ Cockroach-specific types (e.g., `crdb_internal_region`) are declared for future 
 ### Rate-Limited AI Client (`lib/rate-limited-ai.ts`)
 
 - Wraps only `@ai-sdk/openai` with:
-  - API-key rotation + health checks (`lib/api-key-manager.ts` token buckets backed by Upstash Redis).
-  - User-level throttling (`lib/user-rate-limiter.ts`).
+  - User-level throttling through the [AccessState Durable Object](cloudflare-workers.md#access-state).
   - Helper methods to stream text, generate objects, embed vectors, generate images, expose OpenAI hosted tools, and produce usage stats.
 - `getRateLimitedAI('openai')` exports the memoized client; `rateLimitedAI.openai` provides the app-facing shorthand.
 - Workloads are tiered across GPT-5.6 Sol, Terra, and Luna. Embeddings use `text-embedding-3-large`, and image generation uses `gpt-image-2`.
 
 ### Environment Guardrails (`lib/env-config.ts`)
 
-- Validates required env vars (OpenAI keys, Redis credentials, admin email).
+- Validates required env vars (OpenAI keys, access store availability, admin email).
 - Exposes summary for the mgmt UI (`/api/(mgmt)/rate-limit-status`).
 
 ### User-Facing Rate Alerts
@@ -175,7 +174,7 @@ See `04-multi-channel-and-services.md` for deep dives, but from the platform’s
 
 ## 9. Operations Checklist
 
-- **Env Vars**: Keep `.env.example` current. Minimum for local dev: Google OAuth keys, `DATABASE_URL`, Upstash Redis, `UPSTASH_REDIS_REST_TOKEN`, VTOP proxy URL, `OPENAI_API_KEY`, `RESEND_API_KEY`, `RATE_LIMIT_ADMIN_EMAIL`. `PARALLEL_API_KEY` enables the retained Parallel search/extract tools.
+- **Env Vars**: Keep `.env.example` current. Minimum for local dev: Google OAuth keys, `DATABASE_URL`, VTOP proxy URL, `OPENAI_API_KEY`, `RESEND_API_KEY`, `RATE_LIMIT_ADMIN_EMAIL`. `PARALLEL_API_KEY` enables the retained Parallel search/extract tools.
 - **Secrets Hygiene**: `app/api/knowledge` dumps the entire RAG table—protect it in production via middleware/auth if needed.
 - **Known TODOs**: implement `getToolCallStats`, tighten auth around `/api/knowledge`, add missing `workflows` HTTP trigger (if desired).
 - **Testing**: `scripts/test-performance.ts` seeds sample chats, runs DB queries (`lib/performance-tester.ts` + `lib/db-optimizations.ts`), and prints summary stats.

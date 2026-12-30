@@ -37,7 +37,6 @@ This project is built using modern web technologies:
 - Node.js 22.x (see `package.json` engines)
 - pnpm 9+ (preferred) or npm 10+
 - Postgres database
-- Upstash Redis
 
 ### Install & Run Locally
 

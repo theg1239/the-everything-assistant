@@ -140,7 +140,7 @@ See §5 in `03-tools-and-integrations.md` for data flow. Operational notes:
 
 | Service            | Default Port         | Start Command                                   | Depends On                                                                                  |
 | ------------------ | -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Main Next.js app   | 3000                 | `npm run dev`                                   | CockroachDB (`DATABASE_URL`), Redis, Google OAuth, VTOP proxy (optional), Resend (optional) |
+| Main Next.js app   | 3000                 | `npm run dev`                                   | CockroachDB (`DATABASE_URL`), Google OAuth, VTOP proxy (optional), Resend (optional) |
 | WhatsApp bot       | 3001                 | `cd services/wa-bot && npm run dev`             | Chromium deps (`install-chrome-*.sh`), `MAIN_APP_API_KEY`, `MAIN_APP_URL`                   |
 | VTOP proxy         | 3001 (if standalone) | `cd services/proxy-service && npm run dev`      | VTOP CLI binary, `hub-capabilities.json`, OAuth envs                                        |
 | Discord bot        | 3002 (Express)       | `cd services/discord && npm run dev`            | Discord token, API key to main app                                                          |

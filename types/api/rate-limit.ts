@@ -13,7 +13,7 @@ export const rateLimitStatusResponseSchema = z.object({
   environment: z.object({
     validation: z.object({ isValid: z.boolean(), errors: z.array(z.string()) }),
     summary: z.object({
-      hasRedis: z.boolean(),
+      hasAccessStore: z.boolean(),
       openaiApiKey: z.enum(['Set', 'Not set']),
       admin: z.object({ email: z.enum(['Configured', 'Not configured']) }),
     }),
@@ -25,7 +25,7 @@ export const rateLimitStatusResponseSchema = z.object({
     requestsPerDay: z.number(),
   }),
   healthCheck: z.object({
-    redis: z.enum(['Connected', 'Not configured']),
+    accessStore: z.enum(['Configured', 'Not configured']),
     openaiApiKey: z.enum(['Set', 'Not set']),
   }),
 })

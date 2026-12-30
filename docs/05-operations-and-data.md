@@ -124,7 +124,6 @@ Do not use `--fresh` as an automatic update: it drops the entire table, includin
 | ---------------------------------------------- | -------------------------------------------------------------------------- |
 | `DATABASE_URL`                                 | CockroachDB (primary Prisma connection).                                   |
 | `DATABASE_URL2`                                | Postgres with `pgvector` for RAG/past papers.                              |
-| `UPSTASH_REDIS_REST_URL/TOKEN`                 | Rate limiting + API key rotation.                                          |
 | `GOOGLE_CLIENT_ID/SECRET`                      | NextAuth login.                                                            |
 | `OPENAI_API_KEY` / `OPENAI_API_KEYS`           | All language, vision, embedding, image, and hosted-search model calls.     |
 | `PARALLEL_API_KEY`                             | Optional retained Parallel web search and extraction tools.                |

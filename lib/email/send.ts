@@ -1,6 +1,6 @@
 import { emailBinding } from '@/lib/runtime'
 import type { AccessStore } from '@/lib/access-state'
-import { sender } from './sender'
+import { sender } from './sender.mjs'
 
 export type EmailBinding = {
   send(message: {

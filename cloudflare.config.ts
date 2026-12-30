@@ -1,6 +1,6 @@
 import { bindings, defineConfig, defineWorker, exports, triggers } from 'cf/config'
 
-import { sender } from './lib/email/sender'
+import { sender } from './lib/email/sender.mjs'
 
 // cf validates every declared secret on deploy. Select integrations by name without embedding values.
 const optionalSecrets = [
@@ -31,7 +31,6 @@ const optionalSettings = [
   'OPENAI_BASE_URL',
   'OPENAI_EMBEDDING_MODEL',
   'OPENAI_MAX_OUTPUT_TOKENS',
-  'R2_PUBLIC_BASE_URL',
   'RAG_EMBEDDING_DIM',
   'RAG_EMBEDDING_MODEL',
   'RATE_LIMIT_ADMIN_EMAIL',
@@ -80,7 +79,7 @@ export default defineConfig(({ mode }) => ({
     env: {
       ASSETS: bindings.assets(),
       EMAIL: bindings.sendEmail({ allowedSenderAddresses: [sender.email] }),
-      UPLOADS: bindings.r2({ name: 'the-everything-assistant' }),
+      UPLOADS: bindings.r2({ name: 'the-everything-assistant-private-uploads' }),
       // Reserve a separate bucket for a future shared cache. Uploads always stay in UPLOADS.
       ...(enabled.has('NEXT_INC_CACHE_R2_BUCKET')
         ? { NEXT_INC_CACHE_R2_BUCKET: bindings.r2({ name: 'the-everything-assistant-next-cache' }) }

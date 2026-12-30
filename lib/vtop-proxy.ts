@@ -188,6 +188,8 @@ export type VtopRunRequest = VtopCredentialFields & {
   command: VtopCommand
   flags?: Record<string, string | number | boolean>
   listing?: boolean
+  sessionId?: string
+  form?: boolean
   confirm?: boolean
   fresh?: boolean
 }

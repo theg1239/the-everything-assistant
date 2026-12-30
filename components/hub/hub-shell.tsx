@@ -253,7 +253,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
           className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground focus-visible:!outline-none"
           placeholder={
             !page && unlinked
-              ? 'your course names or codes'
+              ? 'course names or codes'
               : create || !page
                 ? 'ask for a new page'
                 : 'change this page'

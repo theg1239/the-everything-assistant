@@ -19,6 +19,7 @@ import { createBackgroundTasks } from './lib/background'
 import { generateChatTitle } from './lib/chat-title'
 import { warmVtop } from '@/lib/vtop-proxy'
 import { buildMemoryContext } from './lib/memory-context'
+import { dropUnreadableFiles } from './lib/linked-files'
 import { prepareFinalMessages } from './lib/message-prep'
 import { parseChatRequestPayload } from './lib/request'
 import { isRecord, toToolSet } from './lib/tool-helpers'
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
         id,
         toolInvocations,
       })) ?? []
-    const messages = prepareFinalMessages([...shared, ...turn.history])
+    const readable = dropUnreadableFiles([...shared, ...turn.history])
     const controller = new AbortController()
     const stopWatching = watchStop(turn.id, controller)
     const abortSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(TURN_TIMEOUT_MS)])
@@ -95,7 +96,8 @@ export async function POST(req: Request) {
           let invocations: unknown[] = []
           let mcp: Awaited<ReturnType<typeof fetchMCPTools>> | undefined
           try {
-            const memory = await buildMemoryContext(userId)
+            const [memory, history] = await Promise.all([buildMemoryContext(userId), readable])
+            const messages = prepareFinalMessages(history)
             if (
               memory.linked &&
               /\b(vtop|attendance|grades?|marks?|timetable|syllabus|slides?|modules?|assignments?|leave|night ?slip|cgpa|materials?)\b/i.test(

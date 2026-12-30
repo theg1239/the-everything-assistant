@@ -134,7 +134,7 @@ export function GpaPlanner() {
             />
           </label>
         ))}
-        <p id="cgpa-range" role="status" className="min-h-5 text-sm text-warning">
+        <p id="cgpa-range" role="status" className="col-span-2 min-h-5 text-sm text-warning">
           {wrong && 'cgpa goes from 0 to 10'}
         </p>
       </div>

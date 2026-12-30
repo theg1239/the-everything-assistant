@@ -1,0 +1,16 @@
+'use server'
+
+import * as z from 'zod'
+import { runAction, type Result } from '@/lib/action'
+import { getUserRateLimiter } from '@/lib/user-rate-limiter'
+
+export async function resetUserLimits(userId: string): Promise<Result<null>> {
+  return runAction(
+    { role: 'admin', schema: z.string().trim().min(1).max(128), limit: null },
+    userId,
+    async (_, id) => {
+      await getUserRateLimiter().resetUserLimits(id)
+      return { ok: true, data: null }
+    }
+  )
+}

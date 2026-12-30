@@ -1,36 +1,14 @@
-import { prisma } from '@/lib/prisma'
-import { broadcastSlidesSchema, type BroadcastSlide } from '@/types/api/broadcast'
+import { listBroadcasts } from '@/lib/broadcast'
 import { formatDistanceToNow, format } from 'date-fns'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowLeft } from 'lucide-react'
 
-interface BroadcastWithMeta {
-  id: string
-  slides: BroadcastSlide[]
-  createdAt: Date
-}
-
-async function getAllBroadcasts(): Promise<BroadcastWithMeta[]> {
-  try {
-    const broadcasts = await prisma.broadcast.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    })
-
-    return broadcasts.map(b => ({
-      id: b.id,
-      slides: broadcastSlidesSchema.parse(b.slides),
-      createdAt: b.createdAt,
-    }))
-  } catch (error) {
+export default async function UpdatesPage() {
+  const broadcasts = await listBroadcasts().catch(error => {
     console.error('failed to fetch broadcasts', error)
     return []
-  }
-}
-
-export default async function UpdatesPage() {
-  const broadcasts = await getAllBroadcasts()
+  })
 
   return (
     <main className="min-h-screen bg-background overflow-y-auto" data-allow-touch-scroll>

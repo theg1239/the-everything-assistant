@@ -1,5 +1,9 @@
 import ManagementClient from './management-client'
-import { auth } from '@/lib/auth'
+import { Suspense } from 'react'
+import { actorFor } from '@/lib/action'
+import { readDashboard } from '@/lib/dashboard'
+import { getUsageHistory } from '@/lib/stats'
+import { listBroadcasts } from '@/lib/broadcast'
 
 
 const EMOJI_SET_NEAR = ['🤡', '🦄', '🪄', '🌈', '🥳', '🍩', '☕', '🛸', '👾', '🧪']
@@ -234,13 +238,11 @@ function Wall({
   blurb,
   checklist,
   footer,
-  adminEmail,
 }: {
   title: string
   blurb: string
   checklist: string[]
   footer?: string
-  adminEmail: string
 }) {
   return (
     <main className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col items-center justify-start gap-6 px-4 py-8 sm:py-12 lg:py-16">
@@ -351,13 +353,10 @@ function Wall({
 
 
 export default async function ManagementPage() {
-  const session = await auth()
-  const adminEmail = process.env.RATE_LIMIT_ADMIN_EMAIL ?? 'admin@example.com'
-
-  if (!process.env.RATE_LIMIT_ADMIN_EMAIL) {
+  const admin = await actorFor('admin')
+  if (!admin.ok && admin.code === 'unavailable') {
     return (
       <Wall
-        adminEmail={adminEmail}
         title={'oopsie-daisy! admin not found (503)'}
         blurb={[
           'the council of ducks reviewed your request and decreed:',
@@ -377,10 +376,9 @@ export default async function ManagementPage() {
     )
   }
 
-  if (!session?.user?.email || session.user.email !== adminEmail) {
+  if (!admin.ok || !admin.data.email) {
     return (
       <Wall
-        adminEmail={adminEmail}
         title={'nice try, keyboard ninja (403)'}
         blurb={[
           'you do not possess the sacred admin amulet.',
@@ -400,5 +398,25 @@ export default async function ManagementPage() {
     )
   }
 
-  return <ManagementClient />
+  return (
+    <Suspense fallback={<p>Loading dashboard…</p>}>
+      <Dashboard id={admin.data.id} email={admin.data.email} />
+    </Suspense>
+  )
+}
+
+async function Dashboard({ id, email }: { id: string; email: string }) {
+  const [live, history, broadcasts] = await Promise.all([
+    readDashboard({ history: false, details: false }),
+    getUsageHistory(),
+    listBroadcasts(),
+  ])
+  return (
+    <ManagementClient
+      actorId={id}
+      email={email}
+      initial={{ ...live, history }}
+      broadcasts={broadcasts}
+    />
+  )
 }

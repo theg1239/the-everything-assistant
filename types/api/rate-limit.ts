@@ -1,12 +1,5 @@
 import * as z from 'zod'
 
-export const rateLimitActionRequestSchema = z.object({
-  action: z.literal('reset_user_limits'),
-  userId: z.string().min(1),
-})
-
-export type RateLimitActionRequest = z.infer<typeof rateLimitActionRequestSchema>
-
 export const rateLimitStatusResponseSchema = z.object({
   status: z.literal('ok'),
   timestamp: z.string(),
@@ -30,5 +23,4 @@ export const rateLimitStatusResponseSchema = z.object({
   }),
 })
 
-/** `GET /api/rate-limit-status` */
 export type RateLimitStatusResponse = z.infer<typeof rateLimitStatusResponseSchema>

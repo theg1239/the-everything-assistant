@@ -3,7 +3,7 @@ import { prisma } from './prisma'
 import { sanitizeToolInvocations } from './sanitize-tools'
 import { generateChatPath } from './utils'
 import type { Attachment } from '@/types/attachment'
-import { Prisma, type TokenUsage } from '@/prisma/generated/client'
+import { Prisma } from '@/prisma/generated/client'
 
 export interface User {
   id: string
@@ -103,8 +103,6 @@ export interface Vote {
   messageId: string
   is_upvoted: boolean
 }
-
-export type TokenUsageLog = TokenUsage
 
 export async function getUser(email: string): Promise<User | null> {
   try {
@@ -370,130 +368,30 @@ export async function saveTokenUsage(params: {
   })
 }
 
-export async function getRecentTokenUsage(limit: number = 50): Promise<TokenUsageLog[]> {
+export async function getRecentTokenUsage() {
   const rows = await prisma.tokenUsage.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: Math.max(1, Math.min(200, limit)),
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 25,
+    omit: { meta: true },
   })
-  return rows
+  return rows.map(row => ({ ...row, createdAt: row.createdAt.toISOString() }))
 }
 
-export async function getTokenUsageSummary(days: number = 1): Promise<{
-  from: string
-  to: string
-  totalPromptTokens: number
-  totalCompletionTokens: number
-  totalTokens: number
-  count: number
-}> {
+export async function getTokenUsageSummary() {
   const to = new Date()
-  const from = new Date()
-  from.setDate(to.getDate() - Math.max(0, days))
-  const rows = await prisma.tokenUsage.findMany({
+  const from = new Date(to.getTime() - 86400000)
+  const { _sum, _count } = await prisma.tokenUsage.aggregate({
     where: { createdAt: { gte: from, lte: to } },
-    select: { inputTokens: true, outputTokens: true, totalTokens: true },
+    _sum: { inputTokens: true, outputTokens: true, totalTokens: true },
+    _count: { _all: true },
   })
-  const summary = rows.reduce(
-    (acc, r) => {
-      acc.totalPromptTokens += r.inputTokens
-      acc.totalCompletionTokens += r.outputTokens
-      acc.totalTokens += r.totalTokens
-      acc.count++
-      return acc
-    },
-    { totalPromptTokens: 0, totalCompletionTokens: 0, totalTokens: 0, count: 0 }
-  )
   return {
-    from: from.toISOString(),
-    to: to.toISOString(),
-    ...summary,
+    from: from.toISOString(), to: to.toISOString(),
+    totalPromptTokens: _sum.inputTokens ?? 0,
+    totalCompletionTokens: _sum.outputTokens ?? 0,
+    totalTokens: _sum.totalTokens ?? 0,
+    count: _count._all,
   }
-}
-
-export async function getTokenUsageAllTimeSummary(): Promise<{
-  totalPromptTokens: number
-  totalCompletionTokens: number
-  totalTokens: number
-  count: number
-}> {
-  try {
-    const agg = await prisma.tokenUsage.aggregate({
-      _sum: { inputTokens: true, outputTokens: true, totalTokens: true },
-      _count: { _all: true },
-    })
-    return {
-      totalPromptTokens: agg._sum?.inputTokens || 0,
-      totalCompletionTokens: agg._sum?.outputTokens || 0,
-      totalTokens: agg._sum?.totalTokens || 0,
-      count: agg._count?._all || 0,
-    };
-  } catch {
-    const rows = await prisma.tokenUsage.findMany({
-      select: { inputTokens: true, outputTokens: true, totalTokens: true },
-    })
-    const s = rows.reduce(
-      (acc, r) => {
-        acc.totalPromptTokens += r.inputTokens
-        acc.totalCompletionTokens += r.outputTokens
-        acc.totalTokens += r.totalTokens
-        acc.count++
-        return acc
-      },
-      { totalPromptTokens: 0, totalCompletionTokens: 0, totalTokens: 0, count: 0 }
-    )
-    return s
-  }
-}
-
-/** `date_trunc` units as SQL literals (a closed set, so they're inlined rather than bound). */
-const lifetimeBucketUnit = {
-  hour: Prisma.sql`'hour'`,
-  day: Prisma.sql`'day'`,
-  month: Prisma.sql`'month'`,
-} satisfies Record<string, Prisma.Sql>
-
-const lifetimeBucketRowsSchema = z.array(
-  z.object({
-    bucket: z.union([z.date(), z.string()]),
-    // SUM/COUNT come back as Decimal / bigint; normalize to number.
-    totalTokens: z.unknown().transform(value => Number(value ?? 0)),
-    inputTokens: z.unknown().transform(value => Number(value ?? 0)),
-    outputTokens: z.unknown().transform(value => Number(value ?? 0)),
-    count: z.unknown().transform(value => Number(value ?? 0)),
-  })
-)
-
-/**
- * Lifetime token usage grouped by hour/day/month. Identifiers follow prisma/schema.prisma:
- * the table is `token_usage` and `inputTokens` / `outputTokens` are stored in the
- * `promptTokens` / `completionTokens` columns.
- */
-export async function getTokenUsageLifetimeBuckets(
-  granularity: keyof typeof lifetimeBucketUnit = 'day'
-) {
-  const unit = lifetimeBucketUnit[granularity]
-  const rawRows: unknown = await prisma.$queryRaw`
-    SELECT date_trunc(${unit}, "createdAt") AS "bucket",
-           SUM("totalTokens") AS "totalTokens",
-           SUM("promptTokens") AS "inputTokens",
-           SUM("completionTokens") AS "outputTokens",
-           COUNT(*) AS "count"
-    FROM "token_usage"
-    GROUP BY "bucket"
-    ORDER BY "bucket" ASC
-  `
-
-  return lifetimeBucketRowsSchema.parse(rawRows).map(r => {
-    const date = new Date(r.bucket)
-    return {
-      ts: date.getTime(),
-      date: date.toISOString(),
-      totalTokens: r.totalTokens,
-      inputTokens: r.inputTokens,
-      outputTokens: r.outputTokens,
-      count: r.count,
-    }
-  })
 }
 
 export async function restoreChat(id: string, userId: string) {
@@ -526,21 +424,6 @@ const toMessage = ({
   toolInvocations: readToolInvocations(tool_invocations),
   attachments: readAttachments(attachments),
 })
-
-/** Every message of a chat, oldest first. */
-export async function getMessages(chatId: string): Promise<Message[]> {
-  try {
-    const messages = await prisma.message.findMany({
-      where: { chatId },
-      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
-      select: messageSelect,
-    })
-    return messages.map(toMessage)
-  } catch (error) {
-    console.error('Error getting messages:', error)
-    return []
-  }
-}
 
 export type MessagesPage = {
   /** Oldest first. */

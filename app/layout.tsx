@@ -1,4 +1,4 @@
-import type React from 'react'
+import { Suspense, type ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { Geist } from 'next/font/google'
 import '@/styles/globals.css'
@@ -30,7 +30,6 @@ import { NewChatHotkey } from '@/components/new-chat-hotkey'
 import { DataStreamProvider } from '@/components/data-stream-provider'
 import { ChatHistoryDialog } from '@/components/chat-history-dialog'
 import { getLatestBroadcast } from '@/lib/broadcast'
-import type { LatestBroadcastResponse } from '@/types/api/broadcast'
 
 const geistSans = Geist({
   subsets: ['latin'],
@@ -214,9 +213,10 @@ export const viewport = {
   themeColor: '#000000',
 }
 
-async function loadLatestBroadcast(): Promise<LatestBroadcastResponse | null> {
+async function LatestBroadcast() {
   try {
-    return await getLatestBroadcast()
+    const latest = await getLatestBroadcast()
+    return latest && <GlobalBroadcastDialog latestBroadcast={latest} />
   } catch (error) {
     console.error('failed to load latest broadcast', error)
     return null
@@ -226,22 +226,14 @@ async function loadLatestBroadcast(): Promise<LatestBroadcastResponse | null> {
 export default async function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode
+  children: ReactNode
 }>) {
   // Seed the client session even while an MFA challenge is pending (auth() returns null
   // then), so the MFA gate can render the challenge instead of bouncing to /login.
-  // The broadcast is a cross-request cached read (unstable_cache, never rejects) and isn't
-  // user-specific, so it is fetched alongside the session instead of after it; it is only
-  // rendered for fully signed-in users.
-  const [session, cookieStore, cachedBroadcast] = await Promise.all([
-    authAllowingPendingMfa(),
-    cookies(),
-    loadLatestBroadcast(),
-  ])
+  const [session, cookieStore] = await Promise.all([authAllowingPendingMfa(), cookies()])
   const isFullySignedIn = Boolean(session && (!session.mfa.required || session.mfa.verified))
   const sidebarCookie = cookieStore.get(SIDEBAR_OPEN_COOKIE)?.value
   const initialSidebarOpen = sidebarCookie === undefined ? undefined : sidebarCookie === 'true'
-  const latestBroadcast = isFullySignedIn ? cachedBroadcast : null
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -483,8 +475,10 @@ export default async function RootLayout({
                 className: 'sonner-toast',
               }}
             />
-            {isFullySignedIn && latestBroadcast && (
-              <GlobalBroadcastDialog latestBroadcast={latestBroadcast} />
+            {isFullySignedIn && (
+              <Suspense fallback={null}>
+                <LatestBroadcast />
+              </Suspense>
             )}
             <PWAInstallDialog />
           </ThemeProvider>

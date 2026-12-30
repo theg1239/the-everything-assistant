@@ -13,11 +13,30 @@ import {
 export type CampusData = Partial<
   Pick<
     CampusState,
-    'classes' | 'courses' | 'deadlines' | 'exams' | 'dues' | 'leave' | 'cgpa' | 'profile'
+    | 'classes'
+    | 'courses'
+    | 'deadlines'
+    | 'exams'
+    | 'dues'
+    | 'leave'
+    | 'cgpa'
+    | 'profile'
+    | 'lectures'
+    | 'messages'
+    | 'daysOff'
   >
 >
 
+// Keep existing proxy keys in vtop_snapshots. The interactive calendar and
+// the holiday list are separate VTOP commands and must never share a row.
+export function snapshotCommand(part: CampusPart) {
+  return part === 'messages' ? 'msg' : part === 'calendar' ? 'holiday' : part
+}
+
 export function campusPart(command: string) {
+  if (command === 'msg' || command === 'class-message') return 'messages'
+  if (command === 'holiday') return 'calendar'
+  if (command === 'calendar') return undefined
   if (command === 'exam-schedule') return 'exams'
   if (command === 'leave-status') return 'leave'
   return CAMPUS_PARTS.find(part => part === command)
@@ -145,6 +164,7 @@ function classes(records: Row[]): CampusData | null {
   const courses: Course[] = []
   const classes = records.flatMap(row => {
     const course = courseOf(row, row.title)
+    if (course && course.title === course.code) course.title = text(row.title, course.code)
     const day = text(row.day, row.weekday, row.heading).toLowerCase().slice(0, 3)
     const weekday = weekdays.indexOf(day)
     if (!course || weekday < 0 || /^(lunch|break|free)$/i.test(course.title)) return []
@@ -229,13 +249,58 @@ export function normalizePart(part: CampusPart, raw: unknown, at: Date): CampusD
     (raw.status &&
       raw.status !== 'completed' &&
       !(part === 'da' && raw.status === 'needs_selection')) ||
-    (raw.command && campusPart(String(raw.command)) !== part)
+    (raw.command && raw.command !== part && campusPart(String(raw.command)) !== part)
   )
     return null
   const data = asRecord(raw.structured_data) ?? raw
   const output = getRawText(raw) || (typeof raw.summary === 'string' ? raw.summary : '')
   const table = tableRows(data, output)
   switch (part) {
+    case 'lectures': {
+      const lectures = rows(data.lectures).flatMap(row => {
+        const day = due(text(row.day), at)?.day
+        const course = text(row.course),
+          topic = text(row.topic)
+        const materials = numeric(row.materials)
+        return course && day && topic && materials !== null
+          ? [{ course, day, topic, module: text(row.module) || null, materials }]
+          : []
+      })
+      return lectures.length ||
+        (Array.isArray(data.lectures) && !data.lectures.length && isRecord(data.checked))
+        ? { lectures }
+        : null
+    }
+    case 'messages': {
+      const messages = (table.length ? table : rows(data.messages)).flatMap(row => {
+        const message = text(row.message, row.text, row.content, row.classmessage, row.subjectline)
+        if (!message) return []
+        const course = courseOf(row)?.code ?? null
+        const sent = due(text(row.at, row.date, row.postedon, row.datetime), at)
+        const time = minutes(text(row.time)) ?? sent?.time
+        const instant =
+          sent && time != null
+            ? new Date(Date.parse(sent.day) + (time - 330) * 60000).toISOString()
+            : null
+        return [
+          {
+            course,
+            text: message,
+            at: instant,
+            id: text(row.id, [course, sent?.day, time, message].join('/')),
+          },
+        ]
+      })
+      return messages.length ? { messages } : null
+    }
+    case 'calendar': {
+      const daysOff = (table.length ? table : rows(data.daysOff)).flatMap(row => {
+        const day = due(text(row.date, row.day), at)?.day
+        const name = text(row.occasion, row.name, row.holiday, row.description, row.event)
+        return day && name ? [{ day, name }] : []
+      })
+      return daysOff.length ? { daysOff: daysOff.sort((a, b) => a.day.localeCompare(b.day)) } : null
+    }
     case 'timetable':
       return classes(table.length ? table : rows(data.classes ?? data.schedule))
     case 'attendance':
@@ -372,6 +437,40 @@ export function joinCampus(parts: CampusData[]) {
       .map(slot => ({ ...slot, title: courses.get(slot.course)?.title ?? slot.title }))
       .sort((a, b) => a.weekday - b.weekday || a.start - b.start),
     deadlines: data.deadlines ?? [],
-    exams: data.exams ?? [],
+    exams: (data.exams ?? []).map(exam =>
+      exam.title === exam.course
+        ? { ...exam, title: courses.get(exam.course)?.title ?? exam.title }
+        : exam
+    ),
+    lectures: (data.lectures ?? []).slice().sort((a, b) => b.day.localeCompare(a.day)),
+    messages: data.messages ?? [],
+    daysOff: data.daysOff ?? [],
   }
+}
+
+export function timetableSections(raw: unknown) {
+  const data = asRecord(asRecord(raw)?.structured_data) ?? {}
+  const records = tableRows(data, getRawText(raw))
+  const sections = new Map<string, Set<string>>()
+  for (const row of records.length ? records : rows(data.classes)) {
+    const code = courseOf(row, row.title)?.code
+    const slot = text(row.slot)
+    if (!code || !slot) continue
+    const slots = sections.get(code) ?? new Set<string>()
+    for (const value of slot.toUpperCase().split(/[+, ]+/)) if (value) slots.add(value)
+    sections.set(code, slots)
+  }
+  return sections
+}
+
+export function lectureRows(course: string, raw: unknown, at: Date) {
+  const table = tableRows(asRecord(asRecord(raw)?.structured_data) ?? {}, getRawText(raw))
+  return table.flatMap(row => {
+    const date = due(text(row.date, row.lecturedate), at)
+    const topic = text(row.topic, row.topiccovered)
+    const materials = numeric(row.refcount ?? row.materials ?? row.materialcount)
+    return date && topic && materials !== null
+      ? [{ course, day: date.day, module: text(row.module) || null, topic, materials }]
+      : []
+  })
 }

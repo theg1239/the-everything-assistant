@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import type { VtopProxyResult } from '@/lib/vtop-proxy'
 import type { CampusPart } from './types'
 import { syncCampus } from './sync'
-import { normalizePart } from './normalize'
+import { normalizePart, snapshotCommand } from './normalize'
 import { partStatus } from './store'
 
 export async function queryCampus(
@@ -17,7 +17,7 @@ export async function queryCampus(
     const row = await prisma.vTOPSnapshot.findFirst({
       where: {
         userId,
-        command: part,
+        command: snapshotCommand(part),
         user: { vtopCredential: { isNot: null }, campusSync: { is: { pausedAt: null } } },
       },
       select: { data: true, fetchedAt: true },

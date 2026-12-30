@@ -3,7 +3,6 @@ import * as z from 'zod'
 import { openai } from './ai'
 import { getContextForAIPrompt } from './data/context-integration'
 import { ragEmbeddingModelId } from './rag-config'
-import { getRedis } from './redis'
 import { databaseUrl } from '@/lib/runtime'
 import { requestResource } from './request-resource'
 
@@ -25,10 +24,8 @@ export const getRagPool = requestResource(
 )
 
 /** Query embeddings are deterministic per (model, text): reuse them across requests. */
-const EMBEDDING_CACHE_TTL_SECONDS = 24 * 60 * 60
 const EMBEDDING_MEMORY_CACHE_MAX = 64
 const embeddingMemoryCache = new Map<string, number[]>()
-const embeddingSchema = z.array(z.number())
 
 async function embeddingCacheKey(query: string): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -49,37 +46,16 @@ function rememberInMemory(key: string, embedding: number[]) {
   embeddingMemoryCache.set(key, embedding)
 }
 
-/** Embedding for `query`: instance memory, then Redis, then the embeddings API. */
 async function embedQuery(query: string): Promise<number[]> {
   const key = await embeddingCacheKey(query)
   const memo = embeddingMemoryCache.get(key)
   if (memo) return memo
-
-  const redis = getRedis()
-  if (redis) {
-    try {
-      const cached = embeddingSchema.safeParse(await redis.get(key))
-      if (cached.success && cached.data.length > 0) {
-        rememberInMemory(key, cached.data)
-        return cached.data
-      }
-    } catch (error) {
-      console.warn('[knowledgeBase] embedding cache read failed', error)
-    }
-  }
 
   const { embedding } = await embed({
     model: openai.embeddingModel(ragEmbeddingModelId),
     value: query,
   })
   rememberInMemory(key, embedding)
-  if (redis) {
-    redis
-      .set(key, embedding, { ex: EMBEDDING_CACHE_TTL_SECONDS })
-      .catch((error: unknown) =>
-        console.warn('[knowledgeBase] embedding cache write failed', error)
-      )
-  }
   return embedding
 }
 

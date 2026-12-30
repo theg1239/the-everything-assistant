@@ -301,3 +301,28 @@ test('nothing published yet is an answer, an unreadable table is not', () => {
     null
   )
 })
+
+test('chat gives the whole sessions a student can miss or needs to attend at 75%', async () => {
+  const { campusBrief } = await import('../lib/campus/brief')
+  const { CAMPUS_PARTS } = await import('../lib/campus/types')
+  const data = joinCampus([
+    table(
+      'attendance',
+      ['Subject', 'Type', 'Classes Attended'],
+      ['Machines', 'Theory', '8/8'],
+      ['Machines', 'Embedded Lab', '8/8'],
+      ['Drawing', 'Lab Only', '4/4'],
+      ['Drawing', 'Lab Only', '4/4'],
+      ['Statistics', 'Theory', '9/12'],
+      ['Mechanics', 'Lab Only', '5/8']
+    ),
+  ])
+  const parts = Object.fromEntries(CAMPUS_PARTS.map(part => [part, { syncedAt: now.toISOString() }]))
+  const brief = campusBrief({ ...data, sync: { parts } } as CampusState, now)
+  const advice = Object.fromEntries(brief!.courses.map(c => [c.title, c.attendance]))
+  assert.match(advice.Machines!, /can miss 2 classes/)
+  assert.match(advice['Machines lab']!, /2 hours per lab.*can miss 1 lab/)
+  assert.match(advice.Drawing!, /can miss 1 lab/)
+  assert.match(advice.Statistics!, /can miss 0 classes/)
+  assert.match(advice.Mechanics!, /can miss 0 labs.*attend 2 labs/)
+})

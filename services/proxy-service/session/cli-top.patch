@@ -1,0 +1,319 @@
+diff --git a/cmd/proxy_command.go b/cmd/proxy_command.go
+index 6ed3280..7330baa 100644
+--- a/cmd/proxy_command.go
++++ b/cmd/proxy_command.go
+@@ -21,12 +21,21 @@ import (
+ )
+ 
+ var proxyCmd = &cobra.Command{
+-	Use:                "proxy <username> <password> <command> [flags]",
+-	Short:              "Machine-facing entrypoint used by the proxy + MCP services",
+-	Hidden:             true,
+-	Args:               cobra.MinimumNArgs(3),
++	Use:    "proxy <username> <password> <command> [flags]",
++	Short:  "Machine-facing entrypoint used by the proxy + MCP services",
++	Hidden: true,
++	Args: func(cmd *cobra.Command, args []string) error {
++		if len(args) == 1 && args[0] == "--session" {
++			return nil
++		}
++		return cobra.MinimumNArgs(3)(cmd, args)
++	},
+ 	DisableFlagParsing: true,
+ 	Run: func(cmd *cobra.Command, args []string) {
++		if len(args) == 1 {
++			runSession(os.Stdin)
++			return
++		}
+ 		runProxyCommand(args)
+ 	},
+ }
+@@ -231,6 +240,8 @@ func dispatchProxyCommand(command string, flags map[string]string, cookies types
+ 
+ func executeFeatureCommand(command string, flags map[string]string, cookies types.Cookies, regNo string) error {
+ 	switch command {
++	case "leave-form", "nightslip-form":
++		return features.ProxyForm(command, regNo, cookies, flags)
+ 	case "profile":
+ 		features.Profile(cookies, regNo)
+ 	case "marks":
+diff --git a/cmd/session.go b/cmd/session.go
+new file mode 100644
+index 0000000..8bbaeb6
+--- /dev/null
++++ b/cmd/session.go
+@@ -0,0 +1,80 @@
++// Modified for The Everything Assistant, 2026-12-30. GPL-3.0.
++package cmd
++
++import (
++	"bufio"
++	"cli-top/debug"
++	"cli-top/helpers"
++	"cli-top/internal/proxyutil"
++	"cli-top/types"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"os"
++	"time"
++)
++
++type sessionRequest struct {
++	Username, Password, Command string
++	Args                        []string
++}
++
++func runSession(in io.Reader) {
++	hard := time.AfterFunc(5*time.Minute, func() { os.Exit(1) })
++	defer hard.Stop()
++	scanner := bufio.NewScanner(in)
++	var cookies types.Cookies
++	var reg string
++	old := os.Getenv("CLI_TOP_PROXY_MODE")
++	os.Setenv("CLI_TOP_PROXY_MODE", "1")
++	defer os.Setenv("CLI_TOP_PROXY_MODE", old)
++	// Expiry must never reissue a write or start another login.
++	defer helpers.SetVtopLoginHandler(func() (types.Cookies, string, error) {
++		return types.Cookies{}, "", errors.New("Session Timed Out")
++	})()
++	fmt.Println("cli-top-session-v1")
++	for {
++		idle := time.AfterFunc(90*time.Second, func() { os.Exit(1) })
++		ok := scanner.Scan()
++		idle.Stop()
++		if !ok {
++			return
++		}
++		var q sessionRequest
++		if json.Unmarshal(scanner.Bytes(), &q) != nil || q.Command == "" {
++			return
++		}
++		start := time.Now()
++		resp := proxyResponse{Command: q.Command, Version: debug.Version, RequestedAt: start.UTC().Format(time.RFC3339Nano)}
++		switch helpers.CheckKillSwitch() {
++		case 2, 3:
++			fmt.Println("This version of cli-top has been decommissioned.")
++			return
++		}
++		if reg == "" {
++			if q.Username == "" || q.Password == "" {
++				return
++			}
++			var err error
++			cookies, reg, err = proxyLogin(q.Username, q.Password)
++			if err != nil {
++				resp.Error = &proxyError{Kind: "auth_failed", Message: err.Error()}
++				resp.print(start)
++				return
++			}
++		} else if q.Username != "" || q.Password != "" {
++			return
++		}
++		flags := proxyutil.ParseFlags(q.Args)
++		resp.RegNo = reg
++		resp.Flags = flags
++		if q.Command == "sync" {
++			runSyncProxyCommand(&resp, flags, cookies, reg, start)
++			continue
++		}
++		result := executeSyncSubcommand(q.Command, flags, cookies, reg)
++		resp.Output, resp.StructuredRaw, resp.Error, resp.Success = result.Output, result.StructuredRaw, result.Error, result.Success
++		resp.print(start)
++	}
++}
+diff --git a/cmd/session_test.go b/cmd/session_test.go
+new file mode 100644
+index 0000000..159b06d
+--- /dev/null
++++ b/cmd/session_test.go
+@@ -0,0 +1,108 @@
++// Modified for The Everything Assistant, 2026-12-30. GPL-3.0.
++package cmd
++
++import (
++	"bytes"
++	"cli-top/helpers"
++	"encoding/base64"
++	"fmt"
++	"image"
++	"image/jpeg"
++	"net/http"
++	"net/http/httptest"
++	"net/url"
++	"os"
++	"path/filepath"
++	"strings"
++	"sync/atomic"
++	"testing"
++)
++
++type offlineTransport struct{ local *url.URL }
++
++func (o offlineTransport) RoundTrip(r *http.Request) (*http.Response, error) {
++	r = r.Clone(r.Context())
++	r.URL.Host = o.local.Host
++	r.URL.Scheme = o.local.Scheme
++	return http.DefaultTransport.RoundTrip(r)
++}
++func TestProxySession(t *testing.T) {
++	home := t.TempDir()
++	t.Setenv("HOME", home)
++	t.Chdir(home)
++	var captcha bytes.Buffer
++	jpeg.Encode(&captcha, image.NewRGBA(image.Rect(0, 0, 200, 40)), nil)
++	var logins, writes atomic.Int32
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		switch r.URL.Path {
++		case "/latest.json":
++			fmt.Fprint(w, `{"version":"2.12.1","killSwitch":0}`)
++		case "/":
++			w.Header().Add("Set-Cookie", "JSESSIONID=before")
++			w.Header().Add("Set-Cookie", "SERVERID=server")
++			fmt.Fprint(w, `var csrfValue = /*abc*/'';`)
++		case "/vtop/prelogin/setup":
++			fmt.Fprintf(w, `<div id="captchaBlock"><img src="data:image/jpeg;base64,%s"></div>`, base64.StdEncoding.EncodeToString(captcha.Bytes()))
++		case "/vtop/login":
++			logins.Add(1)
++			if len(r.FormValue("captchaStr")) != 6 || r.FormValue("password") != "sample&only" {
++				t.Error("missing captcha or bad encoding")
++			}
++			w.Header().Add("Set-Cookie", "JSESSIONID=after")
++		case "/vtop/login/error":
++		case "/vtop/init/page":
++			fmt.Fprint(w, `var csrfValue = "abc"; let id = "21BCE0001";`)
++		default:
++			if !strings.Contains(r.Header.Get("Cookie"), "JSESSIONID=after") {
++				t.Error("session lost")
++			}
++			switch r.URL.Path {
++			case "/vtop/academics/common/Curriculum":
++				fmt.Fprint(w, `<div class="card categoty-card"><div class="row" style="cursor: pointer" onclick="categoryOnClick('core')"><div class="col-6">core</div></div></div>`)
++			case "/vtop/academics/common/curriculumCategoryView":
++				fmt.Fprint(w, `<table class="example"><tbody><tr><td>1</td><td>CSE1001</td><td>Operating Systems</td></tr></tbody></table>`)
++			case "/vtop/courseSyllabusDownload1":
++				fmt.Fprint(w, "%PDF-1.4 sample")
++			case "/vtop/hostels/student/leave/1":
++			case "/vtop/hostels/student/leave/2":
++				fmt.Fprint(w, `<form id="LeaveRequestForm"><select name="leaveCode"><option value="HT1">HOME TOWN</option></select></form>`)
++			case "/vtop/hostels/student/leave/3":
++				if r.FormValue("reason") != "visit" || r.FormValue("leaveCode") != "HT1" {
++					t.Error("incorrect form")
++				}
++				writes.Add(1)
++			case "/vtop/hostels/student/leave/4":
++				if writes.Load() > 0 {
++					fmt.Fprint(w, `<table id="LeaveAppliedTable"><tbody><tr><td></td><td></td><td>home</td><td>visit</td><td>HOME TOWN</td><td>01/01/27</td><td>02/01/27</td><td>PENDING</td></tr></tbody></table>`)
++				}
++			default:
++				t.Errorf("unexpected path %s", r.URL.Path)
++			}
++		}
++	}))
++	defer server.Close()
++	t.Setenv("CLI_TOP_LATEST_JSON_URL", server.URL+"/latest.json")
++	client := helpers.GetHTTPClient()
++	old := client.Transport
++	defer func() { client.Transport = old }()
++	u, _ := url.Parse(server.URL)
++	client.Transport = offlineTransport{u}
++	output, err := captureCommandOutput(func() error {
++		runSession(strings.NewReader(`{"username":"21BCE0001","password":"sample&only","command":"syllabus"}
++{"command":"syllabus","args":["--course","1"]}
++{"command":"leave-form"}
++{"command":"leave","args":["--apply","true","--leave-code","HT1","--visiting-place","home","--reason","visit","--from-date","2027-01-01","--from-time","10:00","--to-date","2027-01-02","--to-time","10:00"]}
++`))
++		return nil
++	}, nil)
++	files := 0
++	filepath.Walk(home, func(path string, info os.FileInfo, err error) error {
++		if strings.HasSuffix(path, ".pdf") {
++			files++
++		}
++		return err
++	})
++	if err != nil || files != 1 || logins.Load() != 1 || writes.Load() != 1 || !strings.Contains(output, "selection_required") || !strings.Contains(output, "PENDING") || !strings.Contains(output, "leaveCode") || strings.Contains(output, "sample&only") {
++		t.Fatalf("logins=%d writes=%d files=%d %v %s", logins.Load(), writes.Load(), files, err, output)
++	}
++}
+diff --git a/features/proxy_form.go b/features/proxy_form.go
+new file mode 100644
+index 0000000..3b35c95
+--- /dev/null
++++ b/features/proxy_form.go
+@@ -0,0 +1,74 @@
++// Modified for The Everything Assistant, 2026-12-30. GPL-3.0.
++package features
++
++import (
++	"cli-top/helpers"
++	"cli-top/internal/nightsliputil"
++	"cli-top/types"
++	"github.com/PuerkitoBio/goquery"
++)
++
++func ProxyForm(name, reg string, cookies types.Cookies, flags map[string]string) error {
++	rows := [][]string{{"FIELD", "VALUE", "LABEL"}}
++	add := func(scope *goquery.Selection, field string) {
++		key := field
++		if key == "lateHourEventId" {
++			key = "eventId"
++		}
++		element := scope.Find("[name='" + field + "']").First()
++		opts, _ := nightsliputil.CollectOptions(element)
++		for _, opt := range opts {
++			rows = append(rows, []string{key, opt.Value, opt.Label})
++		}
++		if v := element.Filter("input").AttrOr("value", ""); v != "" {
++			rows = append(rows, []string{key, v, v})
++		}
++	}
++	if name == "leave-form" {
++		if err := openLeaveMenu(reg, cookies); err != nil {
++			return err
++		}
++		body, err := fetchLeaveApplyPage(reg, cookies)
++		if err != nil {
++			return err
++		}
++		scope, err := parseLeaveScope(body)
++		if err != nil {
++			return err
++		}
++		add(scope, "leaveCode")
++	} else {
++		if err := openNightSlipMenu(reg, cookies); err != nil {
++			return err
++		}
++		body, err := fetchNightSlipApplyPage(reg, cookies)
++		if err != nil {
++			return err
++		}
++		scope, err := parseNightSlipScope(body)
++		if err != nil {
++			return err
++		}
++		for _, field := range []string{"costCentreId", "roomTypeId", "lateHourEventId"} {
++			add(scope, field)
++		}
++		input := NightSlipApplyInput{CostCentreID: flags["cost-centre-id"], RoomTypeID: flags["room-type-id"], BuildingID: flags["building-id"], LateHourEventID: flags["event-id"], FromDate: flags["from-date"], FromTime: flags["from-time"]}
++		for _, control := range []struct{ name, value, target string }{
++			{"costCentreId", input.CostCentreID, "appliedTo"}, {"roomTypeId", input.RoomTypeID, "buildingId"}, {"buildingId", input.BuildingID, "venue"}, {"lateHourEventId", input.LateHourEventID, "fromTime"}, {"fromTime", input.FromTime, "toTime"},
++		} {
++			src := scope
++			if control.value != "" {
++				src, err = fetchNightSlipControlScope(scope, reg, cookies, input, control.name)
++				if err != nil {
++					return err
++				}
++			}
++			add(src, control.target)
++			if control.name == "roomTypeId" && input.BuildingID == "" {
++				add(src, "venue")
++			}
++		}
++	}
++	helpers.PrintTable(rows, 0)
++	return nil
++}

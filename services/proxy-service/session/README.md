@@ -1,0 +1,7 @@
+# Optional session binary
+
+Run `./build.sh /tmp/cli-top-build` with Go 1.25 or later. It checks out the pinned ACM-VIT/cli-top source, applies the patch, runs a loopback test and produces a Linux amd64 executable. Point BINARY_PATH at the executable to opt in. The distributed binary remains unchanged until the owner selects a build.
+
+The modifications dated 2026-12-30 add a private stdin protocol and read-only form discovery. They are licensed under GNU GPL version 3 like upstream. When distributing the binary, provide the complete patched source tree from the output, this script, patch, notice and LICENSE alongside it under the same terms. Keep upstream copyright and licence notices.
+
+The first JSON line includes username, password, command and args. Subsequent lines include only command and args. Each reply uses the proxy envelope. The child owns JSESSIONID, SERVERID, CSRF and the authorized registration number in memory. No refresh on session expiry. The proxy may replay reads only. The idle limit is 90 seconds and the hard limit is five minutes.

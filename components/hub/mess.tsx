@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { asRecord, readArray, readText } from '@/components/narrow'
 import { Bones } from '@/components/ui/pending'
+import { Steady } from '@/components/ui/steady'
 import { Choice } from './choice'
 import { useLookup } from './use-lookup'
 
@@ -81,7 +82,7 @@ export function Mess() {
           )
         })}
       </div>
-      <div className="min-h-[20.625rem]">
+      <Steady className="min-h-[20.625rem]">
         {menu ? (
           <dl
             key={usual.hostel + usual.mess + day}
@@ -117,7 +118,7 @@ export function Mess() {
               : 'this menu isn’t out yet'}
           </p>
         )}
-      </div>
+      </Steady>
     </>
   )
 }

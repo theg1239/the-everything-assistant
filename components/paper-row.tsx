@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from '@/components/icons'
 import { webUrl } from '@/lib/output-url'
 import { cn } from '@/lib/utils'
+import { Steady } from '@/components/ui/steady'
 
 export interface PaperRowItem {
   title: string
@@ -247,7 +248,8 @@ export function PaperCard({
   const currentPage = Math.min(page, maxPage)
   const start = currentPage * pageSize
   const pagePapers = filtered.slice(start, start + pageSize)
-  const hasPager = filtered.length > pageSize
+  // Counted over every paper, so choosing an exam cannot remove the row of buttons.
+  const hasPager = papers.length > pageSize
 
   const distinctCodes = useMemo(
     () => new Set(papers.map(p => p.courseCode).filter(Boolean)).size,
@@ -355,51 +357,54 @@ export function PaperCard({
         </p>
       )}
 
-      <div
+      <Steady
         className={cn(
-          'divide-y divide-border bg-popover px-4 text-popover-foreground',
+          'bg-popover px-4 text-popover-foreground',
           hasPager ? 'rounded-t-[20px]' : 'rounded-[20px]'
         )}
       >
-        {pagePapers.length > 0 ? (
-          pagePapers.map((paper, idx) => {
-            const exam = paper.examType && paper.examType !== 'Other' ? paper.examType : undefined
-            const slot = extractSlot(paper)
-            const detail = [
-              showRowTitles && exam ? paper.title : undefined,
-              paper.source?.trim(),
-              extractExtraDetail(paper, slot),
-            ]
-            return (
-              <PaperRow
-                key={`${paper.url}-${start + idx}`}
-                title={paper.title}
-                exam={exam}
-                year={paper.year === 'unknown' ? undefined : paper.year}
-                slot={slot}
-                archive={detail.filter(Boolean).join(' · ')}
-                link={paper.url}
-              />
-            )
-          })
-        ) : (
-          <div className="py-4 text-[0.9375rem] text-muted-foreground">
-            <p>no papers</p>
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="mt-1 inline-flex min-h-[2.75rem] items-center text-[0.875rem] font-medium text-primary hover:underline underline-offset-2"
-            >
-              clear filters
-            </button>
-          </div>
-        )}
-      </div>
+        <div className="divide-y divide-border">
+          {pagePapers.length > 0 ? (
+            pagePapers.map((paper, idx) => {
+              const exam = paper.examType && paper.examType !== 'Other' ? paper.examType : undefined
+              const slot = extractSlot(paper)
+              const detail = [
+                showRowTitles && exam ? paper.title : undefined,
+                paper.source?.trim(),
+                extractExtraDetail(paper, slot),
+              ]
+              return (
+                <PaperRow
+                  key={`${paper.url}-${start + idx}`}
+                  title={paper.title}
+                  exam={exam}
+                  year={paper.year === 'unknown' ? undefined : paper.year}
+                  slot={slot}
+                  archive={detail.filter(Boolean).join(' · ')}
+                  link={paper.url}
+                />
+              )
+            })
+          ) : (
+            <div className="py-4 text-[0.9375rem] text-muted-foreground">
+              <p>no papers</p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-1 inline-flex min-h-[2.75rem] items-center text-[0.875rem] font-medium text-primary hover:underline underline-offset-2"
+              >
+                clear filters
+              </button>
+            </div>
+          )}
+        </div>
+      </Steady>
 
       {hasPager && (
         <div className="flex flex-wrap items-center justify-between gap-2 py-0.5 pl-4 pr-2 text-[0.8125rem] text-muted-foreground tabular-nums">
           <span>
-            {start + 1}–{Math.min(filtered.length, start + pageSize)} of {filtered.length}
+            {filtered.length && start + 1}–{Math.min(filtered.length, start + pageSize)} of{' '}
+            {filtered.length}
           </span>
           <div className="flex items-center">
             <button

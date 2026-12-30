@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { signInWithGoogle, warmGoogleSignIn } from '@/lib/google-sign-in'
+import { doorButton } from '@/components/front-door'
 import { Busy } from '@/components/ui/pending'
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -18,9 +19,6 @@ function messageForError(code?: string): string | null {
   if (!code) return null
   return ERROR_MESSAGES[code] ?? 'couldn’t sign in. try again.'
 }
-
-const buttonClass =
-  'inline-flex min-h-[3.25rem] items-center justify-center gap-2.5 rounded-[14px] px-[1.375rem] text-[1rem] font-medium transition-colors duration-150'
 
 interface LoginFormProps {
   callbackUrl?: string
@@ -58,17 +56,13 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
 
   return (
     <div className="flex w-full flex-col items-center">
-      <h1 className="text-balance text-center text-[2.625rem] font-light leading-[1.15] tracking-[-0.03em] sm:text-[3.75rem]">
-        the everything assistant
-      </h1>
-
       <div className="mt-8 flex w-full max-w-[21.25rem] flex-col gap-3 sm:mt-9 sm:w-auto sm:max-w-none sm:flex-row sm:gap-3.5">
         <button
           type="button"
           onClick={() => void handleGoogleSignIn()}
           aria-busy={signingIn}
           data-signing-in={signingIn || undefined}
-          className={`${buttonClass} bg-primary text-primary-foreground hover:bg-primary/90`}
+          className={`${doorButton} bg-primary text-primary-foreground hover:bg-primary/90`}
         >
           <Busy on={signingIn}>
             <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -96,7 +90,7 @@ export function LoginForm({ callbackUrl = '/', error }: LoginFormProps) {
         <Link
           href="/"
           inert={signingIn}
-          className={`${buttonClass} bg-popover text-foreground shadow-lift hover:bg-secondary dark:bg-[#34405f] dark:hover:bg-[#3d4a6d]`}
+          className={`${doorButton} bg-popover text-foreground shadow-lift hover:bg-secondary dark:bg-[#34405f] dark:hover:bg-[#3d4a6d]`}
         >
           try without an account
         </Link>

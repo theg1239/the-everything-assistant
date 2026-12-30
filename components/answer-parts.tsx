@@ -207,15 +207,66 @@ export function Quiz({ data, quiz }: Props<'Quiz'>) {
   })
   const [local, pick] = useState<number>()
   const index = Math.min(step, data.items.length - 1)
-  const [question, choices, answer, why] = data.items[index]!
   const [key, options] = quiz?.items[index] ?? data.items[index]!
   const saved = quiz ? options.indexOf(quiz.answers[key] ?? '') : -1
   const picked = quiz ? (saved < 0 ? undefined : saved) : local
   const last = index + 1 === data.items.length
+  const numbered = (i: number) => (data.items.length > 1 ? `${i + 1}. ` : '')
   return (
     <section className={panel}>
+      {/* Every question, answered, shares one cell, so answering and moving on change no heights. */}
+      <div className="grid [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:min-w-0">
+        {data.items.map((item, i) => (
+          <div key={i} aria-hidden className="invisible">
+            <Question item={item} number={numbered(i)} picked={item[2] ? 0 : 1} />
+          </div>
+        ))}
+        <div>
+          <Question
+            item={data.items[index]!}
+            number={numbered(index)}
+            picked={picked}
+            onPick={i => {
+              if (quiz) quiz.save({ ...quiz.answers, [key]: options[i]! })
+              else pick(i)
+            }}
+          />
+        </div>
+      </div>
+      <button
+        type="button"
+        className={button + (picked === undefined ? ' invisible' : '')}
+        onClick={() => {
+          if (last && quiz) {
+            const answers = { ...quiz.answers }
+            for (const [q] of quiz.items) delete answers[q]
+            quiz.save(answers)
+          }
+          pick(undefined)
+          setIndex((index + 1) % data.items.length)
+        }}
+      >
+        {last ? 'try again' : 'next question'}
+      </button>
+    </section>
+  )
+}
+
+function Question({
+  item: [question, choices, answer, why],
+  number,
+  picked,
+  onPick,
+}: {
+  item: Attributes<'Quiz'>['items'][number]
+  number: string
+  picked?: number
+  onPick?: (choice: number) => void
+}) {
+  return (
+    <>
       <h3 className="text-[1.0625rem] font-semibold leading-snug">
-        {data.items.length > 1 && `${index + 1}. `}
+        {number}
         {question}
       </h3>
       <div className="my-2 grid gap-2">
@@ -226,10 +277,7 @@ export function Quiz({ data, quiz }: Props<'Quiz'>) {
             key={i}
             disabled={picked !== undefined}
             aria-pressed={picked === i}
-            onClick={() => {
-              if (quiz) quiz.save({ ...quiz.answers, [key]: options[i]! })
-              else pick(i)
-            }}
+            onClick={() => onPick?.(i)}
           >
             <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-sm">
               {String.fromCharCode(65 + i)}
@@ -238,31 +286,14 @@ export function Quiz({ data, quiz }: Props<'Quiz'>) {
           </button>
         ))}
       </div>
-      <div role="status">
+      <div role={onPick && 'status'}>
         {picked !== undefined && (
           <p>
             {picked === answer ? 'correct.' : `answer: ${choices[answer]}.`} {why}
           </p>
         )}
       </div>
-      {picked !== undefined && (
-        <button
-          type="button"
-          className={button}
-          onClick={() => {
-            if (last && quiz) {
-              const answers = { ...quiz.answers }
-              for (const [q] of quiz.items) delete answers[q]
-              quiz.save(answers)
-            }
-            pick(undefined)
-            setIndex((index + 1) % data.items.length)
-          }}
-        >
-          {index + 1 < data.items.length ? 'next question' : 'try again'}
-        </button>
-      )}
-    </section>
+    </>
   )
 }
 

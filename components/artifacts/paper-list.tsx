@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from '@/components/icons'
 import { usePdfDock } from '@/contexts/pdf-dock-context'
 import { pdfUrlForFrame } from '@/lib/output-url'
+import { Steady } from '@/components/ui/steady'
 import { PaperReader } from './paper-reader'
 import { PaperRow } from '../paper-row'
 import type { Papers } from './papers'
@@ -97,23 +98,27 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
           ))}
         </div>
       )}
-      <div className="divide-y divide-border rounded-t-[20px] bg-popover px-[min(1rem,16px)]">
-        {matches.slice(start, start + 3).map((p, i) => (
-          <DocumentRow key={start + i} {...p} archive={join(!code ? p.code : '', p.archive)} />
-        ))}
-        {!count && (
-          <p role="status" className="py-4 text-sm">
-            no papers for this exam and year
-          </p>
-        )}
-      </div>
+      <Steady className="rounded-t-[20px] bg-popover px-[min(1rem,16px)]">
+        <div className="divide-y divide-border">
+          {matches.slice(start, start + 3).map((p, i) => (
+            <DocumentRow key={start + i} {...p} archive={join(!code ? p.code : '', p.archive)} />
+          ))}
+          {!count && (
+            <p role="status" className="py-4 text-sm">
+              no papers for this exam and year
+            </p>
+          )}
+        </div>
+      </Steady>
       <div className="flex flex-wrap items-center px-[min(1rem,16px)] text-muted-foreground">
         <span className="mr-auto text-[.8125rem]" aria-live="polite">
-          {count ? `${start + 1}–${Math.min(start + 3, count)} of ${count}` : '0 papers'}
+          {count > 3
+            ? `${start + 1}–${Math.min(start + 3, count)} of ${count}`
+            : `${count} ${count === 1 ? 'paper' : 'papers'}`}
         </span>
         <button
           type="button"
-          className="grid size-11 place-items-center disabled:opacity-50"
+          className="grid size-11 place-items-center disabled:opacity-30"
           aria-label="previous papers"
           disabled={!page}
           onClick={() => setPage(page - 1)}
@@ -122,7 +127,7 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
         </button>
         <button
           type="button"
-          className="grid size-11 place-items-center disabled:opacity-50"
+          className="grid size-11 place-items-center disabled:opacity-30"
           aria-label="next papers"
           disabled={start + 3 >= count}
           onClick={() => setPage(page + 1)}

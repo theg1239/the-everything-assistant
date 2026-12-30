@@ -7,7 +7,7 @@ declare module 'cloudflare:workers' {
   }
   export const exports: {
     AccessState: import('../lib/access-state').AccessStore
-    ListeningRoom?: {
+    ListeningRoom: {
       getByName(name: string): import('../lib/listen/rooms').RoomClient & {
         fetch(request: Request): Promise<Response>
       }

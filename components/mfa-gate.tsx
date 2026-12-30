@@ -3,17 +3,12 @@
 import dynamic from 'next/dynamic'
 import { useSession } from 'next-auth/react'
 import { useEffect } from 'react'
+import { FrontDoor } from '@/components/front-door'
 import { MFAProvider, preloadMfaStatus, useMFA } from '@/contexts/mfa-context'
 
 /** Static splash shown while the session or the challenge bundle is loading. */
 function MFASplash() {
-  return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 text-foreground">
-      <h1 className="text-center text-[1.75rem] font-light leading-[1.2] tracking-[-0.025em]">
-        the everything assistant
-      </h1>
-    </div>
-  )
+  return <FrontDoor title="the everything assistant" />
 }
 
 // Only MFA users ever see the challenge, so keep it out of the shared bundle.

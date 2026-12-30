@@ -515,7 +515,7 @@ const PureMessageBubble = ({
 
       {/* Handle music player tool commands */}
       {!message.metadata?.sharedHistory && (
-        <MusicPlayerToolHandler toolInvocations={toolInvocations} />
+        <MusicPlayerToolHandler toolInvocations={toolInvocations} live={!!isLoading} />
       )}
 
       {isUser &&

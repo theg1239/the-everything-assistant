@@ -33,6 +33,7 @@ import {
   Trash,
   X,
 } from '@/components/icons'
+import { MusicRow } from '@/components/music/music-row'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { deleteChat as deleteOwnedChat, restoreChat } from '@/app/actions/chats'
 import { toast } from 'sonner'
@@ -619,6 +620,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
           </button>
         </div>
       )}
+      <MusicRow onOpen={closeDrawer} />
       <button className="history-action" onClick={() => openSettings()}>
         <Sliders size={18} />
         settings

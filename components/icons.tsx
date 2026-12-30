@@ -267,6 +267,16 @@ export const Music = /* @__PURE__ */ draw({
   lit: circle(8.5, 17, 3),
   line: 'M11.5 17V4c.5 3.2 5 3.3 5.5 7.5',
 })
+const speaker =
+  'M4 9.8v4.4a1 1 0 0 0 1 1h2.6l4 3.4a.8.8 0 0 0 1.4-.6V6a.8.8 0 0 0-1.4-.6l-4 3.4H5a1 1 0 0 0-1 1z'
+export const Sound = /* @__PURE__ */ draw({
+  lit: speaker,
+  line: 'M16 9.3a4 4 0 0 1 0 5.4M18.4 6.8a7.4 7.4 0 0 1 0 10.4',
+})
+export const SoundOff = /* @__PURE__ */ draw({
+  lit: speaker,
+  line: 'M16.5 9.7l4.6 4.6M21.1 9.7l-4.6 4.6',
+})
 export const Queue = /* @__PURE__ */ draw({
   lit: circle(14, 17.5, 2.4),
   line: 'M4 6.5h10M4 11h7M4 15.5h4.5M16.4 17.5V9l4-1',

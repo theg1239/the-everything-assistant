@@ -17,6 +17,10 @@ export default defineConfig({
         replacement: localPath('./prisma/generated-worker/client.ts'),
       },
       {
+        find: '@/lib/listen/rooms',
+        replacement: localPath('./worker/rooms.ts'),
+      },
+      {
         find: '@/lib/upload-storage',
         replacement: localPath('./worker/upload-storage.ts'),
       },

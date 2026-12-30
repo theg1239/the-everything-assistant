@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Steady } from '@/components/ui/steady'
 import { Share } from '@/components/icons'
 import { SafeHtml } from '@/components/safe-html'
 import { Sheet } from '../settings/controls'
@@ -47,18 +48,20 @@ export function ResultBottomSheet({
           share
         </button>
       </div>
-      {tab === 'insights' && result.formatted_content ? (
-        <div tabIndex={0} className="overflow-x-auto">
-          <SafeHtml
-            className="prose prose-sm dark:prose-invert max-w-none"
-            html={result.formatted_content}
-          />
-        </div>
-      ) : tab === 'details' ? (
-        <p className="whitespace-pre-wrap">{result.summary}</p>
-      ) : (
-        <pre className="whitespace-pre-wrap text-sm">{JSON.stringify(result, null, 2)}</pre>
-      )}
+      <Steady>
+        {tab === 'insights' && result.formatted_content ? (
+          <div tabIndex={0} className="overflow-x-auto">
+            <SafeHtml
+              className="prose prose-sm dark:prose-invert max-w-none"
+              html={result.formatted_content}
+            />
+          </div>
+        ) : tab === 'details' ? (
+          <p className="whitespace-pre-wrap">{result.summary}</p>
+        ) : (
+          <pre className="whitespace-pre-wrap text-sm">{JSON.stringify(result, null, 2)}</pre>
+        )}
+      </Steady>
     </Sheet>
   )
 }

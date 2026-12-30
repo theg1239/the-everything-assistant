@@ -8,6 +8,7 @@ import { taskCard, type StudentAction, type TaskCard } from '@/lib/vtop-contract
 import { formatBytes, type VtopOption, vtopStepSchema } from '@/lib/vtop-proxy'
 import { pdfUrlForFrame, webUrl } from '@/lib/output-url'
 import { asRecord, readString } from './narrow'
+import { Steady } from './ui/steady'
 import { PaperReader } from './artifacts/paper-reader'
 import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
 import { focusRing, plain, primary, RequestForm, RequestPass, secondary } from './vtop-request'
@@ -62,7 +63,7 @@ function Choices({ card, send, head }: Body) {
             />
           </label>
         )}
-        <div className="max-h-[min(50dvh,26rem)] overflow-y-auto overscroll-contain px-2 pb-2">
+        <Steady className="max-h-[min(50dvh,26rem)] overflow-y-auto overscroll-contain px-2 pb-2">
           {!visible.length && (
             <p role="status" className="px-3 py-4 text-[.9375rem] text-muted-foreground">
               no matches. try another name.
@@ -114,7 +115,7 @@ function Choices({ card, send, head }: Body) {
               })}
             </fieldset>
           ))}
-        </div>
+        </Steady>
       </Window>
       {card.multiple && (
         <Tray>

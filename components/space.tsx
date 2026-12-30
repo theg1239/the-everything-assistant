@@ -3,6 +3,7 @@
 import { ViewTransition, type ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import { Compose, Panel as PanelIcon, Search } from '@/components/icons'
+import { MusicMark } from '@/components/music/music-row'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { cn } from '@/lib/utils'
 
@@ -68,6 +69,7 @@ export function PageBar({
           <Compose size={18} />
         </button>
       )}
+      {signedIn && <MusicMark />}
       {typeof title === 'string' ? <h1 title={title}>{title}</h1> : title}
       {children}
     </div>

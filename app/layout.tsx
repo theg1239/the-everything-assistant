@@ -20,7 +20,7 @@ import { authAllowingPendingMfa } from '@/lib/auth'
 import {
   GlobalBroadcastDialog,
   PWAInstallDialog,
-  SpotifyBubble,
+  MusicDock,
 } from '@/app/_components/deferred-widgets'
 import { SidebarWrapper } from '@/components/sidebar-wrapper'
 import { NewChatHotkey } from '@/components/new-chat-hotkey'
@@ -321,7 +321,7 @@ export default async function RootLayout({
                     <SidebarWrapper />
                     {children}
                     <PdfDock />
-                    <SpotifyBubble />
+                    <MusicDock />
                   </PdfDockProvider>
                 </MFAGate>
               </SidebarProvider>

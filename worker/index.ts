@@ -3,10 +3,12 @@ import type { env } from 'cloudflare:workers'
 import { exports as workerExports } from 'cloudflare:workers'
 import { securityHeaders, contentSecurityPolicy, sketchPolicy } from '../lib/security-headers'
 import { startDue } from '../lib/dream/schedule'
+import { CODE } from '../lib/listen/room'
 import { lifetime, RequestLifetime } from './lifetime'
 
 export { Overnight } from './dream'
 export { AccessState } from './access-state'
+export { ListeningRoom } from './listening-room'
 
 type Context = {
   waitUntil(task: Promise<unknown>): void
@@ -34,6 +36,14 @@ export default {
       url.protocol = 'https:'
       url.hostname = 'www.everything-assistant.com'
       return Response.redirect(url.href, 308)
+    }
+    const code = url.pathname.match(/^\/listen\/socket\/(.+)$/)?.[1]
+    if (code) {
+      // Browsers let any site open a socket here, so the page it came from must be ours.
+      const ours = request.headers.get('Origin') === url.origin
+      const live = request.headers.get('Upgrade') === 'websocket'
+      if (!ours || !live || !CODE.test(code)) return new Response('not a room', { status: 400 })
+      return workerExports.ListeningRoom.getByName(code).fetch(request)
     }
     const scope = new RequestLifetime()
     return lifetime.run(scope, async () => {

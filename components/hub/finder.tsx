@@ -6,6 +6,7 @@ import { ArtifactContent } from '@/components/artifact-display'
 import { getArtifactConfig } from '@/components/artifacts/results'
 import { readArray } from '@/components/narrow'
 import { Bones } from '@/components/ui/pending'
+import { Steady } from '@/components/ui/steady'
 import { Choice } from './choice'
 import { useLookup } from './use-lookup'
 
@@ -153,7 +154,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
         </div>
       )}
       {args && (
-        <div className="-mx-4 min-h-[17.5rem] tabular-nums">
+        <Steady className="-mx-4 min-h-[17.5rem] tabular-nums">
           {isFetching && !data ? (
             <Bones of="results" widths={[52, 88, 74, 82, 60]} className="px-4 pt-4" />
           ) : error || !data || missing ? (
@@ -165,7 +166,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
               <ArtifactContent result={getArtifactConfig(data, kind.tool)} />
             </div>
           )}
-        </div>
+        </Steady>
       )}
     </>
   )

@@ -45,7 +45,7 @@ import { GuestTurnstile } from '@/components/guest-turnstile'
 import { useVTOPCredentialBootstrap } from '@/lib/vtop-credentials'
 import { useGuestSession } from '@/hooks/use-guest-session'
 import { useChatStore } from '@/hooks/use-chat-store'
-import { useMiniPlayerStore, formatTime } from '@/lib/stores/useMiniPlayerStore'
+import { musicPlayerState } from '@/lib/listen/now-playing'
 import type { Attachment } from '@/types/attachment'
 import { getEnabledMCPConfigs } from '@/lib/mcp-config'
 import { CHAT_COMPOSER_INPUT_ID, createChatInputStore } from '@/lib/stores/chat-input-store'
@@ -546,45 +546,13 @@ function PureChatInterfaceComponent({
         replyId.current = null
         const question = outgoingMessages.at(-1)
         pendingQuestion.current = question ? uiMessageToLegacyMessage(question).content : ''
-        // Get current music player state to pass to tools
-        const playerStore = useMiniPlayerStore.getState()
-        const currentTrack =
-          playerStore.currentIndex >= 0 && playerStore.currentIndex < playerStore.tracks.length
-            ? playerStore.tracks[playerStore.currentIndex]
-            : null
-        const musicPlayerState = {
-          isPlaying: playerStore.isPlaying,
-          currentTrack: currentTrack
-            ? {
-                id: currentTrack.id,
-                title: currentTrack.title,
-                artist: currentTrack.artist || 'Unknown Artist',
-              }
-            : null,
-          progress: formatTime(playerStore.progressMs),
-          duration: formatTime(playerStore.durationMs),
-          progressPercent:
-            playerStore.durationMs > 0
-              ? Math.round((playerStore.progressMs / playerStore.durationMs) * 100)
-              : 0,
-          trackPosition: currentTrack
-            ? `${playerStore.currentIndex + 1}/${playerStore.tracks.length}`
-            : null,
-          loopMode: playerStore.loopCurrent ? 'current' : playerStore.loopAll ? 'all' : 'none',
-          shuffle: playerStore.isShuffled,
-          trackCount: playerStore.tracks.length,
-          tracks: playerStore.tracks
-            .slice(0, 20)
-            .map(t => ({ id: t.id, title: t.title, artist: t.artist || 'Unknown' })),
-        }
-
         return {
           ...rest,
           body: {
             ...(body || {}),
             messages: outgoingMessages,
             id: resolvedChatId,
-            musicPlayerState,
+            musicPlayerState: musicPlayerState(),
             mcpConfigs: getEnabledMCPConfigs(),
             thinkHarder: useChatStore.getState().thinkHarder,
           },

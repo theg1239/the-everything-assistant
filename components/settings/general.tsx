@@ -42,7 +42,7 @@ export default function Preferences() {
                 onChange={followUpSuggestions => save({ followUpSuggestions })}
               />
               <Toggle
-                label="mini player"
+                label="music"
                 checked={player}
                 onChange={useMiniPlayerStore.getState().setEnabled}
               />

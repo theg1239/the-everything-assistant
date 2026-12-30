@@ -18,7 +18,7 @@ export function Choice<T extends string>({
           type="button"
           aria-pressed={key === value}
           onClick={() => onChange(key)}
-          className="min-h-10 whitespace-nowrap rounded-lg px-3 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground aria-pressed:bg-popover aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-lift"
+          className="min-h-10 whitespace-nowrap rounded-lg px-3 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground aria-pressed:bg-popover aria-pressed:text-foreground aria-pressed:shadow-lift"
         >
           {of[key]}
         </button>

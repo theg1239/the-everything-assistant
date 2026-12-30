@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
 import { toast } from 'sonner'
 import { asRecord, readString } from '@/components/narrow'
+import { controls } from '@/lib/listen/now-playing'
+import { tell, useRoom } from '@/lib/listen/use-room'
+import { useMiniPlayerStore, type Loop } from '@/lib/stores/useMiniPlayerStore'
 
 /** Minimal shape of a tool invocation this handler inspects. `result` is unvalidated. */
 type MusicToolInvocation = {
@@ -14,184 +16,91 @@ type MusicToolInvocation = {
   result?: unknown
 }
 
-interface MusicPlayerToolHandlerProps {
+const KEY = 'ea.musicPlayer.processedToolIds'
+
+/** Each action runs once in a tab, even when its chat is opened again. */
+function firstTime(id: string) {
+  try {
+    const done = (sessionStorage.getItem(KEY) ?? '').split(' ')
+    if (done.includes(id)) return false
+    sessionStorage.setItem(KEY, [...done.slice(-99), id].join(' '))
+  } catch {
+    /* Storage may be disabled. */
+  }
+  return true
+}
+
+const loops: Record<Loop, string> = {
+  none: 'repeat is off',
+  all: 'repeating every song',
+  current: 'repeating this song',
+}
+
+async function apply(result: Record<string, unknown>) {
+  const player = useMiniPlayerStore.getState()
+  await player.initializeLibrary()
+  const { tracks, isShuffled, loop } = useMiniPlayerStore.getState()
+  const { room, status } = useRoom.getState()
+  const id = readString(result.trackId)
+  const repeat = (to: Loop) => {
+    player.setLoop(to)
+    toast(loops[to])
+  }
+  switch (readString(result.clientAction)) {
+    case 'PLAY':
+      return controls.play(true)
+    case 'PAUSE':
+      return controls.play(false)
+    case 'TOGGLE_PLAY':
+      return controls.play()
+    case 'NEXT':
+      return controls.next()
+    case 'PREVIOUS':
+      return status === 'out' ? player.previousTrack() : undefined
+    case 'PLAY_TRACK': {
+      if (status === 'out') {
+        if (tracks.some(track => track.id === id)) player.playTrack(id!)
+        else toast('that song is not in your songs')
+        return
+      }
+      const waiting = room?.queue.find(song => song.id === id)
+      return waiting && tell({ do: 'pick', key: waiting.key })
+    }
+    case 'TOGGLE_SHUFFLE':
+      player.toggleShuffle()
+      return toast(isShuffled ? 'shuffle is off' : 'shuffle is on')
+    case 'TOGGLE_LOOP':
+      return repeat(loop === 'none' ? 'all' : loop === 'all' ? 'current' : 'none')
+    case 'SET_LOOP_MODE': {
+      const mode = readString(result.loopMode)
+      return mode && mode in loops ? repeat(mode as Loop) : undefined
+    }
+  }
+}
+
+/** Applies `musicPlayer` tool results to the player. Mounted once per message. */
+export function MusicPlayerToolHandler({
+  toolInvocations,
+  live,
+}: {
   toolInvocations?: MusicToolInvocation[]
-}
-
-const PROCESSED_TOOL_IDS_KEY = 'ea.musicPlayer.processedToolIds'
-const MAX_STORED_IDS = 100
-
-function getPersistedProcessedIds(): Set<string> {
-  if (typeof window === 'undefined') return new Set()
-  try {
-    const stored = sessionStorage.getItem(PROCESSED_TOOL_IDS_KEY)
-    if (stored) {
-      const parsed: unknown = JSON.parse(stored)
-      if (Array.isArray(parsed)) {
-        return new Set(parsed.filter((id): id is string => typeof id === 'string'))
-      }
-    }
-  } catch (e) {
-  }
-  return new Set()
-}
-
-function persistProcessedIds(ids: Set<string>) {
-  if (typeof window === 'undefined') return
-  try {
-    const arr = Array.from(ids).slice(-MAX_STORED_IDS)
-    sessionStorage.setItem(PROCESSED_TOOL_IDS_KEY, JSON.stringify(arr))
-  } catch (e) {
-  }
-}
-
-/**
- * Applies `musicPlayer` tool results to the mini player store. Mounted once per message, so it
- * deliberately does not subscribe to the store: player state is read when a tool result is applied.
- */
-export function MusicPlayerToolHandler({ toolInvocations }: MusicPlayerToolHandlerProps) {
-  const processedToolIds = useRef<Set<string>>(getPersistedProcessedIds())
-
+  /** The answer is still being written. Opening an old chat must not start music. */
+  live: boolean
+}) {
+  const seen = useRef(new Set<string>())
+  const written = useRef(false)
   useEffect(() => {
-    if (!toolInvocations) return
-
-    for (const tool of toolInvocations) {
-      if (tool.toolName !== 'musicPlayer') continue
-      if (!tool.result) continue
-      if (tool.state !== 'result') continue
-      
-      const toolId = tool.toolCallId || tool.id
-      if (!toolId) continue
-      
-      if (processedToolIds.current.has(toolId)) continue
-      
+    if (live) written.current = true
+    if (!written.current) return
+    for (const [i, tool] of (toolInvocations ?? []).entries()) {
+      const id = tool.toolCallId || tool.id
       const result = asRecord(tool.result)
-      const clientAction = readString(result?.clientAction)
-      const trackId = readString(result?.trackId)
-      const loopMode = result?.loopMode
-      if (!clientAction) continue
-      
-      processedToolIds.current.add(toolId)
-      persistProcessedIds(processedToolIds.current)
-      
-      const isStateChangingAction = ![
-        'GET_STATUS',
-        'SEARCH',
-      ].includes(clientAction)
-      
-      const isLikelyFromHistory = toolInvocations.length > 1 && 
-        toolInvocations.indexOf(tool) < toolInvocations.length - 1
-      
-      if (isStateChangingAction && isLikelyFromHistory) {
-        continue
-      }
-
-      const {
-        tracks,
-        isPlaying,
-        loopAll,
-        loopCurrent,
-        isShuffled,
-        togglePlay,
-        nextTrack,
-        previousTrack,
-        playTrack,
-        setIsPlaying,
-        toggleShuffle,
-        toggleLoopAll,
-        toggleLoopCurrent,
-      } = useMiniPlayerStore.getState()
-      
-      switch (clientAction) {
-        case 'GET_STATUS':
-          break
-          
-        case 'SEARCH':
-          break
-          
-        case 'PLAY':
-          if (!isPlaying) {
-            setIsPlaying(true)
-            toast.success('Playback resumed')
-          }
-          break
-          
-        case 'PAUSE':
-          if (isPlaying) {
-            setIsPlaying(false)
-            toast.success('Playback paused')
-          }
-          break
-          
-        case 'TOGGLE_PLAY':
-          togglePlay()
-          toast.success(isPlaying ? 'Paused' : 'Playing')
-          break
-          
-        case 'NEXT':
-          nextTrack()
-          toast.success('Skipped to next track')
-          break
-          
-        case 'PREVIOUS':
-          previousTrack()
-          toast.success('Previous track')
-          break
-          
-        case 'PLAY_TRACK':
-          if (trackId) {
-            const track = tracks.find(t => t.id === trackId)
-            if (track) {
-              playTrack(trackId)
-              toast.success(`Now playing: ${track.title}`)
-            } else {
-              toast.error('That track is not in the player queue')
-            }
-          }
-          break
-          
-        case 'TOGGLE_SHUFFLE':
-          toggleShuffle()
-          toast.success(isShuffled ? 'Shuffle off' : 'Shuffle on')
-          break
-          
-        case 'TOGGLE_LOOP': {
-          if (!loopAll && !loopCurrent) {
-            toggleLoopAll()
-            toast.success('Loop all tracks')
-          } else if (loopAll && !loopCurrent) {
-            toggleLoopAll()
-            toggleLoopCurrent()
-            toast.success('Loop current track')
-          } else {
-            if (loopAll) toggleLoopAll()
-            if (loopCurrent) toggleLoopCurrent()
-            toast.success('Loop off')
-          }
-          break
-        }
-          
-        case 'SET_LOOP_MODE':
-          if (loopMode === 'none') {
-            if (loopAll) toggleLoopAll()
-            if (loopCurrent) toggleLoopCurrent()
-            toast.success('Loop off')
-          } else if (loopMode === 'all') {
-            if (!loopAll) toggleLoopAll()
-            if (loopCurrent) toggleLoopCurrent()
-            toast.success('Loop all tracks')
-          } else if (loopMode === 'current') {
-            if (loopAll) toggleLoopAll()
-            if (!loopCurrent) toggleLoopCurrent()
-            toast.success('Loop current track')
-          }
-          break
-          
-        default:
-          break
-      }
+      if (tool.toolName !== 'musicPlayer' || tool.state !== 'result' || !id || !result) continue
+      if (seen.current.has(id)) continue
+      seen.current.add(id)
+      // Only the last call of an answer acts. Earlier ones are steps towards it.
+      if (firstTime(id) && i === toolInvocations!.length - 1) void apply(result)
     }
-  }, [toolInvocations])
-
+  }, [toolInvocations, live])
   return null
 }

@@ -86,6 +86,7 @@ export default defineConfig(({ mode }) => ({
     assets: { notFoundHandling: 'none' },
     exports: {
       AccessState: exports.durableObject({ storage: 'sqlite' }),
+      ListeningRoom: exports.durableObject({ storage: 'sqlite' }),
       Overnight: exports.workflow({
         name: 'study-hub-overnight',
         defaultRetention: { successRetention: '1 day', errorRetention: '1 day' },

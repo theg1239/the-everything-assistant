@@ -6,7 +6,11 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
   return (
     <>
       {total <= 200 && (
-        <div aria-hidden className="my-2 flex h-[1.625rem]" style={{ gap: `min(2px, ${55 / total}%)` }}>
+        <div
+          aria-hidden
+          className="my-2 flex h-[1.625rem]"
+          style={{ gap: `min(2px, ${55 / total}%)` }}
+        >
           {Array.from({ length: total }, (_, i) => (
             <span
               key={i}
@@ -53,11 +57,12 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
 }
 
 export function Attendance({ courses }: { courses: Course[] }) {
-  const [open, setOpen] = useState<number | null>(0)
+  // Rows open on their own. Closing another one would move the row being pressed.
+  const [open, setOpen] = useState([0])
   return (
     <div className="[container-type:inline-size] divide-y divide-border px-[min(1rem,5%)]">
       {courses.map(({ title, code, rate, counts }, index) => {
-        const active = open === index
+        const active = open.includes(index)
         const warning = rate < 77 ? 'text-warning' : ''
         return (
           <div key={index}>
@@ -65,7 +70,7 @@ export function Attendance({ courses }: { courses: Course[] }) {
               type="button"
               aria-expanded={active}
               className="flex min-h-11 w-full flex-wrap items-center gap-x-2 py-2.5 text-left"
-              onClick={() => setOpen(active ? null : index)}
+              onClick={() => setOpen(active ? open.filter(i => i !== index) : [...open, index])}
             >
               <span className="min-w-0 flex-1 basis-28 font-semibold">
                 {title}

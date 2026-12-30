@@ -118,7 +118,7 @@ export function Vtop() {
   if (!link || check.isPending) return <p role="status">checking VTOP…</p>
   if (!link.linked) return <LinkForm done={() => void check.refetch()} />
   return (
-    <div className="divide-y">
+    <div className="divide-y divide-border">
       <div className="py-4">
         {link.username}
         <small className="block text-muted-foreground">linked</small>

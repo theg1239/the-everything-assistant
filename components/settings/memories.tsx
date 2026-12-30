@@ -90,7 +90,7 @@ export default function Memories({
           onChange={e => setQuery(e.target.value)}
         />
         <button
-          className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border px-3"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl border px-3"
           aria-label="new memory"
           onClick={() => setEditing('new')}
         >
@@ -105,7 +105,7 @@ export default function Memories({
       ) : !matches?.length ? (
         <p>{query ? 'no matches' : 'no memories yet'}</p>
       ) : null}
-      <div className="divide-y">
+      <div className="divide-y divide-border">
         {matches?.map(item => (
           <div className="flex items-center gap-2" key={item.id}>
             <button className="flex-1 py-4 text-left" onClick={() => setEditing(item)}>
@@ -131,7 +131,7 @@ export default function Memories({
       </div>
       {list.hasNextPage && (
         <button
-          className="min-h-11 text-primary"
+          className="min-h-[44px] text-primary"
           disabled={list.isFetching}
           onClick={() => list.fetchNextPage()}
         >

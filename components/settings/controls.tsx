@@ -5,21 +5,24 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 import { toast } from 'sonner'
 
 export const row =
-  'flex w-full min-h-14 items-center gap-3 py-2 text-left font-medium max-[760px]:min-h-[60px]'
+  'flex w-full min-h-[56px] items-center gap-3 py-2 text-left font-medium max-[760px]:min-h-[60px]'
 export const field =
   'min-w-0 max-w-full rounded-[10px] bg-well dark:md:bg-background px-3 py-2 shadow-press text-base'
 export const iconButton =
-  'grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground'
+  'grid size-[44px] shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground'
 export const primary =
-  'rounded-xl bg-primary text-primary-foreground min-h-11 px-4 text-sm font-medium disabled:opacity-60'
+  'rounded-xl bg-primary text-primary-foreground min-h-[44px] px-4 text-sm font-medium disabled:opacity-60'
 
 // Match browser Back to the visible layers without changing the app route.
-export function useLayerHistory(depth: number, back: () => void) {
+export function useLayerHistory(depth: number, back: () => void, nested = false) {
+  const base = useRef(nested ? (history.state?.spaceDepth ?? 0) : 0)
   const level = useRef(0)
   const dismiss = useEffectEvent(back)
   useEffect(() => {
+    if (!nested && history.state?.spaceDepth)
+      history.replaceState({ ...history.state, spaceDepth: 0 }, '')
     function pop() {
-      if (level.current > (history.state?.spaceDepth ?? 0)) {
+      if (level.current + base.current > (history.state?.spaceDepth ?? 0)) {
         level.current--
         dismiss()
       }
@@ -27,14 +30,15 @@ export function useLayerHistory(depth: number, back: () => void) {
     window.addEventListener('popstate', pop)
     return () => {
       window.removeEventListener('popstate', pop)
-      if (level.current && history.state?.spaceDepth === level.current) history.go(-level.current)
+      if (level.current && history.state?.spaceDepth === level.current + base.current)
+        history.go(-level.current)
       level.current = 0
     }
-  }, [])
+  }, [nested])
   useEffect(() => {
     if (depth < level.current) history.go(depth - level.current)
     for (let i = level.current + 1; i <= depth; i++)
-      history.pushState({ ...history.state, spaceDepth: i }, '')
+      history.pushState({ ...history.state, spaceDepth: base.current + i }, '')
     level.current = depth
   }, [depth])
 }
@@ -103,6 +107,7 @@ export function Sheet({
   close: () => void
 }) {
   const opener = useRef(document.activeElement)
+  useLayerHistory(1, close, true)
   return (
     <Dialog.Root
       open
@@ -111,14 +116,14 @@ export function Sheet({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/[.47]" />
+        <Dialog.Overlay className="fixed inset-0 z-[66] bg-black/[.47]" />
         <Dialog.Content
           aria-describedby={undefined}
           onCloseAutoFocus={e => {
             e.preventDefault()
             if (opener.current instanceof HTMLElement) opener.current.focus()
           }}
-          className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[85dvh] max-w-[480px] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
+          className="fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[480px] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl"
           data-allow-touch-scroll
         >
           <div className="flex items-center justify-between gap-2">
@@ -180,7 +185,7 @@ export function Confirm({
         <Sheet title={label} close={() => setOpen(false)}>
           <p>{children}</p>
           <div className="flex flex-wrap justify-end gap-3">
-            <Dialog.Close className="min-h-11 px-3">cancel</Dialog.Close>
+            <Dialog.Close className="min-h-[44px] px-3">cancel</Dialog.Close>
             <button
               className={primary + (danger ? ' !bg-destructive !text-destructive-foreground' : '')}
               onClick={confirm}

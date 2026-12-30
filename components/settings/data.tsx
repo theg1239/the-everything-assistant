@@ -67,7 +67,7 @@ export default function DataSettings({
   }
   if (!archives)
     return (
-      <div className="divide-y">
+      <div className="divide-y divide-border">
         <Entry id="open-archives" onClick={showArchives}>
           archived chats{' '}
           {list.data && (
@@ -97,7 +97,7 @@ export default function DataSettings({
     return <button onClick={() => list.refetch()}>could not load archived chats. retry</button>
   if (!list.data.length) return <p>no archived chats</p>
   return (
-    <div className="divide-y">
+    <div className="divide-y divide-border">
       {list.data.map(chat => (
         <div key={chat.id} className="flex flex-wrap items-center py-3">
           <div className="flex-[1_1_8rem]">
@@ -128,7 +128,7 @@ export default function DataSettings({
       ))}
       {list.hasNextPage && (
         <button
-          className="min-h-11 text-primary"
+          className="min-h-[44px] text-primary"
           disabled={list.isFetching}
           onClick={() => list.fetchNextPage()}
         >

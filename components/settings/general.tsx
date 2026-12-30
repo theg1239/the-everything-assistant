@@ -63,7 +63,7 @@ export default function Preferences() {
             <button
               key={value}
               aria-pressed={theme === value}
-              className="min-h-11 rounded-[11px] text-[.9375rem] font-medium aria-pressed:bg-popover aria-pressed:text-primary dark:aria-pressed:bg-card"
+              className="min-h-[44px] rounded-[11px] text-[.9375rem] font-medium aria-pressed:bg-popover aria-pressed:text-primary dark:aria-pressed:bg-card"
               onClick={() => setTheme(value)}
             >
               {value}
@@ -79,7 +79,7 @@ export default function Preferences() {
         <>
           <section>
             <h3>chat</h3>
-            <div className="divide-y">
+            <div className="divide-y divide-border">
               <Toggle
                 label="follow-up suggestions"
                 disabled={disabled}
@@ -118,7 +118,7 @@ export default function Preferences() {
           </section>
           <section>
             <h3>daily briefing</h3>
-            <div className="divide-y">
+            <div className="divide-y divide-border">
               {time('close briefing at', 'dismissTime')}
               <Toggle
                 label="email summary"
@@ -130,7 +130,7 @@ export default function Preferences() {
                 <>
                   {time('send email at (IST)', 'emailTime')}
                   <button
-                    className="min-h-11 w-full text-left font-medium text-primary"
+                    className="min-h-[44px] w-full text-left font-medium text-primary"
                     onClick={send}
                     disabled={sending || disabled}
                   >

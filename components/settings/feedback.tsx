@@ -155,7 +155,7 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
 
   if (view === 'menu')
     return (
-      <div className="divide-y">
+      <div className="divide-y divide-border">
         <Entry id="open-report" onClick={() => setView('feedback')}>
           submit feedback
         </Entry>
@@ -217,12 +217,15 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
                   onChange={e => handleNewChunkChange(i, e.target.value)}
                 />
               </label>
-              <button className="min-h-11 text-destructive" onClick={() => handleRemoveNewChunk(i)}>
+              <button
+                className="min-h-[44px] text-destructive"
+                onClick={() => handleRemoveNewChunk(i)}
+              >
                 remove suggestion
               </button>
             </div>
           ))}
-          <button className="min-h-11 text-primary" onClick={handleAddChunk}>
+          <button className="min-h-[44px] text-primary" onClick={handleAddChunk}>
             add suggestion
           </button>
         </>

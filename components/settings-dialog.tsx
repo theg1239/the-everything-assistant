@@ -116,7 +116,7 @@ function Settings({
   const section = parent[active] ?? active
   const opener = useRef(document.activeElement)
   const scroll = useRef<HTMLDivElement>(null)
-  const header = useRef<HTMLHeadingElement>(null)
+  const backButton = useRef<HTMLButtonElement>(null)
   const previous = useRef(page)
   const rail = useRef<HTMLElement>(null)
   const index = phone && !page
@@ -167,7 +167,7 @@ function Settings({
     if (scroll.current) scroll.current.scrollTop = 0
     if (!page) rail.current?.querySelector<HTMLButtonElement>('[data-page="' + prev + '"]')?.focus()
     else if (prev && parent[prev] === page) document.getElementById('open-' + prev)?.focus()
-    else if (phone || parent[page]) header.current?.focus()
+    else if (phone || parent[page]) backButton.current?.focus()
   }, [page, phone])
 
   async function logout(deleted = false) {
@@ -176,8 +176,12 @@ function Settings({
   }
   async function remove() {
     let result = await deleteAccountAction()
-    if (!result.ok && (await requestStepUp())) result = await deleteAccountAction()
-    if (result.ok) await logout(true)
+    if (!result.ok) {
+      if (!(await requestStepUp())) return
+      result = await deleteAccountAction()
+      if (!result.ok) throw new Error('verification required')
+    }
+    await logout(true)
   }
   const name = user?.name || user?.email?.split('@')[0] || ''
   const closeButton = (
@@ -193,9 +197,16 @@ function Settings({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-sidebar" />
+        <Dialog.Overlay className="fixed inset-0 z-[61] bg-sidebar" />
         <Dialog.Content
           aria-describedby={undefined}
+          onOpenAutoFocus={e => {
+            e.preventDefault()
+            ;(phone && page
+              ? backButton.current
+              : rail.current?.querySelector<HTMLElement>('button')
+            )?.focus()
+          }}
           onEscapeKeyDown={e => {
             e.preventDefault()
             back()
@@ -204,7 +215,7 @@ function Settings({
             e.preventDefault()
             if (opener.current instanceof HTMLElement) opener.current.focus()
           }}
-          className="fixed inset-0 z-50 m-auto flex h-dvh w-full rounded-[28px] bg-background text-foreground [overflow-wrap:anywhere] min-[761px]:h-[min(730px,94dvh)] min-[761px]:w-[min(1020px,95vw)] max-[760px]:rounded-none"
+          className="fixed inset-0 z-[61] m-auto flex [container-type:inline-size] h-dvh w-full rounded-[28px] bg-background text-foreground [overflow-wrap:anywhere] min-[761px]:h-[min(730px,94dvh)] min-[761px]:w-[min(1020px,95vw)] max-[760px]:rounded-none"
         >
           <Dialog.Title className="sr-only">settings</Dialog.Title>
           <aside
@@ -212,8 +223,10 @@ function Settings({
             inert={phone && !!page}
             data-allow-touch-scroll
             className={
-              'flex min-w-0 flex-col px-5 pb-[max(18px,env(safe-area-inset-bottom))] pt-4 min-[761px]:w-[min(368px,39vw)] min-[761px]:px-0 min-[761px]:pl-[17px] min-[761px]:pt-7 ' +
-              (phone && page ? 'w-full overflow-hidden bg-sidebar !px-7' : 'w-full overflow-y-auto')
+              'flex min-w-0 flex-col px-[20px] pb-[max(18px,env(safe-area-inset-bottom))] pt-4 min-[761px]:w-[min(368px,39vw)] min-[761px]:px-0 min-[761px]:pl-[17px] min-[761px]:pt-7 ' +
+              (phone && page
+                ? 'w-full overflow-hidden bg-sidebar !px-[28px]'
+                : 'w-full overflow-y-auto')
             }
           >
             <div className="flex items-center justify-between min-[761px]:pl-2">
@@ -222,7 +235,7 @@ function Settings({
                   'font-semibold tracking-[-.04em] ' +
                   (phone && page
                     ? 'text-2xl text-muted-foreground'
-                    : 'text-[2.125rem] leading-tight')
+                    : 'text-[min(2.125rem,13vw)] leading-tight')
                 }
               >
                 settings
@@ -233,13 +246,13 @@ function Settings({
               className={
                 'relative z-10 flex items-center gap-3 rounded-[20px] min-[761px]:mr-8 ' +
                 (phone && page
-                  ? 'my-4'
+                  ? 'my-4 [&_div]:truncate'
                   : 'mt-5 bg-popover p-[18px] shadow-lift min-[761px]:mt-7 min-[761px]:bg-card dark:min-[761px]:bg-popover min-[761px]:shadow-none')
               }
             >
               <span
                 aria-hidden
-                className="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-xl font-semibold lowercase text-primary-foreground"
+                className="grid size-[48px] shrink-0 place-items-center rounded-full bg-primary text-[min(1.25rem,6vw)] font-semibold lowercase text-primary-foreground"
               >
                 {name
                   .split(/\s+/)
@@ -252,14 +265,14 @@ function Settings({
                 <div className="text-sm text-muted-foreground">{user?.email}</div>
               </div>
             </div>
-            <nav className="-mt-5 rounded-b-3xl bg-card px-5 pb-3 pt-9 min-[761px]:space-y-1 min-[761px]:bg-transparent min-[761px]:px-0">
+            <nav className="-mt-5 rounded-b-3xl bg-card px-[20px] pb-3 pt-9 min-[761px]:space-y-1 min-[761px]:bg-transparent min-[761px]:px-0">
               {nav.map(([key, Icon, status]) => (
                 <button
                   key={key}
                   data-page={key}
                   aria-current={!index && section === key ? 'page' : undefined}
                   onClick={() => navigate(key)}
-                  className="flex min-h-16 w-full items-center gap-2.5 text-left font-medium outline-offset-[-2px] max-[760px]:[&:nth-child(3)]:border-b max-[760px]:[&:nth-child(5)]:border-b min-[761px]:min-h-[52px] min-[761px]:rounded-l-[14px] min-[761px]:py-3 min-[761px]:pl-4 min-[761px]:pr-8 min-[761px]:hover:bg-secondary min-[761px]:aria-[current]:bg-popover min-[761px]:aria-[current]:text-primary dark:min-[761px]:aria-[current]:bg-card"
+                  className="flex min-h-[64px] w-full items-center gap-[10px] text-left font-medium outline-offset-[-2px] border-border max-[760px]:[&:nth-child(3)]:border-b max-[760px]:[&:nth-child(5)]:border-b min-[761px]:min-h-[52px] min-[761px]:rounded-l-[14px] min-[761px]:py-3 min-[761px]:pl-4 min-[761px]:pr-8 min-[761px]:hover:bg-secondary min-[761px]:aria-[current]:bg-popover min-[761px]:aria-[current]:text-primary dark:min-[761px]:aria-[current]:bg-card"
                 >
                   <Icon className="shrink-0" size={19} />
                   <span className="flex flex-1 flex-wrap items-center justify-between gap-x-2">
@@ -274,14 +287,14 @@ function Settings({
             </nav>
             <div className="mx-4 mt-2 flex flex-wrap gap-x-6 text-sm font-medium text-muted-foreground min-[761px]:mr-8 min-[761px]:mt-auto min-[761px]:justify-between">
               <button
-                className="min-h-11"
+                className="min-h-[44px]"
                 data-page="feedback"
                 onClick={() => navigate('feedback')}
               >
                 feedback
               </button>
               <button
-                className="min-h-11"
+                className="min-h-[44px]"
                 onClick={() => {
                   close()
                   if (tutorial) tutorial()
@@ -294,26 +307,22 @@ function Settings({
           </aside>
           <section
             hidden={index}
-            className="relative z-10 flex min-w-0 flex-1 flex-col rounded-[28px] bg-popover shadow-float dark:bg-card max-[760px]:absolute max-[760px]:inset-0 max-[760px]:top-[min(140px,19dvh)] max-[760px]:rounded-b-none [@media(max-width:19rem)]:!top-0 [&[hidden]]:hidden"
+            className="relative z-10 flex min-w-0 flex-1 flex-col rounded-[28px] bg-popover shadow-float dark:bg-card max-[760px]:absolute max-[760px]:inset-0 max-[760px]:top-[min(140px,19dvh)] max-[760px]:rounded-b-none [@container(max-width:19rem)]:!top-0 [@media(max-height:480px)]:!top-0 [&[hidden]]:hidden"
           >
-            <header className="flex shrink-0 items-center gap-1 px-2 py-3 min-[761px]:gap-3 min-[761px]:pl-9 min-[761px]:pr-6 min-[761px]:pt-6">
+            <div className="flex shrink-0 items-center gap-1 px-2 py-[12px] min-[761px]:gap-3 min-[761px]:pl-9 min-[761px]:pr-6 min-[761px]:pt-6">
               {canBack && (
-                <button className={iconButton} onClick={back} aria-label="back">
+                <button ref={backButton} className={iconButton} onClick={back} aria-label="back">
                   <ArrowLeft size={18} />
                 </button>
               )}
-              <h2
-                ref={header}
-                tabIndex={-1}
-                className="flex-1 text-[1.4375rem] font-semibold leading-tight tracking-[-.04em] min-[761px]:text-[2rem]"
-              >
+              <h2 className="flex-1 text-[min(1.4375rem,8vw)] font-semibold leading-tight tracking-[-.04em] min-[761px]:text-[2rem]">
                 {titles[active]}
               </h2>
               {closeButton}
-            </header>
+            </div>
             <div
               ref={scroll}
-              className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-[max(32px,env(safe-area-inset-bottom))] pt-2 min-[761px]:px-9"
+              className="min-h-0 overflow-y-auto overscroll-contain px-[20px] pb-[max(32px,env(safe-area-inset-bottom))] pt-2 min-[761px]:px-9"
               data-allow-touch-scroll
             >
               <div key={active}>
@@ -321,7 +330,7 @@ function Settings({
                 {active === 'memories' && <Memories memory={memory} list={memories} />}
                 {active === 'vtop' && <Vtop />}
                 {active === 'account' && (
-                  <div className="divide-y">
+                  <div className="divide-y divide-border">
                     <div className="py-4">
                       {name}
                       <small className="block text-muted-foreground">{user?.email}</small>

@@ -66,7 +66,7 @@ export function MCPServers() {
           : 'no servers on this device'}
       </p>
       {servers.map(item => (
-        <section key={item.id} className="border-b py-2">
+        <section key={item.id} className="border-b border-border py-2">
           <Toggle
             label={item.name}
             checked={item.enabled}
@@ -155,7 +155,7 @@ export function MCPServers() {
             ))}
             <button
               type="button"
-              className="min-h-11 text-primary"
+              className="min-h-[44px] text-primary"
               onClick={() => setHeaders([...headers, ['', '']])}
             >
               add header

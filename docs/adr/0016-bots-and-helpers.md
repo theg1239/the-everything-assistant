@@ -17,6 +17,7 @@ These folders under `services` are not part of the Cloudflare release.
 - Each person gets a private folder and an empty workspace. Ids that are not plain are hashed.
 - Built in shell, file and web tools are off. Options that would weaken this are removed, and ours are added last so they win. The program sees a short list of environment variables and no secrets.
 - Bun holds writes back, so each line is flushed.
+- Incoming JSON-RPC lines are validated without silently dropping wrong types. Failures are logged without tokens or message content, unknown message types and auth modes are logged once per type, and turn requests reject unknown `personality` values.
 
 **Discord** (`services/discord`)
 
@@ -24,11 +25,15 @@ These folders under `services` are not part of the Cloudflare release.
 - Health reports the real connection.
 - Typing notices never delay or fail an answer. Replies to a channel and to a person go out together, and an error message waits for both.
 - The Express error handler keeps its four parameters, because Express counts them. Express 5 also gives listen errors to the callback.
+- Chat answers are read with a strict SSE parser for the AI SDK UI message stream (or plain text when the response is not `text/event-stream`), without regex scraping or the legacy numbered format.
 
 **WhatsApp** (`services/wa-bot`)
 
 - The library's own web version is used unless `WHATSAPP_WEB_VERSION` is set.
-- Contacts are looked up once per sender, five at a time.
+- Operator limits, timeouts and history bounds are read from environment variables in one place with defaults matching the previous hardcoded values.
+- Contacts are looked up once per sender, five at a time by default.
+- Chat history is fetched with a single `chat.fetchMessages({ limit })` call because `whatsapp-web.js` only accepts `limit` and `fromMe` (no cursor or `before` paging; the library loads earlier pages internally up to `limit`).
+- Chat answers use the same strict SSE UI message stream reader as the Discord bot, without regex scraping or the legacy numbered format.
 
 **Papers portal** (`services/papers`)
 

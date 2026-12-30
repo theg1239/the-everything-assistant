@@ -125,7 +125,13 @@ app.post('/api/search', async (req, res) => {
 
 app.post('/api/ask', async (req, res) => {
   try {
-    const { query, conversationHistory = [] } = req.body
+    if (Object.hasOwn(req.body || {}, 'useAgentic')) {
+      return res.status(400).json({
+        success: false,
+        error: 'useAgentic is no longer supported',
+      })
+    }
+    const { query, conversationHistory = [] } = req.body || {}
     if (!query || typeof query !== 'string' || !query.trim()) {
       return res.status(400).json({
         success: false,

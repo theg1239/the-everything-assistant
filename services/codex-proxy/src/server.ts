@@ -42,12 +42,44 @@ type JsonRpcServerRequest = {
 }
 
 const jsonRpcIncomingMessageSchema = z.object({
-  id: z.number().optional().catch(undefined),
-  method: z.string().optional().catch(undefined),
+  id: z.number().optional(),
+  method: z.string().optional(),
   params: z.unknown().optional(),
   result: z.unknown().optional(),
-  error: z.object({ message: z.unknown() }).optional().catch(undefined),
+  error: z.object({ message: z.unknown() }).optional(),
 })
+
+type KnownAuthMode = 'apiKey' | 'chatgpt' | 'chatgptAuthTokens'
+type AllowedPersonality = 'friendly' | 'pragmatic' | 'none'
+
+const KNOWN_AUTH_MODES = new Set<KnownAuthMode>(['apiKey', 'chatgpt', 'chatgptAuthTokens'])
+const ALLOWED_PERSONALITIES = new Set<AllowedPersonality>(['friendly', 'pragmatic', 'none'])
+const loggedUnknownTypes = new Set<string>()
+
+const logUnknownType = (kind: string, type: string): void => {
+  const key = `${kind}:${type}`
+  if (loggedUnknownTypes.has(key)) return
+  loggedUnknownTypes.add(key)
+  console.warn(`[codex-proxy] ignoring unknown ${kind}: ${type}`)
+}
+
+const parseAuthMode = (value: unknown): KnownAuthMode | null => {
+  const raw = readString(value)
+  if (!raw) return null
+  if (KNOWN_AUTH_MODES.has(raw as KnownAuthMode)) return raw as KnownAuthMode
+  logUnknownType('authMode', raw)
+  return null
+}
+
+const parsePersonality = (
+  value: unknown
+): { ok: true; value: AllowedPersonality } | { ok: false } => {
+  if (value === undefined || value === null) return { ok: true, value: 'none' }
+  if (typeof value !== 'string' || !ALLOWED_PERSONALITIES.has(value as AllowedPersonality)) {
+    return { ok: false }
+  }
+  return { ok: true, value: value as AllowedPersonality }
+}
 
 type PendingRequest = {
   resolve: (value: unknown) => void
@@ -68,7 +100,7 @@ type SessionConfig = {
 type ChatgptStatus = {
   available: boolean
   connected: boolean
-  authMode: string | null
+  authMode: KnownAuthMode | null
   email: string | null
   planType: string | null
   planUsage: AccountPlanUsage | null
@@ -127,7 +159,7 @@ type RunChatgptTurnOptions = {
   model?: string | null
   baseInstructions?: string | null
   developerInstructions?: string | null
-  personality?: string | null
+  personality?: AllowedPersonality | null
   dynamicTools?: DynamicTool[]
 }
 
@@ -340,12 +372,19 @@ const pickPlanUsageSnapshot = (payload: Record<string, unknown> | null): Account
   return parsePlanUsageSnapshot(payload.rateLimits ?? payload.rate_limits ?? null)
 }
 
-const parseJsonArgs = (value: string | undefined): string[] | null => {
+const parseJsonArgs = (value: string | undefined, envName: string): string[] | null => {
   if (!value) return null
   try {
     const parsed: unknown = JSON.parse(value)
-    return Array.isArray(parsed) ? parsed.map((item: unknown) => String(item)) : null
-  } catch {
+    if (!Array.isArray(parsed)) {
+      console.warn(`[codex-proxy] ${envName} must be a JSON array`)
+      return null
+    }
+    return parsed.map((item: unknown) => String(item))
+  } catch (error) {
+    console.warn(
+      `[codex-proxy] failed to parse ${envName}: ${error instanceof Error ? error.message : String(error)}`
+    )
     return null
   }
 }
@@ -401,7 +440,10 @@ const decodeBase64UrlJson = (encoded: string): Record<string, unknown> | null =>
     const decoded = atob(padded)
     const parsed: unknown = JSON.parse(decoded)
     return readObject(parsed)
-  } catch {
+  } catch (error) {
+    console.warn(
+      `[codex-proxy] failed to decode JWT payload: ${error instanceof Error ? error.message : String(error)}`
+    )
     return null
   }
 }
@@ -468,7 +510,10 @@ const fetchOpenAi = async (
     if (bodyText) {
       try {
         data = readObject(JSON.parse(bodyText))
-      } catch {
+      } catch (error) {
+        console.warn(
+          `[codex-proxy] non-JSON response from OpenAI auth (${path}, status ${response.status}): ${error instanceof Error ? error.message : String(error)}`
+        )
         data = null
       }
     }
@@ -793,7 +838,10 @@ class JsonRpcConnection {
           listener(tail)
         }
       }
-    } catch {
+    } catch (error) {
+      console.warn(
+        `[codex-proxy] failed reading codex app-server stderr: ${error instanceof Error ? error.message : String(error)}`
+      )
     }
   }
 
@@ -821,12 +869,15 @@ class JsonRpcConnection {
       return
     }
 
-    if (!payload || typeof payload !== 'object') {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      logUnknownType('json-rpc payload', Array.isArray(payload) ? 'array' : typeof payload)
       return
     }
 
     const parsed = jsonRpcIncomingMessageSchema.safeParse(payload)
     if (!parsed.success) {
+      const fields = parsed.error.issues.map(issue => issue.path.join('.') || 'root').join(', ')
+      console.warn(`[codex-proxy] ignoring malformed json-rpc message (fields: ${fields})`)
       return
     }
     const message = parsed.data
@@ -845,13 +896,16 @@ class JsonRpcConnection {
 
     if (typeof message.id === 'number') {
       const pending = this.pending.get(message.id)
-      if (!pending) return
+      if (!pending) {
+        console.warn(`[codex-proxy] ignoring response for unknown request id ${message.id}`)
+        return
+      }
 
       this.pending.delete(message.id)
       clearTimeout(pending.timer)
 
-      if (message.error?.message) {
-        pending.reject(new Error(String(message.error.message)))
+      if (message.error !== undefined) {
+        pending.reject(new Error(String(message.error.message ?? 'codex app-server error')))
       } else {
         pending.resolve(message.result)
       }
@@ -866,7 +920,10 @@ class JsonRpcConnection {
       for (const listener of this.notificationListeners) {
         listener(notification)
       }
+      return
     }
+
+    logUnknownType('json-rpc message', 'missing id and method')
   }
 
   private async writeMessage(message: JsonRpcRequest | JsonRpcResponse | JsonRpcNotification): Promise<void> {
@@ -1185,12 +1242,17 @@ class CodexAppServerSession {
       this.request('account/read', {
         refreshToken: false,
       }),
-      this.request('account/rateLimits/read').catch(() => null),
+      this.request('account/rateLimits/read').catch((error: unknown) => {
+        console.warn(
+          `[codex-proxy] failed to read account rate limits: ${error instanceof Error ? error.message : String(error)}`
+        )
+        return null
+      }),
     ])
     const accountResult = readObject(accountResultRaw)
     const rateLimitsResult = readObject(rateLimitsResultRaw)
     const account = readObject(accountResult?.account ?? null)
-    const authMode = readString(account?.type)
+    const authMode = parseAuthMode(account?.type)
     const planUsage = pickPlanUsageSnapshot(rateLimitsResult)
 
     if (this.isConnectedAuthMode(authMode)) {
@@ -1457,7 +1519,10 @@ class CodexAppServerSession {
     if (this.process) {
       try {
         this.process.kill()
-      } catch {
+      } catch (error) {
+        console.warn(
+          `[codex-proxy] failed to kill codex app-server during dispose: ${error instanceof Error ? error.message : String(error)}`
+        )
       }
       this.process = null
     }
@@ -1546,11 +1611,15 @@ class CodexAppServerSession {
       }
     })
 
-    connection.onError(() => {
+    connection.onError(error => {
+      console.error(`[codex-proxy] json-rpc connection error: ${error.message}`)
       if (this.process) {
         try {
           this.process.kill()
-        } catch {
+        } catch (killError) {
+          console.warn(
+            `[codex-proxy] failed to kill codex app-server after connection error: ${killError instanceof Error ? killError.message : String(killError)}`
+          )
         }
       }
     })
@@ -1592,7 +1661,10 @@ class CodexAppServerSession {
       connection.dispose(error instanceof Error ? error : new Error(String(error)))
       try {
         child.kill()
-      } catch {
+      } catch (killError) {
+        console.warn(
+          `[codex-proxy] failed to kill codex app-server after startup failure: ${killError instanceof Error ? killError.message : String(killError)}`
+        )
       }
       this.process = null
       this.connection = null
@@ -1632,11 +1704,21 @@ class CodexAppServerSession {
 
     if (method === 'account/updated') {
       const payload = readObject(params)
-      const authMode = readString(payload?.authMode)
+      const authMode = parseAuthMode(payload?.authMode)
       if (this.isConnectedAuthMode(authMode)) {
         this.pendingLoginId = null
         this.lastLoginError = null
       }
+      return
+    }
+
+    if (
+      method !== 'thread/tokenUsage/updated' &&
+      method !== 'item/agentMessage/delta' &&
+      method !== 'item/completed' &&
+      method !== 'turn/completed'
+    ) {
+      logUnknownType('notification', method)
       return
     }
 
@@ -1693,7 +1775,11 @@ class CodexAppServerSession {
     if (method === 'item/completed') {
       const item = readObject(payload.item)
       if (!item) return
-      if (readString(item.type) !== 'agentMessage') return
+      const itemType = readString(item.type)
+      if (itemType !== 'agentMessage') {
+        if (itemType) logUnknownType('item/completed type', itemType)
+        return
+      }
       const completedText = readString(item.text)
       if (!completedText) return
       if (!run.text) {
@@ -1718,6 +1804,10 @@ class CodexAppServerSession {
       if (status === 'interrupted') {
         this.completeRun(run, 'codex app-server turn was interrupted')
         return
+      }
+
+      if (status !== 'completed') {
+        logUnknownType('turn/completed status', status ?? 'missing')
       }
 
       this.completeRun(run, null)
@@ -1854,6 +1944,7 @@ class CodexAppServerSession {
       return { result: { decision: 'denied' } }
     }
 
+    logUnknownType('server-request', message.method)
     return {
       error: {
         code: -32601,
@@ -1876,9 +1967,9 @@ const resolveConfig = (): SessionConfig => {
   const turnTimeoutMs = Number(Bun.env.CODEX_APP_SERVER_TURN_TIMEOUT_MS ?? 180_000)
 
   const parsedCodexArgs =
-    parseJsonArgs(Bun.env.CODEX_FLAGS_JSON) ?? parseSpaceArgs(Bun.env.CODEX_FLAGS)
+    parseJsonArgs(Bun.env.CODEX_FLAGS_JSON, 'CODEX_FLAGS_JSON') ?? parseSpaceArgs(Bun.env.CODEX_FLAGS)
   const parsedAppServerArgs =
-    parseJsonArgs(Bun.env.CODEX_APP_SERVER_FLAGS_JSON) ??
+    parseJsonArgs(Bun.env.CODEX_APP_SERVER_FLAGS_JSON, 'CODEX_APP_SERVER_FLAGS_JSON') ??
     parseSpaceArgs(Bun.env.CODEX_APP_SERVER_FLAGS)
 
   return {
@@ -1955,7 +2046,10 @@ const parseBody = async (request: Request): Promise<Record<string, unknown> | nu
     if (!payload || typeof payload !== 'object') return null
     const parsed = requestBodySchema.safeParse(payload)
     return parsed.success ? parsed.data : null
-  } catch {
+  } catch (error) {
+    console.warn(
+      `[codex-proxy] invalid JSON request body: ${error instanceof Error ? error.message : String(error)}`
+    )
     return null
   }
 }
@@ -2099,12 +2193,17 @@ const server = Bun.serve({
         )
       }
 
+      const personality = parsePersonality(optionsRaw?.personality)
+      if (!personality.ok) {
+        return badRequest('options.personality must be one of: friendly, pragmatic, none')
+      }
+
       const runOptions: RunChatgptTurnOptions = {
         prompt,
         model: readString(optionsRaw?.model),
         baseInstructions: readString(optionsRaw?.baseInstructions),
         developerInstructions: readString(optionsRaw?.developerInstructions),
-        personality: readString(optionsRaw?.personality) ?? 'none',
+        personality: personality.value,
         dynamicTools: dynamicTools.tools,
       }
 
@@ -2180,12 +2279,17 @@ const server = Bun.serve({
         return badRequest('options.prompt is required')
       }
 
+      const personality = parsePersonality(optionsRaw?.personality)
+      if (!personality.ok) {
+        return badRequest('options.personality must be one of: friendly, pragmatic, none')
+      }
+
       const runOptions: RunChatgptTurnOptions = {
         prompt,
         model: readString(optionsRaw?.model),
         baseInstructions: readString(optionsRaw?.baseInstructions),
         developerInstructions: readString(optionsRaw?.developerInstructions),
-        personality: readString(optionsRaw?.personality) ?? 'none',
+        personality: personality.value,
       }
 
       try {

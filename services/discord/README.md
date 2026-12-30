@@ -1,164 +1,71 @@
-# Discord Bot - The Everything Assistant
+# Discord bot
 
-A Discord bot version of The Everything Assistant with AI-powered responses, conversation context, and advanced features.
+Express and `discord.js` service that connects a Discord bot to the main application chat API. It is not part of the current Cloudflare release.
 
-## Features
+See [docs/adr/0016-bots-and-helpers.md](../../docs/adr/0016-bots-and-helpers.md) for authentication, reconnect, and stream parsing decisions.
 
-- 🤖 **AI Assistant**: Ask questions about academics, VIT, or general topics
-- 📚 **Context Analysis**: Analyze recent channel history (owner only)
-- 🔔 **@everyone Tags**: Tag everyone in servers (owner only)
-- 💬 **Conversation Memory**: Maintains context across conversations
-- 🛡️ **Rate Limiting**: Built-in protection against spam
-- 📊 **Smart Routing**: Long responses sent to DMs (except for owner)
-- 🎯 **Owner Privileges**: Special features for the bot owner
+## Set up
 
-## Commands
-
-### General Commands
-
-- `!ask [question]` - Ask the AI assistant anything
-- `!status` - Check bot status and uptime
-- `!help` - Show available commands
-
-### Owner-Only Commands
-
-- `!context [question]` - Analyze recent channel history
-- `!everyone [message]` - Tag everyone in the server
-
-## Setup Instructions
-
-### 1. Discord Bot Setup
-
-1. Go to the [Discord Developer Portal](https://discord.com/developers/applications)
-2. Create a new application
-3. Go to the "Bot" section and create a bot
-4. Copy the bot token
-5. Under "Privileged Gateway Intents", enable:
-   - Server Members Intent
-   - Message Content Intent
-
-### 2. Bot Permissions
-
-When inviting the bot to your server, make sure it has these permissions:
-
-- Send Messages
-- Read Messages
-- Read Message History
-- Use External Emojis
-- Embed Links
-- Mention Everyone (for @everyone functionality)
-
-### 3. Environment Configuration
-
-1. Copy `.env.example` to `.env`:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Fill in your configuration:
-
-   ```env
-   DISCORD_TOKEN=your_discord_bot_token_here
-   BOT_OWNER_ID=your_discord_user_id_here
-   MAIN_APP_URL=http://localhost:3000
-   MAIN_APP_API_KEY=default-key
-   DISCORD_BOT_API_SECRET=change-me   # required: bearer secret for /api/* (openssl rand -hex 32)
-   # HOST=127.0.0.1                   # bind address (default loopback)
-   # DISCORD_BOT_INSECURE_DEV=1       # local only: /api/* without auth (ignored in production)
-   ```
-
-3. To get your Discord User ID:
-   - Enable Developer Mode in Discord (User Settings > App Settings > Advanced > Developer Mode)
-   - Right-click your username and select "Copy User ID"
-
-### 4. Installation and Running
+1. Create a bot application in the Discord Developer Portal and enable Server Members Intent and Message Content Intent.
+2. Invite the bot with permissions to read messages, read message history, send messages, embed links, and mention everyone.
+3. Install dependencies and build:
 
 ```bash
-# Install dependencies
-npm install
-
-# Build the TypeScript code
+cd services/discord
+npm ci
 npm run build
+```
 
-# Run in development mode
+Set `DISCORD_TOKEN`, `BOT_OWNER_ID`, and `DISCORD_BOT_API_SECRET` in `.env` or the process environment.
+
+## Run
+
+```bash
 npm run dev
-
-# Run in production mode
-npm start
+# or
+npm run build && npm start
 ```
 
-## API Endpoints
+Slash commands: `/ask <question>`, `/status`, `/help`.
 
-- `GET /health` - Public liveness check (`status`, `timestamp`, `discordReady` only)
-- `GET /api/discord/status` - Discord bot status
-- `POST /api/discord/restart` - Restart the Discord service (not registered when `NODE_ENV=production`)
-- `POST /api/webhook` - Webhook for system messages
+## API
 
-Every `/api/*` route requires `Authorization: Bearer <DISCORD_BOT_API_SECRET>` (constant-time
-compare, `401` otherwise). The server refuses to start without `DISCORD_BOT_API_SECRET` unless
-`DISCORD_BOT_INSECURE_DEV=1` is set outside production. It binds to `HOST` (default `127.0.0.1`).
+Every `/api/*` route requires `Authorization: Bearer <DISCORD_BOT_API_SECRET>`. `GET /health` is public.
 
-## Project Structure
+- `GET /health`
+- `GET /api/discord/status`
+- `POST /api/discord/send` (`{ channelId, message }`)
+- `POST /api/webhook` (`{ type, data }`)
+- `POST /api/discord/restart` (disabled when `NODE_ENV=production`)
 
-```
-src/
-├── index.ts              # Main entry point
-├── server.ts             # Express server setup
-├── discord-service.ts    # Discord bot logic
-└── api-client.ts         # API client for main app
+Example:
+
+```bash
+curl http://127.0.0.1:3002/api/discord/status \
+  -H "Authorization: Bearer $DISCORD_BOT_API_SECRET"
 ```
 
-## Features Comparison with WhatsApp Bot
+## Settings
 
-| Feature             | WhatsApp Bot | Discord Bot |
-| ------------------- | ------------ | ----------- |
-| AI Assistant        | ✅           | ✅          |
-| Context Analysis    | ✅           | ✅          |
-| Conversation Memory | ✅           | ✅          |
-| Smart Routing       | ✅           | ✅          |
-| Owner Privileges    | ✅           | ✅          |
-| @everyone Tags      | ✅           | ✅          |
-| Rate Limiting       | ✅           | ✅          |
-| Rich Embeds         | ❌           | ✅          |
-| Slash Commands      | ❌           | 🔄 (Future) |
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DISCORD_TOKEN` | required | Discord bot token |
+| `BOT_OWNER_ID` | required | Discord user id with owner privileges |
+| `DISCORD_BOT_API_SECRET` | required | Shared bearer secret for `/api/*` |
+| `DISCORD_BOT_INSECURE_DEV` | unset | Set to `1` for unauthenticated local dev outside production |
+| `MAIN_APP_URL` | `http://localhost:3000` | Base URL of the main application |
+| `MAIN_APP_API_KEY` | `default-key` | Bearer key sent to the main application |
+| `HOST` | `127.0.0.1` | Bind address |
+| `PORT` | `3002` | Listen port |
+| `ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated CORS origins |
+| `RATE_LIMIT_WINDOW_MS` | `900000` | HTTP rate limit window in milliseconds |
+| `RATE_LIMIT_MAX_REQUESTS` | `100` | Max HTTP requests per window per IP |
+| `NODE_ENV` | unset | Set to `production` to disable dev routes and error details |
 
-## Development
+## Tests
 
-The bot is built with:
-
-- **Discord.js v14** - Discord API wrapper
-- **TypeScript** - Type safety and modern JavaScript
-- **Express.js** - Web server for API endpoints
-- **Node.js** - Runtime environment
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Bot not responding**: Check if the bot token is correct and the bot is online
-2. **Permission errors**: Ensure the bot has necessary permissions in the server
-3. **Context not working**: Only the bot owner can use context analysis
-4. **Rate limiting**: Users are limited to 10 commands per 5 minutes
-
-### Logs
-
-The bot provides detailed logging:
-
-- `🤖` Command processing
-- `📚` Context analysis
-- `🧠` AI request processing
-- `✅` Successful responses
-- `❌` Errors and failures
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## License
-
-Part of The Everything Assistant project.
+```bash
+npm run typecheck
+npm run build
+npm test
+```

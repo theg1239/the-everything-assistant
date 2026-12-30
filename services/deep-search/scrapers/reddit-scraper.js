@@ -1,7 +1,9 @@
 require('dotenv').config({ quiet: true })
 
 const axios = require('axios')
-const cheerio = require('cheerio')
+const { parseDocument } = require('htmlparser2')
+const { selectAll, selectOne } = require('css-select')
+const { getAttributeValue, getInnerHTML, getOuterHTML, textContent } = require('domutils')
 const logger = require('../utils/logger')
 const { mapWithConcurrency } = require('../utils/concurrency')
 const { generateText, Output, embed } = require('ai')
@@ -102,19 +104,19 @@ class RedditScraper {
         },
       })
 
-      const $ = cheerio.load(response.data)
+      const doc = parseDocument(response.data)
       let navigationSessionId = null
       let csrfToken = null
 
-      $('script').each((_, script) => {
-        const content = $(script).html()
+      for (const script of selectAll('script', doc)) {
+        const content = getInnerHTML(script)
         if (content) {
           const navMatch = content.match(/navigationSessionId['"]\s*:\s*['"]([^'"]+)['"]/)
           if (navMatch) navigationSessionId = navMatch[1]
           const csrfMatch = content.match(/csrf_token['"]\s*:\s*['"]([^'"]+)['"]/)
           if (csrfMatch) csrfToken = csrfMatch[1]
         }
-      })
+      }
 
       const setCookies = response.headers['set-cookie']
       let cookieString = ''
@@ -276,9 +278,9 @@ class RedditScraper {
         feedLength += posts.length
         distance = feedLength - 4
 
-        const $ = cheerio.load(rsp.data)
-        const lastPost = $('shreddit-post').last()
-        const newAfter = lastPost.length ? this.extractPaginationToken(rsp.data, lastPost) : null
+        const doc = parseDocument(rsp.data)
+        const lastPost = selectAll('shreddit-post', doc).at(-1)
+        const newAfter = lastPost ? this.extractPaginationToken(rsp.data, lastPost) : null
 
         logger.debug(
           `Page ${pageCount}: Extracted pagination token: ${newAfter ? newAfter.substring(0, 30) + '...' : 'none'}`
@@ -319,23 +321,26 @@ class RedditScraper {
   }
   extractPaginationToken(html, lastPost) {
     try {
-      let postId = lastPost.attr('id')
+      let postId = lastPost ? getAttributeValue(lastPost, 'id') : undefined
 
-      if (!postId) {
-        postId = lastPost.attr('thingid') || lastPost.attr('thing-id') || lastPost.attr('post-id')
+      if (!postId && lastPost) {
+        postId =
+          getAttributeValue(lastPost, 'thingid') ||
+          getAttributeValue(lastPost, 'thing-id') ||
+          getAttributeValue(lastPost, 'post-id')
       }
 
-      if (!postId) {
-        const htmlStr = lastPost.toString()
+      if (!postId && lastPost) {
+        const htmlStr = getOuterHTML(lastPost)
         const idMatch = htmlStr.match(/id="([^"]+)"/)
         if (idMatch) postId = idMatch[1]
       }
 
       if (!postId) {
-        const $ = require('cheerio').load(html)
-        const allPosts = $('shreddit-post')
-        if (allPosts.length > 0) {
-          const lastPostHtml = allPosts.last().toString()
+        const doc = parseDocument(html)
+        const last = selectAll('shreddit-post', doc).at(-1)
+        if (last) {
+          const lastPostHtml = getOuterHTML(last)
           const t3Match = lastPostHtml.match(/t3_([a-zA-Z0-9]+)/)
           if (t3Match) postId = t3Match[1]
         }
@@ -380,60 +385,55 @@ class RedditScraper {
 
   parsePosts(html) {
     try {
-      const $ = cheerio.load(html)
+      const doc = parseDocument(html)
       const posts = []
-      $('shreddit-post').each((_, el) => {
+      for (const el of selectAll('shreddit-post', doc)) {
         try {
-          const $post = $(el)
+          const attr = name => getAttributeValue(el, name)
           const post = {
-            id: $post.attr('id'),
-            title: $post.attr('post-title'),
-            author: $post.attr('author'),
-            authorId: $post.attr('author-id'),
-            score: parseInt($post.attr('score')) || 0,
-            commentCount: parseInt($post.attr('comment-count')) || 0,
-            subreddit: $post.attr('subreddit-name'),
-            subredditId: $post.attr('subreddit-id'),
-            postType: $post.attr('post-type'),
-            domain: $post.attr('domain'),
-            permalink: $post.attr('permalink'),
-            contentHref: $post.attr('content-href'),
-            createdTimestamp: $post.attr('created-timestamp'),
-            voteType: $post.attr('vote-type') || '',
-            isEmbeddable: $post.attr('is-embeddable') === 'true',
-            feedIndex: parseInt($post.attr('feedIndex')) || 0,
-            authorIcon: $post.attr('icon'),
+            id: attr('id'),
+            title: attr('post-title'),
+            author: attr('author'),
+            authorId: attr('author-id'),
+            score: parseInt(attr('score')) || 0,
+            commentCount: parseInt(attr('comment-count')) || 0,
+            subreddit: attr('subreddit-name'),
+            subredditId: attr('subreddit-id'),
+            postType: attr('post-type'),
+            domain: attr('domain'),
+            permalink: attr('permalink'),
+            contentHref: attr('content-href'),
+            createdTimestamp: attr('created-timestamp'),
+            voteType: attr('vote-type') || '',
+            isEmbeddable: attr('is-embeddable') === 'true',
+            feedIndex: parseInt(attr('feedindex') || attr('feedIndex')) || 0,
+            authorIcon: attr('icon'),
           }
 
           if (!post.createdTimestamp) {
-            const timeago = $post.find('faceplate-timeago')
-            if (timeago.length) {
-              post.createdTimestamp = timeago.attr('ts')
+            const timeago = selectOne('faceplate-timeago', el)
+            if (timeago) {
+              post.createdTimestamp = getAttributeValue(timeago, 'ts')
             }
           }
 
-          const txt = $post.find('[slot="text-body"]')
-          if (txt.length) {
-            const c = txt.find('.md').text().trim() || txt.text().trim()
+          const txt = selectOne('[slot="text-body"]', el)
+          if (txt) {
+            const md = selectOne('.md', txt)
+            const c = (md ? textContent(md) : '').trim() || textContent(txt).trim()
             if (c) post.content = c
           }
 
-          const flair = $post.find('shreddit-post-flair .flair-content')
-          if (flair.length) post.flair = flair.text().trim()
+          const flair = selectOne('shreddit-post-flair .flair-content', el)
+          if (flair) post.flair = textContent(flair).trim()
           if (post.postType === 'image') {
-            let img = null
-
-            const contentImg = $post
-              .find('[slot="media"] img, .media-container img, .image-container img')
-              .first()
-            if (contentImg.length) {
-              img = contentImg
-            } else {
-              const allImages = $post.find('img')
-              img = allImages
-                .filter((i, elem) => {
-                  const src = $(elem).attr('src') || ''
-                  const alt = $(elem).attr('alt') || ''
+            let img =
+              selectOne('[slot="media"] img, .media-container img, .image-container img', el) || null
+            if (!img) {
+              img =
+                selectAll('img', el).find(elem => {
+                  const src = getAttributeValue(elem, 'src') || ''
+                  const alt = getAttributeValue(elem, 'alt') || ''
 
                   return (
                     !src.includes('snoovatar') &&
@@ -445,13 +445,12 @@ class RedditScraper {
                     !alt.toLowerCase().includes('user') &&
                     src.length > 50
                   )
-                })
-                .first()
+                }) || null
             }
 
-            if (img && img.length) {
-              const imageUrl = img.attr('src')
-              const imageAlt = img.attr('alt')
+            if (img) {
+              const imageUrl = getAttributeValue(img, 'src')
+              const imageAlt = getAttributeValue(img, 'alt')
 
               if (
                 imageUrl &&
@@ -465,34 +464,36 @@ class RedditScraper {
               }
             }
           } else if (post.postType === 'video') {
-            const vid = $post.find('shreddit-player-2')
-            if (vid.length) {
-              post.videoSrc = vid.attr('src')
-              post.poster = vid.attr('poster')
-              const pkg = vid.attr('packaged-media-json')
+            const vid = selectOne('shreddit-player-2', el)
+            if (vid) {
+              post.videoSrc = getAttributeValue(vid, 'src')
+              post.poster = getAttributeValue(vid, 'poster')
+              const pkg = getAttributeValue(vid, 'packaged-media-json')
               if (pkg) {
                 try {
                   post.videoMetadata = JSON.parse(pkg.replace(/&quot;/g, '"'))
-                } catch {}
+                } catch (parseError) {
+                  logger.warn('Failed to parse video metadata JSON:', parseError.message)
+                }
               }
             }
 
-            const mediaUi = $post.find('shreddit-media-ui')
-            if (mediaUi.length) {
-              const preview = mediaUi.attr('preview')
+            const mediaUi = selectOne('shreddit-media-ui', el)
+            if (mediaUi) {
+              const preview = getAttributeValue(mediaUi, 'preview')
               if (preview && !post.videoSrc) {
                 post.videoSrc = preview
               }
-              const poster = mediaUi.attr('poster')
+              const poster = getAttributeValue(mediaUi, 'poster')
               if (poster && !post.poster) {
                 post.poster = poster
               }
             }
 
-            const videoEl = $post.find('video')
-            if (videoEl.length && !post.videoSrc) {
-              post.videoSrc = videoEl.attr('src')
-              post.poster = videoEl.attr('poster')
+            const videoEl = selectOne('video', el)
+            if (videoEl && !post.videoSrc) {
+              post.videoSrc = getAttributeValue(videoEl, 'src')
+              post.poster = getAttributeValue(videoEl, 'poster')
             }
 
             if (!post.videoSrc && post.contentHref && post.contentHref.includes('v.redd.it')) {
@@ -508,7 +509,7 @@ class RedditScraper {
         } catch (err) {
           logger.error('Error parsing individual post:', err.message)
         }
-      })
+      }
 
       logger.info(`Parsed ${posts.length} posts from HTML`)
       return posts
@@ -591,26 +592,21 @@ class RedditScraper {
   }
   parseComments(html, maxComments = 50) {
     try {
-      const $ = cheerio.load(html)
+      const doc = parseDocument(html)
       const comments = []
-      $('shreddit-comment').each((_, el) => {
-        if (comments.length >= maxComments) return false
+      for (const el of selectAll('shreddit-comment', doc)) {
+        if (comments.length >= maxComments) break
         try {
-          const $c = $(el)
-
+          const attr = name => getAttributeValue(el, name)
           let commentId =
-            $c.attr('thingId') ||
-            $c.attr('thingid') ||
-            $c.attr('thing-id') ||
-            $c.attr('commentid') ||
-            $c.attr('id')
-
-          if (!commentId && el.attribs) {
-            commentId = el.attribs.thingId || el.attribs.thingid || el.attribs['thing-id']
-          }
+            attr('thingid') ||
+            attr('thingId') ||
+            attr('thing-id') ||
+            attr('commentid') ||
+            attr('id')
 
           if (!commentId) {
-            const htmlStr = $.html($c)
+            const htmlStr = getOuterHTML(el)
             const thingIdMatch = htmlStr.match(/thingId="([^"]+)"/i)
             if (thingIdMatch) {
               commentId = thingIdMatch[1]
@@ -619,30 +615,31 @@ class RedditScraper {
 
           const comment = {
             id: commentId,
-            author: $c.attr('author'),
-            score: parseInt($c.attr('score')) || 0,
-            depth: parseInt($c.attr('depth')) || 0,
-            parentId: $c.attr('parentId') || $c.attr('parent-id'),
-            postId: $c.attr('postId') || $c.attr('post-id'),
-            permalink: $c.attr('permalink'),
-            contentType: $c.attr('content-type'),
-            ariaLabel: $c.attr('ariaLabel'),
+            author: attr('author'),
+            score: parseInt(attr('score')) || 0,
+            depth: parseInt(attr('depth')) || 0,
+            parentId: attr('parentid') || attr('parentId') || attr('parent-id'),
+            postId: attr('postid') || attr('postId') || attr('post-id'),
+            permalink: attr('permalink'),
+            contentType: attr('content-type'),
+            ariaLabel: attr('arialabel') || attr('ariaLabel'),
           }
 
-          const cc = $c.find('[slot="comment"]')
-          if (cc.length) {
-            const text = cc.find('.md').text().trim() || cc.text().trim()
+          const cc = selectOne('[slot="comment"]', el)
+          if (cc) {
+            const md = selectOne('.md', cc)
+            const text = (md ? textContent(md) : '').trim() || textContent(cc).trim()
             if (text) comment.content = text
           }
 
-          const timeago = $c.find('faceplate-timeago')
-          if (timeago.length) comment.timestamp = timeago.attr('ts')
+          const timeago = selectOne('faceplate-timeago', el)
+          if (timeago) comment.timestamp = getAttributeValue(timeago, 'ts')
 
-          const act = $c.find('shreddit-comment-action-row')
-          if (act.length) comment.voteState = act.attr('vote-state')
+          const act = selectOne('shreddit-comment-action-row', el)
+          if (act) comment.voteState = getAttributeValue(act, 'vote-state')
 
-          const av = $c.find('[slot="commentAvatar"] img')
-          if (av.length) comment.authorIcon = av.attr('src')
+          const av = selectOne('[slot="commentAvatar"] img', el)
+          if (av) comment.authorIcon = getAttributeValue(av, 'src')
 
           if (comment.content && comment.id) {
             comments.push(comment)
@@ -650,7 +647,7 @@ class RedditScraper {
         } catch (err) {
           logger.error('Error parsing individual comment:', err.message)
         }
-      })
+      }
 
       logger.info(`Parsed ${comments.length} comments from HTML`)
       return comments

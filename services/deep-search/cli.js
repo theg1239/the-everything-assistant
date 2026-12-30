@@ -30,6 +30,22 @@ program
   })
 
 program
+  .command('migrate')
+  .description('Run one-time schema migrations on an existing knowledge base database')
+  .action(async () => {
+    try {
+      console.log('Running knowledge base migrations...')
+      const kb = new KnowledgeBase()
+      await kb.migrate()
+      console.log('Knowledge base migrations completed successfully')
+      await kb.cleanup()
+    } catch (error) {
+      console.error('Migration failed:', error.message)
+      process.exit(1)
+    }
+  })
+
+program
   .command('scrape')
   .description('Scrape Reddit data')
   .option('-s, --subreddit <name>', 'Specific subreddit to scrape')

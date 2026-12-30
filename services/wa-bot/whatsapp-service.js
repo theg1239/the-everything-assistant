@@ -2,8 +2,49 @@ const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js')
 const qrcode = require('qrcode-terminal')
 const EventEmitter = require('events')
 
-const ownerNumber = process.env.WHATSAPP_OWNER_NUMBER
-const CONTACT_LOOKUP_CONCURRENCY = 5
+function parsePositiveInt(value, fallback) {
+  const parsed = Number.parseInt(value || '', 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
+}
+
+function parseNonNegativeInt(value, fallback) {
+  const parsed = Number.parseInt(value || '', 10)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback
+}
+
+function loadConfig(env = process.env) {
+  return {
+    ownerNumber: env.WHATSAPP_OWNER_NUMBER || '',
+    clientId: env.WHATSAPP_CLIENT_ID || 'wa-bot-client',
+    webVersion: env.WHATSAPP_WEB_VERSION || '',
+    chromePath: env.WHATSAPP_CHROME_PATH || '',
+    puppeteerTimeoutMs: parsePositiveInt(env.WHATSAPP_PUPPETEER_TIMEOUT_MS, 60000),
+    contactLookupConcurrency: parsePositiveInt(env.WHATSAPP_CONTACT_LOOKUP_CONCURRENCY, 5),
+    contextMaxMessages: parsePositiveInt(env.WHATSAPP_CONTEXT_MAX_MESSAGES, 10),
+    contextMaxAgeMs: parsePositiveInt(env.WHATSAPP_CONTEXT_MAX_AGE_MS, 30 * 60 * 1000),
+    contextCleanupIntervalMs: parsePositiveInt(
+      env.WHATSAPP_CONTEXT_CLEANUP_INTERVAL_MS,
+      5 * 60 * 1000
+    ),
+    rateLimitWindowMs: parsePositiveInt(env.WHATSAPP_RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
+    rateLimitMaxMessages: parsePositiveInt(env.WHATSAPP_RATE_LIMIT_MAX_MESSAGES, 10),
+    dmThresholdChars: parsePositiveInt(env.WHATSAPP_DM_THRESHOLD_CHARS, 300),
+    maxMessageLength: parsePositiveInt(
+      env.WHATSAPP_MAX_MESSAGE_LENGTH || env.MAX_MESSAGE_LENGTH,
+      4000
+    ),
+    messageDelayMs: parseNonNegativeInt(
+      env.WHATSAPP_MESSAGE_DELAY_MS || env.MESSAGE_DELAY_MS,
+      1000
+    ),
+    recentBotMessageTtlMs: parsePositiveInt(env.WHATSAPP_RECENT_BOT_MESSAGE_TTL_MS, 5 * 60 * 1000),
+    historyDefaultLimit: parsePositiveInt(env.WHATSAPP_HISTORY_DEFAULT_LIMIT, 150),
+    historyQuestionLimit: parsePositiveInt(env.WHATSAPP_HISTORY_QUESTION_LIMIT, 250),
+    historyMinLimit: parsePositiveInt(env.WHATSAPP_HISTORY_MIN_LIMIT, 20),
+    historyMaxLimit: parsePositiveInt(env.WHATSAPP_HISTORY_MAX_LIMIT, 800),
+    historyMaxAgeDays: parseNonNegativeInt(env.WHATSAPP_HISTORY_MAX_AGE_DAYS, 7),
+  }
+}
 
 async function mapWithConcurrency(items, limit, fn) {
   const results = new Array(items.length)
@@ -22,6 +63,7 @@ async function mapWithConcurrency(items, limit, fn) {
 class WhatsAppService extends EventEmitter {
   constructor(options = {}) {
     super()
+    this.config = loadConfig(options.env)
     this.client = null
     this.isReady = false
     this.options = {
@@ -37,14 +79,17 @@ class WhatsAppService extends EventEmitter {
     this.contactLookupDisabled = false
     this.contactLookupDisabledReason = null
     this.contextConfig = {
-      maxMessages: 10,
-      maxAge: 30 * 60 * 1000,
-      cleanupInterval: 5 * 60 * 1000,
+      maxMessages: this.config.contextMaxMessages,
+      maxAge: this.config.contextMaxAgeMs,
+      cleanupInterval: this.config.contextCleanupIntervalMs,
     }
   }
 
   getChromePath() {
     const fs = require('fs')
+    if (this.config.chromePath) {
+      return this.config.chromePath
+    }
     const chromePaths = [
       '/usr/bin/google-chrome',
       '/usr/bin/google-chrome-stable',
@@ -56,12 +101,10 @@ class WhatsAppService extends EventEmitter {
     ]
 
     for (const path of chromePaths) {
-      try {
-        if (path.startsWith('/') && fs.existsSync(path)) {
-          console.log(`🌐 Using Chrome at: ${path}`)
-          return path
-        }
-      } catch (error) {}
+      if (path.startsWith('/') && fs.existsSync(path)) {
+        console.log(`🌐 Using Chrome at: ${path}`)
+        return path
+      }
     }
 
     console.log('🌐 Using default Puppeteer Chromium')
@@ -74,21 +117,21 @@ class WhatsAppService extends EventEmitter {
 
       this.client = new Client({
         authStrategy: new LocalAuth({
-          clientId: 'wa-bot-client',
+          clientId: this.config.clientId,
           dataPath: this.options.sessionPath,
         }),
         puppeteer: {
           headless: true,
           args: this.options.puppeteerArgs,
           executablePath: this.getChromePath(),
-          timeout: 60000,
+          timeout: this.config.puppeteerTimeoutMs,
           handleSIGINT: false,
           handleSIGTERM: false,
           handleSIGHUP: false,
         },
-        ...(process.env.WHATSAPP_WEB_VERSION
+        ...(this.config.webVersion
           ? {
-              webVersion: process.env.WHATSAPP_WEB_VERSION,
+              webVersion: this.config.webVersion,
               webVersionCache: {
                 type: 'remote',
                 remotePath:
@@ -490,59 +533,6 @@ class WhatsAppService extends EventEmitter {
     }
   }
 
-  async fetchAllChatMessages(chat, options = {}) {
-    const { batchSize = 200, maxMessages = 800, yieldToLoop = false } = options
-
-    const messages = []
-    const seenMessageIds = new Set()
-    const effectiveBatchSize = Math.max(1, Math.min(Math.floor(batchSize) || 1, 300))
-
-    let remaining = Math.max(maxMessages, 0)
-    let cursor = null
-
-    while (remaining > 0) {
-      const limit = Math.min(effectiveBatchSize, remaining)
-      const fetchOptions = { limit }
-      if (cursor) {
-        fetchOptions.before = cursor
-      }
-
-      const batch = await chat.fetchMessages(fetchOptions)
-      if (!batch || batch.length === 0) {
-        break
-      }
-
-      for (const message of batch) {
-        const serializedId = message?.id?._serialized
-        if (serializedId && seenMessageIds.has(serializedId)) {
-          continue
-        }
-
-        messages.push(message)
-        if (serializedId) {
-          seenMessageIds.add(serializedId)
-        }
-
-        remaining -= 1
-        if (remaining <= 0) {
-          break
-        }
-      }
-
-      if (batch.length < limit || remaining <= 0) {
-        break
-      }
-
-      cursor = batch[batch.length - 1]
-
-      if (yieldToLoop) {
-        await this.delay(0)
-      }
-    }
-
-    return messages
-  }
-
   async handleIncomingMessage(message) {
     if (!this.isReady || message.isStatus) {
       return
@@ -652,7 +642,8 @@ class WhatsAppService extends EventEmitter {
     const { body, from, fromName, chatId, isGroup } = messageData
     const command = body.toLowerCase().split(' ')[0]
     const args = body.slice(command.length).trim()
-    const isBotOwner = messageData.fromMe || from === ownerNumber
+    const isBotOwner =
+      messageData.fromMe || Boolean(this.config.ownerNumber && from === this.config.ownerNumber)
 
     console.log(`🤖 Processing command: ${command} from ${fromName}`)
 
@@ -721,7 +712,7 @@ class WhatsAppService extends EventEmitter {
             originalChat,
             'the !everyone command only works in group chats'
           )
-        } else if (from !== ownerNumber) {
+        } else if (!this.config.ownerNumber || from !== this.config.ownerNumber) {
           await this.sendMessageToChat(
             originalChat,
             'only the bot owner can use the !everyone command'
@@ -866,7 +857,10 @@ class WhatsAppService extends EventEmitter {
         Number.isFinite(limitOverride) &&
         !Number.isNaN(limitOverride)
       ) {
-        sanitizedLimit = Math.min(Math.max(Math.floor(limitOverride), 20), 2000)
+        sanitizedLimit = Math.min(
+          Math.max(Math.floor(limitOverride), this.config.historyMinLimit),
+          this.config.historyMaxLimit
+        )
       } else if (limitOverride !== null) {
         console.warn('⚠️ Invalid limit override provided for !context, ignoring.', {
           limitOverride,
@@ -879,26 +873,19 @@ class WhatsAppService extends EventEmitter {
 
       void this.sendTypingToChat(originalChat)
 
-      const defaultLimit = 150
-      const maxAutoLimit = 800
-      const fetchAllThreshold = 220
+      const defaultLimit = this.config.historyDefaultLimit
+      const maxLimit = this.config.historyMaxLimit
+      const questionLimit = Math.min(maxLimit, this.config.historyQuestionLimit)
 
-      let historyLimit =
-        sanitizedLimit ?? (trimmedQuestion ? Math.min(maxAutoLimit, 250) : defaultLimit)
-      historyLimit = Math.max(20, Math.min(historyLimit, maxAutoLimit))
+      let historyLimit = sanitizedLimit ?? (trimmedQuestion ? questionLimit : defaultLimit)
+      historyLimit = Math.max(this.config.historyMinLimit, Math.min(historyLimit, maxLimit))
 
-      const fetchAll = historyLimit > fetchAllThreshold
-      const maxAgeDays = sanitizedLimit !== null ? null : trimmedQuestion ? null : 7
-      const batchSize = fetchAll
-        ? Math.min(200, Math.max(50, Math.floor(historyLimit / 2)))
-        : Math.max(20, historyLimit)
+      const maxAgeDays =
+        sanitizedLimit !== null ? null : trimmedQuestion ? null : this.config.historyMaxAgeDays
 
       const recentMessages = await this.getChatHistory(originalChat, historyLimit, {
-        fetchAll,
         maxMessages: historyLimit,
         maxAgeDays,
-        batchSize,
-        yieldToLoop: true,
       })
 
       if (recentMessages.length === 0) {
@@ -949,37 +936,22 @@ Keep the response concise but informative.`
     }
   }
 
-  async getChatHistory(chat, limit = 100, options = {}) {
+  async getChatHistory(chat, limit = this.config.historyDefaultLimit, options = {}) {
     try {
       const {
-        fetchAll = false,
         maxMessages = limit,
-        maxAgeDays = 7,
-        batchSize = 200,
-        yieldToLoop = false,
+        maxAgeDays = this.config.historyMaxAgeDays,
       } = options
 
-      const maxCount = Math.max(maxMessages || limit || 100, 1)
+      const maxCount = Math.max(maxMessages || limit || this.config.historyDefaultLimit, 1)
 
       console.log(`📖 Fetching chat history for ${chat.name || chat.id.user}`, {
-        fetchAll,
         requestedLimit: limit,
         maxMessages: maxCount,
         maxAgeDays,
-        batchSize,
       })
 
-      let messages
-      if (fetchAll) {
-        messages = await this.fetchAllChatMessages(chat, {
-          maxMessages: maxCount,
-          batchSize,
-          yieldToLoop,
-        })
-      } else {
-        const directLimit = Math.min(maxCount, Math.max(1, Math.floor(batchSize) || 1))
-        messages = await chat.fetchMessages({ limit: directLimit })
-      }
+      const messages = await chat.fetchMessages({ limit: maxCount })
 
       if (!messages || messages.length === 0) {
         return []
@@ -1044,7 +1016,7 @@ Keep the response concise but informative.`
       const uniqueCandidates = [...firstCandidateByKey.values()]
       const resolvedContacts = await mapWithConcurrency(
         uniqueCandidates,
-        CONTACT_LOOKUP_CONCURRENCY,
+        this.config.contactLookupConcurrency,
         ({ message, normalizedId }) => this.resolveContact(message, normalizedId)
       )
       const contactCache = new Map(
@@ -1135,8 +1107,8 @@ Keep the response concise but informative.`
         shouldTagEveryone
       )
       const responseLength = formattedResponse.text.length
-      const isLongResponse = responseLength > 300
-      const isBotOwner = messageData.from === ownerNumber
+      const isLongResponse = responseLength > this.config.dmThresholdChars
+      const isBotOwner = Boolean(this.config.ownerNumber && messageData.from === this.config.ownerNumber)
 
       console.log(
         `📏 Response length: ${responseLength} chars, ${isLongResponse ? (isBotOwner ? 'bot owner - sending in current chat' : 'sending to DM') : 'sending in current chat'}${shouldTagEveryone ? ' with @everyone tags' : ''}`
@@ -1178,7 +1150,7 @@ Keep the response concise but informative.`
       return false
     }
 
-    if (messageData.from !== ownerNumber) {
+    if (!this.config.ownerNumber || messageData.from !== this.config.ownerNumber) {
       return false
     }
 
@@ -1448,12 +1420,9 @@ all systems running normally`
 
       if (sentMessage && sentMessage.id) {
         this.recentBotMessages.add(sentMessage.id._serialized)
-        setTimeout(
-          () => {
-            this.recentBotMessages.delete(sentMessage.id._serialized)
-          },
-          5 * 60 * 1000
-        )
+        setTimeout(() => {
+          this.recentBotMessages.delete(sentMessage.id._serialized)
+        }, this.config.recentBotMessageTtlMs)
       }
 
       return true
@@ -1463,7 +1432,7 @@ all systems running normally`
     }
   }
 
-  async sendLongMessage(phoneNumber, text, chunkSize = 4000) {
+  async sendLongMessage(phoneNumber, text, chunkSize = this.config.maxMessageLength) {
     if (!text || text.length <= chunkSize) {
       return await this.sendMessage(phoneNumber, text || '❌ Empty response received.')
     }
@@ -1477,12 +1446,12 @@ all systems running normally`
       await this.sendMessage(phoneNumber, prefix + chunk)
 
       if (i < chunks.length - 1) {
-        await this.delay(1000)
+        await this.delay(this.config.messageDelayMs)
       }
     }
   }
 
-  async sendLongMessageToChat(chat, text, chunkSize = 4000) {
+  async sendLongMessageToChat(chat, text, chunkSize = this.config.maxMessageLength) {
     if (!text || text.length <= chunkSize) {
       return await this.sendMessageToChat(chat, text || 'empty response received.')
     }
@@ -1496,12 +1465,12 @@ all systems running normally`
       await this.sendMessageToChat(chat, prefix + chunk)
 
       if (i < chunks.length - 1) {
-        await this.delay(1000)
+        await this.delay(this.config.messageDelayMs)
       }
     }
   }
 
-  splitMessage(text, chunkSize = 4000) {
+  splitMessage(text, chunkSize = this.config.maxMessageLength) {
     const chunks = []
     let currentChunk = ''
 
@@ -1558,8 +1527,8 @@ all systems running normally`
       return false
     }
 
-    const windowMs = 15 * 60 * 1000
-    const maxMessages = 10
+    const windowMs = this.config.rateLimitWindowMs
+    const maxMessages = this.config.rateLimitMaxMessages
 
     const recentMessages = userLimits.filter(timestamp => now - timestamp < windowMs)
     return recentMessages.length >= maxMessages
@@ -1567,7 +1536,7 @@ all systems running normally`
 
   updateRateLimit(phoneNumber) {
     const now = Date.now()
-    const windowMs = 15 * 60 * 1000
+    const windowMs = this.config.rateLimitWindowMs
 
     if (!this.rateLimits.has(phoneNumber)) {
       this.rateLimits.set(phoneNumber, [])

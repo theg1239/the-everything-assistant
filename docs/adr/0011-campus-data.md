@@ -14,6 +14,7 @@
 - Our own uploads are stored as `CAT-1`, callers send `cat1`. Labels are compared by letters and digits.
 - The public search accepts a code or a title. If several courses match it returns them and asks for one.
 - A paper names its campus only when it is not this one.
+- The shared collection's addresses are settings, and its files are served from our own address (`lib/papers/files.ts`). The setting is a fixed folder and only PDF names are accepted, so the route cannot be used to fetch anything else.
 
 **Calendar** (`lib/data/academic-calendar.ts`)
 

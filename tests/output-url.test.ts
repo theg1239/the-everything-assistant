@@ -25,13 +25,17 @@ test('model links must be absolute web URLs and PDF previews require known hosts
   const syllabus = 'https://storage.googleapis.com/examcooker/syllabi/a.pdf'
   assert.equal(documentUrl(syllabus), syllabus)
   for (const url of [
-    'https://storage.googleapis.com/papers-codechefvit-prod/papers/a.pdf',
     'https://examcooker.acmvit.in/past_papers/BCSE302L/paper/8eb96dba-1499-4d68-87a3-2c08be16421f',
   ]) {
     assert.equal(documentUrl(url), url)
   }
   assert.equal(documentUrl('https://examcooker.acmvit.in/api/auth/signout'), undefined)
   process.env.NEXT_PUBLIC_BASE_URL = 'https://app.test'
+  assert.equal(
+    documentUrl('https://app.test/api/papers/a/b.pdf'),
+    'https://app.test/api/papers/a/b.pdf'
+  )
+  assert.equal(documentUrl('https://app.test/api/papers/a/b.html'), undefined)
   const file = 'https://app.test/api/files/upload?id=' + 'a'.repeat(21)
   assert.equal(documentUrl(file), file + '&view=1')
   assert.equal(documentUrl(file + '&view=1'), file + '&view=1')

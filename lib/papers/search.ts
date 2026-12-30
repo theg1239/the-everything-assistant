@@ -1,7 +1,8 @@
 import { isCourseCodeFormat, normalizeCourseCode, searchCourseCatalog } from '../course-map'
 import { searchExamCooker } from '../scrapers/examcooker'
-import { searchCodeChef } from '../scrapers/papers-codechef'
+import { searchSharedPapers } from '../scrapers/shared-papers'
 import { searchArchive } from './archive'
+import { ownPaperLinks } from './files'
 
 export interface Paper {
   courseCode: string
@@ -22,7 +23,7 @@ export interface PaperQuery {
 
 const sources: Record<string, (query: PaperQuery, signal: AbortSignal) => Promise<Paper[]>> = {
   Archive: searchArchive,
-  CodeChef: searchCodeChef,
+  Shared: searchSharedPapers,
   ExamCooker: searchExamCooker,
 }
 
@@ -68,7 +69,7 @@ export async function searchPapers(course: string, examType?: string, year?: str
   }
   return {
     codes: query.codes,
-    papers: [...papers.values()],
+    papers: ownPaperLinks([...papers.values()]),
     sources: results.flatMap(({ name, papers }) => (papers ? name : [])),
     unavailable: results.flatMap(({ name, papers }) => (papers ? [] : name)),
   }

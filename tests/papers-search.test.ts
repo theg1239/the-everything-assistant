@@ -6,6 +6,7 @@ import { searchPapers } from '../lib/papers/search'
 
 process.env.PAPERS_DATABASE_URL = 'postgres://fixture@127.0.0.1:1/fixture'
 process.env.EXAMCOOKER_API_KEY = 'fixture'
+process.env.SHARED_PAPERS_URL = 'https://shared.test/api/papers'
 
 const archived = {
   courseCode: 'BCSE302L',
@@ -15,14 +16,14 @@ const archived = {
   metadata: 'A1 Fall',
   url: 'https://example.test/paper.pdf',
 }
-const codeChef = (...papers: object[]) => Response.json({ status: 'success', data: { papers } })
+const shared = (...papers: object[]) => Response.json({ status: 'success', data: { papers } })
 const examCooker = (...papers: object[]) => Response.json({ success: true, papers })
 
 test('every source is searched and a duplicate link keeps the archive record', async t => {
   t.mock.method(Pool.prototype, 'query', async () => ({ rows: [archived] }))
   t.mock.method(globalThis, 'fetch', async (url: string) =>
-    url.includes('codechef')
-      ? codeChef({ subject: 'Database Systems [BCSE302L]', file_url: archived.url, exam: 'FAT' })
+    url.startsWith('https://shared.test/')
+      ? shared({ subject: 'Database Systems [BCSE302L]', file_url: archived.url, exam: 'FAT' })
       : examCooker({ title: 'Database Systems BCSE302L', url: archived.url })
   )
   const result = await searchPapers('bcse 302l')
@@ -34,8 +35,8 @@ test('every source is searched and a duplicate link keeps the archive record', a
 test('a course name finds papers for each matching course and drops other courses', async t => {
   t.mock.method(Pool.prototype, 'query', async () => ({ rows: [] }))
   t.mock.method(globalThis, 'fetch', async (url: string) =>
-    url.includes('codechef')
-      ? codeChef(
+    url.startsWith('https://shared.test/')
+      ? shared(
           { subject: 'Operating Systems [BCSE303L]', file_url: 'https://example.test/1', exam: 'FAT' },
           { subject: 'Operating Systems [BITE303L]', file_url: 'https://example.test/2', exam: 'FAT' },
           { subject: 'Operating Systems [BITE303L]', file_url: 'https://example.test/3', exam: 'CAT-1' },
@@ -55,10 +56,10 @@ test('failed sources are named, never mistaken for "no papers", and leak no erro
     throw new Error('private db error')
   })
   t.mock.method(globalThis, 'fetch', async (url: string) =>
-    url.includes('codechef') ? Response.json({ papers: [] }) : new Response(null, { status: 503 })
+    url.startsWith('https://shared.test/') ? Response.json({ papers: [] }) : new Response(null, { status: 503 })
   )
   const result = await searchPapers('BCSE302L')
-  assert.deepEqual(result.unavailable, ['Archive', 'CodeChef', 'ExamCooker'])
+  assert.deepEqual(result.unavailable, ['Archive', 'Shared', 'ExamCooker'])
   assert.doesNotMatch(JSON.stringify(result), /private db/)
 })
 
@@ -67,7 +68,7 @@ test('links that are not web addresses are dropped', async t => {
     rows: [{ ...archived, url: 'javascript:alert(1)' }],
   }))
   t.mock.method(globalThis, 'fetch', async (url: string) =>
-    url.includes('codechef') ? codeChef() : examCooker()
+    url.startsWith('https://shared.test/') ? shared() : examCooker()
   )
   assert.deepEqual((await searchPapers('BCSE302L')).papers, [])
 })
@@ -81,7 +82,7 @@ test('a source that ignores cancellation cannot hold the search open', async t =
   t.mock.timers.tick(5000)
   const result = await pending
   assert.equal(result.papers.length, 1)
-  assert.deepEqual(result.unavailable, ['CodeChef', 'ExamCooker'])
+  assert.deepEqual(result.unavailable, ['Shared', 'ExamCooker'])
 })
 
 test('a code typed beside a course name finds that course', () => {

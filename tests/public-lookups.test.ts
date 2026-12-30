@@ -7,6 +7,7 @@ import { POST } from '../app/api/lyrics/route'
 
 process.env.PAPERS_DATABASE_URL = 'postgres://fixture@127.0.0.1:1/fixture'
 process.env.EXAMCOOKER_API_KEY = 'fixture'
+process.env.SHARED_PAPERS_URL = 'https://shared.test/api/papers'
 
 function fakeCache(t: TestContext) {
   const entries = new Map<string, Response>()
@@ -38,7 +39,7 @@ const post = (body: unknown) =>
 
 function emptySources(url: string) {
   return Response.json(
-    url.includes('codechef') ? { data: { papers: [] } } : { success: true, papers: [] }
+    url.startsWith('https://shared.test/') ? { data: { papers: [] } } : { success: true, papers: [] }
   )
 }
 
@@ -110,7 +111,7 @@ test('an incomplete empty search is retried. Only a confirmed miss is cached for
   const db = t.mock.method(Pool.prototype, 'query', async () => ({ rows: [] }))
   let failed = true
   t.mock.method(globalThis, 'fetch', (url: string) =>
-    failed && url.includes('codechef')
+    failed && url.startsWith('https://shared.test/')
       ? Response.json({ error: 'offline' })
       : emptySources(url)
   )

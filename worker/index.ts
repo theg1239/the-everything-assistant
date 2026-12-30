@@ -7,6 +7,7 @@ import {
   filePolicy,
   sketchPolicy,
 } from '../lib/security-headers'
+import { papersPath } from '../lib/output-url'
 import { uploadPath } from '../lib/upload-access'
 import { purgeDeleted } from '../lib/db'
 import { startDue } from '../lib/dream/schedule'
@@ -80,8 +81,8 @@ export default {
           url.pathname === '/hub/sketch' &&
           response.headers.get('Content-Security-Policy') === sketchPolicy
         const file =
-          url.pathname === uploadPath &&
-          url.searchParams.get('view') === '1' &&
+          (url.pathname.startsWith(papersPath) ||
+            (url.pathname === uploadPath && url.searchParams.get('view') === '1')) &&
           response.headers.get('Content-Type') === 'application/pdf'
         const framed = sketch ? sketchPolicy : file ? filePolicy : null
         headers.set('Content-Security-Policy', framed ?? policy)

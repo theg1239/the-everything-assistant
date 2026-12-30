@@ -2,8 +2,6 @@ import * as z from 'zod'
 import type { Paper, PaperQuery } from '../papers/search'
 import { labelHasExamType } from './exam-type'
 
-export const CODECHEF_SOURCE = 'CodeChef'
-const endpoint = 'https://www.papers.codechefvit.com/api/papers'
 
 const responseSchema = z.object({ data: z.object({ papers: z.array(z.unknown()) }) })
 const paperSchema = z.object({
@@ -16,20 +14,22 @@ const paperSchema = z.object({
   campus: z.string().catch(''),
 })
 
-export async function searchCodeChef(
+export async function searchSharedPapers(
   { codes, terms, examType, year }: PaperQuery,
   signal: AbortSignal
 ): Promise<Paper[]> {
+  const endpoint = process.env.SHARED_PAPERS_URL
+  if (!endpoint) throw new Error('SHARED_PAPERS_URL is not configured')
   const pages = await Promise.all(
     terms.map(async term => {
       const response = await fetch(`${endpoint}?subject=${encodeURIComponent(term)}`, {
         headers: { accept: 'application/json' },
         signal,
       })
-      if (!response.ok) throw new Error(`CodeChef responded with ${response.status}`)
+      if (!response.ok) throw new Error(`Shared papers responded with ${response.status}`)
       const rows = responseSchema.parse(await response.json()).data.papers
       const papers = rows.flatMap(row => paperSchema.safeParse(row).data ?? [])
-      if (rows.length && !papers.length) throw new Error('CodeChef changed its paper format')
+      if (rows.length && !papers.length) throw new Error('Shared papers changed their format')
       return papers
     })
   )
@@ -44,7 +44,7 @@ export async function searchCodeChef(
       courseCode,
       title: title.trim(),
       url: paper.file_url,
-      source: CODECHEF_SOURCE,
+      source: '',
       metadata: [paper.slot, paper.semester.replace(/ semester$/i, ''), campus].filter(Boolean).join(' '),
       examType: paper.exam,
       year: paper.year,

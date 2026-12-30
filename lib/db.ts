@@ -1,6 +1,7 @@
 import { webUrl } from './output-url'
 import * as z from 'zod'
 import { prisma } from './prisma'
+import { ownPaperLinks } from './papers/files'
 import { sanitizeToolInvocations } from './sanitize-tools'
 import { generateChatPath } from './utils'
 import type { Attachment } from '@/types/attachment'
@@ -454,12 +455,14 @@ const messageSelect = {
 export const toMessage = ({
   tool_invocations,
   attachments,
+  content,
   role,
   ...rest
 }: Prisma.MessageGetPayload<{ select: typeof messageSelect }>): Message => ({
   ...rest,
+  content: ownPaperLinks(content),
   role: toMessageRole(role),
-  toolInvocations: readToolInvocations(tool_invocations),
+  toolInvocations: ownPaperLinks(readToolInvocations(tool_invocations)),
   attachments: readAttachments(attachments),
 })
 

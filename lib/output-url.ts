@@ -9,13 +9,12 @@ export const imageOrigins = [
 
 export const documentOrigins = [
   'https://storage.googleapis.com/examcooker/',
-  'https://storage.googleapis.com/papers-codechefvit-prod/',
   'https://drive.google.com',
   'https://examcooker.acmvit.in',
-  'https://www.papers.codechefvit.com',
-  'https://papers.codechefvit.com',
   'https://cdn.everything-assistant.com',
 ]
+
+export const papersPath = '/api/papers/'
 
 export const syllabusUrl = (file: string) =>
   documentOrigins[0] + 'syllabi/' + encodeURIComponent(file)
@@ -62,6 +61,8 @@ export function documentUrl(value: unknown) {
     const id = searchParams.get('id') ?? ''
     return /^t?[\w-]{21}$/.test(id) ? `${origin}${pathname}?id=${id}&view=1` : undefined
   }
+  if (origin === ownOrigin() && pathname.startsWith(papersPath) && /\.pdf$/i.test(pathname))
+    return origin + pathname
   if (
     !documentOrigins.some(prefix => href === prefix || href.startsWith(prefix.replace(/\/?$/, '/')))
   )

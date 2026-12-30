@@ -62,6 +62,8 @@ It stops at a list it does not know rather than leave one out. Slot times are in
 
 `GET /api/public/papers/search?courseCode=BCSE302L` is open to anyone. `examType` and `year` narrow it down. A name that fits several courses returns those courses to choose from.
 
+Files from the shared collection open through `/api/papers`, which reads the folder in `SHARED_PAPERS_FILES` and nothing else. Links saved in older chats are changed to it as they are read.
+
 ## Menus
 
 `lib/scrapers/mess-menu-scraper.ts` reads the current menus and keeps them for an hour.

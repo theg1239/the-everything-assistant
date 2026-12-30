@@ -92,6 +92,7 @@ test('the finder asks for a course before submitting an exam or year', () => {
 test('paper filters include older papers and distinguish files before pagination', async t => {
   delete process.env.PAPERS_DATABASE_URL
   delete process.env.EXAMCOOKER_API_KEY
+  process.env.SHARED_PAPERS_URL = 'https://shared.test/api/papers'
   const papers = Array.from({ length: 23 }, (_, i) => ({
     subject: 'Data Structures and Algorithms [BCSE202L]',
     file_url: 'https://example.test/' + i + '.pdf',
@@ -107,7 +108,7 @@ test('paper filters include older papers and distinguish files before pagination
   assert.equal(older.length, 3)
   assert.deepEqual(
     older.map(p => p.archive.toLowerCase()),
-    ['codechef · fall', 'codechef · winter · file 1', 'codechef · winter · file 2']
+    ['fall', 'winter · file 1', 'winter · file 2']
   )
 })
 

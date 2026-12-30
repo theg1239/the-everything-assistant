@@ -24,17 +24,17 @@ pnpm dev
 
 `.env.example` lists every setting. Leave out what you do not need.
 
-| You want                | Set                                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Chat without an account | `OPENAI_API_KEY`, `NEXTAUTH_SECRET`                                                                          |
-| Sign in with Google     | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Allow `http://localhost:3000/api/auth/callback/google` at Google |
-| Knowledge search        | `DATABASE_URL2`, then `pnpm seed:rag --chunk 200`. This calls OpenAI                                         |
-| Web and song search     | `PARALLEL_API_KEY`                                                                                           |
-| Uploads                 | The four `R2_` settings and a private bucket                                                                 |
-| Past papers             | `PAPERS_DATABASE_URL` for our archive, `EXAMCOOKER_API_KEY` for another source. Both are optional            |
-| VTOP                    | `VTOP_CREDENTIALS_KEY`, and the proxy from [Services](services.md) with a matching `VTOP_PROXY_API_KEY`      |
-| Study hub pages         | `ANTHROPIC_API_KEY`, or pick an OpenAI model in the control room                                             |
-| The control room        | `RATE_LIMIT_ADMIN_EMAIL` with your address                                                                   |
+| You want                | Set                                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Chat without an account | `OPENAI_API_KEY`, `NEXTAUTH_SECRET`                                                                                                |
+| Sign in with Google     | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Allow `http://localhost:3000/api/auth/callback/google` at Google                       |
+| Knowledge search        | `DATABASE_URL2`, then `pnpm seed:rag --chunk 200`. This calls OpenAI                                                               |
+| Web and song search     | `PARALLEL_API_KEY`                                                                                                                 |
+| Uploads                 | The four `R2_` settings and a private bucket                                                                                       |
+| Past papers             | `PAPERS_DATABASE_URL` for our archive, `EXAMCOOKER_API_KEY` and the two `SHARED_PAPERS` settings for other sites. All are optional |
+| VTOP                    | `VTOP_CREDENTIALS_KEY`, and the proxy from [Services](services.md) with a matching `VTOP_PROXY_API_KEY`                            |
+| Study hub pages         | `ANTHROPIC_API_KEY`, or pick an OpenAI model in the control room                                                                   |
+| The control room        | `RATE_LIMIT_ADMIN_EMAIL` with your address                                                                                         |
 
 Emails, listening rooms and the overnight run need Cloudflare, so they are off under `pnpm dev`. Use the Worker preview for those.
 

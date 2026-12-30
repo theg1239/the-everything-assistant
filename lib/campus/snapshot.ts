@@ -1,5 +1,5 @@
 import { getRawText, asRecord } from '@/lib/hub/guards'
-import { normalizePart } from './normalize'
+import { normalizePart, snapshotCommand } from './normalize'
 import type { CampusPart } from './types'
 
 export function campusSnapshot(part: CampusPart, raw: unknown, at: Date) {
@@ -11,7 +11,7 @@ export function campusSnapshot(part: CampusPart, raw: unknown, at: Date) {
   return {
     parsed,
     snapshot: {
-      command: part,
+      command: snapshotCommand(part),
       title,
       summary: output || title,
       formatted_content: '',

@@ -151,3 +151,22 @@ test('a first read, reordering and identical data are silent, a moved exam has o
     },
   ])
 })
+
+test('a holiday removes that day’s classes and keeps the next class in India time', () => {
+  const state = joinCampus([
+    table(
+      'timetable',
+      ['DAY', 'TIME', 'COURSE', 'ROOM'],
+      ['Mon', '08:00 - 08:50', 'CSE1001', '401'],
+      ['Tue', '08:00 - 08:50', 'CSE1001', '101']
+    ),
+    table('calendar', ['DATE', 'OCCASION'], ['2026-12-28', 'Holiday']),
+  ])
+  const facts = Object.fromEntries(
+    campusFacts(state as CampusState, now).map(f => [f.name, f.value])
+  )
+  assert.equal(facts.today_count, 0)
+  assert.equal(facts.next_day_off_in, 'today')
+  assert.equal(facts.next_minutes, 1440 + 479)
+  assert.equal(facts.next_room, '101')
+})

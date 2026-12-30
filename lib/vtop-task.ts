@@ -334,10 +334,8 @@ async function checkRequest(state: State, run: Run, submit: boolean): Promise<Vi
 
 async function loginIssue(userId: string) {
   const sync = await prisma.campusSync.findUnique({ where: { userId } })
-  const locked =
-    sync?.pausedAt &&
-    z.object({ login: z.literal('account_locked') }).safeParse(sync.errors).success
-  return failure(locked ? 'account_locked' : 'missing_credentials')
+  const reason = z.object({ login: z.string() }).safeParse(sync?.errors)
+  return failure(sync?.pausedAt && reason.success ? reason.data.login : 'missing_credentials')
 }
 
 async function portal(ctx: Context, state: State, event?: StudentAction): Promise<View> {
@@ -366,12 +364,7 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
       )
       if (AUTH_REJECTED_ERROR_KINDS.has(result.errorKind ?? '')) {
         rejected = true
-        await pauseLogin(login)
-        if (result.errorKind === 'account_locked')
-          await prisma.campusSync.updateMany({
-            where: { userId: ctx.userId, claimedAt: login.claimedAt },
-            data: { errors: { ...login.errors, login: 'account_locked' } },
-          })
+        await pauseLogin(login, result.errorKind)
       }
       return result
     }

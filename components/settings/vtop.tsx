@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Eye, EyeClosed } from '@/components/icons'
 import { toast } from 'sonner'
+import { savedLoginStatus } from '@/lib/campus/login-status'
 import { VTOP_PASSWORD_MAX_LENGTH, vtopCredentialInputSchema } from '@/lib/vtop-credential-schema'
 import {
   linkVTOPCredentials,
@@ -34,7 +35,7 @@ function LinkForm({ done }: { done: () => void }) {
           detail: { username: linked.username ?? input.data.username },
         })
       )
-      toast.success('VTOP linked')
+      toast.success('login saved. not used yet.')
       done()
     } catch (err) {
       setError(err instanceof VTOPCredentialsRequestError ? err.message : 'could not link VTOP')
@@ -110,12 +111,15 @@ export function Vtop() {
   const link = useVTOPCredentialStatus()
   const check = useQuery({
     queryKey: ['vtop', 'link-check'],
-    queryFn: refreshVTOPCredentialStatus,
+    queryFn: async () => {
+      const status = await refreshVTOPCredentialStatus()
+      return status.linked ? savedLoginStatus() : null
+    },
     retry: false,
     gcTime: 0,
   })
   if (check.isError)
-    return <Entry onClick={() => check.refetch()}>could not check VTOP. retry</Entry>
+    return <Entry onClick={() => check.refetch()}>couldn’t check saved login. retry</Entry>
   if (!link || check.isPending)
     return <Bones of="VTOP link" widths={[38, 22, 54]} className="py-4" />
   if (!link.linked) return <LinkForm done={() => void check.refetch()} />
@@ -123,17 +127,10 @@ export function Vtop() {
     <div className="divide-y divide-border">
       <div className="py-4">
         {link.username}
-        <small className="block text-muted-foreground">linked</small>
+        <small className="block text-muted-foreground">{check.data ?? 'login saved'}</small>
       </div>
-      <Entry
-        disabled={check.isFetching}
-        onClick={async () => {
-          const result = await check.refetch()
-          if (result.isSuccess && result.data.linked)
-            toast.success('credentials saved. VTOP checks them on your next request.')
-        }}
-      >
-        test connection
+      <Entry disabled={check.isFetching} onClick={() => check.refetch()}>
+        check saved login
       </Entry>
       <Confirm
         label="unlink VTOP"

@@ -15,3 +15,9 @@ export function databaseUrl(name: 'app' | 'vector' | 'papers') {
 export function fetchAsset(path: string) {
   return env.ASSETS.fetch(new URL(path, 'https://assets.local').href)
 }
+
+export async function allowPublicLookup(kind: string, headers: Headers) {
+  const ip = headers.get('cf-connecting-ip') ?? 'unknown'
+  const { success } = await env.PUBLIC_LOOKUPS.limit({ key: `${kind}:${ip}` })
+  return success
+}

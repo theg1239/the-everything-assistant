@@ -15,3 +15,7 @@ export function fetchAsset(path: string) {
     typeof window === 'undefined' ? process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000' : ''
   return fetch(`${base}${path}`)
 }
+
+export async function allowPublicLookup(_kind: string, _headers: Headers) {
+  return true
+}

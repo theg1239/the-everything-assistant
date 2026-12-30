@@ -104,6 +104,7 @@ export default defineConfig(({ mode }) => ({
       HYPERDRIVE: hyperdrive('HYPERDRIVE_ID', mode),
       VECTOR_HYPERDRIVE: hyperdrive('VECTOR_HYPERDRIVE_ID', mode),
       PAPERS_HYPERDRIVE: hyperdrive('PAPERS_HYPERDRIVE_ID', mode),
+      PUBLIC_LOOKUPS: bindings.rateLimit({ namespace: '1002', simple: { limit: 30, period: 60 } }),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       NEXTAUTH_URL: bindings.secret(),

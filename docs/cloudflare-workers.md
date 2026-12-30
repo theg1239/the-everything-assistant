@@ -52,3 +52,15 @@ The Worker reads connection strings from `HYPERDRIVE`, `VECTOR_HYPERDRIVE`, and 
 The Worker requests a 30-second CPU budget on Workers Paid. Check [platform limits](https://developers.cloudflare.com/workers/platform/limits/) before changing it. Configure bot protection for authentication, MFA and guest chat before opening public traffic. No Vercel BotID check runs on this Worker.
 
 Use `pnpm deploy:worker` only for an authorized production release. It rebuilds and deploys the resulting artifact with resource provisioning disabled. Keep the plain `deploy` script absent while the legacy Pages integration calls it on branch pushes. Builds do not run database migrations or sync the corpus. See [manual corpus sync](05-operations-and-data.md#manual-corpus-sync).
+
+## Public lookups
+
+The Worker caches public paper results and lyrics inside the handlers with the Cache API. Complete results last three hours and confirmed misses last five minutes. Partial paper results last one minute. An empty search with a failed source returns 503 and bypasses storage. The outer responses remain private.
+
+`PUBLIC_LOOKUPS` limits misses to 30 per minute per connecting IP, per endpoint and Cloudflare location. Reserve rate limit namespace `1002` for this binding. Node development has no Worker limiter or Cache API. Configure `EXAMCOOKER_API_KEY` to include ExamCooker in complete results.
+
+Run the archive integration test with `TEST_PAPERS_DATABASE_URL` set to a disposable local PostgreSQL database. The test creates and drops its own schema.
+
+```sh
+pnpm exec tsx --test tests/papers-archive.integration.ts
+```

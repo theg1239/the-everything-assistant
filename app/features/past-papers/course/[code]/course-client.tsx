@@ -116,7 +116,7 @@ export default function CourseClient({ courseCode, courseName }: CourseClientPro
 
     try {
       const response = await fetch(
-        `/api/public/papers/search?q=${encodeURIComponent(courseCode)}&limit=20`
+        `/api/public/papers/search?q=${encodeURIComponent(courseCode)}`
       )
       if (!response.ok) throw new Error('Failed to fetch papers')
       const data = readPaperSearchResponse(await response.json())

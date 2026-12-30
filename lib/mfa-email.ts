@@ -13,7 +13,13 @@ export async function sendMfaEmail(
   const code = generateEmailCode()
   const codeHash = hashEmailCode(purpose === 'setup' ? `setup:${code}` : code, getMfaPepper())
   const action = purpose === 'setup' ? 'set up verification' : 'sign in'
-  const name = (user.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)
+  const name = (user.name ?? '')
+    .toLowerCase()
+    .replace(/\b(?:vit|vellore institute of technology)\b/g, '')
+    .replace(/—/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60)
   const issued = await issueEmailLoginCode(kv, { userId: user.id, codeHash }, async () => {
     const result = await sendEmail(
       kv,

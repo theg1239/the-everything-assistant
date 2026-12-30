@@ -1,0 +1,8 @@
+**
+!hub-capabilities.json
+!services/proxy-service/package.json
+!services/proxy-service/package-lock.json
+!services/proxy-service/src/**
+!services/proxy-service/public/**
+!services/proxy-service/index.js
+!services/proxy-service/binary

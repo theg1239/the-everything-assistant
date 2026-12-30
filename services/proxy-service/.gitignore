@@ -39,7 +39,7 @@ Thumbs.db
 captcha.jpg
 debug_captcha.jpg
 
-.dockerignore
+!.dockerignore
 
 !.env.example
 !docker-compose.yml
@@ -51,3 +51,8 @@ debug_captcha.jpg
 
 # Runtime OAuth client store written by the proxy
 mcp-oauth-clients.json
+
+cloudflare/.dev.vars*
+cloudflare/.cloudflare/
+cloudflare/.wrangler/
+cloudflare/dist/

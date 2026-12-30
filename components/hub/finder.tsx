@@ -18,22 +18,23 @@ type Kind = {
   /** What to load before anything is typed. */
   first?: Args
   by?: Record<string, string>
-  args: (text: string, by: string) => Args
+  args: (text: string, by: string) => Args | null
 }
 
 /** "dbms cat 1 2023" is a course, an exam and a year. */
-function paperQuery(text: string): Args {
+function paperQuery(text: string): Args | null {
   const exam = text.match(/\b(?:cat[\s-]?([12])|(fat|quiz))\b/i)
-  const year = text.match(/\b20\d{2}\b/)
+  const year = text.match(/\b(20\d{2})(?:\s*[-–/]\s*(?:20)?\d{2})?\b/)
   const course = text
     .replace(exam?.[0] ?? '', ' ')
     .replace(year?.[0] ?? '', ' ')
     .replace(/\s+/g, ' ')
     .trim()
+  if (course.length < 2) return null
   return {
     course,
     ...(exam && { examType: exam[1] ? 'cat' + exam[1] : exam[2]!.toLowerCase() }),
-    ...(year && { year: year[0] }),
+    ...(year && { year: year[1]! }),
   }
 }
 
@@ -80,9 +81,9 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
   const kind: Kind = finders[name]
   const [text, setText] = useState('')
   const [by, setBy] = useState(Object.keys(kind.by ?? { '': '' })[0]!)
-  const [args, setArgs] = useState(kind.first)
-  const needsCourse = args?.course !== undefined && args.course.length < 2
-  const { data, isFetching, error } = useLookup(kind.tool, needsCourse ? undefined : args)
+  const [args, setArgs] = useState<Args | null | undefined>(kind.first)
+  const needsCourse = args === null
+  const { data, isFetching, error } = useLookup(kind.tool, args ?? undefined)
   const missing =
     data &&
     (data.success === false ||
@@ -140,7 +141,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
           </div>
         </div>
       )}
-      {(!args || needsCourse) && own.length > 0 && (
+      {!args && own.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {own.map(course => (
             <button
@@ -148,8 +149,9 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
               type="button"
               className="min-h-10 rounded-full border px-4 text-left text-sm text-muted-foreground transition-colors duration-150 hover:border-primary/60 hover:text-foreground"
               onClick={() => {
-                setText(course)
-                find(course)
+                const query = needsCourse ? course + ' ' + text.trim() : course
+                setText(query)
+                find(query)
               }}
             >
               {course}
@@ -157,7 +159,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
           ))}
         </div>
       )}
-      {args && (
+      {args !== undefined && (
         <Steady className="-mx-4 min-h-[17.5rem] tabular-nums">
           {needsCourse ? (
             <p role="status" className="px-4 py-10 text-center text-muted-foreground">

@@ -4,6 +4,7 @@ import test from 'node:test'
 import { extractTool, searchTool } from '@parallel-web/ai-sdk-tools'
 import { getToolExecutor } from '../app/api/chat/lib/tool-helpers'
 import { getArtifactConfig } from '../components/artifacts/results'
+import { finders } from '../components/hub/finder'
 import { createVITTools } from '../lib/tools'
 
 const lookup = (name: string) => getToolExecutor(createVITTools('', { webEnabled: true }), name)!
@@ -73,6 +74,16 @@ test('a slot matches its class and tutorial together and shows the room', async 
     assert.ok(result.data.rows.some(row => row.detail?.includes(room)))
     assert.ok(result.data.rows.every(row => row.value?.split('+').includes(slot.toUpperCase())))
   }
+})
+
+test('the finder asks for a course before submitting an exam or year', () => {
+  const query = finders['past papers'].args
+  for (const term of ['cat 1', '2023', 'FAT 2023-2024']) assert.equal(query(term), null)
+  assert.deepEqual(query('BCSE202L CAT-1 2023'), {
+    course: 'BCSE202L',
+    examType: 'cat1',
+    year: '2023',
+  })
 })
 
 test('paper filters include older papers and distinguish files before pagination', async t => {

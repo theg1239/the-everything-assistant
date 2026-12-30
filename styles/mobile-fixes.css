@@ -47,12 +47,12 @@
   top: 0;
   left: 0;
   right: 0;
-  height: calc(var(--header-height) + var(--safe-top));
+  min-height: calc(var(--header-height) + var(--safe-top));
   padding-top: var(--safe-top);
   z-index: 40;
-  background-color: var(--background);
+  background-color: hsl(var(--background) / 0.85);
   backdrop-filter: blur(8px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid hsl(var(--border) / 0.6);
   display: flex;
   align-items: center;
 }
@@ -80,17 +80,15 @@
 
 @media (max-width: 768px) {
   .input-area {
-    position: fixed !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    background: transparent !important;
-    padding: 12px !important;
-    padding-bottom: calc(12px + var(--safe-bottom)) !important;
-    border: none !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    z-index: 50 !important;
+    position: sticky;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: hsl(var(--background) / 0.92);
+    backdrop-filter: blur(16px);
+    padding: 8px 0 calc(10px + var(--safe-bottom));
+    border-top: 1px solid hsl(var(--border) / 0.5);
+    z-index: 40;
   }
 
   .input-area::before,
@@ -98,62 +96,32 @@
     display: none !important;
   }
 
-  .input-area > div {
-    margin: 0 auto !important;
-    max-width: calc(100vw - 24px) !important;
-    background: rgba(0, 0, 0, 0.95) !important;
-    backdrop-filter: blur(20px) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    border-radius: 24px !important;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3) !important;
-  }
-
   .input-area form {
-    padding: 0 !important;
-    margin: 0 !important;
-    max-width: none !important;
-    width: 100% !important;
-  }
-
-  .input-area .relative.max-w-3xl {
-    max-width: none !important;
-    padding: 0 !important;
+    width: 100%;
   }
 }
 
 @media (max-width: 768px) {
-  .keyboard-visible {
-    .chat-content {
-      height: var(--app-height);
-      padding-bottom: 60px;
-    }
+  .keyboard-visible .chat-content {
+    padding-bottom: 16px !important;
+  }
 
-    .input-area {
-      position: fixed;
-      bottom: 0;
-    }
-    .chat-page-header {
-      position: sticky;
-      top: 0;
-    }
+  .keyboard-visible .input-area {
+    padding-bottom: 8px;
   }
 }
 
 @media (max-width: 768px) {
   .mobile-input-area {
-    position: fixed !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    background: rgba(0, 0, 0, 0.95) !important;
-    backdrop-filter: blur(20px) !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
-    padding-bottom: env(safe-area-inset-bottom) !important;
+    background: hsl(var(--background) / 0.94);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid hsl(var(--border) / 0.5);
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
   .chat-content {
-    padding-bottom: calc(140px + var(--safe-bottom)) !important;
-    padding-top: 0 !important;
+    padding-bottom: 24px !important;
+    padding-top: 0.75rem !important;
   }
 
   .chat-content > div > div {

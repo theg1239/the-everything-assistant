@@ -213,7 +213,14 @@ export const metadata: Metadata = {
 }
 
 export const viewport = {
-  themeColor: '#000000',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover' as const,
+  interactiveWidget: 'resizes-content' as const,
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f9f7f4' },
+    { media: '(prefers-color-scheme: dark)', color: '#070a12' },
+  ],
 }
 
 async function loadLatestBroadcast(): Promise<LatestBroadcastResponse | null> {
@@ -395,7 +402,8 @@ export default async function RootLayout({
             }),
           }}
         />
-        <meta name="theme-color" content="#000000" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9f7f4" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070a12" />
         <meta name="application-name" content="The Everything Assistant" />
         <meta name="apple-mobile-web-app-title" content="Everything Assistant" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -411,7 +419,7 @@ export default async function RootLayout({
         <link rel="canonical" href="https://everything-assistant.com" />
         <meta
           name="viewport"
-          content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, height=device-height"
+          content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
         />
         <style>{`
           :root {

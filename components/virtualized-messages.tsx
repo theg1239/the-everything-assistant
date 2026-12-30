@@ -28,6 +28,8 @@ interface VirtualizedMessagesProps {
   messages: LegacyMessage[]
   chatId?: string
   isLoading: boolean
+  isGuest?: boolean
+  onGuestSignInForQuestion?: (question: string) => void
   onCreateCanvas: (content: string) => void
   onLoginClick: () => void
   onPlacementSearch: (company: string) => void
@@ -53,6 +55,8 @@ export const VirtualizedMessages = memo(
     messages,
     chatId,
     isLoading,
+    isGuest = false,
+    onGuestSignInForQuestion,
     onCreateCanvas,
     onLoginClick,
     onPlacementSearch,
@@ -136,12 +140,18 @@ export const VirtualizedMessages = memo(
             </Button>
           </div>
         )}
-        {visibleMessages.map((message, idx) => (
+        {visibleMessages.map((message, idx) => {
+          const prev = idx > 0 ? visibleMessages[idx - 1] : undefined
+          const precedingUserText = prev?.role === 'user' ? prev.content : undefined
+          return (
           <div key={keys[idx]}>
             <MessageBubble
               message={message}
               chatId={chatId}
               isLoading={isLoading && idx === visibleMessages.length - 1}
+              isGuest={isGuest}
+              precedingUserText={precedingUserText}
+              onGuestSignInForQuestion={onGuestSignInForQuestion}
               onCreateCanvas={onCreateCanvas}
               onLoginClick={onLoginClick}
               onPlacementSearch={onPlacementSearch}
@@ -150,6 +160,7 @@ export const VirtualizedMessages = memo(
               onQuote={onQuote}
             />
             {!isMobile &&
+              !isGuest &&
               idx === lastAssistantIndex &&
               message.role === 'assistant' &&
               showFollowUpSuggestions &&
@@ -170,7 +181,8 @@ export const VirtualizedMessages = memo(
                 </div>
               )}
           </div>
-        ))}
+          )
+        })}
       </>
     )
   }

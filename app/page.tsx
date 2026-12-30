@@ -1,4 +1,3 @@
-import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { ChatInterface } from '@/components/chat-interface'
 import { generateUUID } from '@/lib/utils'
@@ -12,19 +11,8 @@ import {
 } from '@/app/actions/hub'
 import type { PersonalHubState } from '@/types/hub'
 
-interface HomeProps {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>
-}
-
-export default async function Home({ searchParams }: HomeProps) {
-  const [resolvedSearchParams, session] = await Promise.all([
-    searchParams ?? Promise.resolve<Record<string, string | string[] | undefined>>({}),
-    auth(),
-  ])
-  const guestMode = resolvedSearchParams?.guest === '1'
-  if (!session?.user && !guestMode) {
-    redirect('/login')
-  }
+export default async function Home() {
+  const session = await auth()
 
   const initialChatId = generateUUID()
   const fallbackHubState: PersonalHubState = { isLinked: false, snapshots: [], lastSyncedAt: null }

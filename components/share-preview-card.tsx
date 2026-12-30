@@ -2,6 +2,10 @@ import type { LegacyMessage } from '@/lib/ai-message-conversion'
 import { cn } from '@/lib/utils'
 import { ChatMarkdown } from '@/components/chat-markdown'
 
+/** The exact messages a reader of the link will see. */
+export const sharedMessages = (messages: LegacyMessage[]) =>
+  messages.filter(message => message.role !== 'system' && message.content?.trim())
+
 const ellipsize = (value: string | undefined, limit = 360) => {
   if (!value) return ''
   const trimmed = value.trim()
@@ -26,30 +30,27 @@ interface SharePreviewCardProps {
 }
 
 export function SharePreviewCard({ title, messages, className, hideTitle }: SharePreviewCardProps) {
-  const { question, answer } = deriveSharePreview(messages)
-
   return (
     <div
       className={cn(
-        'rounded-[18px] border border-white/10 bg-slate-950/70 shadow-[0_25px_60px_-30px_rgba(0,0,0,0.55)] backdrop-blur',
+        'rounded-xl border border-border bg-card text-card-foreground',
         className
       )}
     >
       {!hideTitle && (
         <div className="px-6 pt-6 pb-3 text-center">
-          <p className="text-2xl font-semibold tracking-tight text-white">{title || 'Shared chat'}</p>
+          <p className="text-2xl font-semibold tracking-tight">{title || 'Shared chat'}</p>
         </div>
       )}
-      <div className="px-6 pb-6 space-y-3">
-        <ChatMarkdown
-          id={`${title}-preview-question`}
-          content={question || 'No prompt yet—ask a question to kick things off.'}
-        />
-        <div className="h-px bg-white/10" />
-        <ChatMarkdown
-          id={`${title}-preview-answer`}
-          content={answer || 'Once a response exists, it will appear here.'}
-        />
+      <div className="max-h-[40vh] divide-y divide-border overflow-y-auto px-6">
+        {sharedMessages(messages).map((message, index) => (
+          <div
+            key={message.id ?? index}
+            className={cn('py-3', message.role === 'user' && 'font-medium')}
+          >
+            <ChatMarkdown id={`share-preview-${index}`} content={message.content ?? ''} />
+          </div>
+        ))}
       </div>
     </div>
   )

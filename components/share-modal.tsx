@@ -28,7 +28,6 @@ function ShareContent({
   onLinkedIn,
   onReddit,
   previewMessages,
-  isMobile,
 }: {
   title?: string
   shareUrl: string
@@ -38,7 +37,6 @@ function ShareContent({
   onLinkedIn: () => void
   onReddit: () => void
   previewMessages: LegacyMessage[]
-  isMobile?: boolean
 }) {
   return (
     <div className="space-y-5">
@@ -46,9 +44,8 @@ function ShareContent({
         <DialogTitle className="text-2xl font-semibold tracking-tight">{title || 'Share chat'}</DialogTitle>
       </div>
 
-      <div className={isMobile ? 'max-h-[30vh] overflow-y-auto' : ''}>
-        <SharePreviewCard title={title || 'Shared chat'} messages={previewMessages} hideTitle />
-      </div>
+      <SharePreviewCard title={title || 'Shared chat'} messages={previewMessages} hideTitle />
+      <p className="text-center text-sm text-muted-foreground">later messages stay private</p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Button
@@ -205,7 +202,6 @@ export function ShareModal({
       onLinkedIn={handleLinkedIn}
       onReddit={handleReddit}
       previewMessages={previewMessages}
-      isMobile={isMobile}
     />
   )
 
@@ -232,7 +228,7 @@ export function ShareModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl border border-white/10 bg-background/95 text-foreground p-6 shadow-2xl backdrop-blur">
+      <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto bg-background p-6 text-foreground">
         {content}
       </DialogContent>
     </Dialog>

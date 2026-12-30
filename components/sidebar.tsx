@@ -400,16 +400,30 @@ export const Sidebar = memo(
       async (chatId: string, e: React.MouseEvent) => {
         e.preventDefault()
         e.stopPropagation()
-        try {
-          const result = await deleteOwnedChat(chatId)
-          if (!result.ok) throw new Error(result.code)
-          setChats(prevChats => prevChats.filter(chat => chat.id !== chatId))
-          if (pathname === `/chat/${chatId}`) router.push('/')
-        } catch (error) {
-          toast.error('Failed to delete chat. Please try again.')
+        const index = chats.findIndex(chat => chat.id === chatId)
+        const removed = chats[index]
+        if (!removed) return
+        const restore = () =>
+          setChats(current => {
+            if (current.some(chat => chat.id === chatId)) return current
+            return [...current.slice(0, index), removed, ...current.slice(index)]
+          })
+        // The chat is only deleted once the undo toast has gone.
+        const remove = async () => {
+          const result = await deleteOwnedChat(chatId).catch(() => null)
+          if (result?.ok) return
+          restore()
+          toast.error('could not delete the chat')
         }
+        setChats(current => current.filter(chat => chat.id !== chatId))
+        if (pathname === `/chat/${chatId}`) router.push('/')
+        toast('chat deleted', {
+          action: { label: 'undo', onClick: restore },
+          onAutoClose: remove,
+          onDismiss: remove,
+        })
       },
-      [pathname, router, setChats]
+      [chats, pathname, router, setChats]
     )
 
     const startNewChat = useCallback(() => {
@@ -443,9 +457,10 @@ export const Sidebar = memo(
     const handleChatClick = useCallback(
       (chatId: string) => {
         setSelectedChatId(chatId)
-        router.replace(`/chat/${chatId}`)
+        router.push(`/chat/${chatId}`)
+        if (window.matchMedia('(max-width: 767px)').matches) onToggle()
       },
-      [router]
+      [router, onToggle]
     )
 
     const handleOverlayClick = useCallback(
@@ -636,7 +651,8 @@ export const Sidebar = memo(
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="opacity-0 group-hover:opacity-100 h-6 w-6 p-0 transition-opacity duration-150"
+                                aria-label={`delete ${chat.title}`}
+                                className="h-11 w-11 p-0 md:h-8 md:w-8 md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
                                 onClick={e => deleteChat(chat.id, e)}
                               >
                                 <Trash2 className="h-3 w-3" />

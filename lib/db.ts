@@ -169,12 +169,17 @@ export async function createChatShare(chatId: string, userId: string) {
         where: { userId, revoked: false },
         orderBy: { createdAt: 'desc' },
         take: 1,
-        select: { id: true },
+        select: { id: true, createdAt: true },
       },
+      messages: { orderBy: { created_at: 'desc' }, take: 1, select: { created_at: true } },
     },
   })
   if (!chat) return null
-  return chat.shares[0] ?? prisma.chatShare.create({
+  // A link shows the chat as it was when shared, so new messages need a new link.
+  const [latest] = chat.shares
+  const [lastMessage] = chat.messages
+  if (latest && (!lastMessage || lastMessage.created_at <= latest.createdAt)) return latest
+  return prisma.chatShare.create({
     data: { chatId, userId, title: chat.title },
     select: { id: true },
   })
@@ -211,7 +216,7 @@ export async function getChatShareWithMessages(
     return {
       share,
       chat,
-      messages: messages.map(toMessage),
+      messages: messages.filter(message => message.created_at <= share.createdAt).map(toMessage),
     }
   } catch (error) {
     console.error('Error loading shared chat:', error)

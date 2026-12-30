@@ -108,15 +108,17 @@ export const viewport = {
   viewportFit: 'cover' as const,
   interactiveWidget: 'resizes-content' as const,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f9f7f4' },
-    { media: '(prefers-color-scheme: dark)', color: '#070a12' },
+    { media: '(prefers-color-scheme: light)', color: '#f4f3f8' },
+    { media: '(prefers-color-scheme: dark)', color: '#080d19' },
   ],
 }
 
 async function LatestBroadcast() {
   try {
     const latest = await getLatestBroadcast()
-    return latest && <GlobalBroadcastDialog latestBroadcast={latest} />
+    // Someone who joins later has no use for old news.
+    const recent = latest && Date.now() - Date.parse(latest.createdAt) < 14 * 86_400_000
+    return recent && <GlobalBroadcastDialog latestBroadcast={latest} />
   } catch (error) {
     console.error('failed to load latest broadcast', error)
     return null

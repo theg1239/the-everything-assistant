@@ -25,9 +25,13 @@ export default {
     })
   },
   fetch(request: Request, bindings: typeof env, ctx: Context) {
-    // Passkeys and sign-in cookies belong to www.
+    // Passkeys and sign-in cookies belong to https on www.
     const url = new URL(request.url)
-    if (url.hostname === 'everything-assistant.com') {
+    if (
+      url.hostname === 'everything-assistant.com' ||
+      (url.hostname === 'www.everything-assistant.com' && url.protocol === 'http:')
+    ) {
+      url.protocol = 'https:'
       url.hostname = 'www.everything-assistant.com'
       return Response.redirect(url.href, 308)
     }

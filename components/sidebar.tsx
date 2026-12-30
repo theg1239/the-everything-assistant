@@ -150,7 +150,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
   const phone = useMediaQuery('(max-width: 760px)')
   const [loading, setLoading] = useState(!chatsLoaded)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [hasMore, setHasMore] = useState(true)
+  const [hasMore, setHasMore] = useState(!chatsLoaded || chats.length >= CHATS_PAGE_SIZE)
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
   const [menu, setMenu] = useState<string>()

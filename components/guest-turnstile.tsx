@@ -14,6 +14,7 @@ declare global {
           callback: (token: string) => void
           'expired-callback': () => void
           'error-callback': () => void
+          'before-interactive-callback': () => void
         }
       ) => string
       remove: (id: string) => void
@@ -24,9 +25,12 @@ declare global {
 export function GuestTurnstile({
   sitekey,
   onToken,
+  onAsk,
 }: {
   sitekey: string
   onToken: (token: string | null) => void
+  /** The visitor has been shown a box to tick. */
+  onAsk: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState(false)
@@ -39,9 +43,10 @@ export function GuestTurnstile({
       callback: onToken,
       'expired-callback': () => onToken(null),
       'error-callback': () => onToken(null),
+      'before-interactive-callback': onAsk,
     })
     return () => api.remove(id)
-  }, [ready, sitekey, onToken])
+  }, [ready, sitekey, onToken, onAsk])
 
   return (
     <>

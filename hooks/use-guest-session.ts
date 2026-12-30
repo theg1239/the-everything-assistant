@@ -45,6 +45,7 @@ export function useGuestSession({
   const [verified, setVerified] = useState(false)
   const token = useRef<string | null>(null)
   const waiter = useRef<((value: string | null) => void) | null>(null)
+  const patience = useRef<number>(undefined)
   const request = useRef(0)
   const pending = useRef<string | null>(null)
 
@@ -151,6 +152,9 @@ export function useGuestSession({
     waiter.current = null
   }, [])
 
+  // People take longer than the silent check does.
+  const onAsk = useCallback(() => window.clearTimeout(patience.current), [])
+
   const guestFetch: typeof fetch = async (input, init) => {
     request.current++
     const headers = new Headers(init?.headers)
@@ -159,9 +163,9 @@ export function useGuestSession({
       const proof =
         token.current ??
         (await new Promise<string | null>(resolve => {
-          const timeout = window.setTimeout(() => onToken(null), 15000)
+          patience.current = window.setTimeout(() => onToken(null), 15000)
           waiter.current = value => {
-            window.clearTimeout(timeout)
+            window.clearTimeout(patience.current)
             resolve(value)
           }
         }))
@@ -203,6 +207,7 @@ export function useGuestSession({
     sitekey: challenge && !verified ? sitekey : undefined,
     markComposerIntent: sitekey ? () => setChallenge(true) : undefined,
     onToken,
+    onAsk,
     guestFetch,
     handleGuestError,
     clearGuestError: () => setError(null),

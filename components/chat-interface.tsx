@@ -1145,7 +1145,7 @@ function PureChatInterfaceComponent({
         onInteract={isGuest ? guest.markComposerIntent : undefined}
       />
       {isGuest && guest.sitekey && (
-        <GuestTurnstile sitekey={guest.sitekey} onToken={guest.onToken} />
+        <GuestTurnstile sitekey={guest.sitekey} onToken={guest.onToken} onAsk={guest.onAsk} />
       )}
       {isGuest && !isLoading && guest.quota && guest.quota.remaining <= 3 && (
         <p className="text-center text-sm text-muted-foreground py-1">

@@ -20,7 +20,20 @@ Use `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG
 - `UPLOADS` stores public chat files in the existing `the-everything-assistant` R2 bucket. The Worker returns URLs under `cdn.everything-assistant.com` by default. Only Node development uses S3 credentials.
 - `NEXT_INC_CACHE_R2_BUCKET` reserves `the-everything-assistant-next-cache` for future shared caching. Leave it out of `WORKER_OPTIONAL_BINDINGS` until a cache adapter needs it. The base port uses no shared route cache.
 - Codex on Workers requires `CODEX_PROXY_URL` and `CODEX_PROXY_AUTH_TOKEN`. Local binary settings apply only on Node. Set `PAPERS_SERVICE_URL` for the papers integration.
-- Redis calls have a 2.5 second deadline and no automatic retries. Keep the store available for quotas, MFA, feedback and WhatsApp OAuth state. The embedding, mess menu and Codex status caches can fall back to their upstream sources.
+
+## Access state
+
+The Worker exports `AccessState` with SQLite storage in `cloudflare.config.ts`. The app calls its own namespace through `cloudflare:workers` exports. The class name identifies the namespace. Keep it stable across releases. No external cache credentials or database migrations are needed. At cutover, counters start empty and users with MFA must verify again.
+
+Run `node scripts/check-access-state.mjs` after `pnpm build:worker`. It loads the compiled class into an isolated local workerd, races 32 requests per operation and times successful chat writes. It needs no model or database connection. Plain `pnpm dev` uses process-local memory shared by the Node handlers. Restarting clears it. Production Node has no fallback. Missing storage blocks protected operations. The admin status reports configuration only.
+
+Each named object keeps one record in [SQLite-backed storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/). Each operation checks expiry on read. The first write schedules a cleanup alarm. The alarm deletes idle state or reschedules itself if later writes extended the lifetime.
+
+- A signed-in chat consumes the minute, hour and day buckets together in one RPC and one row write. Defaults are 10, 100 and 1,000. Each bucket refills continuously and spends independently. A session with MFA also needs a read by session-token hash. Separate model operations such as title generation can consume additional tokens.
+- A guest spends one of two messages per 24 hours and updates its chat buckets in the same row. An eligible cookie then spends a slot on the shared IP hash, default 20 per 24 hours. That totals two RPCs and two row writes on success. An exhausted cookie skips the IP call. An IP rejection or upstream failure does not refund the cookie.
+- Feedback allows five submissions per hour. Verification attempts use separate per-user and per-user-plus-IP windows. Fixed windows start on first use. Rejections do not extend them.
+- Email code hashes, TOTP replay markers, WebAuthn challenges and session verification expire independently of chat limits. A code or challenge can be redeemed once. Missing or unreadable verification leaves MFA pending.
+- Menu data stays in memory for one hour per endpoint. Each isolate keeps up to 64 query embeddings keyed by the hash of the model and query. Cold isolates fetch from the upstream source.
 
 ## Hyperdrive setup
 

@@ -1,12 +1,10 @@
 import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
-import { getRedis } from '@/lib/redis'
+import { getAccessStore } from '@/lib/access-store'
 import {
   clearSessionVerification,
   consumeVerificationAttempt,
-  createMemoryMfaKv,
-  createUpstashMfaKv,
   hashSessionToken,
   isStepUpFresh,
   readSessionVerificationOrNull,
@@ -20,7 +18,7 @@ import { MFA_STEP_UP_REQUIRED } from '@/types/api/mfa'
 
 /**
  * Next.js glue for server-side MFA state (`lib/mfa-state.ts`): the session-token cookie, the
- * Redis-backed store, and the response helpers MFA routes share.
+ * verification store, and the response helpers MFA routes share.
  */
 
 /** next-auth's database-session cookie (the `__Secure-` variant is used over HTTPS). */
@@ -48,35 +46,10 @@ export async function readSessionTokenHash(): Promise<string | null> {
   return token ? hashSessionToken(token) : null
 }
 
-type MfaKvGlobal = typeof globalThis & { __mfaDevMemoryKv?: MfaKv }
-
-let warnedUnavailable = false
+export const getMfaKv = getAccessStore
 
 /**
- * The MFA store: Upstash Redis, or (development only) an in-process fallback so local MFA
- * testing works without Redis. In production without Redis this is `null`, and callers fail
- * closed: MFA users are treated as unverified and verification endpoints return 503.
- */
-export function getMfaKv(): MfaKv | null {
-  const redis = getRedis()
-  if (redis) return createUpstashMfaKv(redis)
-  if (process.env.NODE_ENV === 'development') {
-    // On globalThis so route handlers and server components share it across module instances.
-    const scope: MfaKvGlobal = globalThis
-    scope.__mfaDevMemoryKv ??= createMemoryMfaKv()
-    return scope.__mfaDevMemoryKv
-  }
-  if (!warnedUnavailable) {
-    warnedUnavailable = true
-    console.error(
-      '[mfa] Upstash Redis is not configured: MFA-enabled users cannot complete verification'
-    )
-  }
-  return null
-}
-
-/**
- * This request's session MFA verification (one Redis GET, memoised per request in server
+ * This request's session MFA verification (one object read, memoised per request in server
  * components). Fails closed: any store problem reads as "not verified".
  */
 export const getCurrentSessionVerification = cache(

@@ -131,7 +131,7 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
   - **User messages browser** (`components/messages-viewer.tsx`, `/api/(mgmt)/user-messages` and `/api/(mgmt)/chat-messages/[chatId]`).
   - **Hub briefing dispatcher** (`components/briefing-dispatch.tsx`) to email any user’s stored snapshots.
   - **API key & rate-limit health** (`components/api-key-mgmt.tsx`, `/api/(mgmt)/rate-limit-status`).
-  - **System stats** (`components/system-statistics.tsx`, `components/system-health.tsx`) showing Redis/env validation warnings, active broadcasts, etc.
+  - **System stats** (`components/system-statistics.tsx`, `components/system-health.tsx`) showing access store and environment warnings, active broadcasts, etc.
 - Note: `lib/stats.ts:getToolCallStats` is currently a stub; the admin UI hides the widget gracefully, but filling it would let you visualize per-tool invocation counts.
 
 ---

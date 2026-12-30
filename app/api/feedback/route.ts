@@ -1,23 +1,11 @@
 import { NextResponse } from 'next/server'
 import { createFeedbackIssue } from '@/lib/feedback'
 import { auth } from '@/lib/auth'
-import { getRedis } from '@/lib/redis'
-import * as z from 'zod'
+import { getAccessStore } from '@/lib/access-store'
 
 /** Each submission opens a GitHub issue; cap per user per hour. */
 const FEEDBACK_LIMIT_PER_HOUR = 5
 const WINDOW_SECONDS = 60 * 60
-
-const counterSchema = z.tuple([z.coerce.number(), z.unknown()])
-
-/** Consumes one submission; null when the limit cannot be checked (no Redis). */
-async function consumeFeedbackQuota(userId: string): Promise<boolean | null> {
-  const redis = getRedis()
-  if (!redis) return null
-  const key = `feedback_rate:${userId}`
-  const raw: unknown = await redis.multi().incr(key).expire(key, WINDOW_SECONDS, 'NX').exec()
-  return counterSchema.parse(raw)[0] <= FEEDBACK_LIMIT_PER_HOUR
-}
 
 export async function POST(req: Request) {
   const session = await auth()
@@ -30,12 +18,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 })
   }
 
-  const allowed = await consumeFeedbackQuota(session.user.id)
-  if (allowed === null && process.env.NODE_ENV !== 'development') {
-    console.error('[feedback] Upstash Redis is not configured; refusing unthrottled submissions')
+  const store = getAccessStore()
+  if (!store) {
+    console.error('[feedback] AccessState is not configured')
     return NextResponse.json({ error: 'Feedback is temporarily unavailable.' }, { status: 503 })
   }
-  if (allowed === false) {
+  const count = await store
+    .getByName(`feedback_rate:${session.user.id}`)
+    .consumeWindow({ max: FEEDBACK_LIMIT_PER_HOUR, windowSeconds: WINDOW_SECONDS })
+  if (count === null) {
     return NextResponse.json(
       { error: 'Too many submissions. Please try again later.' },
       { status: 429 }

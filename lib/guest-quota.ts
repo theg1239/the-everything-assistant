@@ -1,23 +1,6 @@
-import type { Redis } from '@upstash/redis'
-import * as z from 'zod'
-
-/**
- * Server-side quota for guest (signed-out) chat.
- *
- * The cap is counted here, per request, never from client-supplied history. Two
- * counters are consumed in order:
- * 1. per guest id: a random id kept in an HMAC-signed httpOnly cookie, so the
- *    "2 free messages" UX is per browser even behind shared NAT (campus Wi-Fi);
- * 2. per client IP: a looser cap that bounds cookie-clearing / scripted abuse.
- *
- * Everything here uses Web Crypto and plain strings, so it runs unchanged on the
- * Node runtime and on Cloudflare Workers.
- */
-
-export interface GuestQuotaStore {
-  /** Increments `key`, setting `ttlSeconds` when it is created; returns the new count. */
-  increment(key: string, ttlSeconds: number): Promise<number>
-}
+import { createHash } from 'node:crypto'
+import type { AccessStore, UserRateLimitConfig } from './access-state'
+import { assertUserRateLimit, loadUserRateLimitConfig } from './user-rate-limiter'
 
 export interface GuestQuotaConfig {
   perGuestLimit: number
@@ -47,48 +30,30 @@ export type GuestQuotaResult =
   | { allowed: false; reason: 'guest' | 'ip' }
 
 export async function consumeGuestQuota(
-  store: GuestQuotaStore,
+  store: AccessStore,
   identity: { guestId: string; ip: string | null },
-  config: GuestQuotaConfig
+  config: GuestQuotaConfig,
+  rateConfig: UserRateLimitConfig = loadUserRateLimitConfig()
 ): Promise<GuestQuotaResult> {
-  const guestCount = await store.increment(`guest_quota:id:${identity.guestId}`, config.windowSeconds)
-  if (guestCount > config.perGuestLimit) return { allowed: false, reason: 'guest' }
-  // Without a trustworthy IP every such guest shares one bucket (fails closed, not open).
-  const ipCount = await store.increment(
-    `guest_quota:ip:${identity.ip ?? 'unknown'}`,
-    config.windowSeconds
-  )
-  if (ipCount > config.perIpLimit) return { allowed: false, reason: 'ip' }
+  const { windowSeconds } = config
+  const { guestCount, rate } = await store
+    .getByName(`user_rate_limit:guest:${identity.guestId}`)
+    .consumeChat(rateConfig, { max: config.perGuestLimit, windowSeconds })
+  if (!guestCount) return { allowed: false, reason: 'guest' }
+
+  // Only eligible cookies spend a shared IP slot. An IP rejection still spends the cookie slot.
+  const ipHash = createHash('sha256')
+    .update(identity.ip ?? 'unknown')
+    .digest('hex')
+  const ipCount = await store
+    .getByName(`guest_quota:ip:${ipHash}`)
+    .consumeWindow({ max: config.perIpLimit, windowSeconds })
+  if (!ipCount) return { allowed: false, reason: 'ip' }
+  if (rateConfig.enabled) {
+    if (!rate) throw new Error('Missing guest rate limit decision')
+    assertUserRateLimit(rate)
+  }
   return { allowed: true, guestCount, ipCount }
-}
-
-const multiResultSchema = z.tuple([z.coerce.number(), z.unknown()])
-
-export function createRedisGuestQuotaStore(redis: Redis): GuestQuotaStore {
-  return {
-    async increment(key, ttlSeconds) {
-      // MULTI: the TTL is attached atomically with the first increment.
-      const raw: unknown = await redis.multi().incr(key).expire(key, ttlSeconds, 'NX').exec()
-      return multiResultSchema.parse(raw)[0]
-    },
-  }
-}
-
-/** Per-process store for local development and tests. */
-export function createMemoryGuestQuotaStore(now: () => number = Date.now): GuestQuotaStore {
-  const entries = new Map<string, { count: number; expiresAt: number }>()
-  return {
-    async increment(key, ttlSeconds) {
-      const current = entries.get(key)
-      const entry =
-        current && current.expiresAt > now()
-          ? current
-          : { count: 0, expiresAt: now() + ttlSeconds * 1000 }
-      entry.count += 1
-      entries.set(key, entry)
-      return entry.count
-    },
-  }
 }
 
 export type HostingPlatform = 'cloudflare' | 'other'
@@ -115,7 +80,10 @@ export function getClientIp(headers: Headers, platform: HostingPlatform): string
     case 'cloudflare':
       return cleanIp(headers.get('cf-connecting-ip'))
     case 'other':
-      return cleanIp(headers.get('x-forwarded-for')?.split(',').at(-1)) ?? cleanIp(headers.get('x-real-ip'))
+      return (
+        cleanIp(headers.get('x-forwarded-for')?.split(',').at(-1)) ??
+        cleanIp(headers.get('x-real-ip'))
+      )
   }
 }
 

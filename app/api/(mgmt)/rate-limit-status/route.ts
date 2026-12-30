@@ -35,7 +35,7 @@ export async function GET(_req: NextRequest) {
     environment: {
       validation: validateEnvironmentConfig(),
       summary: {
-        hasRedis: summary.hasRedis,
+        hasAccessStore: summary.hasAccessStore,
         openaiApiKey,
         admin: { email: adminEmail },
       },
@@ -47,7 +47,7 @@ export async function GET(_req: NextRequest) {
       requestsPerDay: userConfig.requestsPerDay,
     },
     healthCheck: {
-      redis: summary.hasRedis ? 'Connected' : 'Not configured',
+      accessStore: summary.hasAccessStore ? 'Configured' : 'Not configured',
       openaiApiKey,
     },
   }

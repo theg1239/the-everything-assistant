@@ -1,4 +1,4 @@
-import { bindings, defineConfig, defineWorker } from 'cf/config'
+import { bindings, defineConfig, defineWorker, exports } from 'cf/config'
 
 // cf validates every declared secret on deploy. Select integrations by name without embedding values.
 const optionalSecrets = [
@@ -92,6 +92,7 @@ export default defineConfig(({ mode }) => ({
     compatibilityFlags: ['nodejs_compat'],
     limits: { cpuMs: 30000 },
     assets: { notFoundHandling: 'none' },
+    exports: { AccessState: exports.durableObject({ storage: 'sqlite' }) },
     env: {
       ASSETS: bindings.assets(),
       UPLOADS: bindings.r2({ name: 'the-everything-assistant' }),
@@ -106,8 +107,6 @@ export default defineConfig(({ mode }) => ({
       NEXTAUTH_URL: bindings.secret(),
       NEXTAUTH_SECRET: bindings.secret(),
       OPENAI_API_KEY: bindings.secret(),
-      UPSTASH_REDIS_REST_TOKEN: bindings.secret(),
-      UPSTASH_REDIS_REST_URL: bindings.secret(),
       VTOP_CREDENTIALS_KEY: bindings.secret(),
       ...optionalBindings,
     },

@@ -9,6 +9,10 @@ export default defineConfig({
   resolve: {
     alias: [
       {
+        find: '@/lib/access-store',
+        replacement: localPath('./worker/access-store.ts'),
+      },
+      {
         find: '@/prisma/generated/client',
         replacement: localPath('./prisma/generated-worker/client.ts'),
       },

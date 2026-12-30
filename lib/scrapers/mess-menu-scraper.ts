@@ -1,5 +1,4 @@
 import * as z from 'zod'
-import { getRedis } from '@/lib/redis'
 
 const menuItemSchema = z.object({
   type: z.number(),
@@ -80,12 +79,7 @@ const MEAL_TYPES: Partial<Record<number, string>> = {
 /** The upstream menus change at most daily; one hour keeps "today" correct while sparing the fetch. */
 const MENU_CACHE_TTL_SECONDS = 60 * 60
 const menuMemoryCache = new Map<string, { data: MessMenuData; expiresAt: number }>()
-const menuCacheKey = (endpoint: string) => `mess-menu:v1:${endpoint}`
 
-/**
- * Parsed menu JSON for `endpoint`: instance memory, then Redis (shared across instances),
- * then the upstream fetch. Only valid menus are cached; errors propagate as before.
- */
 async function loadMenuData(
   endpoint: string,
   init: { headers: Record<string, string>; timeoutMs: number }
@@ -93,19 +87,6 @@ async function loadMenuData(
   const now = Date.now()
   const memo = menuMemoryCache.get(endpoint)
   if (memo && memo.expiresAt > now) return memo.data
-
-  const redis = getRedis()
-  if (redis) {
-    try {
-      const cached = parseMessMenuData(await redis.get(menuCacheKey(endpoint)))
-      if (cached) {
-        menuMemoryCache.set(endpoint, { data: cached, expiresAt: now + MENU_CACHE_TTL_SECONDS * 1000 })
-        return cached
-      }
-    } catch (error) {
-      console.warn('[mess-menu] cache read failed', error)
-    }
-  }
 
   const response = await fetch(endpoint, {
     headers: init.headers,
@@ -117,11 +98,6 @@ async function loadMenuData(
   const data = parseMessMenuData(await response.json())
   if (data) {
     menuMemoryCache.set(endpoint, { data, expiresAt: Date.now() + MENU_CACHE_TTL_SECONDS * 1000 })
-    if (redis) {
-      redis
-        .set(menuCacheKey(endpoint), data, { ex: MENU_CACHE_TTL_SECONDS })
-        .catch((error: unknown) => console.warn('[mess-menu] cache write failed', error))
-    }
   }
   return data
 }

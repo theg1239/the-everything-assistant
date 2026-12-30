@@ -1,3 +1,5 @@
+import { getAccessStore } from '@/lib/access-store'
+
 export function validateEnvironmentConfig(): { isValid: boolean; errors: string[] } {
   const errors: string[] = []
 
@@ -5,12 +7,8 @@ export function validateEnvironmentConfig(): { isValid: boolean; errors: string[
     errors.push('OPENAI_API_KEY is not set.')
   }
 
-  if (!process.env.UPSTASH_REDIS_REST_URL) {
-    errors.push('UPSTASH_REDIS_REST_URL is required for serverless rate limiting')
-  }
-
-  if (!process.env.UPSTASH_REDIS_REST_TOKEN) {
-    errors.push('UPSTASH_REDIS_REST_TOKEN is required for serverless rate limiting')
+  if (!getAccessStore()) {
+    errors.push('AccessState Durable Object is required for rate limiting')
   }
 
   const numericConfigs = [
@@ -39,7 +37,7 @@ export function validateEnvironmentConfig(): { isValid: boolean; errors: string[
 
 export function getEnvironmentSummary() {
   return {
-    hasRedis: Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN),
+    hasAccessStore: Boolean(getAccessStore()),
     openaiApiKey: process.env.OPENAI_API_KEY ? 'Set' : 'Not set',
     admin: {
       email: process.env.RATE_LIMIT_ADMIN_EMAIL ? 'Configured' : 'Not configured',

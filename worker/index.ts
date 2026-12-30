@@ -2,6 +2,8 @@ import handler from 'vinext/server/app-router-entry'
 import type { env } from 'cloudflare:workers'
 import { lifetime, RequestLifetime } from './lifetime'
 
+export { AccessState } from './access-state'
+
 type Context = {
   waitUntil(task: Promise<unknown>): void
   passThroughOnException(): void

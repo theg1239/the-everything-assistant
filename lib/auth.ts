@@ -173,7 +173,7 @@ export const authOptions: NextAuthOptions = {
         session.user.mfaMethod = mfaEnabled
           ? sessionMfaMethodSchema.parse(mfa?.mfaMethod ?? null)
           : null
-        // One Redis GET, only for MFA users; any failure reads as unverified (fail closed).
+        // Only MFA users need this read. A failed read leaves the session unverified.
         session.user.mfaVerified = mfaEnabled
           ? (await getCurrentSessionVerification(user.id)) !== null
           : false

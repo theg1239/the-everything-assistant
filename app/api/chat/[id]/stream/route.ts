@@ -22,10 +22,7 @@ function emptyStream() {
 }
 
 /**
- * Scira-inspired resume endpoint. Full pub/sub resumable streams (via
- * `ai-resumable-stream`) require a pub/sub-capable Redis client, which the
- * Upstash REST client doesn't provide. Instead we implement the "message
- * replay" fallback Scira uses when its resumable stream has already ended: if
+ * Replay a saved response after reconnecting. If
  * the most recent assistant message was saved within the last
  * `RESUME_WINDOW_SECONDS`, re-emit it to the client as a `data-appendMessage`
  * part so the UI can pick up where it left off.

@@ -21,12 +21,12 @@ export default function SystemHealth({ data }: { data: RateLimitStatusResponse }
           <Database
             className={cn(
               'w-5 h-5 flex-shrink-0',
-              data.healthCheck.redis === 'Connected' ? 'text-green-500' : 'text-yellow-500'
+              data.healthCheck.accessStore === 'Configured' ? 'text-green-500' : 'text-yellow-500'
             )}
           />
           <div className="min-w-0">
-            <p className="font-medium text-sm md:text-base">Redis</p>
-            <p className="text-xs md:text-sm text-muted-foreground">{data.healthCheck.redis}</p>
+            <p className="font-medium text-sm md:text-base">Access state</p>
+            <p className="text-xs md:text-sm text-muted-foreground">{data.healthCheck.accessStore}</p>
           </div>
         </div>
         <div className="flex items-center gap-3 p-3 rounded-lg bg-black/20 border border-border/20">

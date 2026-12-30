@@ -1,5 +1,6 @@
 import handler from 'vinext/server/app-router-entry'
 import type { env } from 'cloudflare:workers'
+import { runBriefingBatch } from '../lib/hub/scheduled-briefing'
 import { lifetime, RequestLifetime } from './lifetime'
 
 export { AccessState } from './access-state'
@@ -10,6 +11,17 @@ type Context = {
 }
 
 export default {
+  async scheduled(_event: unknown, bindings: typeof env) {
+    if (!bindings.EMAIL || !process.env.EMAIL_DAILY_LIMIT) return
+    const scope = new RequestLifetime()
+    await lifetime.run(scope, async () => {
+      try {
+        await runBriefingBatch(new Date())
+      } finally {
+        await scope.finish()
+      }
+    })
+  },
   fetch(request: Request, bindings: typeof env, ctx: Context) {
     const scope = new RequestLifetime()
     return lifetime.run(scope, async () => {

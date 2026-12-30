@@ -19,3 +19,7 @@ export function fetchAsset(path: string) {
 export async function allowPublicLookup(_kind: string, _headers: Headers) {
   return true
 }
+
+export function emailBinding(): import('./email/send').EmailBinding | null {
+  return null
+}

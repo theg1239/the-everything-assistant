@@ -103,7 +103,7 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
 ### Daily Briefing
 
 - `lib/hub/daily-briefing.ts` summarizes snapshots into quick “messages” and CTA chips, also used by the hub overlay (`components/hub/daily-briefing-overlay.tsx`).
-- `app/workflows/daily-briefing/workflow.ts` (started via `app/actions/workflows.ts` or `/api/(mgmt)/hub/send-briefing`) iterates eligible users, composes emails through `lib/email/resend.tsx`, and logs delivery stats.
+- The Worker emails students who opt in at their selected time in India. A preview goes only to the signed-in student.
 
 ---
 
@@ -130,7 +130,6 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
   - **Token usage heatmap + chart** (`components/token-usage-chart.tsx`, `components/token-usage.tsx`).
   - **User explorer** (`components/users-list.tsx`) hitting `/api/(mgmt)/users`.
   - **User messages browser** (`components/messages-viewer.tsx`, `/api/(mgmt)/user-messages` and `/api/(mgmt)/chat-messages/[chatId]`).
-  - **Hub briefing dispatcher** (`components/briefing-dispatch.tsx`) to email any user’s stored snapshots.
   - **API key & rate-limit health** (`components/api-key-mgmt.tsx`, `/api/(mgmt)/rate-limit-status`).
   - **System stats** (`components/system-statistics.tsx`, `components/system-health.tsx`) showing access store and environment warnings, active broadcasts, etc.
 - Note: `lib/stats.ts:getToolCallStats` is currently a stub; the admin UI hides the widget gracefully, but filling it would let you visualize per-tool invocation counts.

@@ -21,3 +21,7 @@ export async function allowPublicLookup(kind: string, headers: Headers) {
   const { success } = await env.PUBLIC_LOOKUPS.limit({ key: `${kind}:${ip}` })
   return success
 }
+
+export function emailBinding(): import('../lib/email/send').EmailBinding | null {
+  return env.EMAIL ?? null
+}

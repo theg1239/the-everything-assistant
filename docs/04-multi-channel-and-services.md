@@ -75,7 +75,7 @@ Besides the main Next.js app, the repo contains standalone services and clients 
 
 | Service            | Default Port         | Start Command                                   | Depends On                                                                                  |
 | ------------------ | -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Main Next.js app   | 3000                 | `npm run dev`                                   | CockroachDB (`DATABASE_URL`), Google OAuth, VTOP proxy (optional), Resend (optional) |
+| Main Next.js app   | 3000                 | `npm run dev`                                   | CockroachDB (`DATABASE_URL`), Google OAuth, VTOP proxy (optional) |
 | VTOP proxy         | 3001 (if standalone) | `cd services/proxy-service && npm run dev`      | VTOP CLI binary, `hub-capabilities.json`, OAuth envs                                        |
 | Papers portal      | 4000 (configurable)  | `cd services/papers && npm run dev`             | Cloudinary, Drizzle DB                                                                      |
 

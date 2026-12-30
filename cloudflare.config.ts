@@ -1,4 +1,6 @@
-import { bindings, defineConfig, defineWorker, exports } from 'cf/config'
+import { bindings, defineConfig, defineWorker, exports, triggers } from 'cf/config'
+
+import { sender } from './lib/email/sender'
 
 // cf validates every declared secret on deploy. Select integrations by name without embedding values.
 const optionalSecrets = [
@@ -8,7 +10,6 @@ const optionalSecrets = [
   'MFA_BACKUP_CODE_PEPPER',
   'MFA_SECRETS_KEY_PREVIOUS',
   'PROXY_API_KEY',
-  'RESEND_API_KEY',
   'SPOTIFY_CLIENT_ID',
   'SPOTIFY_CLIENT_SECRET',
   'VTOP_CREDENTIALS_KEY_PREVIOUS',
@@ -16,8 +17,8 @@ const optionalSecrets = [
 ]
 const optionalSettings = [
   'APP_URL',
+  'EMAIL_DAILY_LIMIT',
   'AUTH_URL',
-  'BRIEFING_APP_URL',
   'CHAT_DEBUG',
   'DEBUG_PAPERS_CODECHEF',
   'DEBUG_SCRAPERS',
@@ -34,8 +35,6 @@ const optionalSettings = [
   'RAG_EMBEDDING_DIM',
   'RAG_EMBEDDING_MODEL',
   'RATE_LIMIT_ADMIN_EMAIL',
-  'RESEND_BRIEFING_APP_URL',
-  'RESEND_FROM',
   'STREAM_ERRORS_TO_CHAT',
   'USER_RATE_LIMITING_ENABLED',
   'USER_RATE_LIMIT_REQUESTS_PER_DAY',
@@ -74,11 +73,13 @@ export default defineConfig(({ mode }) => ({
     entrypoint: './worker/index.ts',
     compatibilityDate: '2026-12-17',
     compatibilityFlags: ['nodejs_compat'],
+    triggers: [triggers.scheduled({ schedule: '*/5 * * * *' })],
     limits: { cpuMs: 30000 },
     assets: { notFoundHandling: 'none' },
     exports: { AccessState: exports.durableObject({ storage: 'sqlite' }) },
     env: {
       ASSETS: bindings.assets(),
+      EMAIL: bindings.sendEmail({ allowedSenderAddresses: [sender.email] }),
       UPLOADS: bindings.r2({ name: 'the-everything-assistant' }),
       // Reserve a separate bucket for a future shared cache. Uploads always stay in UPLOADS.
       ...(enabled.has('NEXT_INC_CACHE_R2_BUCKET')

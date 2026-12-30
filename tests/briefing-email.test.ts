@@ -1,45 +1,40 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Resend } from 'resend'
 import { createMemoryAccessStore } from '../lib/access-state'
-import { briefingRequest, deliverBriefing } from '../lib/hub/briefing-email'
+import { deliverBriefing } from '../lib/hub/briefing-email'
+import { sendEmail, type EmailBinding } from '../lib/email/send'
 
-test('briefing accepts only a nearby ISO schedule, never a recipient or client copy', () => {
-  for (const value of [
-    { email: 'a@example.com' },
-    { messages: [] },
-    { scheduledAt: 'tomorrow' },
-    { scheduledAt: new Date(Date.now() + 90_000_000).toISOString() },
-  ]) {
-    assert.equal(briefingRequest.safeParse(value).success, false)
-  }
-})
-
-test('parallel sends share a student quota and reserve a scheduled day once', async t => {
+test('parallel briefings share a student quota and leave room for login mail', async t => {
+  const env = process.env
+  process.env = { ...env, EMAIL_DAILY_LIMIT: '8' }
+  t.after(() => {
+    process.env = env
+  })
   const store = createMemoryAccessStore()
-  const client = new Resend('fake')
-  const send = t.mock.method(client.emails, 'send', async () => ({
-    data: { id: 'fake' },
-    error: null,
-  }))
-  const actor = { id: 'one', email: 'one@example.com' }
-  const read = async (id: string) => {
-    assert.equal(id, actor.id)
-    return { snapshots: [], lastSyncedAt: null }
+  const messages: Parameters<EmailBinding['send']>[0][] = []
+  const binding: EmailBinding = {
+    async send(message) {
+      messages.push(message)
+      return { messageId: 'local' }
+    },
   }
-  const schedule = { scheduledAt: new Date(Date.now() + 60000).toISOString() }
-  const race = (input: { scheduledAt?: string }) =>
-    Promise.all(
-      Array.from({ length: 10 }, () => deliverBriefing(actor, input, store, client, read))
+  const read = async () => ({ snapshots: [], lastSyncedAt: null })
+  for (const id of ['one', 'two']) {
+    const actor = { id, email: id + '@example.com' }
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => deliverBriefing(actor, store, binding, read))
     )
-  assert.equal((await race(schedule)).filter(r => r.ok).length, 1)
-  assert.equal((await race({})).filter(r => r.ok).length, 2)
-  assert.equal(send.mock.callCount(), 3)
-  for (const call of send.mock.calls) {
-    const [payload] = call.arguments
-    assert.ok(payload?.text)
-    assert.equal(payload.to, actor.email)
-    assert.match(payload.text, /Link your account/)
-    assert.doesNotMatch(payload.text, /—|\bVIT\b|gradient/i)
+    assert.equal(results.filter(r => r === 'sent').length, 3)
+    assert.equal(messages.filter(m => m.to === actor.email).length, 3)
   }
+  assert.equal(
+    await deliverBriefing({ id: 'three', email: 'three@example.com' }, store, binding, read),
+    'limited'
+  )
+  assert.equal(messages.length, 6)
+  for (const message of messages) {
+    assert.match(message.text, /link your account/)
+    assert.doesNotMatch(message.html, /—|\bVIT\b|gradient/i)
+  }
+  assert.equal(await sendEmail(store, 'login', 'a@example.com', 'code', ['123'], binding), 'sent')
 })

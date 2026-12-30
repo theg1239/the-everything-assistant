@@ -159,7 +159,7 @@ export default function GeneralSettings() {
                     email send time
                   </Label>
                   <p className="text-xs md:text-sm text-muted-foreground">
-                    choose a delivery time
+                    choose a delivery time in India (IST)
                   </p>
                 </div>
                 <input

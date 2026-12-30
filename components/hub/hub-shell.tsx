@@ -168,7 +168,6 @@ export default function HubShell({
     setState,
     setHubState,
   } = store
-  const emailPlanRef = useRef<string | null>(null)
   const pendingBriefingResetRef = useRef(false)
   const manualBriefingRef = useRef(false)
   const capabilities = useMemo(() => listHubCapabilities(), [])
@@ -202,7 +201,6 @@ export default function HubShell({
 
   useEffect(() => {
     if (dailyBriefingActive) {
-      emailPlanRef.current = null
       setState({ hydrationCurrentCommand: null })
     }
   }, [dailyBriefingActive, setState])
@@ -688,28 +686,6 @@ export default function HubShell({
     const timeout = window.setTimeout(() => dismissDailyBriefing(), diff)
     return () => window.clearTimeout(timeout)
   }, [dailyBriefingActive, overlayMode, briefingPrefs.dismissTime, nowTick, dismissDailyBriefing])
-
-  useEffect(() => {
-    if (!dailyBriefingActive || overlayMode !== 'briefing') return
-    if (!briefingPrefs.emailEnabled) return
-    if (!dailyBriefingReady || !dailyMessages.length || !nowTick) return
-    const target = parsePreferenceTime(briefingPrefs.emailTime, new Date(nowTick))
-    if (!target) return
-    const scheduledAt = target.toISOString()
-    if (emailPlanRef.current === scheduledAt) return
-    emailPlanRef.current = scheduledAt
-    void sendBriefing({ scheduledAt }).then(result => {
-      if (!result.ok && result.code !== 'conflict') toast.error('Failed to schedule briefing')
-    }).catch(() => toast.error('Failed to schedule briefing'))
-  }, [
-    dailyBriefingActive,
-    overlayMode,
-    dailyBriefingReady,
-    dailyMessages.length,
-    briefingPrefs.emailEnabled,
-    briefingPrefs.emailTime,
-    nowTick,
-  ])
 
   const Panel = useMemo(() => {
     switch (page) {

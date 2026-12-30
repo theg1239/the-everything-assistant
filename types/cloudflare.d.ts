@@ -22,6 +22,7 @@ declare module 'cloudflare:workers' {
     VECTOR_HYPERDRIVE: { connectionString: string }
     PUBLIC_LOOKUPS: { limit(input: { key: string }): Promise<{ success: boolean }> }
     ASSETS: { fetch(url: Request | string): Promise<Response> }
+    EMAIL?: import('../lib/email/send').EmailBinding
     UPLOADS: { put(key: string, body: ArrayBuffer, options: UploadMetadata): Promise<unknown> }
   }
 }

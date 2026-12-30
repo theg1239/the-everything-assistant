@@ -244,6 +244,7 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
         ...creds,
         flags: body.flags,
         select: body.select,
+        listing: body.listing,
         confirm: body.confirm === true,
         fresh: body.fresh === true || /no-cache/i.test(req.get('cache-control') || ''),
         signal: abortOnClose(req, res),

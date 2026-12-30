@@ -187,6 +187,7 @@ type VtopCredentialFields = { username: string; password: string }
 export type VtopRunRequest = VtopCredentialFields & {
   command: VtopCommand
   flags?: Record<string, string | number | boolean>
+  listing?: boolean
   confirm?: boolean
   fresh?: boolean
 }

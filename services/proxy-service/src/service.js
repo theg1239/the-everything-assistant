@@ -294,6 +294,7 @@ class VtopService {
       un: state.creds.username, // encrypted inside the token; lets clients continue without resending it
       c: entry.command,
       f: state.flags,
+      listing: state.listing || undefined,
       cf: state.confirmed || undefined,
       s: {
         param: step.id,
@@ -325,7 +326,7 @@ class VtopService {
   }
 
   // ---------------------------------------------------------------- workflow
-  async execute({ command, username, password, flags, select, confirm, fresh, signal }) {
+  async execute({ command, username, password, flags, select, confirm, listing = false, fresh, signal }) {
     const entry = this.catalog.get(command)
     if (!entry || entry.command === 'sync') {
       return this.errorResult(null, new ProxyError('unsupported_command', `Unsupported command: ${command}`))
@@ -339,7 +340,10 @@ class VtopService {
       }
       const creds = this.validateCredentials(username, password)
       const normalized = this.catalog.normalizeParams(entry, flags)
-      const state = { creds, flags: normalized, confirmed: confirm === true, history: [], autoSelected: [], runs: 0, queries: {} }
+      if (typeof listing !== 'boolean' || (listing && (confirm || normalized.apply || normalized.confirm))) {
+        throw new ValidationError('listing must be a boolean and cannot apply or confirm', 'listing')
+      }
+      const state = { creds, listing, flags: normalized, confirmed: confirm === true, history: [], autoSelected: [], runs: 0, queries: {} }
       return await this.drive(entry, state, { fresh, signal })
     } catch (error) {
       return this.errorResult(entry, toProxyError(error, this.logger))
@@ -356,6 +360,7 @@ class VtopService {
       const state = {
         creds,
         flags: body.f || {},
+        listing: body.listing,
         confirmed: Boolean(body.cf),
         history: body.hist || [],
         autoSelected: [],
@@ -409,6 +414,12 @@ class VtopService {
    * client. The only automatic step is structural: cli-top offering exactly one option.
    */
   async drive(entry, state, { fresh, signal } = {}) {
+    if (state.listing) {
+      const final = entry.steps.at(-1)?.param
+      if (state.flags.confirm || state.flags.apply || (entry.kind === 'download' && state.flags[final] !== undefined)) {
+        throw new ValidationError('a listing cannot download or submit', 'listing')
+      }
+    }
     let inv = null
     while (state.runs < MAX_RUNS_PER_REQUEST) {
       if (this.catalog.isWrite(entry, state.flags) && entry.writeWhen === 'apply' && !state.confirmed) {
@@ -447,7 +458,7 @@ class VtopService {
 
       const options = buildOptions(selection.table)
       const isData = entry.selectionIsData && entry.steps[0] === step // the table is what was asked for
-      if (options.length === 1 && !isData) {
+      if (options.length === 1 && !isData && !state.listing) {
         this.autoSelect(state, step, options[0])
         continue
       }

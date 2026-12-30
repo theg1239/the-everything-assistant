@@ -14,6 +14,20 @@ describe('multi-step workflows', () => {
   const start = (command, extra = {}, user = creds()) => p.post('/vtop', { command, ...user, ...extra })
   const cont = (continuation, choice, extra = {}) => p.post('/vtop/continue', { continuation, choice, password: 'pw', ...extra })
 
+  it('lists even one choice across continuations and refuses downloads and writes', async () => {
+    let res = await start('course-page', { listing: true, flags: { semester: 1 } })
+    for (const id of ['course', 'faculty', 'materials']) {
+      assert.equal(res.json.step.id, id)
+      assert.deepEqual(res.json.files, [])
+      res = await cont(res.json.continuation, '1')
+    }
+    assert.equal(res.json.errorKind, 'invalid_input')
+    for (const [command, flags] of [['syllabus', { course: 1 }], ['da', { assignment: 1 }], ['leave', { apply: true }], ['facility', { confirm: true }]]) {
+      assert.equal((await start(command, { listing: true, flags })).json.errorKind, 'invalid_input')
+    }
+    assert.equal((await start('leave', { listing: true, confirm: true })).json.errorKind, 'invalid_input')
+  })
+
   it('walks course-page step by step with option ids', async () => {
     let res = await start('course-page')
     assert.equal(res.status, 200)

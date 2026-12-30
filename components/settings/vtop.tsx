@@ -129,8 +129,14 @@ export function Vtop() {
         {link.username}
         <small className="block text-muted-foreground">{check.data ?? 'login saved'}</small>
       </div>
-      <Entry disabled={check.isFetching} onClick={() => check.refetch()}>
-        check saved login
+      <Entry
+        disabled={check.isFetching}
+        onClick={async () => {
+          const status = await check.refetch()
+          if (status.isSuccess && status.data) toast(status.data)
+        }}
+      >
+        refresh saved status
       </Entry>
       <Confirm
         label="unlink VTOP"

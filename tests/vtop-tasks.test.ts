@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { createElement } from 'react'
+import { renderToReadableStream } from 'react-dom/server'
+import { ToolCallDisplay } from '../components/tool-call-display'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveOptions } from '../lib/vtop-resolve'
@@ -57,6 +60,49 @@ test('model inputs cannot authorize a write. impossible dates and incomplete dra
   assert.ok(formError(fields))
   assert.equal(fields[0]?.value, 'HT')
   assert.equal(requestInput.safeParse({ kind: 'leave', fromDate: '2027-02-30' }).success, false)
+})
+
+async function display(toolName: string, result: Record<string, unknown>) {
+  const card = {
+    taskId: 'abcdefghijklmnop',
+    revision: 1,
+    status: 'completed',
+    message: 'records ready',
+    ...result,
+  }
+  const element = createElement(ToolCallDisplay, {
+    toolCalls: [{ toolName, toolCallId: 'lookup', result: card }],
+  })
+  const stream = await renderToReadableStream(element)
+  await stream.allReady
+  return new Response(stream).text()
+}
+
+test('a lookup completed after linking shows the records in the original turn', async () => {
+  for (const [command, data] of [
+    ['attendance', 'machines · can miss 1 lab'],
+    ['marks', 'math · CAT1 42/50'],
+    ['grades', 'math · A'],
+  ] as const) {
+    const markup = await display('queryVTOP', { command, data, revision: 3 })
+    assert.ok(markup.includes(data))
+    assert.doesNotMatch(markup, /link account/)
+  }
+})
+
+test('unavailable forms show cancel and only temporary failures offer retry', async () => {
+  for (const command of ['leave', 'nightslip']) {
+    const error = {
+      status: 'error',
+      command,
+      errorKind: 'unsupported_command',
+      message: 'open vtop to complete it.',
+    }
+    const markup = await display('requestVTOP', error)
+    assert.match(markup, /aria-label="cancel"/)
+    assert.doesNotMatch(markup, /try again/)
+    assert.match(await display('requestVTOP', { ...error, errorKind: 'timeout' }), /try again/)
+  }
 })
 
 const url = process.env.VTOP_TEST_DATABASE_URL

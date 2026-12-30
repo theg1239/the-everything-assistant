@@ -92,10 +92,28 @@ function records(command: string, result: VtopProxyResult): View {
     const data = courses.map(c => c.title + ' · ' + attendanceAdvice(c.attendance!)).join('\n')
     return { status: 'completed', message, data: data || 'no attendance listed yet' }
   }
+  let data = result.data
+  if (command === 'marks') {
+    const courses = normalizePart('marks', result, new Date())?.courses
+    if (courses)
+      data =
+        courses
+          .map(c =>
+            [
+              c.title,
+              ...c.marks.map(
+                m => m.name + ' ' + (m.scored === null ? 'pending' : m.scored + '/' + m.max)
+              ),
+            ].join(' · ')
+          )
+          .join('\n') || 'no marks listed yet'
+  } else if (command === 'grades' && result.tables?.length) {
+    data = result.tables.flatMap(table => table.rows.map(row => row.join(' · '))).join('\n') || data
+  }
   return {
     status: 'completed',
     message,
-    data: result.data,
+    data,
     structured_data: result.structured_data,
   }
 }
@@ -517,7 +535,9 @@ async function finish(ctx: Context, state: State, event?: StudentAction) {
   const { taskId, revision, command } = state.card
   let view: View
   try {
+    ctx.signal?.throwIfAborted()
     view = await portal(ctx, state, event)
+    ctx.signal?.throwIfAborted()
   } catch {
     view = state.attempted
       ? { ...unknown, fields: state.card.fields }

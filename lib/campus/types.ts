@@ -100,7 +100,12 @@ export type Fact = {
 }
 
 /** What the student left on a page: ticked items by their text, control values by name. */
-export type PageMarks = { ticks: Record<string, boolean>; inputs: Record<string, number> }
+export type PageMarks = {
+  ticks: Record<string, boolean>
+  inputs: Record<string, number>
+  /** Original question and chosen option, before live values are filled. */
+  answers: Record<string, string>
+}
 
 /**
  * A hub page is a document a model wrote: Markdown, answer parts, `{facts}` and sketches. There is

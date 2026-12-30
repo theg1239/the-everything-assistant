@@ -9,6 +9,12 @@ export type Runtime = {
   inputs: ReadonlyMap<string, number>
   change: (name: string, value: number) => void
   ask?: (question: string) => void
+  picked?: boolean
+  quiz?: {
+    items: Attributes<'Quiz'>['items']
+    answers: Record<string, string>
+    save: (answers: Record<string, string>) => void
+  }
   checklist?: {
     items: readonly string[]
     ticks: Record<string, boolean>
@@ -56,7 +62,7 @@ export function Field({ data, inputs, change }: Props<'Slider' | 'NumberField'>)
   )
 }
 
-export function Choice({ id, data, inputs, change }: Props<'Choice'>) {
+export function Choice({ id, data, inputs, change, picked }: Props<'Choice'>) {
   return (
     <fieldset className={panel}>
       <legend>{data.label}</legend>
@@ -69,7 +75,7 @@ export function Choice({ id, data, inputs, change }: Props<'Choice'>) {
             className="size-5 shrink-0 accent-primary"
             type="radio"
             name={id}
-            checked={inputs.get(data.name) === i}
+            checked={picked !== false && inputs.get(data.name) === i}
             onChange={() => change(data.name, i)}
           />
           {option}
@@ -193,10 +199,19 @@ export function Checklist({ data, id, checklist }: Props<'Checklist'>) {
   )
 }
 
-export function Quiz({ data }: Props<'Quiz'>) {
-  const [index, setIndex] = useState(0)
-  const [picked, pick] = useState<number>()
+export function Quiz({ data, quiz }: Props<'Quiz'>) {
+  const [step, setIndex] = useState(() => {
+    if (!quiz) return 0
+    const first = quiz.items.findIndex(([q, options]) => !options.includes(quiz.answers[q] ?? ''))
+    return first < 0 ? quiz.items.length - 1 : first
+  })
+  const [local, pick] = useState<number>()
+  const index = Math.min(step, data.items.length - 1)
   const [question, choices, answer, why] = data.items[index]!
+  const [key, options] = quiz?.items[index] ?? data.items[index]!
+  const saved = quiz ? options.indexOf(quiz.answers[key] ?? '') : -1
+  const picked = quiz ? (saved < 0 ? undefined : saved) : local
+  const last = index + 1 === data.items.length
   return (
     <section className={panel}>
       <h3 className="text-[1.0625rem] font-semibold leading-snug">
@@ -210,7 +225,10 @@ export function Quiz({ data }: Props<'Quiz'>) {
             key={i}
             disabled={picked !== undefined}
             aria-pressed={picked === i}
-            onClick={() => pick(i)}
+            onClick={() => {
+              if (quiz) quiz.save({ ...quiz.answers, [key]: options[i]! })
+              else pick(i)
+            }}
           >
             <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-sm">
               {String.fromCharCode(65 + i)}
@@ -231,6 +249,11 @@ export function Quiz({ data }: Props<'Quiz'>) {
           type="button"
           className={button}
           onClick={() => {
+            if (last && quiz) {
+              const answers = { ...quiz.answers }
+              for (const [q] of quiz.items) delete answers[q]
+              quiz.save(answers)
+            }
             pick(undefined)
             setIndex((index + 1) % data.items.length)
           }}

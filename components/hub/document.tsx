@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useMemo, type ReactNode } from 'react'
 import { Streamdown, type Components } from 'streamdown/core'
+import { registry } from '@/lib/answers/registry'
 import { parseAnswer, type Block } from '@/lib/answers/parse'
 import { parsePage, type Facts } from '@/lib/pages/page'
 import type { PageMarks } from '@/lib/campus/types'
@@ -118,6 +119,7 @@ export function StudyDocument({ body, facts, marks, change, ask, inspect, stream
       before && 'items' in before.data
         ? before.data.items.filter((item): item is string => typeof item === 'string')
         : []
+    const quiz = before?.tag === 'Quiz' ? registry.Quiz.schema.safeParse(before.data) : undefined
     return (
       <PartBoundary key={block.key} fallback={block.plain(inputs)}>
         {block.render({
@@ -125,6 +127,14 @@ export function StudyDocument({ body, facts, marks, change, ask, inspect, stream
           inputs,
           ask,
           change: (name, value) => change({ ...marks, inputs: { ...marks.inputs, [name]: value } }),
+          picked: 'name' in block.data ? Object.hasOwn(marks.inputs, block.data.name) : undefined,
+          quiz: quiz?.success
+            ? {
+                items: quiz.data.items,
+                answers: marks.answers,
+                save: answers => change({ ...marks, answers }),
+              }
+            : undefined,
           checklist: {
             items,
             ticks: marks.ticks,

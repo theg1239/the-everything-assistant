@@ -15,7 +15,8 @@ import {
 import { getCourseData, School } from './ffcs-tool'
 import { createKnowledgeTools } from './knowledge-tools'
 import { createMemoryTool } from './memory/memory-tools'
-import { createFeedbackIssue } from './feedback'
+import { submitFeedback } from './feedback'
+import { feedbackRequestSchema } from '@/types/api/feedback'
 import { getVTOPCredentialsForUser } from './vtop-credential-store'
 import {
   VtopProxyUnavailableError,
@@ -337,24 +338,20 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       .describe('Calendar year filter, e.g. "2023". Omit for all years.'),
   })
 
-  const feedbackSubmissionSchema = z.object({
-    title: z
-      .string()
-      .min(3, 'include a short title for the feedback or bug report')
-      .describe('short title for the feedback or bug report'),
-    body: z
-      .string()
-      .min(10, 'include a clear description of the feedback or issue')
-      .describe('detailed feedback, bug reproduction steps, or feature request'),
-  })
-
-  const kbContributionInputSchema = z.object({
-    title: z.string().optional().describe('optional concise title for the knowledge-base update'),
-    body: z
-      .string()
-      .min(20, 'include the proposed knowledge chunk or correction')
-      .describe('the new knowledge content, correction, or source link'),
-  })
+  const sendIssue = async (input: unknown, message: string) => {
+    if (sessionUser?.isGuest || !userId)
+      return { success: false, error: 'Sign in to submit feedback.' }
+    const parsed = feedbackRequestSchema.safeParse(input)
+    if (!parsed.success) return { success: false, error: 'Invalid submission.' }
+    const result = await submitFeedback(userId, parsed.data)
+    if (!result.ok)
+      return {
+        success: false,
+        error:
+          result.code === 'limited' ? 'Hourly submission limit reached.' : 'Submission failed.',
+      }
+    return { success: true, issueUrl: result.data.issueUrl, message }
+  }
 
   return {
     ...webTools,
@@ -452,51 +449,22 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     submitFeedback: tool({
       description:
         'file product feedback, feature requests, or bug reports directly from chat; creates a GitHub issue for maintainers.',
-      inputSchema: feedbackSubmissionSchema,
-      execute: async ({ title, body }) => {
-        const result = await createFeedbackIssue(
-          {
-            type: 'feedback',
-            title,
-            body,
-          },
-          { id: userId, isGuest: sessionUser?.isGuest }
-        )
-
-        if (!result.success) {
-          return { success: false, error: result.error, details: result.details }
-        }
-
-        return {
-          success: true,
-          issueUrl: result.issueUrl,
-          message: 'feedback submitted to GitHub issues',
-        }
-      },
+      inputSchema: feedbackRequestSchema.options[0].omit({ type: true }),
+      execute: async ({ title, body }) =>
+        sendIssue({ type: 'feedback', title, body }, 'feedback submitted to GitHub issues'),
     }),
     contributeKnowledge: tool({
       description:
         'capture knowledge-base contributions or corrections from the user and open a GitHub issue so maintainers can review.',
-      inputSchema: kbContributionInputSchema,
-      execute: async ({ title, body }) => {
-        const result = await createFeedbackIssue(
+      inputSchema: feedbackRequestSchema.options[1].shape.contribution,
+      execute: async ({ title, body }) =>
+        sendIssue(
           {
             type: 'contribution',
             contribution: { title: title || 'knowledge update', body },
           },
-          { id: userId, isGuest: sessionUser?.isGuest }
-        )
-
-        if (!result.success) {
-          return { success: false, error: result.error, details: result.details }
-        }
-
-        return {
-          success: true,
-          issueUrl: result.issueUrl,
-          message: 'knowledge contribution logged for review',
-        }
-      },
+          'knowledge contribution logged for review'
+        ),
     }),
     findPastPapers: tool({
       description:

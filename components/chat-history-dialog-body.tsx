@@ -45,24 +45,24 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
 
   React.useEffect(() => {
     if (!open) return
-    let cancelled = false
+    const controller = new AbortController()
     setLoading(true)
-    fetch('/api/chats?limit=40', { cache: 'no-store' })
+    fetch('/api/chats?limit=40', { cache: 'no-store', signal: controller.signal })
       .then(async r => {
         if (!r.ok) return []
         const json: unknown = await r.json()
         return Array.isArray(json) ? json.filter(isChatSummary) : []
       })
       .then(list => {
-        if (cancelled) return
+        if (controller.signal.aborted) return
         setChats(list)
       })
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
     return () => {
-      cancelled = true
+      controller.abort()
     }
   }, [open])
 

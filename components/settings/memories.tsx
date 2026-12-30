@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { motion } from 'framer-motion'
-import { useQuery } from '@tanstack/react-query'
+import { createMemory, editMemory, deleteMemory } from '@/app/actions/memory'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -11,28 +12,18 @@ import { Textarea } from '@/components/ui/textarea'
 import { Loader2, Trash2, Edit, Save, X, Plus, Search, Star, Calendar, Tag } from 'lucide-react'
 import { toast } from 'sonner'
 import { readJson } from '@/lib/http'
-import { memoriesResponseSchema } from '@/types/api/memory'
+import { memoriesResponseSchema, type MemoryResponse as Memory } from '@/types/api/memory'
 import { errorMessage } from '@/components/narrow'
-
-export interface Memory {
-  id: string
-  content: string
-  importance: 1 | 2 | 3 | 4 | 5
-  tags: string[]
-  createdAt: string
-  updatedAt: string
-}
 
 type View = 'list' | 'edit' | 'new'
 
-export function MemoryManagement() {
+function MemoryManagement() {
   const { data: session } = useSession()
   const [view, setView] = useState<View>('list')
-  const [memories, setMemories] = useState<Memory[]>([])
-  const [filteredMemories, setFilteredMemories] = useState<Memory[]>([])
   const [searchQuery, setSearchQuery] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const client = useQueryClient()
+  const queryKey = ['memories', session?.user?.id]
 
   const [editingMemory, setEditingMemory] = useState<Memory | null>(null)
   const [memoryContent, setMemoryContent] = useState('')
@@ -41,80 +32,48 @@ export function MemoryManagement() {
   const [deletingMemoryId, setDeletingMemoryId] = useState<string | null>(null)
 
   const {
-    data: memoriesData,
-    isLoading: isLoadingMemories,
-    error: memoriesError,
+    data: memories = [],
+    isLoading: fetching,
+    error: loadError,
     refetch,
-  } = useQuery<Memory[]>({
-    queryKey: ['memories'],
-    queryFn: async () => {
-      const response = await fetch('/api/memories')
-      if (!response.ok) {
-        throw new Error('Failed to fetch memories')
-      }
+  } = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/memories', { signal })
+      if (!response.ok) throw new Error('Failed to fetch memories')
       return readJson(response, memoriesResponseSchema)
     },
     enabled: !!session?.user?.id,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    staleTime: 300000,
   })
-
-  useEffect(() => {
-    if (memoriesData) {
-      setMemories(memoriesData)
-      setFilteredMemories(memoriesData)
-    }
-  }, [memoriesData])
-
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setFilteredMemories(memories)
-      return
-    }
-
-    const query = searchQuery.toLowerCase()
-    const filtered = memories.filter(
-      memory =>
-        memory.content.toLowerCase().includes(query) ||
-        memory.tags.some(tag => tag.toLowerCase().includes(query))
-    )
-    setFilteredMemories(filtered)
-  }, [searchQuery, memories])
-
-  useEffect(() => {
-    setIsLoading(isLoadingMemories)
-  }, [isLoadingMemories])
-
-  useEffect(() => {
-    if (memoriesError) {
-      setError(memoriesError.message)
-      toast.error('Failed to load memories')
-    }
-  }, [memoriesError])
-
-  const refreshMemories = useCallback(() => {
-    refetch()
-  }, [refetch])
+  const error = loadError?.message
+  const isLoading = fetching || busy
+  const query = searchQuery.trim().toLowerCase()
+  const filteredMemories = memories.filter(
+    memory =>
+      memory.content.toLowerCase().includes(query) ||
+      memory.tags.some(tag => tag.toLowerCase().includes(query))
+  )
 
   const handleDeleteMemory = async (id: string) => {
     if (deletingMemoryId === id) {
       try {
-        setIsLoading(true)
-        const response = await fetch(`/api/memories/${id}`, {
-          method: 'DELETE',
-        })
-
+        setBusy(true)
+        const response = await deleteMemory(id)
         if (!response.ok) {
           throw new Error('Failed to delete memory')
         }
 
         toast.success('Memory deleted')
         setDeletingMemoryId(null)
-        await refreshMemories()
+        await client.cancelQueries({ queryKey })
+        client.setQueryData<Memory[]>(queryKey, current =>
+          current?.filter(memory => memory.id !== id)
+        )
       } catch (err) {
         toast.error(errorMessage(err))
       } finally {
-        setIsLoading(false)
+        setBusy(false)
       }
     } else {
       setDeletingMemoryId(id)
@@ -156,30 +115,27 @@ export function MemoryManagement() {
     }
 
     try {
-      setIsLoading(true)
-      const url = editingMemory ? `/api/memories/${editingMemory.id}` : '/api/memories'
-
-      const method = editingMemory ? 'PATCH' : 'POST'
-
-      const response = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(memoryData),
-      })
-
+      setBusy(true)
+      const response = editingMemory
+        ? await editMemory({ id: editingMemory.id, patch: memoryData })
+        : await createMemory(memoryData)
       if (!response.ok) {
         throw new Error(editingMemory ? 'Failed to update memory' : 'Failed to create memory')
       }
 
       toast.success(editingMemory ? 'Memory updated' : 'Memory saved')
       setView('list')
-      await refreshMemories()
+      const saved = response.data
+      await client.cancelQueries({ queryKey })
+      client.setQueryData<Memory[]>(queryKey, (current = []) =>
+        [saved, ...current.filter(memory => memory.id !== saved.id)].sort(
+          (a, b) => b.importance - a.importance || b.lastUsedAt.localeCompare(a.lastUsedAt)
+        )
+      )
     } catch (err) {
       toast.error(errorMessage(err))
     } finally {
-      setIsLoading(false)
+      setBusy(false)
     }
   }
 
@@ -223,7 +179,6 @@ export function MemoryManagement() {
           transition={{ duration: 0.2 }}
           className="space-y-6"
         >
-
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <h2 className="text-xl sm:text-2xl font-semibold">your memories</h2>
@@ -241,7 +196,6 @@ export function MemoryManagement() {
             </Button>
           </div>
 
-
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -251,7 +205,6 @@ export function MemoryManagement() {
               onChange={e => setSearchQuery(e.target.value)}
             />
           </div>
-
 
           {isLoading ? (
             <div className="flex justify-center py-12">
@@ -264,7 +217,7 @@ export function MemoryManagement() {
             <div className="flex justify-center py-12">
               <div className="text-center">
                 <p className="text-sm text-destructive mb-2">{error}</p>
-                <Button variant="outline" size="sm" onClick={refreshMemories}>
+                <Button variant="outline" size="sm" onClick={() => void refetch()}>
                   try again
                 </Button>
               </div>
@@ -312,13 +265,11 @@ export function MemoryManagement() {
                     className="border border-border/50 rounded-lg p-4 sm:p-6 bg-background/30 hover:bg-background/50 transition-all duration-200"
                   >
                     <div className="flex flex-col gap-4">
-
                       <div className="flex-1">
                         <p className="text-sm sm:text-base leading-relaxed whitespace-pre-wrap">
                           {memory.content}
                         </p>
                       </div>
-
 
                       {memory.tags.length > 0 && (
                         <div className="flex flex-wrap gap-2">
@@ -333,7 +284,6 @@ export function MemoryManagement() {
                           ))}
                         </div>
                       )}
-
 
                       <div className="flex flex-col xs:flex-row xs:items-center xs:justify-between gap-3 pt-2 border-t border-border/50">
                         <div className="flex flex-col xs:flex-row xs:items-center gap-3">
@@ -396,7 +346,6 @@ export function MemoryManagement() {
         transition={{ duration: 0.2 }}
         className="space-y-6"
       >
-
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h2 className="text-xl sm:text-2xl font-semibold">
@@ -418,9 +367,7 @@ export function MemoryManagement() {
           </Button>
         </div>
 
-
         <div className="space-y-6">
-
           <div className="space-y-3">
             <Label htmlFor="content" className="text-sm font-medium">
               content
@@ -434,7 +381,6 @@ export function MemoryManagement() {
               rows={6}
             />
           </div>
-
 
           <div className="space-y-3">
             <Label className="text-sm font-medium">importance level</Label>
@@ -455,7 +401,6 @@ export function MemoryManagement() {
             </div>
           </div>
 
-
           <div className="space-y-3">
             <Label htmlFor="tags" className="text-sm font-medium">
               tags
@@ -468,11 +413,10 @@ export function MemoryManagement() {
               className="bg-background/30 text-sm sm:text-base"
             />
             <p className="text-xs text-muted-foreground">
-              separate multiple tags with commas to help organize and search your memories
+              separate tags with commas
             </p>
           </div>
         </div>
-
 
         <div className="flex flex-col xs:flex-row gap-3 pt-6 border-t border-border">
           <Button
@@ -495,6 +439,19 @@ export function MemoryManagement() {
           </Button>
         </div>
       </motion.div>
+    </div>
+  )
+}
+
+export default function MemorySettingsSection() {
+  return (
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-lg md:text-xl font-semibold mb-4">memory management</h3>
+        <div className="border border-border/60 rounded-lg p-4 bg-background">
+          <MemoryManagement />
+        </div>
+      </div>
     </div>
   )
 }

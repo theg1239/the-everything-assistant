@@ -1,36 +1,21 @@
 import type * as z from 'zod'
-import type {
-  chatViewerDataSchema,
-  detailedUsageStatsSchema,
-  lifetimeBucketSchema,
-  statsResponseSchema,
-  tokenUsageAllTimeSummarySchema,
-  tokenUsageSummarySchema,
-  usageLogSchema,
-  usageResponseSchema,
-} from '@/types/api/mgmt'
+import type { dashboardSchema, historySchema, detailedUsageStatsSchema } from '@/types/api/mgmt'
 
-/** A `TokenUsage` row as it arrives over JSON from `/api/usage` (dates serialized). */
-export type UsageLog = z.infer<typeof usageLogSchema>
-
-export type TokenUsageSummary = z.infer<typeof tokenUsageSummarySchema>
-export type TokenUsageAllTimeSummary = z.infer<typeof tokenUsageAllTimeSummarySchema>
-export type LifetimeBucket = z.infer<typeof lifetimeBucketSchema>
-export type DetailedUsageStats = z.infer<typeof detailedUsageStatsSchema>
-
-/** Response body of `GET /api/usage`. */
-export type UsageResponse = z.infer<typeof usageResponseSchema>
-
-/** Response body of `GET /api/stats`. */
-export type StatsResponse = z.infer<typeof statsResponseSchema>
+export type Dashboard = z.infer<typeof dashboardSchema>
+export type History = z.infer<typeof historySchema>
+export type Details = z.infer<typeof detailedUsageStatsSchema>
+export type UsageResponse = Pick<Dashboard, 'recent' | 'summary'> &
+  History & { detailedStats?: Details }
+export type StatsResponse = Pick<Dashboard, 'totalUsers' | 'messagesInLast30Minutes'> & {
+  toolCallStats: Details['toolCallStats']
+  detailedStats?: Details
+}
 
 export type MgmtUser = {
   id: string
   email?: string | null
   name?: string | null
 }
-
-export type ChatViewerData = z.infer<typeof chatViewerDataSchema>
 
 export type BroadcastSlideField = 'title' | 'text' | 'image'
 

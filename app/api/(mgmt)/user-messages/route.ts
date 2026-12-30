@@ -1,30 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { adminDenial } from '@/lib/admin'
+import { pagination } from '@/lib/pagination'
 import { prisma } from '@/lib/prisma'
 import type { Prisma } from '@/prisma/generated/client'
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await auth()
-
-    const adminEmail = process.env.RATE_LIMIT_ADMIN_EMAIL
-    if (!adminEmail) {
-      return NextResponse.json({ error: 'Admin access not configured' }, { status: 503 })
-    }
-
-    if (!session?.user?.email || session.user.email !== adminEmail) {
-      return NextResponse.json({ error: 'Unauthorized access - admin only' }, { status: 403 })
-    }
-
-    const url = new URL(request.url)
-    const userId = url.searchParams.get('userId')
-    const q = url.searchParams.get('q') || undefined
-    const limit = parseInt(url.searchParams.get('limit') || '50', 10)
-    const offset = parseInt(url.searchParams.get('offset') || '0', 10)
-
-    if (!userId) return NextResponse.json({ error: 'missing userId' }, { status: 400 })
-
-    // Relation filter: one query (previously all chat ids first, then an `IN` list of them).
+    const denied = await adminDenial()
+    if (denied) return denied
+    const params = new URL(request.url).searchParams
+    const page = pagination(50).safeParse(Object.fromEntries(params))
+    if (!page.success) return NextResponse.json({ error: 'Invalid pagination' }, { status: 400 })
+    const { q, limit, offset } = page.data
+    const userId = params.get('userId')
+    if (!userId || userId.length > 128)
+      return NextResponse.json({ error: 'Invalid userId' }, { status: 400 })
     const where: Prisma.MessageWhereInput = {
       chat: { userId },
       ...(q ? { content: { contains: q, mode: 'insensitive' } } : {}),
@@ -34,7 +24,7 @@ export async function GET(request: NextRequest) {
       where,
       skip: offset,
       take: limit,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       select: { id: true, chatId: true, role: true, content: true, created_at: true },
     })
 
@@ -46,13 +36,15 @@ export async function GET(request: NextRequest) {
       createdAt: m.created_at,
     }))
 
-    return NextResponse.json({ messages: mapped })
+    return NextResponse.json(
+      { messages: mapped },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    )
   } catch (error) {
     console.error('Mgmt user-messages fetch failed:', error)
     return NextResponse.json(
       {
         error: 'Failed to fetch user messages',
-        message: error instanceof Error && error.message ? error.message : 'Unknown error',
       },
       { status: 500 }
     )

@@ -36,8 +36,8 @@ import { RateLimitErrorDisplay } from '@/components/rate-limit-error-display'
 import { useOnboarding } from '@/hooks/use-onboarding'
 import { toast } from 'sonner'
 import { readJson } from '@/lib/http'
-import { userPreferencesResponseSchema, type UserPreferences } from '@/types/preferences'
-import { chatDetailResponseSchema, chatTitleResponseSchema } from '@/types/api/chats'
+import { usePreferences } from '@/hooks/use-preferences'
+import { chatTitleResponseSchema } from '@/types/api/chats'
 import ScrollToTopButton from '@/components/scroll-to-top-button'
 import { cn } from '@/lib/utils'
 import { useThrottle } from '@/hooks/use-debounce'
@@ -427,11 +427,11 @@ const pollChatTitle = async (chatId: string, attempt = 0): Promise<void> => {
 
 /** Reloads a chat's persisted messages. Rejects on HTTP or schema errors. */
 const fetchPersistedChatMessages = async (chatId: string) => {
-  const response = await fetch(`/api/chats/${chatId}`)
+  const response = await fetch(`/api/chat/${encodeURIComponent(chatId)}/messages`, { cache: 'no-store' })
   if (!response.ok) {
     throw new Error('Failed to refresh conversation after VTOP data retrieval')
   }
-  const chatData = await readJson(response, chatDetailResponseSchema)
+  const chatData = await readJson(response, chatHistoryPageResponseSchema)
   return chatData.messages
 }
 
@@ -992,7 +992,11 @@ const submitVtopCredentials = async (
         if (chatId) {
           setTimeout(() => {
             fetchPersistedChatMessages(chatId).then(
-              persisted => setUiMessages(legacyMessagesToUiMessages(persisted)),
+              persisted => setUiMessages(current => {
+                const merged = new Map(current.map(message => [message.id, message]))
+                for (const message of legacyMessagesToUiMessages(persisted)) merged.set(message.id, message)
+                return [...merged.values()]
+              }),
               (error: unknown) => {
                 console.warn('Failed to refresh conversation after VTOP data retrieval:', error)
               }
@@ -1091,7 +1095,7 @@ function PureChatInterfaceComponent({
   const [isZoomed, setIsZoomed] = useState(false)
   const [showFollowUpSuggestions, setShowFollowUpSuggestions] = useState(false)
   const [lastAssistantMessage, setLastAssistantMessage] = useState<string>('')
-  const [userPreferences, setUserPreferences] = useState<UserPreferences>({ followUpSuggestions: true })
+  const { data: userPreferences = {} } = usePreferences()
   const [chatCreatedEventDispatched, setChatCreatedEventDispatched] = useState(false)
   const [maximizedArtifact, setMaximizedArtifact] = useState<MaximizedItem | null>(null)
   const [isAtBottom, setIsAtBottom] = useState(true)
@@ -1358,24 +1362,6 @@ function PureChatInterfaceComponent({
     setHasUserInitiatedConversation(hasUser)
     setIsFirstMessageInNewChat(initialMessages.length === 0)
   }, [initialMessages])
-
-  useEffect(() => {
-    const loadPreferences = async () => {
-      if (!session?.user?.email) return
-      try {
-        const response = await fetch('/api/user/preferences')
-        if (response.ok) {
-          const data = await readJson(response, userPreferencesResponseSchema)
-          setUserPreferences(data.preferences)
-        }
-      } catch (error) {
-        console.error('Error loading user preferences:', error)
-      }
-    }
-    if (session?.user?.email) {
-      loadPreferences()
-    }
-  }, [session?.user?.email])
 
   const initialUiMessages = useMemo(
     () => legacyMessagesToUiMessages(initialMessages),

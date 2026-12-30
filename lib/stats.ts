@@ -20,77 +20,88 @@ export async function getMessagesInLast30Minutes() {
   })
 }
 
-export type HourlyHeat = { ts: number; date: string; totalTokens: number }
+export type HourlyHeat = { ts: number; totalTokens: number }
 export type DailyPeak = { day: string; peakHour: number; peakTokens: number }
 export type DailyPeaks = { perDay: DailyPeak[]; aggregatedPeakHour: number }
 export type ModelTotals = { model: string; totalTokens: number; count: number }
 export type UserTotals = { userId: string | null; totalTokens: number; count: number }
 export type MovingAvg = { day: string; avg: number }
 
-function clampDays(days: number, min = 1, max = 365) {
-  if (!Number.isFinite(days)) return min
-  return Math.max(min, Math.min(max, Math.floor(days)))
-}
+const dayMs = 86400000
 
-function parseDateInput(input: unknown): Date | null {
-  if (input == null) return null
-
-  if (typeof input === 'number') {
-    const d = new Date(input)
-    return Number.isNaN(d.getTime()) ? null : d
-  }
-
-  if (typeof input === 'string') {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return new Date(`${input}T00:00:00.000Z`)
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}$/.test(input)) return new Date(`${input}:00:00.000Z`)
-    const d = new Date(input)
-    return Number.isNaN(d.getTime()) ? null : d
-  }
-
-  if (input instanceof Date) {
-    return Number.isNaN(input.getTime()) ? null : new Date(input)
-  }
-
-  return null
-}
-
-function getRange(days: number) {
-  const _days = clampDays(days)
+export async function getUsageHistory() {
   const to = new Date()
-  const from = new Date()
-  from.setDate(to.getDate() - _days)
-  return { from, to }
-}
-
-/*
- * Raw SQL is only used for time bucketing (`date_trunc`), which Prisma's query API can't express.
- * Identifiers follow prisma/schema.prisma: model `TokenUsage` is `@@map("token_usage")`; its
- * `createdAt` / `totalTokens` / `userId` / `model` fields are unmapped, so the columns keep those
- * (case-sensitive, hence quoted) names.
- */
-
-async function getHourlyHeatmap(days = 14): Promise<HourlyHeat[]> {
-  const { from, to } = getRange(days)
-
-  const rawRows: unknown = await prisma.$queryRaw`
-    SELECT date_trunc('hour', "createdAt") AS "bucket", SUM("totalTokens") AS "totalTokens"
-    FROM "token_usage"
-    WHERE "createdAt" >= ${from} AND "createdAt" <= ${to}
-    GROUP BY "bucket"
-    ORDER BY "bucket" ASC
+  const from = new Date(to.getTime() - 90 * dayMs)
+  const rows: unknown = await prisma.$queryRaw`
+    SELECT date_trunc('day', "createdAt") AS bucket, COUNT(*) AS count,
+           SUM("promptTokens") AS "inputTokens", SUM("completionTokens") AS "outputTokens",
+           SUM("totalTokens") AS "totalTokens",
+           SUM("totalTokens") FILTER (WHERE "createdAt" BETWEEN ${from} AND ${to}) AS recent
+    FROM token_usage GROUP BY bucket ORDER BY bucket
   `
-  const rows = z.array(z.object({ bucket: sqlDate, totalTokens: sqlNumber })).parse(rawRows)
-
-  return rows.flatMap((r): HourlyHeat[] => {
-    const d = parseDateInput(r.bucket)
-    if (!d) return []
-    return [{ ts: d.getTime(), date: d.toISOString(), totalTokens: r.totalTokens }]
+  const days = z
+    .array(
+      z.object({
+        bucket: sqlDate,
+        count: sqlNumber,
+        inputTokens: sqlNumber,
+        outputTokens: sqlNumber,
+        totalTokens: sqlNumber,
+        recent: sqlNumber.nullable(),
+      })
+    )
+    .parse(rows)
+  const summaryAllTime = {
+    totalPromptTokens: 0,
+    totalCompletionTokens: 0,
+    totalTokens: 0,
+    count: 0,
+  }
+  const movingAverages: MovingAvg[] = []
+  const recentDays: number[] = []
+  const lifetimeBuckets = days.map(({ bucket, recent, ...row }) => {
+    const date = new Date(bucket)
+    summaryAllTime.totalPromptTokens += row.inputTokens
+    summaryAllTime.totalCompletionTokens += row.outputTokens
+    summaryAllTime.totalTokens += row.totalTokens
+    summaryAllTime.count += row.count
+    if (recent !== null) {
+      recentDays.push(recent)
+      if (recentDays.length > 7) recentDays.shift()
+      movingAverages.push({
+        day: date.toISOString().slice(0, 10),
+        avg: Math.round(recentDays.reduce((a, b) => a + b, 0) / recentDays.length),
+      })
+    }
+    return { ts: date.getTime(), totalTokens: row.totalTokens }
   })
+  return { lifetimeBuckets, summaryAllTime, movingAverages }
 }
 
-async function getDailyPeakHours(days = 30): Promise<DailyPeaks> {
-  const heat = await getHourlyHeatmap(days)
+async function getHourlyStats() {
+  const to = new Date()
+  const from = new Date(to.getTime() - 30 * dayMs)
+  const since = new Date(to.getTime() - 14 * dayMs)
+  const rows: unknown = await prisma.$queryRaw`
+    SELECT date_trunc('hour', "createdAt") AS bucket, SUM("totalTokens") AS total,
+           SUM("totalTokens") FILTER (WHERE "createdAt" >= ${since}) AS recent
+    FROM token_usage WHERE "createdAt" BETWEEN ${from} AND ${to}
+    GROUP BY bucket ORDER BY bucket
+  `
+  const hours = z
+    .array(z.object({ bucket: sqlDate, total: sqlNumber, recent: sqlNumber.nullable() }))
+    .parse(rows)
+  const hourlyHeatmap: HourlyHeat[] = []
+  const heat = hours.map(({ bucket, total, recent }) => {
+    const d = new Date(bucket)
+    const hour = { ts: d.getTime() }
+    if (recent !== null) hourlyHeatmap.push({ ...hour, totalTokens: recent })
+    return { ...hour, totalTokens: total }
+  })
+  return { hourlyHeatmap, dailyPeaks: getDailyPeakHours(heat) }
+}
 
+function getDailyPeakHours(heat: HourlyHeat[]): DailyPeaks {
   const byDay: Record<string, { hour: number; totalTokens: number }[]> = {}
   for (const h of heat) {
     const d = new Date(h.ts)
@@ -159,34 +170,6 @@ async function getTokensPerUser(limit = 50): Promise<UserTotals[]> {
   }))
 }
 
-async function getMovingAverages(windowDays = 7): Promise<MovingAvg[]> {
-  const to = new Date()
-  const from = new Date()
-  from.setDate(to.getDate() - 90)
-
-  const rawRows: unknown = await prisma.$queryRaw`
-    SELECT date_trunc('day', "createdAt") AS "day", SUM("totalTokens") AS "totalTokens"
-    FROM "token_usage"
-    WHERE "createdAt" >= ${from} AND "createdAt" <= ${to}
-    GROUP BY "day"
-    ORDER BY "day" ASC
-  `
-  const buckets = z
-    .array(z.object({ day: sqlDate, totalTokens: sqlNumber }))
-    .parse(rawRows)
-    .flatMap(r => {
-      const d = parseDateInput(r.day)
-      return d ? [{ day: d.toISOString().slice(0, 10), totalTokens: r.totalTokens }] : []
-    })
-    .sort((a, b) => a.day.localeCompare(b.day))
-
-  return buckets.map((bucket, i) => {
-    const slice = buckets.slice(Math.max(0, i - windowDays + 1), i + 1)
-    const avg = Math.round(slice.reduce((s, x) => s + x.totalTokens, 0) / slice.length)
-    return { day: bucket.day, avg }
-  })
-}
-
 export type ToolCallStat = { toolName: string; count: number }
 
 /**
@@ -217,16 +200,11 @@ export async function getToolCallStats(limit = 50): Promise<ToolCallStat[]> {
 }
 
 export async function getDetailedUsageStats() {
-  const [lifetimeBuckets, hourlyHeatmap, dailyPeaks, topModels, tokensPerUser, movingAverages] =
-    await Promise.all([
-      // Not `(await import(...))` inside the array: that would delay every query below it.
-      import('./db').then(db => db.getTokenUsageLifetimeBuckets('day')),
-      getHourlyHeatmap(14),
-      getDailyPeakHours(30),
-      getTopModels(10),
-      getTokensPerUser(25),
-      getMovingAverages(7),
-    ])
-
-  return { lifetimeBuckets, hourlyHeatmap, dailyPeaks, topModels, tokensPerUser, movingAverages }
+  const [hours, topModels, tokensPerUser, toolCallStats] = await Promise.all([
+    getHourlyStats(),
+    getTopModels(10),
+    getTokensPerUser(25),
+    getToolCallStats(),
+  ])
+  return { ...hours, topModels, tokensPerUser, toolCallStats }
 }

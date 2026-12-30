@@ -1,8 +1,9 @@
 import * as z from 'zod'
+import { rateLimitStatusResponseSchema } from './rate-limit'
 
 /** Response schemas for the admin-only `app/api/(mgmt)/**` routes, as they arrive over JSON. */
 
-/** A `TokenUsage` row from `/api/usage` (`createdAt` serialized; `meta` dropped). */
+/** Recent usage rows never include provider metadata. */
 export const usageLogSchema = z.object({
   id: z.string(),
   userId: z.string().nullable(),
@@ -28,23 +29,16 @@ export const tokenUsageSummarySchema = tokenTotalsSchema.extend({
   to: z.string(),
 })
 
-/** `getTokenUsageAllTimeSummary()` */
 export const tokenUsageAllTimeSummarySchema = tokenTotalsSchema
 
-/** `getTokenUsageLifetimeBuckets()` */
 export const lifetimeBucketSchema = z.object({
   ts: z.number(),
-  date: z.string(),
   totalTokens: z.number(),
-  inputTokens: z.number(),
-  outputTokens: z.number(),
-  count: z.number(),
 })
 
 /** `getDetailedUsageStats()` */
 export const detailedUsageStatsSchema = z.object({
-  lifetimeBuckets: z.array(lifetimeBucketSchema),
-  hourlyHeatmap: z.array(z.object({ ts: z.number(), date: z.string(), totalTokens: z.number() })),
+  hourlyHeatmap: z.array(z.object({ ts: z.number(), totalTokens: z.number() })),
   dailyPeaks: z.object({
     perDay: z.array(z.object({ day: z.string(), peakHour: z.number(), peakTokens: z.number() })),
     aggregatedPeakHour: z.number(),
@@ -53,31 +47,29 @@ export const detailedUsageStatsSchema = z.object({
   tokensPerUser: z.array(
     z.object({ userId: z.string().nullable(), totalTokens: z.number(), count: z.number() })
   ),
+  toolCallStats: z.array(z.object({ toolName: z.string(), count: z.number() })),
+})
+
+export const historySchema = z.object({
+  lifetimeBuckets: z.array(lifetimeBucketSchema),
+  summaryAllTime: tokenUsageAllTimeSummarySchema,
   movingAverages: z.array(z.object({ day: z.string(), avg: z.number() })),
 })
 
-/** `GET /api/usage` */
-export const usageResponseSchema = z.object({
-  recent: z.array(usageLogSchema),
-  summary: tokenUsageSummarySchema,
-  summaryAllTime: tokenUsageAllTimeSummarySchema,
-  lifetimeBuckets: z.array(lifetimeBucketSchema),
-  detailedStats: detailedUsageStatsSchema,
-})
-
-/** `GET /api/stats` */
-export const statsResponseSchema = z.object({
+export const dashboardSchema = z.object({
   totalUsers: z.number(),
   messagesInLast30Minutes: z.number(),
-  /** Top tools by invocation count (`getToolCallStats()`). */
-  toolCallStats: z.array(z.object({ toolName: z.string(), count: z.number() })),
-  /** Not returned by `/api/stats` today; the statistics panel renders it when present. */
-  detailedStats: detailedUsageStatsSchema.optional(),
+  recent: z.array(usageLogSchema),
+  summary: tokenUsageSummarySchema,
+  history: historySchema.optional(),
+  details: detailedUsageStatsSchema.optional(),
+  status: rateLimitStatusResponseSchema,
 })
 
 /** `GET /api/chat-messages/[chatId]` (filtered to user/assistant turns server-side). */
 export const chatViewerDataSchema = z.object({
   chatId: z.string(),
+  hasMore: z.boolean(),
   user: z
     .object({ id: z.string(), name: z.string().nullable(), email: z.string().nullable() })
     .nullable(),

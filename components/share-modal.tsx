@@ -8,7 +8,7 @@ import { SharePreviewCard, deriveSharePreview } from '@/components/share-preview
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { Link2, Loader2, Share2, Send } from 'lucide-react'
 import { toast } from 'sonner'
-import { isRecord } from '@/lib/json'
+import { shareChat } from '@/app/actions/chats'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
 
 interface ShareModalProps {
@@ -120,39 +120,40 @@ export function ShareModal({
   useEffect(() => {
     if (!open) return
     if (!chatId) {
-      toast.error('chat is still spinning up—try again after the first reply.')
+      toast.error('try again after the first reply.')
       onOpenChange(false)
       return
     }
     if (lastFetchedChatId === chatId && shareUrl) return
 
+    let cancelled = false
     const createShare = async () => {
       try {
         setIsLoading(true)
-        const res = await fetch(`/api/chats/${chatId}/share`, { method: 'POST' })
-        if (res.status === 401) {
-          toast.error('sign in to share this chat.')
-          onOpenChange(false)
-          return
+        const result = await shareChat(chatId)
+        if (cancelled) return
+        if (!result.ok) {
+          if (result.code === 'unauthorized') {
+            toast.error('sign in to share this chat.')
+            onOpenChange(false)
+            return
+          }
+          throw new Error(result.code)
         }
-        if (!res.ok) {
-          const text = await res.text()
-          throw new Error(text || 'failed to create share link')
-        }
-        const data: unknown = await res.json()
-        if (isRecord(data) && typeof data.shareUrl === 'string' && data.shareUrl) {
-          setShareUrl(data.shareUrl)
-          setLastFetchedChatId(chatId)
-        }
+        const origin = process.env.NEXT_PUBLIC_BASE_URL || window.location.origin
+        setShareUrl(new URL(`/share/${encodeURIComponent(result.data.shareId)}`, origin).href)
+        setLastFetchedChatId(chatId)
       } catch (error) {
+        if (cancelled) return
         console.error('failed to create share link', error)
         toast.error('could not generate a share link. please try again.')
       } finally {
-        setIsLoading(false)
+        if (!cancelled) setIsLoading(false)
       }
     }
 
-    createShare()
+    void createShare()
+    return () => { cancelled = true }
   }, [open, chatId, lastFetchedChatId, shareUrl, onOpenChange])
 
   const handleCopy = async () => {
@@ -161,7 +162,7 @@ export function ShareModal({
       await navigator.clipboard.writeText(shareUrl)
       toast.success('link copied')
     } catch {
-      toast.error('could not copy—please copy manually')
+      toast.error('copy the link manually')
     }
   }
 

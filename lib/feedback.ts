@@ -1,9 +1,7 @@
 import { Octokit } from '@octokit/rest'
-import { feedbackRequestSchema } from '@/types/api/feedback'
-
-type FeedbackResult =
-  | { success: true; issueUrl: string }
-  | { success: false; status: number; error: string; details?: unknown }
+import { getAccessStore } from '@/lib/access-store'
+import type { Result } from '@/lib/action'
+import type { FeedbackRequest } from '@/types/api/feedback'
 
 function getRepoConfig() {
   const { GITHUB_TOKEN, GITHUB_REPO_OWNER, GITHUB_REPO_NAME } = process.env
@@ -13,8 +11,6 @@ function getRepoConfig() {
   return { token: GITHUB_TOKEN, owner: GITHUB_REPO_OWNER, repo: GITHUB_REPO_NAME }
 }
 
-type SessionUser = { id?: string | null; name?: string | null; email?: string | null; isGuest?: boolean }
-
 const encoder = new TextEncoder()
 
 /**
@@ -22,9 +18,7 @@ const encoder = new TextEncoder()
  * email is written; a keyed hash (not a plain one: student emails are guessable)
  * lets maintainers correlate submissions by recomputing it for a known user.
  */
-async function submitterReference(sessionUser: SessionUser | undefined): Promise<string> {
-  const identity = sessionUser?.id || sessionUser?.email
-  if (!identity) return sessionUser?.isGuest ? 'a guest user' : 'an anonymous user'
+async function submitterReference(identity: string): Promise<string> {
   const secret = process.env.FEEDBACK_USER_HASH_SECRET || process.env.NEXTAUTH_SECRET
   if (!secret) return 'a signed-in user'
   const key = await crypto.subtle.importKey(
@@ -41,43 +35,33 @@ async function submitterReference(sessionUser: SessionUser | undefined): Promise
   return `user \`u_${hex}\``
 }
 
-export async function createFeedbackIssue(raw: unknown, sessionUser?: SessionUser): Promise<FeedbackResult> {
-  const parsed = feedbackRequestSchema.safeParse(raw)
-  if (!parsed.success) {
-    return {
-      success: false,
-      status: 400,
-      error: 'Invalid submission payload.',
-      details: parsed.error.flatten(),
-    }
-  }
-
+export async function submitFeedback(
+  userId: string,
+  input: FeedbackRequest
+): Promise<Result<{ issueUrl: string }>> {
+  if (!userId) return { ok: false, code: 'unauthorized' }
   const config = getRepoConfig()
-  if (!config) {
-    console.error('GitHub environment variables are not set.')
-    return { success: false, status: 500, error: 'Server configuration error.' }
+  if (!config) return { ok: false, code: 'unavailable' }
+
+  try {
+    const store = getAccessStore()
+    if (!store) return { ok: false, code: 'unavailable' }
+    const count = await store
+      .getByName(`feedback_rate:${userId}`)
+      .consumeWindow({ max: 5, windowSeconds: 3600 })
+    if (count === null) return { ok: false, code: 'limited' }
+  } catch {
+    return { ok: false, code: 'unavailable' }
   }
 
-  const { type, title, body, contribution } = parsed.data
   const octokit = new Octokit({ auth: config.token })
-
-  const submittedBy = `**Submitted by:** ${await submitterReference(sessionUser)}`
-
-  let issueTitle: string
-  let issueBody: string
-  let labels: string[]
-
-  if (type === 'contribution' && contribution) {
-    issueTitle = `KB Contribution: ${contribution.title || 'Chunk Updates'}`
-    issueBody = `${submittedBy}\n\n${contribution.body}`
-    labels = ['knowledge-base-contribution']
-  } else if (type === 'feedback') {
-    issueTitle = `Feedback: ${title}`
-    issueBody = `${submittedBy}\n\n${body}`
-    labels = ['feedback']
-  } else {
-    return { success: false, status: 400, error: 'Invalid submission type.' }
-  }
+  const contribution = input.type === 'contribution'
+  const { title, body } = contribution ? input.contribution : input
+  const issueTitle = contribution
+    ? `KB Contribution: ${title || 'Chunk Updates'}`
+    : `Feedback: ${title}`
+  const issueBody = `**Submitted by:** ${await submitterReference(userId)}\n\n${body}`
+  const labels = [contribution ? 'knowledge-base-contribution' : 'feedback']
 
   try {
     const response = await octokit.issues.create({
@@ -88,13 +72,8 @@ export async function createFeedbackIssue(raw: unknown, sessionUser?: SessionUse
       labels,
     })
 
-    return { success: true, issueUrl: response.data.html_url }
-  } catch (error) {
-    console.error('Failed to create GitHub issue:', error)
-    return {
-      success: false,
-      status: 500,
-      error: 'Failed to create GitHub issue.',
-    }
+    return { ok: true, data: { issueUrl: response.data.html_url } }
+  } catch {
+    return { ok: false, code: 'internal' }
   }
 }

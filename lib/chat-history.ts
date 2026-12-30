@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { chatDetailResponseSchema } from '@/types/api/chats'
+import { storedMessagesSchema } from '@/types/api/chats'
 import type { Message } from '@/lib/db'
 
 /**
@@ -24,6 +24,6 @@ export const toClientMessage = (message: Message) => ({
 
 /** `GET /api/chat/[id]/messages?before=<messageId>&limit=<n>`: oldest first. */
 export const chatHistoryPageResponseSchema = z.object({
-  messages: chatDetailResponseSchema.shape.messages,
+  messages: storedMessagesSchema,
   hasMore: z.boolean(),
 })

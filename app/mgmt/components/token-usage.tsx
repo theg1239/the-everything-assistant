@@ -163,7 +163,7 @@ export default function TokenUsage({
         <div className="mt-4 p-3 rounded-md bg-black/10">
           <div className="text-sm font-medium lowercase mb-2">peak hours</div>
           <div className="text-xs text-muted-foreground">
-            aggregated peak hour: {usage?.detailedStats?.dailyPeaks?.aggregatedPeakHour ?? '—'}
+            aggregated peak hour: {usage?.detailedStats?.dailyPeaks?.aggregatedPeakHour ?? 'n/a'}
           </div>
           <div className="mt-2 text-sm">
 
@@ -186,7 +186,7 @@ export default function TokenUsage({
               </div>
               <div className="flex items-end gap-1 h-20">
                 {Array.from({ length: 24 }).map((_, h) => {
-                  const hhArr = usage.detailedStats.hourlyHeatmap
+                  const hhArr = usage.detailedStats?.hourlyHeatmap ?? []
                   const total = hhArr
                     .filter(x => {
                       const d = new Date(Number(x.ts))
@@ -200,7 +200,7 @@ export default function TokenUsage({
                       <div
                         className="w-full bg-violet-500 rounded-t-sm"
                         style={{ height: `${hPct}%`, opacity: 0.85 }}
-                        title={`${h}:00 — ${total.toLocaleString()}`}
+                        title={`${h}:00 · ${total.toLocaleString()}`}
                       />
                     </div>
                   )
@@ -210,13 +210,13 @@ export default function TokenUsage({
           )}
         </div>
       )}
-      {usage && Array.isArray(usage.detailedStats?.movingAverages) && (
+      {usage && Array.isArray(usage.movingAverages) && (
         <div className="mt-4 p-3 rounded-md bg-black/10">
           <div className="text-sm font-medium lowercase mb-2">moving average (7d)</div>
           <div style={{ width: '100%', height: 80 }}>
             <ResponsiveContainer>
               <LineChart
-                data={usage.detailedStats.movingAverages.map(m => ({
+                data={usage.movingAverages.map(m => ({
                   day: m.day,
                   avg: m.avg,
                 }))}

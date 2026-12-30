@@ -36,7 +36,7 @@ export async function handleGetKnowledge({
       const { rows } = await client.query(
         'SELECT id, chunk, metadata FROM vit_rag_chunks ORDER BY id'
       )
-      return NextResponse.json(rows)
+      return NextResponse.json(rows, { headers: { 'Cache-Control': 'private, no-store' } })
     } finally {
       client.release()
     }

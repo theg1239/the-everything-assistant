@@ -131,10 +131,10 @@ export function Steps({ data }: Props<'Steps'>) {
       {data.items.map(([title, detail], i) => (
         <li key={i}>
           <details>
-            <summary className="min-h-11 cursor-pointer py-2">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-2">
               {i + 1}. {title}
             </summary>
-            {detail}
+            <div className="pb-3 text-muted-foreground">{detail}</div>
           </details>
         </li>
       ))}

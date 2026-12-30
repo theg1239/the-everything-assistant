@@ -1011,3 +1011,27 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
   [data-paper-reader] {animation: paper-enter 180ms cubic-bezier(.2,.8,.25,1)}
   @keyframes paper-enter {from {transform: translateX(16px); opacity: 0}}
 }
+
+/* Folded text opens with a small plus, not the browser's triangle. */
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:not(.list-none)::after {
+  --bar: linear-gradient(currentColor, currentColor) center / 0.625rem 1.5px no-repeat;
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-inline-start: 0.5rem;
+  opacity: 0.6;
+  background:
+    var(--bar),
+    linear-gradient(currentColor, currentColor) center / 1.5px 0.625rem no-repeat;
+}
+details[open] > summary:not(.list-none)::after {
+  background: var(--bar);
+}

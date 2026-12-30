@@ -144,17 +144,17 @@ const FFCSArtifact: React.FC = () => {
   }
 
   return (
-    <div className="p-4 bg-gray-900 text-white rounded-lg font-sans">
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-2xl font-bold">FFCS Planner</h2>
+    <div className="p-4 bg-popover text-foreground rounded-[20px] [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11">
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+        <h2 className="text-2xl font-bold">course planner</h2>
         <button
           onClick={() => setShowTimetable(true)}
-          className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105"
+          className="flex items-center gap-2 bg-primary text-primary-foreground font-medium py-2 px-4 rounded-xl"
         >
           <Calendar size={18} />
-          View Timetable
+          view timetable
           {timetable.length > 0 && (
-            <span className="bg-rose-500 text-white text-xs font-semibold rounded-full h-5 w-5 flex items-center justify-center">
+            <span className="bg-popover text-foreground text-xs font-semibold rounded-full h-5 w-5 flex items-center justify-center">
               {timetable.length}
             </span>
           )}
@@ -162,16 +162,16 @@ const FFCSArtifact: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-gray-800 p-4 rounded-lg space-y-4">
-          <h3 className="text-xl font-semibold">Course Selection</h3>
+        <div className="bg-card p-4 rounded-lg space-y-4">
+          <h3 className="text-xl font-semibold">choose a course</h3>
           <select
-            id={schoolSelectId}
+            aria-label="school" id={schoolSelectId}
             value={school}
             onChange={e => {
               const next = e.target.value
               if (isSchool(next)) setSchool(next)
             }}
-            className="w-full bg-gray-700 border border-gray-600 rounded-md p-2"
+            className="w-full bg-secondary border border-edge rounded-md p-2"
           >
             <option value="smec">SMEC</option>
             <option value="score">SCORE</option>
@@ -185,24 +185,24 @@ const FFCSArtifact: React.FC = () => {
 
           <div className="relative">
             <input
-              id={searchInputId}
+              aria-label="course code or title" id={searchInputId}
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search by course code or title..."
-              className="w-full bg-gray-700 border border-gray-600 rounded-md p-2"
+              placeholder="course code or title"
+              className="w-full bg-secondary border border-edge rounded-md p-2"
             />
             {searchQuery && (
-              <div className="absolute z-10 w-full mt-1 bg-gray-900 rounded-md shadow-lg max-h-60 overflow-y-auto">
+              <div className="absolute z-10 w-full mt-1 bg-popover rounded-md shadow-float max-h-60 overflow-y-auto">
                 {searchResults.map(course => (
-                  <div
+                  <button type="button"
                     key={course.CODE}
                     onClick={() => handleSelectCourse(course)}
-                    className="p-3 cursor-pointer hover:bg-gray-700 border-b border-gray-700"
+                    className="w-full text-left p-3 cursor-pointer hover:bg-secondary border-b border-edge"
                   >
                     <p className="font-bold">{course.CODE}</p>
-                    <p className="text-sm text-gray-400">{course.TITLE}</p>
-                  </div>
+                    <p className="text-sm text-muted-foreground">{course.TITLE}</p>
+                  </button>
                 ))}
               </div>
             )}
@@ -213,22 +213,22 @@ const FFCSArtifact: React.FC = () => {
               <h4 className="font-bold text-lg">
                 {selectedCourse.CODE} - {selectedCourse.TITLE}
               </h4>
-              <p className="text-sm text-gray-400 mb-2">Available Slots:</p>
-              <div className="max-h-48 overflow-y-auto bg-gray-900 p-2 rounded-md">
+              <p className="text-sm text-muted-foreground mb-2">available slots</p>
+              <div className="max-h-48 overflow-y-auto bg-popover p-2 rounded-md">
                 {availableSlots.map((slot, index) => (
                   <div
                     key={`${slot.SLOT}-${index}`}
-                    className="p-2 border-b border-gray-700 flex justify-between items-center"
+                    className="p-2 border-b border-edge flex flex-wrap justify-between items-center gap-2"
                   >
                     <div>
                       <p className="font-semibold">{slot.SLOT}</p>
-                      <p className="text-xs text-gray-400">{slot.FACULTY}</p>
+                      <p className="text-xs text-muted-foreground">{slot.FACULTY}</p>
                     </div>
                     <button
                       onClick={() => addToTimetable(slot)}
-                      className="bg-green-600 hover:bg-green-700 rounded-md px-3 py-1 text-xs font-semibold"
+                      className="text-primary rounded-md px-3 py-1 text-xs font-semibold"
                     >
-                      ADD
+                      add
                     </button>
                   </div>
                 ))}
@@ -237,31 +237,31 @@ const FFCSArtifact: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-gray-800 p-4 rounded-lg">
-          <h3 className="text-xl font-semibold mb-4">Added Courses</h3>
-          <div className="h-96 overflow-y-auto bg-gray-900 p-2 rounded-md">
+        <div className="bg-card p-4 rounded-lg">
+          <h3 className="text-xl font-semibold mb-4">added courses</h3>
+          <div className="max-h-96 overflow-y-auto bg-popover p-2 rounded-md">
             {timetable.length === 0 ? (
-              <p className="text-gray-500 text-center mt-10">Your timetable is empty.</p>
+              <p className="text-muted-foreground text-center py-2">no courses yet</p>
             ) : (
               timetable.map(entry => (
                 <div
                   key={entry.id}
-                  className="p-3 border-b border-gray-700 flex justify-between items-center"
+                  className="p-3 border-b border-edge flex flex-wrap justify-between items-center gap-2"
                 >
                   <div>
                     <p className="font-bold">
                       {entry.course.CODE} - {entry.course.TITLE}
                     </p>
-                    <p className="text-sm text-gray-400">
+                    <p className="text-sm text-muted-foreground">
                       {entry.course.FACULTY} |{' '}
-                      <span className="font-semibold text-teal-400">{entry.course.SLOT}</span>
+                      <span className="font-semibold text-primary">{entry.course.SLOT}</span>
                     </p>
                   </div>
                   <button
                     onClick={() => removeFromTimetable(entry.id)}
-                    className="bg-red-600 hover:bg-red-700 rounded-md px-3 py-1 text-xs font-semibold"
+                    className="text-primary rounded-md px-3 py-1 text-xs font-semibold"
                   >
-                    REMOVE
+                    remove
                   </button>
                 </div>
               ))
@@ -272,12 +272,12 @@ const FFCSArtifact: React.FC = () => {
 
       {showTimetable && (
         <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
-          <div className="bg-gray-800 rounded-xl shadow-2xl w-full max-w-6xl h-full max-h-[90vh] flex flex-col">
-            <div className="flex justify-between items-center p-4 border-b border-gray-700">
-              <h3 className="text-xl font-bold">Generated Timetable</h3>
+          <div className="bg-card rounded-xl shadow-float w-full max-w-6xl h-full max-h-[90vh] flex flex-col">
+            <div className="flex flex-wrap justify-between items-center gap-2 p-4 border-b border-edge">
+              <h3 className="text-xl font-bold">timetable</h3>
               <button
-                onClick={() => setShowTimetable(false)}
-                className="text-gray-400 hover:text-white"
+                aria-label="close timetable" onClick={() => setShowTimetable(false)}
+                className="grid size-11 place-items-center text-muted-foreground hover:text-foreground"
               >
                 <X size={24} />
               </button>
@@ -286,7 +286,7 @@ const FFCSArtifact: React.FC = () => {
               {timetableSchema ? (
                 <TimetableGrid timetable={timetable} schema={timetableSchema} />
               ) : (
-                <p className="text-center text-gray-400">Loading timetable view...</p>
+                <p className="text-center text-muted-foreground">Loading timetable view...</p>
               )}
             </div>
           </div>

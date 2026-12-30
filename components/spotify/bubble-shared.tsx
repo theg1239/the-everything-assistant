@@ -79,14 +79,8 @@ export function useBubbleLayout(isMobile: boolean): BubbleLayout {
   useEffect(() => {
     if (!isMobile || mobilePosition !== null) return
     if (typeof window === 'undefined') return
-    const spacing = 16
-    const rect = containerRef.current?.getBoundingClientRect()
-    const width = rect?.width ?? 120
-    setMobilePosition({
-      x: Math.max(spacing, window.innerWidth - width - spacing),
-      y: spacing,
-    })
-    setMobileAlignEnd(true)
+    setMobilePosition({ x: 68, y: 8 })
+    setMobileAlignEnd(false)
     setMobilePreferDown(true)
   }, [isMobile, mobilePosition])
 
@@ -108,7 +102,7 @@ export function useBubbleLayout(isMobile: boolean): BubbleLayout {
         left: mobilePosition.x,
       }
     }
-    return { top: 16, right: 16 }
+    return { top: 8, left: 68 }
   }, [mobilePosition])
 
   const handleDragEnd = useCallback(
@@ -169,94 +163,23 @@ interface BubbleButtonOptions {
  */
 export function renderBubbleButton({ isMobile, isPlaying, hasTrack, onClick, onIntent }: BubbleButtonOptions) {
   return (
-    <motion.button
-      whileTap={{ scale: 0.92 }}
-      whileHover={{ scale: 1.05 }}
+    <button
+      type="button"
       onClick={onClick}
       onPointerEnter={onIntent}
       onTouchStart={onIntent}
       onFocus={onIntent}
       className={cn(
-        'relative rounded-full flex items-center justify-center transition-all duration-300',
-        isMobile ? 'h-12 w-12' : 'h-14 w-14',
-        // Base styling
-        'shadow-xl',
-        // Playing state - vibrant green glow
-        isPlaying && hasTrack && [
-          'bg-gradient-to-br from-emerald-400 via-emerald-500 to-emerald-600',
-          'border-2 border-emerald-300/50',
-          'shadow-emerald-500/40 shadow-2xl',
-          'ring-4 ring-emerald-400/20',
-        ],
-        // Paused with track - subtle indication
-        hasTrack && !isPlaying && [
-          'bg-gradient-to-br from-zinc-800 via-zinc-850 to-zinc-900',
-          'border-2 border-zinc-600/50',
-          'shadow-zinc-900/50',
-          'ring-2 ring-zinc-500/20',
-        ],
-        // No track - neutral state
-        !hasTrack && [
-          'bg-gradient-to-br from-zinc-800 to-zinc-900',
-          'border border-zinc-700/50',
-          'shadow-zinc-900/30',
-        ]
-      )}
-      aria-label="Mini player"
-      title={hasTrack ? (isPlaying ? 'Now playing - Click to minimize' : 'Paused - Click to open') : 'Open mini player'}
-    >
-      {/* Animated ring for playing state */}
-      {isPlaying && hasTrack && (
-        <motion.div
-          className="absolute inset-0 rounded-full border-2 border-emerald-400/60"
-          animate={{
-            scale: [1, 1.15, 1],
-            opacity: [0.6, 0, 0.6],
-          }}
-          transition={{
-            duration: 2,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
-        />
-      )}
-
-      {/* Inner glyph */}
-      <div className={cn(
-        "flex items-center justify-center rounded-full transition-all duration-300",
-        isMobile ? "h-8 w-8" : "h-10 w-10",
+        'grid place-items-center rounded-2xl shadow-lift',
+        isMobile ? 'size-11' : 'size-12',
         isPlaying && hasTrack
-          ? "bg-white/20 backdrop-blur-sm"
-          : hasTrack
-            ? "bg-zinc-700/50"
-            : "bg-zinc-800/50"
-      )}>
-        {isPlaying && hasTrack ? (
-          <motion.div
-            animate={{ scale: [1, 1.1, 1] }}
-            transition={{ duration: 0.8, repeat: Infinity, ease: "easeInOut" }}
-          >
-            <Music2 className={cn("text-white", isMobile ? "h-4 w-4" : "h-5 w-5")} />
-          </motion.div>
-        ) : (
-          <Music2 className={cn(
-            isMobile ? "h-4 w-4" : "h-5 w-5",
-            hasTrack ? "text-zinc-300" : "text-zinc-400"
-          )} />
-        )}
-      </div>
-
-      {/* Playing indicator dot */}
-      {hasTrack && (
-        <span className={cn(
-          "absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-background transition-all duration-300",
-          isMobile ? "h-3 w-3" : "h-3.5 w-3.5",
-          isPlaying
-            ? "bg-emerald-400 shadow-lg shadow-emerald-400/50"
-            : "bg-zinc-500"
-        )} />
+          ? 'bg-primary text-primary-foreground'
+          : 'bg-popover text-muted-foreground hover:text-foreground'
       )}
-    </motion.button>
+      aria-label={hasTrack && isPlaying ? 'music player, playing' : 'music player'}
+    >
+      <Music2 size={18} aria-hidden />
+    </button>
   )
 }
 
@@ -285,7 +208,7 @@ export function BubbleContainer({ layout, isMobile, children }: BubbleContainerP
       <motion.div
         ref={containerRef}
         className={cn(
-          'fixed z-[60] flex flex-col gap-2 transition-[top,left,right,bottom] duration-200 ease-out',
+          'fixed z-[60] flex flex-col gap-2 motion-safe:transition-[top,left,right,bottom] duration-200 ease-out',
           mobileAlignmentClass
         )}
         style={{ ...mobileContainerStyle, x: dragX, y: dragY }}
@@ -311,7 +234,7 @@ export function BubbleContainer({ layout, isMobile, children }: BubbleContainerP
     <motion.div
       ref={containerRef}
       className={cn(
-        'fixed z-[60] flex flex-col gap-3 transition-[top,left,right,bottom] duration-200 ease-out',
+        'fixed z-[60] flex flex-col gap-3 motion-safe:transition-[top,left,right,bottom] duration-200 ease-out',
         desktopAlignmentClass
       )}
       style={{ ...desktopPositionStyle, x: dragX, y: dragY }}

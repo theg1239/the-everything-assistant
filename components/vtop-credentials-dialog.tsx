@@ -32,7 +32,12 @@ export function VTOPCredentialsDialog({ isOpen, onClose, onSubmit }: VTOPCredent
   // Prefill the linked username (never the password) each time the dialog opens.
   const linkedUsername = linkStatus?.linked ? linkStatus.username : undefined
   React.useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen) {
+      setPassword('')
+      setShowPassword(false)
+      setUsername('')
+      return
+    }
     setError(null)
     if (linkedUsername) setUsername(current => current || linkedUsername)
   }, [isOpen, linkedUsername])

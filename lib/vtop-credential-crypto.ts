@@ -53,6 +53,7 @@ export interface EncryptedVTOPPassword {
 
 const subtle = () => globalThis.crypto.subtle
 const encoder = new TextEncoder()
+
 function vtopCredentialAad(userId: string, username: string) {
   return `${AAD_PREFIX}:${userId}:${username}`
 }

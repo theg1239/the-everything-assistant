@@ -52,7 +52,7 @@ This guide walks through everything a user (student, admin, or reviewer) can tou
 ### Credential Flow (`components/vtop-tool-handler.tsx`)
 
 - Listens for `vtopLoginTrigger` events emitted when `lib/tools.ts` returns `requiresCredentials`.
-- Opens `VTOPCredentialsDialog`, which saves credentials server-side via `PUT /api/user/vtop-credentials` (AES-256-GCM under `VTOP_CREDENTIALS_KEY`, bound to the user; see `lib/vtop-credential-store.ts`). The password is never returned to the browser.
+- Opens `VTOPCredentialsDialog`, which saves credentials server-side via the `linkVtop` Server Action (AES-256-GCM under `VTOP_CREDENTIALS_KEY`, bound to the user; see `lib/vtop-credential-store.ts`). The password is never returned to the browser.
 - Once credentials exist, auto-resubmits in the background. Hub overlays (next section) read link status from `GET /api/user/vtop-credentials`.
 
 ### Memory Awareness

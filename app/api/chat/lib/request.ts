@@ -2,7 +2,7 @@ import * as z from 'zod'
 import {
   isQueryVtopInvocation,
   sanitizeSingleToolInvocation,
-  stripCredentials,
+  sanitizeVtopFields,
 } from '@/lib/sanitize-tools'
 
 import type { AppUIMessage } from '@/lib/ai-message-conversion'
@@ -94,11 +94,13 @@ const normalizeToolCall = (value: unknown): ToolCallPayload | undefined => {
       }, {})
     : undefined
 
-  if (value.toolName === 'queryVTOP' && normalizedArgs) stripCredentials(normalizedArgs)
   return {
     toolName: value.toolName,
     toolCallId: typeof value.toolCallId === 'string' ? value.toolCallId : undefined,
-    args: normalizedArgs,
+    args:
+      value.toolName === 'queryVTOP' && normalizedArgs
+        ? sanitizeVtopFields(normalizedArgs)
+        : normalizedArgs,
   }
 }
 

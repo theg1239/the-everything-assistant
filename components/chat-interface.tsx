@@ -27,6 +27,7 @@ import { HUB_COMMANDS } from '@/types/hub'
 import type { PersonalHubState, HubVTOPCommand } from '@/types/hub'
 import { extractTitleFromContent, generateUUID } from '@/lib/utils'
 import { classifyChatError, parseChatErrorBody } from '@/lib/chat-errors'
+import { sanitizeVtopFields } from '@/lib/sanitize-tools'
 import { classifyVtopFailure } from '@/lib/vtop-errors'
 import UpsellBanner from '@/components/upsell-banner'
 import { VTOPToolHandler } from '@/components/vtop-tool-handler'
@@ -848,7 +849,7 @@ const submitVtopCredentials = async (
         messages: legacyMessagesToUiMessages(messages),
         directToolCall: {
           toolName: 'queryVTOP',
-          args: { ...originalToolCall?.args, command },
+          args: { ...sanitizeVtopFields(originalToolCall?.args), command },
           toolCallId: toolCallId,
         },
         id: resolvedChatId,

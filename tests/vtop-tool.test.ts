@@ -132,6 +132,7 @@ test('callVtopProxy: a needs_selection run, then /vtop/continue with the chosen 
     status: 'completed',
     command: 'course-page',
     data: 'ok',
+    meta: { username: '23BCE0001', password: 'pw', cached: false },
   })
   try {
     const result = await callVtopProxy('/vtop/continue', {
@@ -141,6 +142,7 @@ test('callVtopProxy: a needs_selection run, then /vtop/continue with the chosen 
       choice: '2',
     })
     assert.equal(result.status, 'completed')
+    assert.deepEqual(result.meta, { cached: false })
     assert.match(second.calls[0]?.url ?? '', /\/vtop\/continue$/)
     assert.deepEqual(second.calls[0]?.body, {
       username: '23BCE0001',
@@ -238,14 +240,15 @@ test('VTOP tool, direct calls and old message parts keep commands without login 
     password: 'secret',
     encryptedPassword: 'cipher',
     sessionKey: 'key',
+    application: { password: 'nested' },
   }
   const payload = parseChatRequestPayload({
     directToolCall: { toolName: 'queryVTOP', args },
     messages: [{ id: 'old', role: 'assistant', parts: [{ type: 'tool-queryVTOP', input: args }] }],
   })
-  assert.deepEqual(queryVTOPInputSchema.parse(args), { command: 'marks' })
-  assert.deepEqual(payload?.directToolCall?.args, { command: 'marks' })
-  assert.deepEqual(payload?.messages?.[0].parts, [
-    { type: 'tool-queryVTOP', input: { command: 'marks' } },
+  assert.deepEqual(queryVTOPInputSchema.parse(args), { command: 'marks', application: {} })
+  assert.deepEqual(payload?.directToolCall?.args, { command: 'marks', application: {} })
+  assert.deepEqual(payload?.messages?.[0]?.parts, [
+    { type: 'tool-queryVTOP', input: { command: 'marks', application: {} } },
   ])
 })

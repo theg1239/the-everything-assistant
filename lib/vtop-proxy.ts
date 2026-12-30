@@ -5,6 +5,7 @@
  * so `callVtopProxy` must only be invoked server-side; components import the schemas and types.
  */
 import * as z from 'zod'
+import { omitVtopCredentials } from './sanitize-tools'
 import capabilityManifest from '@/hub-capabilities.json'
 import type { JsonValue } from '@/types/tools'
 
@@ -208,7 +209,7 @@ export class VtopProxyUnavailableError extends Error {
   override name = 'VtopProxyUnavailableError'
 }
 
-/** Requests carry VTOP passwords, so only a proxy on this machine may use plain http. */
+/** Only local development may use an HTTP proxy. */
 export function vtopProxyBaseUrl(): string {
   const url = new URL(process.env.VTOP_PROXY_URL || 'http://localhost:3001')
   const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
@@ -249,7 +250,7 @@ export async function callVtopProxy(
     response = await fetch(`${vtopProxyBaseUrl()}${path}`, {
       method: 'POST',
       headers: vtopProxyHeaders(),
-      redirect: 'error',
+      redirect: 'manual',
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     })
@@ -258,7 +259,13 @@ export async function callVtopProxy(
       error instanceof Error ? error.message : 'VTOP proxy request failed'
     )
   }
-  const payload: unknown = await response.json().catch(() => null)
+  if (response.status >= 300 && response.status < 400) {
+    throw new VtopProxyUnavailableError('VTOP proxy redirects are not allowed')
+  }
+  const payload: unknown = await response
+    .text()
+    .then(text => JSON.parse(text, omitVtopCredentials))
+    .catch(() => null)
   const parsed = vtopProxyResultSchema.safeParse(payload)
   if (parsed.success) return parsed.data
   const errorBody = vtopProxyErrorSchema.safeParse(payload)

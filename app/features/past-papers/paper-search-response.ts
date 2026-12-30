@@ -3,6 +3,16 @@
  * Plain narrowing (no zod) keeps the client bundles small.
  */
 
+import {
+  EXAM_TYPE_ORDER,
+  compareExamTypes,
+  compareYearsDesc,
+  normalizeExamLabel,
+  type PaperRowItem,
+} from '@/components/paper-row'
+
+export { EXAM_TYPE_ORDER, compareExamTypes, compareYearsDesc, normalizeExamLabel as parseExamType }
+
 type JsonRecord = Record<string, unknown>
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -26,25 +36,10 @@ export interface PaperSearchSummary {
   papers?: JsonRecord[]
 }
 
-export interface NormalizedPaper {
-  title: string
-  url: string
+export interface NormalizedPaper extends PaperRowItem {
   source: string
   examType: string
-  year?: string
-  metadata?: string
-  courseCode?: string
 }
-
-export const EXAM_TYPE_ORDER = [
-  'FAT',
-  'CAT 2',
-  'CAT 1',
-  'CAT',
-  'Quiz',
-  'Mid-term',
-  'Other',
-] as const
 
 export function readPaperSearchResponse(value: unknown): PaperSearchSummary {
   if (!isRecord(value)) return { success: false }
@@ -99,19 +94,9 @@ const RAW_PAPER_FIELDS = [
   'paperName',
   'examType',
   'year',
+  'slot',
   'courseCode',
 ] as const
-
-export function parseExamType(...labels: (string | undefined)[]): string {
-  const text = labels.join(' ').toLowerCase()
-  if (text.includes('fat') || text.includes('final')) return 'FAT'
-  if (text.includes('cat2') || text.includes('cat 2') || text.includes('cat-2')) return 'CAT 2'
-  if (text.includes('cat1') || text.includes('cat 1') || text.includes('cat-1')) return 'CAT 1'
-  if (text.includes('cat')) return 'CAT'
-  if (text.includes('quiz')) return 'Quiz'
-  if (text.includes('mid')) return 'Mid-term'
-  return 'Other'
-}
 
 export function parseYear(...labels: (string | undefined)[]): string | undefined {
   const text = labels.filter(Boolean).join(' ')
@@ -133,7 +118,7 @@ export function normalizePaper(raw: JsonRecord): NormalizedPaper | null {
   if (!title || !url) return null
 
   const metadata = (fields.metadata || fields.snippet || fields.description || '').trim() || undefined
-  const examType = parseExamType(fields.examType, title, metadata)
+  const examType = normalizeExamLabel(fields.examType, title, metadata)
   const year = parseYear(fields.year, title, metadata)
   const source = (fields.source || '').trim()
 
@@ -143,64 +128,8 @@ export function normalizePaper(raw: JsonRecord): NormalizedPaper | null {
     source,
     examType,
     year,
+    slot: fields.slot?.trim() || undefined,
     metadata: metadata && metadata !== title ? metadata : undefined,
     courseCode: fields.courseCode,
   }
-}
-
-export interface YearGroup {
-  year: string
-  papers: NormalizedPaper[]
-}
-
-export interface ExamGroup {
-  examType: string
-  years: YearGroup[]
-  count: number
-}
-
-export function compareExamTypes(a: string, b: string): number {
-  const ia = EXAM_TYPE_ORDER.indexOf(a as (typeof EXAM_TYPE_ORDER)[number])
-  const ib = EXAM_TYPE_ORDER.indexOf(b as (typeof EXAM_TYPE_ORDER)[number])
-  const ra = ia === -1 ? EXAM_TYPE_ORDER.length : ia
-  const rb = ib === -1 ? EXAM_TYPE_ORDER.length : ib
-  if (ra !== rb) return ra - rb
-  return a.localeCompare(b)
-}
-
-export function compareYearsDesc(a: string, b: string): number {
-  const na = Number(a)
-  const nb = Number(b)
-  const aValid = Number.isFinite(na) && na > 0
-  const bValid = Number.isFinite(nb) && nb > 0
-  if (aValid && bValid) return nb - na
-  if (aValid) return -1
-  if (bValid) return 1
-  return a.localeCompare(b)
-}
-
-export function groupPapersByExamAndYear(papers: NormalizedPaper[]): ExamGroup[] {
-  const byExam = new Map<string, NormalizedPaper[]>()
-  for (const paper of papers) {
-    const list = byExam.get(paper.examType)
-    if (list) list.push(paper)
-    else byExam.set(paper.examType, [paper])
-  }
-
-  return Array.from(byExam.entries())
-    .sort(([a], [b]) => compareExamTypes(a, b))
-    .map(([examType, examPapers]) => {
-      const byYear = new Map<string, NormalizedPaper[]>()
-      for (const paper of examPapers) {
-        const key = paper.year ?? 'Undated'
-        const list = byYear.get(key)
-        if (list) list.push(paper)
-        else byYear.set(key, [paper])
-      }
-      const years = Array.from(byYear.entries())
-        .sort(([a], [b]) => compareYearsDesc(a, b))
-        .map(([year, yearPapers]) => ({ year, papers: yearPapers }))
-
-      return { examType, years, count: examPapers.length }
-    })
 }

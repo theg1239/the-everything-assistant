@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { PublicShell } from '@/components/public-shell'
 import { PastPapersClient } from './papers-client'
 
 export const metadata: Metadata = {
@@ -26,12 +27,12 @@ const jsonLd = {
 
 export default function PastPapersPage() {
   return (
-    <>
+    <PublicShell>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <PastPapersClient />
-    </>
+    </PublicShell>
   )
 }

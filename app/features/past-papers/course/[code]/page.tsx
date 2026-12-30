@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { COURSE_MAP } from '@/lib/course-map'
-import CourseClient from './course-client'
+import { PublicShell } from '@/components/public-shell'
+import { CoursePapersClient } from '../../course-papers-client'
 
 interface PageProps {
   params: Promise<{ code: string }>
@@ -21,10 +22,7 @@ function findCourse(code: string): { code: string; name: string } | null {
   const found = Object.entries(COURSE_MAP).find(
     ([k]) => k.toLowerCase() === code.toLowerCase()
   )
-  if (found) {
-    return { code: found[0], name: found[1] }
-  }
-  return null
+  return found ? { code: found[0], name: found[1] } : null
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -70,5 +68,13 @@ export default async function CoursePage({ params }: PageProps) {
     notFound()
   }
 
-  return <CourseClient courseCode={course.code} courseName={course.name} />
+  return (
+    <PublicShell>
+      <CoursePapersClient
+        courseCode={course.code}
+        courseName={course.name}
+        askPrompt={`find ${course.code} ${course.name} past papers`}
+      />
+    </PublicShell>
+  )
 }

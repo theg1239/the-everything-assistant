@@ -17,9 +17,9 @@ export type Records = { rows: readonly RecordRow[]; tables?: readonly Table[]; e
 export function text(value: unknown): string {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value)
   if (typeof value !== 'string') return ''
-  const s = value.trim()
+  const s = value.trim().replace(/\u2014/g, ' · ')
   if (
-    /^[{[]|\{\s*"|<\/?\w+[^>]*>|\b(?:bearer|password|api[_ -]?key|access[_ -]?token|continuation)\b/i.test(
+    /^[{[]|\{\s*"|<\/?\w+[^>]*>|\b(?:bearer|password|api[_ -]?key|(?:access[_ -]?)?token|continuation|sessionKey|rawInput|rawArgs|queryVTOP|findPastPapers|get[A-Z]\w*Info|mcp_\w+)\b/i.test(
       s
     )
   )
@@ -54,7 +54,6 @@ const publicFields = [
   'status',
   'description',
   'note',
-  'value',
   'trending',
 ]
 const knownColumns = new Set(
@@ -111,7 +110,13 @@ const knownColumns = new Set(
     'book',
     'event',
     'category',
-    'total',
+    'maxmark',
+    'weightagepercent',
+    'classattended',
+    'attendedclasses',
+    'classesconducted',
+    'conducted',
+    'attendancerate',
     'company',
     'ctc',
     'placed',
@@ -124,6 +129,9 @@ const knownColumns = new Set(
     'response',
     'summary',
     'message',
+    'weightagemarks%',
+    'start',
+    'end',
   ].map(key => key.toLowerCase())
 )
 
@@ -154,9 +162,7 @@ export function tablesOf(value: unknown): Table[] {
   const source = asRecord(value)
   const tables =
     typeof value === 'string'
-      ? extractCliTables(
-          value.replace(/^[^│\n]*[─]{2,}[^│\n]*$/gm, '').replace(/\n\n(?=\s*│)/g, '\n')
-        )
+      ? extractCliTables(value.replace(/^[^│\n]*[─]{2,}[^│\n]*\n?/gm, ''))
       : (source?.tables ?? (source?.headers ? [source] : []))
   return readArray(tables).flatMap(t => {
     const parsed = table.safeParse(t)
@@ -177,6 +183,14 @@ export function recordTable(raw: unknown): Table[] {
 export function general(raw: unknown, toolName?: string): Records {
   const result = asRecord(raw)
   const rows = fields(raw, publicFields)
+  if (!rows.length) rows.push(...fields(result?.data, publicFields))
+  if (
+    typeof raw === 'string' &&
+    text(raw) &&
+    !raw.includes('│') &&
+    !(toolName && raw.includes(toolName))
+  )
+    rows.push({ title: text(raw) })
   const answer = [result?.answer, result?.response, result?.summary, result?.message]
     .map(text)
     .find(s => s && (!toolName || !s.includes(toolName)))
@@ -186,6 +200,11 @@ export function general(raw: unknown, toolName?: string): Records {
     if (href) rows.push({ title: text(source.title) || 'source', href })
   }
   const tables = tablesOf(result?.data ?? raw)
-  if (!tables.length) tables.push(...recordTable(result?.results ?? result?.data ?? raw))
-  return { rows, tables, empty: raw === null ? 'null' : undefined }
+  if (!tables.length)
+    tables.push(...recordTable(result?.results ?? result?.rows ?? result?.data ?? raw))
+  return {
+    rows: rows.filter(row => !toolName || ![row.title, row.value].some(v => v?.includes(toolName))),
+    tables,
+    empty: raw === null ? 'null' : undefined,
+  }
 }

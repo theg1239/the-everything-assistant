@@ -5,7 +5,7 @@ import { ChevronRight, ListChecks } from 'lucide-react'
 import { useVTOP } from '@/contexts/vtop-context'
 import { asRecord, readString } from './narrow'
 import { ArtifactDisplay, type ArtifactDisplayProps } from './artifact-display'
-import { getArtifactConfig, lookupLabel } from './artifacts/results'
+import { getArtifactConfig, lookupLabel, type Result } from './artifacts/results'
 export { getArtifactConfig } from './artifacts/results'
 
 export type ToolCallInput = {
@@ -41,6 +41,35 @@ function commandOf(tool: ToolCallInput) {
   }
 }
 
+function detail(result: Result | null, label: string) {
+  if (!result) return 'waiting for a response'
+  switch (result.type) {
+    case 'error':
+      return 'lookup failed'
+    case 'login':
+      return 'link your account to continue'
+    case 'workflow':
+      return 'review the next step below'
+    case 'papers':
+      return (
+        [...new Set(result.data.items.map(p => p.archive).filter(Boolean))].join(' · ') ||
+        result.data.items.length + ' papers returned'
+      )
+    case 'attendance':
+      return result.data.length === 1 ? '1 course' : result.data.length + ' courses'
+    case 'records':
+    case 'placements':
+    case 'general': {
+      if ('downloads' in result && result.downloads) return 'files and links'
+      let count = result.data.rows.length
+      for (const table of result.data.tables ?? []) count += table.rows.length
+      return count ? count + (count === 1 ? ' record' : ' records') : label + ' lookup complete'
+    }
+    default:
+      return label + ' lookup complete'
+  }
+}
+
 function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: ToolCallInput }) {
   const { toolName: name = '', toolCallId, state, result: raw } = tool
   const command = commandOf(tool)
@@ -59,6 +88,11 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
   const failed = error || result?.type === 'error' || rejected
   const searched = name === 'findPastPapers' || name === 'webSearch'
   const verb = pending ? (searched ? 'searching' : 'checking') : searched ? 'searched' : 'checked'
+  const summary = failed
+    ? 'couldn’t check ' + label
+    : login
+      ? 'VTOP needs a login'
+      : verb + ' ' + label
   const trigger = () =>
     window.dispatchEvent(
       new CustomEvent(rejected ? 'vtopLoginTrigger' : 'vtopOpenCredentials', {
@@ -76,23 +110,11 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
       >
         <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
           <ListChecks size={17} className="shrink-0" aria-hidden />
-          <span role="status">
-            {failed ? 'couldn’t check ' + label : login ? 'VTOP needs a login' : verb + ' ' + label}
-          </span>
+          <span role="status">{summary}</span>
           <ChevronRight size={14} className="shrink-0 group-open/trace:rotate-90" aria-hidden />
         </summary>
         <div className="pb-2 pl-5">
-          {pending
-            ? 'waiting for a response'
-            : failed
-              ? 'lookup failed'
-              : login
-                ? 'link your account to continue'
-                : result?.type === 'workflow'
-                  ? 'review the next step below'
-                  : result?.type === 'papers'
-                    ? result.data.items.length + ' papers returned'
-                    : label + ' lookup complete'}
+          {detail(result, label)}
           {traceOnly && result?.type === 'general' && !!result.data.rows.length && (
             <ArtifactDisplay result={result} />
           )}

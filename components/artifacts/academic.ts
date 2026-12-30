@@ -28,14 +28,20 @@ function course(r: Record<string, string>): Course[] {
     ''
   const title = subject.replace(code, '').replace(/^[\s:()-]+|[\s:()-]+$/g, '') || subject || code
   const pair = r.classes?.match(/^(\d+)\s*(?:\/|of)\s*(\d+)$/i)
-  const attended = integer(r.classesattended || r.attended || pair?.[1])
-  const total = integer(r.totalclasses || r.total || pair?.[2])
+  const attended = integer(
+    r.classesattended || r.classattended || r.attendedclasses || r.attended || pair?.[1]
+  )
+  const total = integer(r.totalclasses || r.classesconducted || r.conducted || r.total || pair?.[2])
   const counts =
     attended !== undefined && total && attended <= total ? { attended, total } : undefined
-  const percent = (r.percentage || r.attendancepercentage || r.attendance || r['%'] || '').replace(
-    /\s*%$/,
+  const percent = (
+    r.percentage ||
+    r.attendancepercentage ||
+    r.attendancerate ||
+    r.attendance ||
+    r['%'] ||
     ''
-  )
+  ).replace(/\s*%$/, '')
   const rate = counts
     ? (counts.attended / counts.total) * 100
     : /^\d+(\.\d+)?$/.test(percent)
@@ -46,7 +52,10 @@ function course(r: Record<string, string>): Course[] {
 
 function slot(r: Record<string, string>): RecordRow[] {
   const title = r.subject || r.course || r.coursename || r.title || r.name
-  const time = r.time || r.timerange || [r.starttime, r.endtime].filter(Boolean).join(' – ')
+  const time =
+    r.time ||
+    r.timerange ||
+    [r.starttime || r.start, r.endtime || r.end].filter(Boolean).join(' – ')
   return title
     ? [{ title, detail: join(r.slot, r.venue || r.room, r.faculty), value: join(r.day, time) }]
     : []
@@ -63,18 +72,22 @@ function decode(value: unknown): unknown {
 
 function entries(tables: Table[]) {
   return tables.flatMap(t =>
-    t.rows.map(row => Object.fromEntries(t.headers.map((h, i) => [column(h), row[i] || ''])))
+    t.rows.map(row =>
+      Object.fromEntries([
+        ['day', t.heading || ''],
+        ...t.headers.map((h, i) => [column(h), row[i] || '']),
+      ])
+    )
   )
 }
 
+const schedule = (tables: Table[]) => ({ rows: entries(tables).flatMap(slot) })
 const views: Record<string, (tables: Table[]) => { courses: Course[] } | { rows: RecordRow[] }> = {
   attendance: tables => ({ courses: entries(tables).flatMap(course) }),
-  ...Object.fromEntries(
-    ['timetable', 'today', 'tomorrow', 'dayafter'].map(name => [
-      name,
-      (tables: Table[]) => ({ rows: entries(tables).flatMap(slot) }),
-    ])
-  ),
+  timetable: schedule,
+  today: schedule,
+  tomorrow: schedule,
+  dayafter: schedule,
 }
 
 export function academic(raw: UnknownRecord, command: string) {
@@ -90,6 +103,8 @@ export function academic(raw: UnknownRecord, command: string) {
           record?.classes ??
           record?.schedule ??
           record?.sessions ??
+          record?.attendance ??
+          record?.marks ??
           (Array.isArray(structured) ? structured : payload)
       )
     )

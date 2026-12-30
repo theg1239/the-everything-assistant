@@ -23,7 +23,9 @@ const menu = (r: UnknownRecord) => {
   return records(rows)
 }
 const events = (r: UnknownRecord) => {
-  const items = r.event ? [r.event] : (r.events ?? r.alternatives ?? r.matches)
+  const items = r.event
+    ? [r.event]
+    : (r.events ?? r.alternatives ?? r.matches ?? (r.registrationUrl ? [r] : []))
   return records(
     readRecords(items).map(item => ({
       title: text(item.name) || 'event',
@@ -31,7 +33,7 @@ const events = (r: UnknownRecord) => {
       value: text(item.startDate),
       notes: [
         text(item.shortDescription || item.description),
-        ...readRecords(item.slots).map(slot =>
+        ...readRecords(item.slots ?? r.eventSlots).map(slot =>
           join(
             slot.startDate,
             slot.venue,
@@ -56,7 +58,14 @@ const placement = (r: UnknownRecord) => {
         'Median CTC',
         'Lowest CTC',
       ]),
-      tables: [...recordTable(data.companies), ...recordTable(data.recentOffers)],
+      tables: [
+        ...recordTable(
+          readRecords(data.companies).map(({ name, placed, avgCTC }) => ({ name, placed, avgCTC }))
+        ),
+        ...recordTable(
+          readRecords(data.recentOffers).map(({ company, ctc, date }) => ({ company, ctc, date }))
+        ),
+      ],
     },
   } as const
 }
@@ -90,12 +99,6 @@ const findPapers = (raw: UnknownRecord) => {
 }
 
 function vtop(r: UnknownRecord, command: string) {
-  const status = text(r.status)
-  if (
-    ['needs_selection', 'needs_input', 'needs_confirmation', 'cancelled'].includes(status) ||
-    r.type === 'vtop-workflow'
-  )
-    return { type: 'workflow', data: r } as const
   const result = academic(r, command)
   const files = readRecords(r.files)
   const links = readRecords(r.links)
@@ -172,7 +175,7 @@ const tools = {
     'question patterns',
     r => records(fields(r, ['message', 'topKeywords']), recordTable(r.topPatterns)),
   ],
-  askPaperQuestion: ['papers', fallback],
+  askPaperQuestion: ['papers', r => fallback(r, 'askPaperQuestion')],
   indexPastPapers: ['papers', fallback],
   webSearch: ['the web', fallback],
   webExtract: ['web page', fallback],
@@ -205,18 +208,42 @@ export function lookupLabel(name: string, command: string) {
   return (name === 'queryVTOP' && names.get(command)) || registry.get(name)?.[0] || 'saved result'
 }
 
-const envelope = z.record(z.string(), z.unknown()).catch({})
+const envelope = z
+  .looseObject({
+    command: z.string().optional().catch(undefined),
+    status: z.string().optional().catch(undefined),
+    message: z.string().optional().catch(undefined),
+    success: z.boolean().optional().catch(undefined),
+    requiresCredentials: z.boolean().optional().catch(undefined),
+    errorKind: z.string().optional().catch(undefined),
+  })
+  .catch({})
 export function getArtifactConfig(raw: unknown, name = '', _id?: string, command = '') {
-  const r = envelope.parse(raw)
+  const r: UnknownRecord = envelope.parse(raw)
   if (name === 'queryVTOP') {
     const failure = classifyVtopFailure(r)
     if (failure === 'needs_credentials' || failure === 'auth_rejected')
       return { type: 'login', data: failure } as const
   }
-  if (r.success === false || r.status === 'error' || (r.error && !r.success))
-    return { type: 'error', data: general({ message: r.message }, name) } as const
+  if (
+    name === 'queryVTOP' &&
+    (r.type === 'vtop-workflow' ||
+      ['needs_input', 'needs_selection', 'needs_confirmation', 'cancelled'].includes(
+        text(r.status)
+      ))
+  )
+    return { type: 'workflow', data: { ...r, command: text(r.command) || command } } as const
+  if (r.success === false || r.status === 'error' || (r.error && !r.success)) {
+    const message = name === 'queryVTOP' ? 'VTOP didn’t return your records' : r.message
+    const data = general({ message }, name)
+    return {
+      type: 'error',
+      data: data.rows.length ? data : { rows: [{ title: 'no result returned' }] },
+    } as const
+  }
   const parse = registry.get(name)?.[1]
   if (parse) return parse(r, text(r.command) || command)
+  if (Array.isArray(r.companies)) return placement(r)
   if (Array.isArray(r.rankedPapers) || Array.isArray(r.papers)) return findPapers(r)
   return fallback(raw, name)
 }

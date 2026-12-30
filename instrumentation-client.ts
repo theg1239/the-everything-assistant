@@ -1,3 +1,8 @@
+import { config } from 'zod'
+
+// Zod's runtime compiler probes Function(), even when CSP would block the probe.
+config({ jitless: true })
+
 const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY
 const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST
 

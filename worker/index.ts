@@ -1,5 +1,6 @@
 import handler from 'vinext/server/app-router-entry'
 import type { env } from 'cloudflare:workers'
+import { securityHeaders, contentSecurityPolicy } from '../lib/security-headers'
 import { runBriefingBatch } from '../lib/hub/scheduled-briefing'
 import { lifetime, RequestLifetime } from './lifetime'
 
@@ -27,12 +28,23 @@ export default {
     return lifetime.run(scope, async () => {
       let sent: Promise<void> | undefined
       try {
-        const response = await handler.fetch(request, bindings, {
-          waitUntil: scope.waitUntil,
-          passThroughOnException: () => ctx.passThroughOnException(),
-        })
+        const nonce = crypto.randomUUID().replaceAll('-', '')
+        const policy = contentSecurityPolicy(nonce)
+        const incoming = new Headers(request.headers)
+        incoming.set('Content-Security-Policy', policy)
+        incoming.set('X-Nonce', nonce)
+        const response = await handler.fetch(
+          new Request(request, { headers: incoming }),
+          bindings,
+          {
+            waitUntil: scope.waitUntil,
+            passThroughOnException: () => ctx.passThroughOnException(),
+          }
+        )
         // Assets bypass this handler. Dynamic pages, RSC payloads and APIs are private.
         const headers = new Headers(response.headers)
+        for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value)
+        headers.set('Content-Security-Policy', policy)
         headers.set('Cache-Control', 'private, no-store, max-age=0')
         headers.set('CDN-Cache-Control', 'no-store')
         headers.set('Cloudflare-CDN-Cache-Control', 'no-store')

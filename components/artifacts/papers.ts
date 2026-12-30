@@ -1,0 +1,59 @@
+import { z } from 'zod'
+import { webUrl } from '@/lib/output-url'
+import { text } from './records'
+
+const field = z.unknown().transform(text)
+const paper = z
+  .object({
+    title: field,
+    metadata: field,
+    slot: field,
+    year: field,
+    academicYear: field,
+    source: field,
+    courseCode: field,
+    examType: field,
+    exam: field,
+    paperType: field,
+    url: field,
+    link: field,
+    pdfUrl: field,
+    downloadUrl: field,
+    final_url: field,
+  })
+  .partial()
+  .transform(p => {
+    const label = [p.title, p.metadata].join(' ')
+    const exam =
+      p.examType || p.exam || p.paperType || label.match(/\b(?:FAT|CAT[- ]?[12]?)\b/i)?.[0] || ''
+    return {
+      title: p.title || 'past paper',
+      code: p.courseCode || label.match(/\b[A-Z]{2,5}\d{3,4}[A-Z]?\b/i)?.[0] || '',
+      year: p.year || p.academicYear || label.match(/\b20\d{2}(?:[-–]\d{2,4})?\b/)?.[0] || '',
+      exam: exam.toUpperCase().replace(/^CAT[- ]?([12])$/, 'CAT-$1'),
+      slot: p.slot || label.match(/\b[A-G][12]\b/i)?.[0]?.toUpperCase() || '',
+      archive: p.source || '',
+      link: webUrl(p.link || p.url || p.pdfUrl || p.downloadUrl || p.final_url),
+    }
+  })
+
+export const papers = z
+  .object({
+    courses: z.array(z.object({ code: field, name: field.optional() })).catch([]),
+    courseCode: field.optional(),
+    courseName: field.optional(),
+    totalFound: z.number().int().positive().optional(),
+    papers: z.array(paper.nullable().catch(null)).optional(),
+    rankedPapers: z.array(paper.nullable().catch(null)).optional(),
+  })
+  .transform(r => {
+    const items = (r.papers ?? r.rankedPapers ?? [])
+      .filter(p => p !== null)
+      .filter(p => p.link || p.exam || p.code)
+    const codes = [...new Set(items.map(p => p.code).filter(Boolean))]
+    const code =
+      codes.length === 1 ? codes[0] : codes.length ? '' : r.courseCode || r.courses[0]?.code
+    const title = r.courses.find(c => c.code === code)?.name || r.courseName || 'past papers'
+    return { items, title, code, total: r.totalFound }
+  })
+export type Papers = z.output<typeof papers>

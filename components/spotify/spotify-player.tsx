@@ -56,8 +56,8 @@ const BubbleGlyph = ({ size = 24, isPlaying = false }: { size?: number; isPlayin
     className={cn(
       "flex items-center justify-center rounded-full transition-all duration-300",
       isPlaying 
-        ? "bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/30" 
-        : "bg-gradient-to-br from-zinc-800 to-zinc-900 text-zinc-300 shadow-inner"
+        ? "bg-primary text-primary-foreground"
+        : "bg-well text-muted-foreground shadow-press"
     )}
     style={{ width: size, height: size }}
   >
@@ -90,7 +90,7 @@ const ControlButton = ({
 }) => (
   <button
     className={cn(
-      'h-9 w-9 rounded-full flex items-center justify-center transition-colors',
+      'size-11 rounded-full flex items-center justify-center transition-colors',
       active ? 'bg-foreground text-background' : 'bg-foreground/5 text-foreground'
     )}
     onClick={onClick}
@@ -306,29 +306,25 @@ function PanelLyricLines({ lines, lyricOffset, lyricsLoading, lyricsError }: Lyr
           <motion.div
             key={`${line.startTimeMs}`}
             layoutId={`lyric-${line.startTimeMs}`}
-            initial={{ opacity: 0, y: 12, scale: 0.92, filter: 'blur(4px)' }}
+            initial={{ opacity: 0, y: 12, scale: 0.92 }}
             animate={{ 
               opacity: isActive ? 1 : Math.abs(position) === 1 ? 0.45 : 0.2,
               y: 0, 
               scale: isActive ? 1 : 0.92,
-              filter: isActive ? 'blur(0px)' : 'blur(0.5px)'
             }}
-            exit={{ opacity: 0, y: -12, scale: 0.88, filter: 'blur(4px)' }}
+            exit={{ opacity: 0, y: -12, scale: 0.88 }}
             transition={{ 
               type: 'spring', 
               stiffness: 280, 
               damping: 28,
               opacity: { duration: 0.25 },
-              filter: { duration: 0.2 }
             }}
             className={cn(
               'text-white whitespace-pre-wrap break-words leading-snug max-w-full',
               isActive ? 'text-[16px] font-semibold tracking-tight' : 'text-[13px] font-medium'
             )}
             style={{
-              textShadow: isActive 
-                ? '0 0 20px rgba(255,255,255,0.5), 0 0 40px rgba(255,255,255,0.2), 0 2px 4px rgba(0,0,0,0.9)'
-                : '0 2px 4px rgba(0,0,0,0.9)'
+              textShadow: '0 2px 4px rgba(0,0,0,0.9)',
             }}
           >
             {line.words}
@@ -363,9 +359,7 @@ function ScreenLyricLines({ lines, lyricOffset, lyricsLoading, lyricsError }: Ly
               isActive ? 'text-[14px] font-semibold' : 'text-[12px] font-medium'
             )}
             style={{
-              textShadow: isActive 
-                ? '0 0 20px rgba(255,255,255,0.5), 0 2px 4px rgba(0,0,0,0.9)'
-                : '0 2px 4px rgba(0,0,0,0.9)'
+              textShadow: '0 2px 4px rgba(0,0,0,0.9)',
             }}
           >
             {line.words}
@@ -627,12 +621,12 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
 
   const panel = (
     <div
-      className="relative w-full max-w-[460px] max-h-[78vh] overflow-y-auto rounded-2xl border border-border/70 bg-background/95 shadow-2xl backdrop-blur-xl"
+      className="relative w-full max-w-[460px] max-h-[78vh] overflow-y-auto rounded-2xl border border-border/70 bg-popover shadow-float"
     >
       <AnimatePresence>{status && <StatusToast message={status} />}</AnimatePresence>
 
       {/* Sticky header */}
-      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-xl px-4 pt-4 pb-3 border-b border-border/30">
+      <div className="sticky top-0 z-20 bg-popover px-4 pt-4 pb-3 border-b border-border/30">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <BubbleGlyph size={34} />
@@ -720,17 +714,14 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
         </div>
 
         <div 
-          className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 h-[220px] shadow-lg"
+          className="relative overflow-hidden rounded-2xl border border-white/10 bg-slate-900 h-[220px] shadow-lg"
         >
-          {/* Background gradient when no video - album art style */}
           {(!showVideo || !currentTrack || !trackUrl) && (
             <>
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_20%,rgba(120,119,198,0.15),transparent_50%),radial-gradient(ellipse_at_80%_80%,rgba(255,119,198,0.1),transparent_50%)]" />
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.03),transparent_70%)]" />
               {/* Music note icon when no video */}
               {currentTrack && (
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="h-20 w-20 rounded-full bg-white/5 flex items-center justify-center backdrop-blur-sm">
+                  <div className="h-20 w-20 rounded-full bg-white/5 flex items-center justify-center">
                     <Music2 className="h-10 w-10 text-white/30" />
                   </div>
                 </div>
@@ -761,8 +752,6 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
               </div>
               {/* Transparent overlay to block YouTube hover controls */}
               <div className="absolute inset-0 z-[5]" />
-              {/* Gradient overlay for better aesthetics */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none z-[6]" />
               {/* Extra dark overlay when lyrics are shown */}
               {showLyrics && (
                 <div className="absolute inset-0 bg-black/30 pointer-events-none z-[7]" />
@@ -772,7 +761,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
 
           {/* Title/status bar - show when video is hidden */}
           {!showVideo && currentTrack && (
-            <div className="absolute left-0 right-0 top-0 flex items-center justify-between px-4 py-2.5 text-[12px] text-white/90 bg-gradient-to-b from-black/50 to-transparent z-10">
+            <div className="absolute left-0 right-0 top-0 flex items-center justify-between px-4 py-2.5 text-[12px] text-white/90 bg-black/60 z-10">
               <span className="flex items-center gap-2">
                 <span className={cn(
                   'h-5 w-5 rounded-full flex items-center justify-center text-[10px]',
@@ -780,13 +769,12 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
                 )}>
                   {isPlaying ? '▶' : '⏸'}
                 </span>
-                <span className="truncate max-w-[200px] font-medium">{currentTrack?.title || '—'}</span>
+                <span className="truncate max-w-[200px] font-medium">{currentTrack?.title || 'unknown'}</span>
               </span>
               <span className="text-white/60 text-[11px]">{currentTrack?.artist || ''}</span>
             </div>
           )}
 
-          {/* Lyrics overlay - ryos style with text shadows and glow */}
           {showLyrics && (
             <div className="absolute inset-0 flex flex-col justify-end items-center gap-1.5 px-5 pb-5 text-center pointer-events-none z-10">
               {lyricsLoading && (
@@ -999,7 +987,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
                     disabled={pendingAdd || !url.trim()} 
                     className="px-4"
                   >
-                    {pendingAdd ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Add'}
+                    {pendingAdd ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : 'Add'}
                   </Button>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
@@ -1238,7 +1226,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2, ease: 'easeInOut' }}
       className={cn(
-        'rounded-2xl border border-border/70 bg-background/95 shadow-xl backdrop-blur-xl overflow-hidden',
+        'rounded-2xl border border-border/70 bg-popover shadow-float overflow-hidden',
         isMobile ? 'w-[280px]' : 'w-[300px]'
       )}
     >
@@ -1259,7 +1247,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
               {currentTrack?.title || 'Nothing playing'}
             </div>
             <div className="text-[10px] text-muted-foreground truncate">
-              {currentTrack?.artist || '—'}
+              {currentTrack?.artist || 'unknown'}
             </div>
           </div>
         </button>
@@ -1331,20 +1319,17 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2, ease: 'easeInOut' }}
       className={cn(
-        'rounded-2xl border border-border/70 bg-background/95 shadow-xl backdrop-blur-xl overflow-hidden',
+        'rounded-2xl border border-border/70 bg-popover shadow-float overflow-hidden',
         isMobile ? 'w-[300px]' : 'w-[340px]'
       )}
     >
       {/* Video/Lyrics screen */}
-      <div className="relative overflow-hidden rounded-t-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 aspect-video shadow-inner">
-        {/* Background gradient when no video */}
+      <div className="relative overflow-hidden rounded-t-2xl bg-slate-900 aspect-video shadow-inner">
         {(!showVideo || !currentTrack || !trackUrl) && (
           <>
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_20%,rgba(120,119,198,0.15),transparent_50%),radial-gradient(ellipse_at_80%_80%,rgba(255,119,198,0.1),transparent_50%)]" />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.03),transparent_70%)]" />
             {currentTrack && (
               <div className="absolute inset-0 flex items-center justify-center">
-                <div className="h-16 w-16 rounded-full bg-white/5 flex items-center justify-center backdrop-blur-sm">
+                <div className="h-16 w-16 rounded-full bg-white/5 flex items-center justify-center">
                   <Music2 className="h-8 w-8 text-white/30" />
                 </div>
               </div>
@@ -1373,12 +1358,10 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
               />
             </div>
             <div className="absolute inset-0 z-[5]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none z-[6]" />
             {showLyrics && <div className="absolute inset-0 bg-black/30 pointer-events-none z-[7]" />}
           </div>
         )}
 
-        {/* Lyrics overlay */}
         {showLyrics && (
           <div className="absolute inset-0 flex flex-col justify-end items-center gap-1 px-4 pb-4 text-center pointer-events-none z-10">
             {lyricsLoading && (
@@ -1412,7 +1395,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
         <div className="absolute top-2 right-2 z-20 flex items-center gap-1">
           <button
             onClick={() => setViewState('expanded')}
-            className="h-7 w-7 rounded-lg bg-black/40 hover:bg-black/60 flex items-center justify-center text-white/80 hover:text-white transition-colors backdrop-blur-sm"
+            className="size-11 rounded-lg bg-black/40 hover:bg-black/60 flex items-center justify-center text-white/80 hover:text-white transition-colors"
             aria-label="Open full player"
             title="Full player"
           >
@@ -1420,7 +1403,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
           </button>
           <button
             onClick={() => setViewState('minimized')}
-            className="h-7 w-7 rounded-lg bg-black/40 hover:bg-black/60 flex items-center justify-center text-white/80 hover:text-white transition-colors backdrop-blur-sm"
+            className="size-11 rounded-lg bg-black/40 hover:bg-black/60 flex items-center justify-center text-white/80 hover:text-white transition-colors"
             aria-label="Minimize"
             title="Minimize"
           >
@@ -1533,7 +1516,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
             >
               <Drawer.Trigger asChild>{bubbleButton}</Drawer.Trigger>
               <Drawer.Portal>
-                <Drawer.Overlay className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[70]" />
+                <Drawer.Overlay className="fixed inset-0 bg-black/60 z-[70]" />
                 <Drawer.Content className="fixed bottom-0 left-0 right-0 z-[70] outline-none">
                   <VisuallyHidden>
                     <Drawer.Title>Mini Music Player</Drawer.Title>
@@ -1550,7 +1533,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
                     {/* Compact header with track info */}
                     <div className="flex items-center gap-3 mb-3">
                       <div className="relative flex-shrink-0">
-                        <div className="h-14 w-14 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center overflow-hidden border border-white/10">
+                        <div className="h-14 w-14 rounded-xl bg-slate-900 flex items-center justify-center overflow-hidden border border-white/10">
                           {currentTrack ? (
                             <Music2 className="h-6 w-6 text-white/50" />
                           ) : (
@@ -1574,10 +1557,9 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
                     {/* Screen area with video/lyrics toggle */}
                     <div className="space-y-2 mb-3">
                       {/* Video/Lyrics screen */}
-                      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 aspect-video max-h-[180px] shadow-lg">
+                      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-slate-900 aspect-video max-h-[180px] shadow-lg">
                         {(!showVideo || !currentTrack || !trackUrl) && (
                           <>
-                            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_20%,rgba(120,119,198,0.15),transparent_50%)]" />
                             {currentTrack && (
                               <div className="absolute inset-0 flex items-center justify-center">
                                 <div className="h-16 w-16 rounded-full bg-white/5 flex items-center justify-center">
@@ -1610,7 +1592,6 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
                               />
                             </div>
                             <div className="absolute inset-0 z-[5]" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none z-[6]" />
                             {showLyrics && <div className="absolute inset-0 bg-black/30 pointer-events-none z-[7]" />}
                           </div>
                         )}
@@ -1655,7 +1636,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
                     <div className="flex items-center justify-center gap-3 mb-4">
                       <button
                         onClick={() => toggleShuffle()}
-                        className={cn('h-9 w-9 rounded-full flex items-center justify-center transition-colors', isShuffled ? 'bg-foreground text-background' : 'bg-foreground/10')}
+                        className={cn('size-11 rounded-full flex items-center justify-center transition-colors', isShuffled ? 'bg-foreground text-background' : 'bg-foreground/10')}
                       >
                         <Shuffle className="h-4 w-4" />
                       </button>
@@ -1687,7 +1668,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
                             showStatus('Loop off')
                           }
                         }}
-                        className={cn('h-9 w-9 rounded-full flex items-center justify-center transition-colors', loopCurrent || loopAll ? 'bg-foreground text-background' : 'bg-foreground/10')}
+                        className={cn('size-11 rounded-full flex items-center justify-center transition-colors', loopCurrent || loopAll ? 'bg-foreground text-background' : 'bg-foreground/10')}
                       >
                         {loopCurrent ? <Repeat1 className="h-4 w-4" /> : <Repeat className="h-4 w-4" />}
                       </button>
@@ -1728,7 +1709,7 @@ export default function SpotifyPlayer({ isMobile, viewState, setViewState, bubbl
                                 className="flex-1 rounded-lg border border-border/70 bg-foreground/5 px-3 py-2.5 text-sm"
                               />
                               <Button onClick={handleAdd} disabled={pendingAdd || !url.trim()} size="sm" className="px-4">
-                                {pendingAdd ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Add'}
+                                {pendingAdd ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : 'Add'}
                               </Button>
                             </div>
                             <p className="text-[10px] text-muted-foreground">

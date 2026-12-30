@@ -1,7 +1,8 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { webUrl } from '@/lib/output-url'
 import { cn } from '@/lib/utils'
 
 export interface PaperRowItem {
@@ -56,12 +57,6 @@ export function compareYearsDesc(a: string, b: string): number {
 
 const SLOT_PATTERN = /\b(?:slot\s+)?([A-G][1-2](?:\+T[A-G][1-2])?)\b/i
 
-function hashString(input: string): number {
-  let h = 0
-  for (let i = 0; i < input.length; i++) h = (h * 31 + input.charCodeAt(i)) | 0
-  return Math.abs(h)
-}
-
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -114,135 +109,71 @@ export function cleanCourseTitle(raw: string, courseCode?: string): string {
   return text || raw.trim()
 }
 
-export function PaperSymbol({ seed = 0 }: { seed?: number }) {
-  const n = Math.abs(seed)
-  return (
-    <svg
-      width={34}
-      height={43}
-      viewBox="0 0 36 45"
-      aria-hidden="true"
-      className="h-[43px] w-[34px] shrink-0 text-[#67588c] dark:text-muted-foreground"
-    >
-      <rect
-        x="1"
-        y="1"
-        width="31"
-        height="41"
-        rx="2"
-        fill="currentColor"
-        opacity="0.38"
-        transform="rotate(-6 17 22)"
-      />
-      <rect
-        x="4"
-        y="2"
-        width="31"
-        height="42"
-        rx="2"
-        className="fill-[#e4dff3] dark:fill-[#efedf8]"
-      />
-      <g stroke="#574f76" strokeWidth="1.1">
-        <path d="M10 9h19M13 12h13" strokeWidth="1.6" />
-        <path
-          d={`M8 16h23M8 21h20M10 24h${12 + (n % 7)}M8 28h22M10 31h${17 - (n % 7)}M8 35h21M10 38h${12 + (n % 8)}`}
-          opacity="0.7"
-        />
-      </g>
-    </svg>
-  )
+export type PaperRowProps = {
+  title: string
+  exam?: string
+  year?: string | number
+  slot?: string
+  archive?: string
+  link?: string
+  onOpen?: () => void
 }
 
-export interface PaperRowProps {
-  paper: PaperRowItem
-  /** Show the paper's own title when rows in a list do not share a single course heading. */
-  showTitle?: boolean
-  /** Optional click handler (e.g. in-app reader in chat). When omitted, opens `paper.url` in a new tab. */
-  onOpen?: (paper: PaperRowItem) => void
-  /** Marks the currently inspected row. */
-  active?: boolean
-  /** Draws the 1px inset divider above the row. */
-  divider?: boolean
-  /** Deterministic seed for the small paper symbol. */
-  index?: number
-  className?: string
-}
-
-export function PaperRow({
-  paper,
-  showTitle = false,
-  onOpen,
-  active = false,
-  divider = false,
-  index,
-  className,
-}: PaperRowProps) {
-  const exam = paper.examType && paper.examType !== 'Other' ? paper.examType : undefined
-  const year = paper.year && paper.year !== 'unknown' ? paper.year : undefined
-  const slot = extractSlot(paper)
-  const extra = extractExtraDetail(paper, slot)
-  const hasMetaLine = Boolean(exam || year || slot)
-  const subtitle = [paper.source?.trim(), extra].filter(Boolean).join(' · ')
-  const isPdf = /\.pdf(?:$|[?#])/i.test(paper.url)
-  const seed = index ?? hashString(paper.url || paper.title)
-
-  const rowClassName = cn(
-    'relative flex w-full min-h-[68px] items-center gap-3 px-4 py-3 text-left transition-colors duration-150',
-    'hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]',
-    active && 'bg-primary/10 text-primary',
-    divider &&
-      "before:content-[''] before:absolute before:top-0 before:left-[62px] before:right-4 before:border-t before:border-border",
-    className
-  )
-
+export function PaperRow({ title, exam, year, slot, archive, link, onOpen }: PaperRowProps) {
+  const href = webUrl(link)
+  const className =
+    '[container-type:inline-size] flex min-h-11 w-full items-center gap-[min(.75rem,12px)] py-3 text-left hover:text-primary'
+  const label = [title, exam, year, slot && 'slot ' + slot, archive].filter(Boolean).join(', ')
   const content = (
     <>
-      <PaperSymbol seed={seed} />
+      <svg
+        width="34"
+        height="43"
+        viewBox="0 0 34 43"
+        fill="none"
+        className="shrink-0 text-primary [@container(max-width:11rem)]:hidden"
+        aria-hidden
+      >
+        <path d="M0 4L30 0l4 39-30 4Z" fill="currentColor" opacity=".22" />
+        <path d="M3 5h30v37H3z" fill="currentColor" opacity=".13" />
+        <path
+          d="M12 10h12M8 14h20M8 18h20M8 22h14M8 27h17M8 31h20M8 35h15"
+          stroke="currentColor"
+          className="text-muted-foreground"
+        />
+      </svg>
       <span className="min-w-0 flex-1">
-        {showTitle && paper.title && (
-          <span className="block text-[0.9375rem] font-medium leading-[1.4] text-foreground break-words">
-            {paper.title}
-          </span>
-        )}
-        <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[0.9375rem] leading-[1.45]">
-          {hasMetaLine ? (
-            <>
-              {exam && <span className="font-semibold text-foreground">{exam}</span>}
-              {year && <span className="text-muted-foreground tabular-nums">{year}</span>}
-              {slot && <span className="text-muted-foreground">slot {slot}</span>}
-            </>
-          ) : (
-            <span className="font-medium text-foreground break-words">{paper.title}</span>
-          )}
+        <span className="flex flex-wrap items-baseline gap-x-3 text-[.9375rem]">
+          <strong className="font-semibold">{exam || title}</strong>
+          {year && <span className="text-muted-foreground">{year}</span>}
+          {slot && <span className="text-muted-foreground">slot {slot}</span>}
         </span>
-        {subtitle && (
-          <span className="mt-0.5 block text-[0.8125rem] leading-[1.45] text-muted-foreground break-words">
-            {subtitle}
-          </span>
-        )}
+        {archive && <span className="block text-[.8125rem] text-muted-foreground">{archive}</span>}
       </span>
-      {isPdf && (
-        <span className="hidden sm:inline shrink-0 text-[0.8125rem] text-muted-foreground">
-          PDF
-        </span>
+      {(href || onOpen) && (
+        <ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden />
       )}
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     </>
   )
-
-  if (onOpen) {
+  if (onOpen)
     return (
-      <button type="button" onClick={() => onOpen(paper)} className={rowClassName}>
+      <button type="button" aria-label={label} className={className} onClick={onOpen}>
         {content}
       </button>
     )
-  }
-
-  return (
-    <a href={paper.url} target="_blank" rel="noopener noreferrer" className={rowClassName}>
-      {content}
-    </a>
-  )
+  if (href)
+    return (
+      <a
+        aria-label={label}
+        className={className}
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {content}
+      </a>
+    )
+  return <div className={className}>{content}</div>
 }
 
 export interface PaperCardProps {
@@ -253,9 +184,6 @@ export interface PaperCardProps {
   initialExam?: string | null
   initialYear?: string | null
   onFilterChange?: (exam: string | null, year: string | null) => void
-  onOpenPaper?: (paper: PaperRowItem) => void
-  activePaperUrl?: string | null
-  headerAction?: ReactNode
   pageSize?: number
 }
 
@@ -267,9 +195,6 @@ export function PaperCard({
   initialExam = null,
   initialYear = null,
   onFilterChange,
-  onOpenPaper,
-  activePaperUrl,
-  headerAction,
   pageSize = 3,
 }: PaperCardProps) {
   const [selectedExam, setSelectedExam] = useState<string | null>(initialExam)
@@ -358,7 +283,6 @@ export function PaperCard({
             <span>
               {filtered.length} {filtered.length === 1 ? 'paper' : 'papers'}
             </span>
-            {headerAction}
           </p>
         </div>
 
@@ -427,24 +351,33 @@ export function PaperCard({
 
       <div
         className={cn(
-          'overflow-hidden bg-popover text-popover-foreground',
+          'divide-y divide-border bg-popover px-4 text-popover-foreground',
           hasPager ? 'rounded-t-[20px]' : 'rounded-[20px]'
         )}
       >
         {pagePapers.length > 0 ? (
-          pagePapers.map((paper, idx) => (
-            <PaperRow
-              key={`${paper.url}-${start + idx}`}
-              paper={paper}
-              showTitle={showRowTitles}
-              onOpen={onOpenPaper}
-              active={Boolean(activePaperUrl && activePaperUrl === paper.url)}
-              divider={idx > 0}
-              index={start + idx}
-            />
-          ))
+          pagePapers.map((paper, idx) => {
+            const exam = paper.examType && paper.examType !== 'Other' ? paper.examType : undefined
+            const slot = extractSlot(paper)
+            const detail = [
+              showRowTitles && exam ? paper.title : undefined,
+              paper.source?.trim(),
+              extractExtraDetail(paper, slot),
+            ]
+            return (
+              <PaperRow
+                key={`${paper.url}-${start + idx}`}
+                title={paper.title}
+                exam={exam}
+                year={paper.year === 'unknown' ? undefined : paper.year}
+                slot={slot}
+                archive={detail.filter(Boolean).join(' · ')}
+                link={paper.url}
+              />
+            )
+          })
         ) : (
-          <div className="p-4 text-[0.9375rem] text-muted-foreground">
+          <div className="py-4 text-[0.9375rem] text-muted-foreground">
             <p>no papers</p>
             <button
               type="button"

@@ -1,124 +1,98 @@
-'use client'
+import { ChevronRight } from 'lucide-react'
+import type { Records, RecordRow, Table } from './records'
 
-import { webUrl } from '@/lib/output-url'
-import React from 'react'
-import { Copy } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { asArray, asRecord, asText, type TextValue } from './artifact-data'
-
-export function GeneralCard({ data }: { data: unknown }) {
-  const record = asRecord(data)
-  const message = asText(record.message)
-  const indexId = asText(record.indexId)
-  const answer =
-    typeof record.answer === 'string' && record.answer.trim().length > 0
-      ? record.answer
-      : typeof record.response === 'string' && record.response.trim().length > 0
-        ? record.response
-        : typeof record.summary === 'string' && record.summary.trim().length > 0
-          ? record.summary
-          : undefined
-  const sources = asArray(record.sources)
-  const course = asText(record.course)
-  const examType = asText(record.examType)
-  const year = asText(record.year)
-  const totalIndexed = record.totalIndexed
-  const hasIndex = indexId !== undefined
-  const hasAnswer = answer !== undefined
-  const hasSources = sources.length > 0
-
-  const copy = async (text?: TextValue) => {
-    if (!text) return
-    try {
-      await navigator.clipboard.writeText(String(text))
-    } catch {}
-  }
-
+function Row({ row }: { row: RecordRow }) {
+  const { title, detail, value, href, email, notes } = row
   return (
-    <Card className="hover:shadow-md transition-shadow">
-      <CardContent className="p-4 space-y-3">
-        {message && (
-          <div className="text-sm text-foreground/90 whitespace-pre-wrap break-words">
-            {message}
-          </div>
-        )}
-
-        {hasIndex && (
-          <div className="flex items-center gap-2 text-sm">
-            <span className="px-2 py-1 rounded bg-muted border border-border/50 font-mono break-all">
-              {String(indexId)}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() => copy(indexId)}
+    <div className="py-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <div className="min-w-0 flex-auto">
+          {href ? (
+            <a
+              className="flex min-h-11 items-center justify-between gap-2 font-medium text-primary"
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
             >
-              <Copy className="h-3.5 w-3.5 mr-1" /> copy indexId
-            </Button>
-          </div>
-        )}
+              {title}
+              <ChevronRight size={16} className="shrink-0" aria-hidden />
+            </a>
+          ) : (
+            <span className="font-medium">{title}</span>
+          )}
+          {detail && <p className="text-[.8125rem] text-muted-foreground">{detail}</p>}
+        </div>
+        {value && <span className="text-sm">{value}</span>}
+      </div>
+      {email && (
+        <a className="flex min-h-11 items-center text-sm text-primary" href={'mailto:' + email}>
+          {email}
+        </a>
+      )}
+      {notes?.length ? (
+        <details>
+          <summary className="min-h-11 cursor-pointer content-center text-sm text-muted-foreground">
+            {email ? 'courses' : 'details'}
+          </summary>
+          {notes.map((note, i) => (
+            <p key={i} className="py-1 text-sm">
+              {note}
+            </p>
+          ))}
+        </details>
+      ) : null}
+    </div>
+  )
+}
 
-        {(course || examType || year || asText(totalIndexed)) && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-muted-foreground">
-            {course && (
-              <div>
-                <span className="font-medium text-foreground/80">course:</span> {course}
-              </div>
-            )}
-            {examType && (
-              <div>
-                <span className="font-medium text-foreground/80">exam:</span> {examType}
-              </div>
-            )}
-            {year && (
-              <div>
-                <span className="font-medium text-foreground/80">year:</span> {year}
-              </div>
-            )}
-            {typeof totalIndexed !== 'undefined' && (
-              <div>
-                <span className="font-medium text-foreground/80">indexed:</span>{' '}
-                {asText(totalIndexed)}
-              </div>
-            )}
-          </div>
-        )}
-
-        {hasAnswer && (
-          <div className="p-3 rounded border border-border/40 bg-card/40">
-            <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">{answer}</div>
-          </div>
-        )}
-
-        {hasSources && (
-          <div>
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">
-              sources
-            </div>
-            <div className="space-y-1">
-              {sources.map(asRecord).map((source, idx) => (
-                <a
-                  key={idx}
-                  href={webUrl(source.url) || webUrl(source.link)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block p-2 rounded border border-border/40 hover:border-primary/40 hover:bg-primary/5 transition-colors text-xs break-words"
-                >
-                  {asText(source.title) || asText(source.url) || asText(source.link) || 'source'}
-                </a>
+function ResultTable({ table }: { table: Table }) {
+  return (
+    <div
+      className="overflow-x-auto py-2"
+      role="region"
+      aria-label={table.heading || 'results'}
+      tabIndex={0}
+    >
+      <table className="w-full text-left text-sm [&_td]:py-2 [&_th]:py-2 [&_td:not(:last-child)]:pr-4 [&_th:not(:last-child)]:pr-4 [&_th]:font-medium">
+        {table.heading && <caption className="text-left font-semibold">{table.heading}</caption>}
+        <thead className="text-muted-foreground">
+          <tr>
+            {table.headers.map((h, i) => (
+              <th key={i} scope="col" className="min-w-[5em]">
+                {h.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {table.rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((cell, j) => (
+                <td key={j}>{cell}</td>
               ))}
-            </div>
-          </div>
-        )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
-        {!hasIndex && !hasAnswer && !hasSources && (
-          <pre className="text-xs text-muted-foreground whitespace-pre-wrap overflow-x-auto">
-            {JSON.stringify(data, null, 2)}
-          </pre>
-        )}
-      </CardContent>
-    </Card>
+export function GeneralCard({ data: { rows, tables, empty } }: { data: Records }) {
+  if (!rows.length && !tables?.length)
+    return (
+      <p data-empty={empty} className="px-4 py-3 text-sm text-muted-foreground">
+        no details available
+      </p>
+    )
+  return (
+    <div className="divide-y divide-border px-4">
+      {rows.map((row, i) => (
+        <Row row={row} key={i} />
+      ))}
+      {tables?.map((table, i) => (
+        <ResultTable table={table} key={i} />
+      ))}
+    </div>
   )
 }

@@ -30,7 +30,7 @@ export function Syllabi({ items }: { items: RecordRow[] }) {
   return (
     <>
       <PaperReader />
-      <div className="divide-y divide-border px-4">
+      <div className="divide-y divide-border px-[min(1rem,16px)]">
         {items.map((item, i) => (
           <DocumentRow key={i} title={item.title} archive={item.detail} link={item.href} />
         ))}
@@ -51,7 +51,7 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
   return (
     <div className="rounded-[20px] bg-card">
       <PaperReader />
-      <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 pt-4 pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 px-[min(1rem,16px)] pt-4 pb-2">
         <div className="min-w-0">
           <h3 className="text-[1.3125rem] leading-tight font-semibold tracking-tight">{title}</h3>
           <p className="mt-1 flex flex-wrap gap-x-3 text-[.8125rem] text-muted-foreground">
@@ -80,7 +80,7 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
         )}
       </div>
       {!!exams.length && (
-        <div role="group" aria-label="exam" className="flex flex-wrap gap-x-4 px-4">
+        <div role="group" aria-label="exam" className="flex flex-wrap gap-x-4 px-[min(1rem,16px)]">
           {['', ...exams].map(value => (
             <button
               key={value}
@@ -97,7 +97,7 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
           ))}
         </div>
       )}
-      <div className="divide-y divide-border rounded-t-[20px] bg-popover px-4">
+      <div className="divide-y divide-border rounded-t-[20px] bg-popover px-[min(1rem,16px)]">
         {matches.slice(start, start + 3).map((p, i) => (
           <DocumentRow key={start + i} {...p} archive={join(!code ? p.code : '', p.archive)} />
         ))}
@@ -107,7 +107,7 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
           </p>
         )}
       </div>
-      <div className="flex flex-wrap items-center px-4 text-muted-foreground">
+      <div className="flex flex-wrap items-center px-[min(1rem,16px)] text-muted-foreground">
         <span className="mr-auto text-[.8125rem]" aria-live="polite">
           {count ? `${start + 1}–${Math.min(start + 3, count)} of ${count}` : '0 papers'}
         </span>

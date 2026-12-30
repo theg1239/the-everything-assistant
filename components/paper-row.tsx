@@ -13,7 +13,8 @@ export type PaperRowProps = {
 
 export function PaperRow({ title, exam, year, slot, archive, link, onOpen }: PaperRowProps) {
   const href = webUrl(link)
-  const className = 'flex min-h-11 w-full items-center gap-3 py-3 text-left hover:text-primary'
+  const className =
+    '[container-type:inline-size] flex min-h-11 w-full items-center gap-[min(.75rem,12px)] py-3 text-left hover:text-primary'
   const label = [title, exam, year, slot && 'slot ' + slot, archive].filter(Boolean).join(', ')
   const content = (
     <>
@@ -22,7 +23,7 @@ export function PaperRow({ title, exam, year, slot, archive, link, onOpen }: Pap
         height="43"
         viewBox="0 0 34 43"
         fill="none"
-        className="shrink-0 text-primary"
+        className="shrink-0 text-primary [@container(max-width:11rem)]:hidden"
         aria-hidden
       >
         <path d="M0 4L30 0l4 39-30 4Z" fill="currentColor" opacity=".22" />

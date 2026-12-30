@@ -18,7 +18,7 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
         </div>
       )}
       <table className="w-full table-fixed text-right text-[.8125rem] [&_th]:font-medium [&_th]:py-2 [&_td]:py-2">
-        <thead className="text-muted-foreground">
+        <thead className="text-muted-foreground [@container(max-width:16rem)]:sr-only">
           <tr>
             <th className="text-left">if you</th>
             <th>attendance</th>
@@ -30,14 +30,17 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
             const projected = (100 * attended) / (total + missed)
             const delta = projected - 75
             return (
-              <tr key={missed} className="border-t border-border">
+              <tr
+                key={missed}
+                className="border-t border-border [@container(max-width:16rem)]:flex [@container(max-width:16rem)]:flex-col [@container(max-width:16rem)]:items-start"
+              >
                 <th scope="row" className="text-left">
                   miss {missed === 1 ? 'one' : 'two'}
                 </th>
                 <td className={delta < 0 ? 'text-warning' : ''}>{projected.toFixed(1)}%</td>
                 <td className={delta < 0 ? 'text-warning' : ''}>
                   {delta > 0 ? '+' : ''}
-                  {delta.toFixed(1)} pts
+                  {delta.toFixed(1)} pts<span className="hidden [@container(max-width:16rem)]:inline"> vs. 75%</span>
                 </td>
               </tr>
             )
@@ -51,7 +54,7 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
 export function Attendance({ courses }: { courses: Course[] }) {
   const [open, setOpen] = useState<number | null>(0)
   return (
-    <div className="divide-y divide-border px-4">
+    <div className="[container-type:inline-size] divide-y divide-border px-[min(1rem,5%)]">
       {courses.map(({ title, code, rate, counts }, index) => {
         const active = open === index
         const warning = rate < 77 ? 'text-warning' : ''
@@ -81,7 +84,8 @@ export function Attendance({ courses }: { courses: Course[] }) {
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                   <strong
                     className={
-                      'text-[3.375rem] leading-none font-semibold tracking-[-.05em] ' + warning
+                      'text-[length:min(3.375rem,29cqw)] leading-none font-semibold tracking-[-.05em] ' +
+                      warning
                     }
                   >
                     {rate.toFixed(1)}

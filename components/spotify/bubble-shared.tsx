@@ -55,7 +55,7 @@ export interface BubbleLayout {
   dragY: MotionValue<number>
   handleDragEnd: (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => void
   desktopPositionStyle: { top?: number; bottom?: number; left?: number; right?: number }
-  mobileContainerStyle: { top: number | string; left: number }
+  mobileContainerStyle: { top: number | string; left: number | string }
   isDesktopTop: boolean
   desktopAlignmentClass: string
   mobileAlignmentClass: string
@@ -94,7 +94,7 @@ export function useBubbleLayout(isMobile: boolean): BubbleLayout {
       }
     }
     // Move below the toolbar when larger text leaves too little room between actions.
-    return { top: 'clamp(8px, 22rem - 100vw, 4rem)', left: 68 }
+    return { top: 'clamp(8px, 22rem - 100vw, 4rem)', left: 'clamp(8px, 100vw - 22rem + 140px, 68px)' }
   }, [mobilePosition])
 
   const handleDragEnd = useCallback(

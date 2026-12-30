@@ -59,7 +59,7 @@ function Content({ result, onLoginClick, onPlacementSearch }: ArtifactDisplayPro
       return <Attendance courses={result.data} />
     case 'workflow':
       return (
-        <div className="[&>div]:rounded-[20px] [&>div]:border-0 [&>div]:bg-popover [&_button]:min-h-11 [&_form]:flex-wrap [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:px-1.5 [&_button]:whitespace-normal [&_button]:h-auto [&_button]:py-2 [&_div]:flex-wrap">
+        <div className="[container-type:inline-size] [&>div]:rounded-[20px] [&>div]:px-[min(1rem,5%)] [&>div]:border-0 [&>div]:bg-popover [&_button]:min-h-11 [&_form]:flex-wrap [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:px-[min(.375rem,3cqw)] [&_input[type=date]]:text-[length:min(.875rem,9cqw)] [&_button]:whitespace-normal [&_button]:h-auto [&_button]:py-2 [&_div]:flex-wrap">
           <Workflow data={result.data} />
         </div>
       )

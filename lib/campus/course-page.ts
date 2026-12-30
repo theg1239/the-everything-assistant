@@ -82,8 +82,7 @@ export async function listCoursePage(
           .some(s => slots.has(s))
       )
         return false
-      if (course.faculty) return clean(name) === clean(course.faculty)
-      return !!(slot && slots) || result.step?.options?.length === 1
+      return !!course.faculty && clean(name) === clean(course.faculty)
     })
     if (!index) return null
     flags.faculty = index

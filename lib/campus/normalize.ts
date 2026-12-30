@@ -2,10 +2,12 @@ import { asRecord, asText, getRawText, isRecord } from '@/lib/hub/guards'
 import { extractCliTables, normalizeWhitespace } from '@/lib/hub/parsers/utils'
 import schedule from '@/public/ffcs/schemas/vellore.json'
 import { dayMs, indiaDay, indiaClock } from './time'
+import { semesterStart } from '@/lib/data/academic-calendar'
 import {
   CAMPUS_PARTS,
   type CampusPart,
   type CampusState,
+  type Lecture,
   type Course,
   type Attendance,
 } from './types'
@@ -258,17 +260,17 @@ export function normalizePart(part: CampusPart, raw: unknown, at: Date): CampusD
   switch (part) {
     case 'lectures': {
       const lectures = rows(data.lectures).flatMap(row => {
-        const day = due(text(row.day), at)?.day
+        const day = due(text(row.day), at)?.day ?? null
         const course = text(row.course),
           topic = text(row.topic)
         const materials = numeric(row.materials)
-        return course && day && topic && materials !== null
+        return course && topic && materials !== null
           ? [{ course, day, topic, module: text(row.module) || null, materials }]
           : []
       })
       return lectures.length ||
         (Array.isArray(data.lectures) && !data.lectures.length && isRecord(data.checked))
-        ? { lectures }
+        ? { lectures: lectureOutline(lectures, at) }
         : null
     }
     case 'messages': {
@@ -442,7 +444,7 @@ export function joinCampus(parts: CampusData[]) {
         ? { ...exam, title: courses.get(exam.course)?.title ?? exam.title }
         : exam
     ),
-    lectures: (data.lectures ?? []).slice().sort((a, b) => b.day.localeCompare(a.day)),
+    lectures: data.lectures ?? [],
     messages: data.messages ?? [],
     daysOff: data.daysOff ?? [],
   }
@@ -465,12 +467,50 @@ export function timetableSections(raw: unknown) {
 
 export function lectureRows(course: string, raw: unknown, at: Date) {
   const table = tableRows(asRecord(asRecord(raw)?.structured_data) ?? {}, getRawText(raw))
-  return table.flatMap(row => {
+  const lectures = table.flatMap(row => {
     const date = due(text(row.date, row.lecturedate), at)
     const topic = text(row.topic, row.topiccovered)
     const materials = numeric(row.refcount ?? row.materials ?? row.materialcount)
-    return date && topic && materials !== null
-      ? [{ course, day: date.day, module: text(row.module) || null, topic, materials }]
+    return topic && materials !== null
+      ? [{ course, day: date?.day ?? null, module: text(row.module) || null, topic, materials }]
       : []
+  })
+  return lectureOutline(lectures, at)
+}
+
+// Dates on course pages are uploads, often copied from last year. Outside the
+// published calendar keep the outline, without implying a date for its topics.
+function lectureOutline(rows: Lecture[], at: Date): Lecture[] {
+  const today = indiaDay(at)
+  const start = semesterStart(today)
+  const counts = new Map<string, number>()
+  // Count before deduplication. Four identical rows still mean a bulk upload.
+  for (const row of rows) {
+    if (row.day === null) continue
+    const key = row.course + '/' + row.day
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const outline = new Map<string, Lecture>()
+  for (const row of rows) {
+    const topic = normalizeWhitespace(row.topic.replaceAll('_', ' '))
+    if (!topic) continue
+    const key = JSON.stringify([row.course, row.module, topic])
+    const day =
+      start &&
+      row.day &&
+      row.day >= start &&
+      row.day <= today &&
+      (counts.get(row.course + '/' + row.day) ?? 0) <= 3
+        ? row.day
+        : null
+    const prev = outline.get(key)
+    if (!prev || (day && (!prev.day || day > prev.day))) outline.set(key, { ...row, topic, day })
+  }
+  return [...outline.values()].sort((a, b) => {
+    if (a.day || b.day) return (b.day ?? '').localeCompare(a.day ?? '')
+    return (
+      a.course.localeCompare(b.course) ||
+      (a.module ?? '').localeCompare(b.module ?? '', 'en', { numeric: true })
+    )
   })
 }

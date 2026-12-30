@@ -102,7 +102,7 @@ export function Dashboard({
                 </span>
                 <CampusBlock
                   floor={floorOf(next.room)}
-                  className="pointer-events-none absolute bottom-0 right-0 w-[42%] max-w-[260px]"
+                  className="pointer-events-none absolute bottom-0 right-0 w-[42%] max-w-[200px]"
                 />
               </button>
               <button

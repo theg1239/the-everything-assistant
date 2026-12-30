@@ -11,7 +11,7 @@ import {
 import type { VTOPCredentials } from '@/lib/vtop-credential-store'
 import { mapWithConcurrency } from '@/lib/concurrency'
 import { getHubCapability } from '@/lib/hub/capabilities'
-import { vtopResultSchema, type VTOPFormattedResult } from '@/app/api/hub/vtop/schema'
+import { vtopResultSchema, type VTOPFormattedResult } from '@/lib/hub/vtop-result'
 import {
   getToolExecutor,
   HUB_DIRECT_TOOLS,

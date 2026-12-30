@@ -160,8 +160,7 @@ async function verifyCodeFactor(
 }
 
 /**
- * `POST /api/auth/mfa-verify` and `POST /api/user/mfa/verify-login`: a code from the user's
- * method (authenticator TOTP or emailed code) or a backup code.
+ * `POST /api/auth/mfa-verify`: a code from the user's method (authenticator TOTP or emailed code) or a backup code.
  */
 export async function handleCodeChallenge(
   request: Request,

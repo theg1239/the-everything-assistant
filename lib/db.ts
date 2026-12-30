@@ -724,64 +724,6 @@ export async function getLatestMessage(chatId: string): Promise<Message | null> 
   return message ? toMessage(message) : null
 }
 
-export async function createChatFromMessages(
-  userId: string,
-  title: string,
-  messages: Message[]
-): Promise<Chat> {
-  const path = generateChatPath()
-
-  const chat = await prisma.$transaction(
-    async tx => {
-      const createdChat = await tx.chat.create({
-        data: { userId, title, path },
-        select: {
-          id: true,
-          userId: true,
-          title: true,
-          created_at: true,
-          updated_at: true,
-          path: true,
-        },
-      })
-
-      if (messages.length > 0) {
-        const preparedMessages = messages.map(msg => {
-          const createdAt = msg.created_at || new Date()
-          return {
-            chatId: createdChat.id,
-            role: msg.role,
-            content: msg.content,
-            tool_invocations: toToolInvocationsJson(msg.toolInvocations),
-            attachments: msg.attachments || undefined,
-            created_at: createdAt instanceof Date ? createdAt : new Date(createdAt),
-          }
-        })
-
-        await tx.message.createMany({
-          data: preparedMessages,
-        })
-      }
-
-      return createdChat
-    },
-    {
-      isolationLevel: 'ReadCommitted',
-      maxWait: 5000,
-      timeout: 10000,
-    }
-  )
-
-  return { ...chat, path }
-}
-
-export async function forkSharedChatToUser(shareId: string, userId: string): Promise<Chat | null> {
-  const shared = await getChatShareWithMessages(shareId)
-  if (!shared) return null
-  const title = shared.share.title || shared.chat.title || 'Shared chat'
-  return createChatFromMessages(userId, title, shared.messages)
-}
-
 /**
  * Records a vote on an existing message of a chat the user owns. Never creates
  * messages; returns false (nothing written) when the message is not in that chat

@@ -149,7 +149,7 @@ export function PastPapersClient() {
     if (trimmed.length < 2) return
 
     const timer = window.setTimeout(() => {
-      void runSearch(trimmed)
+      if (trimmed !== lastSearchRef.current) void runSearch(trimmed)
     }, 350)
     return () => window.clearTimeout(timer)
   }, [searchQuery, runSearch])

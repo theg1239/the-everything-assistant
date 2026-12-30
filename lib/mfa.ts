@@ -2,7 +2,7 @@ import { createGuardrails, generateSecret, generateURI, verifySync } from 'otpli
 import { createHash, createHmac, randomBytes, randomInt } from 'crypto'
 import { hexEquals } from './code-hash'
 import qrcode from 'qrcode'
-import { getClientIp, detectHostingPlatform } from './guest-quota'
+import { getClientIp, detectHostingPlatform } from './client-ip'
 
 export const TOTP_PERIOD_SECONDS = 30
 

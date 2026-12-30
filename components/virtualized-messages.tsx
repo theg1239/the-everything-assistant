@@ -28,6 +28,8 @@ interface VirtualizedMessagesProps {
   messages: LegacyMessage[]
   chatId?: string
   isLoading: boolean
+  isGuest?: boolean
+  onGuestSignInForQuestion?: (question: string) => void
   onCreateCanvas: (content: string) => void
   onLoginClick: () => void
   onPlacementSearch: (company: string) => void
@@ -53,6 +55,8 @@ export const VirtualizedMessages = memo(
     messages,
     chatId,
     isLoading,
+    isGuest = false,
+    onGuestSignInForQuestion,
     onCreateCanvas,
     onLoginClick,
     onPlacementSearch,
@@ -142,6 +146,8 @@ export const VirtualizedMessages = memo(
               message={message}
               chatId={chatId}
               isLoading={isLoading && idx === visibleMessages.length - 1}
+              isGuest={isGuest}
+              onGuestSignInForQuestion={onGuestSignInForQuestion}
               onCreateCanvas={onCreateCanvas}
               onLoginClick={onLoginClick}
               onPlacementSearch={onPlacementSearch}
@@ -150,6 +156,7 @@ export const VirtualizedMessages = memo(
               onQuote={onQuote}
             />
             {!isMobile &&
+              !isGuest &&
               idx === lastAssistantIndex &&
               message.role === 'assistant' &&
               showFollowUpSuggestions &&

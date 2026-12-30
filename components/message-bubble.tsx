@@ -118,6 +118,8 @@ interface MessageBubbleProps {
   message: LegacyMessage
   chatId?: string
   isLoading?: boolean
+  isGuest?: boolean
+  onGuestSignInForQuestion?: (question: string) => void
   onCreateCanvas?: (content: string) => void
   onLoginClick?: () => void
   onPlacementSearch?: (company: string) => void
@@ -227,6 +229,8 @@ const PureMessageBubble = ({
   message,
   chatId,
   isLoading,
+  isGuest = false,
+  onGuestSignInForQuestion,
   onCreateCanvas,
   onLoginClick,
   onPlacementSearch,
@@ -482,6 +486,8 @@ const PureMessageBubble = ({
     return segments
   }, [message.parts, message.content, reasoningText, visibleToolCalls, hasContent, hasVisibleToolCalls])
 
+  const guestPersonalQuestion = readString(message.metadata?.guestQuestion)
+
   if (!isUser && !hasContent) {
     if (!hasVisibleToolCalls && !hasKnowledgeBaseInProgress && !reasoningText) {
       return null
@@ -498,10 +504,10 @@ const PureMessageBubble = ({
     >
       <div
         className={cn(
-          'flex gap-4 w-full group-data-[role=user]/message:ml-auto group-data-[role=user]/message:max-w-2xl group-data-[role=user]/message:w-fit'
+          'flex gap-4 w-full min-w-0 group-data-[role=user]/message:ml-auto group-data-[role=user]/message:max-w-[85%] sm:group-data-[role=user]/message:max-w-2xl group-data-[role=user]/message:w-fit'
         )}
       >
-        <div ref={contentRef} className="flex flex-col gap-4 w-full relative">
+        <div ref={contentRef} className="flex flex-col gap-4 w-full min-w-0 relative">
           {onQuote && <SelectionMenu containerRef={contentRef} onQuote={onQuote} />}
 
           {/* Render ordered segments for assistant messages */}
@@ -537,7 +543,7 @@ const PureMessageBubble = ({
               
               if (segment.type === 'text' && segment.content) {
                 return (
-                  <div key={`text-${idx}`} className="flex flex-col gap-4 break-words">
+                  <div key={`text-${idx}`} className="flex flex-col gap-4 min-w-0 break-words">
                     <ChatMarkdown
                       id={`${message.id}-${idx}`} 
                       content={segment.content} 
@@ -575,11 +581,11 @@ const PureMessageBubble = ({
           {/* User message content */}
           {isUser && (
             <div
-              className={cn('flex flex-col gap-4 break-words', {
-                'bg-primary text-primary-foreground px-3 py-2 rounded-xl': true,
+              className={cn('flex flex-col gap-4 min-w-0 break-words', {
+                'bg-primary text-primary-foreground px-3.5 py-2.5 rounded-xl': true,
               })}
             >
-              <p className="text-base leading-relaxed whitespace-pre-wrap break-words">
+              <p className="text-base leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                 {message.content}
               </p>
             </div>
@@ -641,12 +647,20 @@ const PureMessageBubble = ({
             </div>
           )}
 
+          {!isUser && !isLoading && guestPersonalQuestion && onGuestSignInForQuestion && (
+            <button type="button" className="self-start min-h-11 text-sm underline underline-offset-4"
+              onClick={() => onGuestSignInForQuestion(guestPersonalQuestion)}>
+              sign in and ask again
+            </button>
+          )}
+
           {!isUser && !isLoading && chatId && (hasContent || hasVisibleToolCalls) && (
             <MessageActions
               messageId={message.id}
               chatId={chatId}
               content={message.content}
               onCreateCanvas={onCreateCanvas}
+              isGuest={isGuest}
             />
           )}
         </div>

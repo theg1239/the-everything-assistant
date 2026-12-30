@@ -501,21 +501,18 @@ export async function saveMessage(
   })
 }
 
-/**
- * Inserts plain-text messages into a chat in one statement, in array order. One INSERT shares a
- * single DB `now()`, and history is ordered by `(created_at, id)` with random ids, so each row
- * gets an explicit, strictly increasing timestamp ending at the current time (later messages,
- * stamped by the DB default, still sort after them). Ids are server-generated.
- */
+// Stable positions deduplicate concurrent imports. Explicit timestamps preserve the turn order.
 export async function saveMessagesInOrder(
   chatId: string,
-  messages: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>
+  messages: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>,
+  offset: number
 ): Promise<void> {
   if (messages.length === 0) return
   const firstAt = Date.now() - (messages.length - 1)
   await prisma.message.createMany({
+    skipDuplicates: true,
     data: messages.map((message, index) => ({
-      id: crypto.randomUUID(),
+      id: `guest:${chatId}:${offset + index}`,
       chatId,
       role: message.role,
       content: message.content,

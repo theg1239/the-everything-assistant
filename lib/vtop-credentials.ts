@@ -170,8 +170,9 @@ export function useVTOPCredentialStatus(enabled = true): VTOPCredentialStatus | 
  * synchronous checks read (without re-rendering the caller), and if the browser still holds the
  * legacy cookies, lets the server import + expire them, then clears them client-side too.
  */
-export function useVTOPCredentialBootstrap(): void {
+export function useVTOPCredentialBootstrap(enabled = true): void {
   useEffect(() => {
+    if (!enabled) return
     const hadLegacy = hasLegacyVTOPCookies()
     if (status !== null && !hadLegacy) return
     refreshVTOPCredentialStatus().then(
@@ -185,7 +186,7 @@ export function useVTOPCredentialBootstrap(): void {
         }
       }
     )
-  }, [])
+  }, [enabled])
 }
 
 /**

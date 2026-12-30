@@ -47,7 +47,10 @@ import { useOptimizedScroll } from '@/hooks/use-optimized-scroll'
 import { useSidebar } from '@/contexts/sidebar-context'
 import { StreamingErrorDisplay } from '@/components/streaming-error-display'
 import { DynamicLoadingIndicator } from '@/components/dynamic-loading-indicator'
-import { GuestLimitDialog } from '@/components/guest-limit-dialog'
+import { GuestSuggestions } from '@/components/guest-welcome'
+import { GuestTurnstile } from '@/components/guest-turnstile'
+import { useVTOPCredentialBootstrap } from '@/lib/vtop-credentials'
+import { useGuestSession } from '@/hooks/use-guest-session'
 import {
   HUB_BRIEFING_ACTION_EVENT,
   HUB_BRIEFING_ACTION_PARAM,
@@ -110,16 +113,6 @@ const customEventDetail = (event: Event): Record<string, unknown> | null => {
   const detail: unknown = event instanceof CustomEvent ? event.detail : undefined
   return isRecord(detail) ? detail : null
 }
-
-const MESSAGE_ROLES: ReadonlySet<string> = new Set(['system', 'user', 'assistant'])
-
-/** Shallow check for a UI message persisted to localStorage by this component. */
-const isStoredUiMessage = (value: unknown): value is MutableAppMessage =>
-  isRecord(value) &&
-  typeof value.id === 'string' &&
-  typeof value.role === 'string' &&
-  MESSAGE_ROLES.has(value.role) &&
-  Array.isArray(value.parts)
 
 /** Legacy (AI SDK v4) `tool-invocation` part, which may still exist on stored messages. */
 interface LegacyToolInvocationPart {
@@ -276,8 +269,6 @@ interface ChatInterfaceProps {
 }
 
 const DAILY_BRIEFING_STORAGE_KEY = 'ea.hub.daily-briefing-date'
-const GUEST_STORAGE_KEY = 'ea.guest-session'
-const GUEST_MESSAGE_LIMIT = 2
 
 /** Calls `fn`, swallowing anything it throws. */
 const runIgnoringErrors = (fn: (() => void) | undefined) => {
@@ -434,119 +425,6 @@ const fetchPersistedChatMessages = async (chatId: string) => {
   }
   const chatData = await readJson(response, chatHistoryPageResponseSchema)
   return chatData.messages
-}
-
-interface GuestSessionHandlers {
-  onChatId: (chatId: string) => void
-  onMessages: (messages: MutableAppMessage[]) => void
-  onUserMessageCount: (count: number) => void
-}
-
-/**
- * Restores the guest session from localStorage through `handlers`; when none is stored, seeds one
- * for `seedChatId` (reporting it via `onChatId`). Storage/JSON errors are logged, not thrown.
- */
-const restoreGuestSession = (seedChatId: string, handlers: GuestSessionHandlers) => {
-  try {
-    const stored = window.localStorage.getItem(GUEST_STORAGE_KEY)
-    if (stored) {
-      const parsedJson: unknown = JSON.parse(stored)
-      const parsed = isRecord(parsedJson) ? parsedJson : null
-      const storedChatId = readString(parsed?.chatId)
-      if (storedChatId) {
-        handlers.onChatId(storedChatId)
-      }
-      const storedMessages = parsed?.messages
-      if (
-        Array.isArray(storedMessages) &&
-        storedMessages.length > 0 &&
-        storedMessages.every(isStoredUiMessage)
-      ) {
-        handlers.onMessages(storedMessages)
-      }
-      if (typeof parsed?.userMessageCount === 'number') {
-        handlers.onUserMessageCount(parsed.userMessageCount)
-      }
-      return
-    }
-    const seedId = seedChatId || generateUUID()
-    window.localStorage.setItem(
-      GUEST_STORAGE_KEY,
-      JSON.stringify({
-        chatId: seedId,
-        messages: [],
-        userMessageCount: 0,
-        lastUpdated: new Date().toISOString(),
-      })
-    )
-    handlers.onChatId(seedId)
-  } catch (error) {
-    console.error('Failed to restore guest session', error)
-  }
-}
-
-const persistGuestSession = (chatId: string, messages: MutableAppMessage[], userMessageCount: number) => {
-  try {
-    window.localStorage.setItem(
-      GUEST_STORAGE_KEY,
-      JSON.stringify({
-        chatId,
-        messages,
-        userMessageCount,
-        lastUpdated: new Date().toISOString(),
-      })
-    )
-  } catch (error) {
-    console.error('Failed to persist guest chat', error)
-  }
-}
-
-/**
- * The stored guest chat to import after sign-in, or null when there is nothing importable (the
- * stored session is then cleared).
- */
-const readGuestChatForImport = (stored: string): { chatId: unknown; messages: unknown[] } | null => {
-  try {
-    const parsedJson: unknown = JSON.parse(stored)
-    const parsed = isRecord(parsedJson) ? parsedJson : null
-    if (!parsed || !Array.isArray(parsed.messages) || parsed.messages.length === 0) {
-      window.localStorage.removeItem(GUEST_STORAGE_KEY)
-      return null
-    }
-    return { chatId: parsed.chatId, messages: parsed.messages }
-  } catch (error) {
-    console.error('Failed to parse guest chat storage', error)
-    window.localStorage.removeItem(GUEST_STORAGE_KEY)
-    return null
-  }
-}
-
-/**
- * Moves a stored guest chat into the signed-in account. The stored guest session is cleared
- * whatever happens; resolves to the imported chat's path, or null if it wasn't imported.
- */
-const importGuestChat = async (chatId: unknown, messages: unknown[]): Promise<string | null> => {
-  try {
-    const res = await fetch('/api/guest/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chatId, messages }),
-    })
-    if (res.ok) {
-      const dataJson: unknown = await res.json()
-      const data = isRecord(dataJson) ? dataJson : {}
-      window.localStorage.removeItem(GUEST_STORAGE_KEY)
-      toast.success('moved your guest chat into your account')
-      return readString(data.path) || `/chat/${readString(data.chatId)}`
-    }
-    const msg = await res.text()
-    console.warn('Guest import skipped', res.status, msg)
-    window.localStorage.removeItem(GUEST_STORAGE_KEY)
-  } catch (error) {
-    console.error('Error importing guest chat', error)
-    window.localStorage.removeItem(GUEST_STORAGE_KEY)
-  }
-  return null
 }
 
 type UploadingAttachment = { id: string; name: string; contentType: string }
@@ -1099,8 +977,6 @@ function PureChatInterfaceComponent({
   const [isInstalled, setIsInstalled] = useState(false)
   const [autoScrollEnabled, setAutoScrollEnabled] = useState(true)
   const [promptHistory, setPromptHistory] = useState<string[]>([])
-  const [showGuestLimitModal, setShowGuestLimitModal] = useState(false)
-  const [guestTotalUserMessages, setGuestTotalUserMessages] = useState(0)
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [uploadingAttachments, setUploadingAttachments] = useState<Array<{ id: string; name: string; contentType: string }>>([])
   const [quotedText, setQuotedText] = useState<string | null>(null)
@@ -1117,7 +993,8 @@ function PureChatInterfaceComponent({
   if (persistedChatId && persistedChatId !== fallbackChatId) setFallbackChatId(persistedChatId)
   const resolvedChatId = persistedChatId ?? fallbackChatId
   const currentChatIdRef = useRef<string | undefined>(chatId)
-  const guestImportingRef = useRef(false)
+  const guestRef = useRef<ReturnType<typeof useGuestSession> | null>(null)
+  const guestTurn = useRef({ prompt: '', start: 0 })
   const autoRetryRef = useRef(0)
   const lastUserMessageIdRef = useRef<string | null>(null)
   // Latest committed transcript, for callbacks (useChat's onFinish, composer autocomplete).
@@ -1126,6 +1003,7 @@ function PureChatInterfaceComponent({
   const { rateLimitError, clearRateLimitError, checkForRateLimitError } = useRateLimit()
   const { data: session } = useSession()
   const isGuest = !session?.user
+  useVTOPCredentialBootstrap(!isGuest)
   const shareableChatId = !isGuest ? resolvedChatId : undefined
   const { showOnboarding, closeOnboarding } = useOnboarding()
   const fallbackTitle = useMemo(
@@ -1367,7 +1245,11 @@ function PureChatInterfaceComponent({
     return new DefaultChatTransport<MutableAppMessage>({
       api: isGuest ? '/api/guest-chat' : '/api/chat',
       credentials: 'same-origin',
+      fetch: isGuest
+        ? (input, init) => guestRef.current!.guestFetch(input, init)
+        : undefined,
       prepareSendMessagesRequest: ({ messages: outgoingMessages, body, ...rest }) => {
+        if (isGuest) return { ...rest, body: { messages: outgoingMessages, id: resolvedChatId } }
         // Get current music player state to pass to tools
         const playerStore = useMiniPlayerStore.getState()
         const currentTrack = playerStore.currentIndex >= 0 && playerStore.currentIndex < playerStore.tracks.length 
@@ -1426,6 +1308,7 @@ function PureChatInterfaceComponent({
     resume: autoResume ?? true,
     onFinish: ({ message }) => {
       autoRetryRef.current = 0
+      if (isGuest) return
       const currentChatId = currentChatIdRef.current
       const metadata: Record<string, unknown> = message.metadata || {}
       const metadataChatIdRaw = readString(metadata.chatId)
@@ -1491,7 +1374,21 @@ function PureChatInterfaceComponent({
         }
       }
     },
-  onError: err => {
+    onError: err => {
+      if (isGuest) {
+        guestRef.current?.handleGuestError(err)
+        if (!inputStore.getState().input) setInput(guestTurn.current.prompt)
+        setUiMessages(prev => {
+          const last = prev.at(-1)
+          if (last?.role === 'user') return prev.slice(0, -1)
+          if (last?.role === 'assistant' && !last.parts.some(p => p.type === 'text' && p.text.trim())) {
+            return prev.slice(0, -2)
+          }
+          return prev
+        })
+        return
+      }
+
       const classified = classifyChatError(err)
 
       if (classified.kind === 'stream_abort') {
@@ -1502,11 +1399,6 @@ function PureChatInterfaceComponent({
             regenerate?.()
           }, 250)
         }
-        return
-      }
-
-      if (isGuest && classified.kind === 'guest_limit') {
-        setShowGuestLimitModal(true)
         return
       }
 
@@ -1568,64 +1460,35 @@ function PureChatInterfaceComponent({
   }, [messages])
   const getRecentMessages = useCallback(() => toConversationHistory(messagesRef.current).slice(-6), [])
 
-  const guestMessagesRemaining = Math.max(0, GUEST_MESSAGE_LIMIT - guestTotalUserMessages)
-
   useEffect(() => {
     setShowFullChat(initialMessages.length > 0)
   }, [initialMessages.length, setShowFullChat])
 
-  useEffect(() => {
-    if (!isGuest) return
-    if (typeof window === 'undefined') return
-    const guestParam = searchParams?.get('guest') === '1'
-    if (guestParam) {
-      try {
-        const url = new URL(window.location.href)
-        url.searchParams.delete('guest')
-        window.history.replaceState({}, '', url.toString())
-      } catch (error) {
-        console.error('failed to clean guest param', error)
-      }
-    }
-  }, [isGuest, searchParams])
+  const handleSendPendingPostSignInQuestion = useCallback(
+    (question: string) => {
+      setShowFullChat(true)
+      setShowFollowUpSuggestions(false)
+      setLastUserMessage(question)
+      setHasUserInitiatedConversation(true)
+      void sendMessage({ text: question }).catch(err => {
+        console.error('Failed to send carried-over question after sign-in:', err)
+      })
+    },
+    [sendMessage, setShowFullChat, setShowFollowUpSuggestions, setLastUserMessage, setHasUserInitiatedConversation]
+  )
 
-  useEffect(() => {
-    if (!isGuest) return
-    if (typeof window === 'undefined') return
-    restoreGuestSession(resolvedChatId, {
-      onChatId: storedChatId => {
-        setOptimisticChatId(storedChatId)
-        currentChatIdRef.current = storedChatId
-      },
-      onMessages: storedMessages => {
-        setUiMessages(storedMessages)
-        setShowFullChat(true)
-      },
-      onUserMessageCount: setGuestTotalUserMessages,
-    })
-  }, [isGuest, resolvedChatId, setUiMessages, setShowFullChat])
-
-  useEffect(() => {
-    if (!isGuest) return
-    if (typeof window === 'undefined') return
-    persistGuestSession(resolvedChatId, uiMessages, guestTotalUserMessages)
-  }, [isGuest, uiMessages, resolvedChatId, guestTotalUserMessages])
-
-  useEffect(() => {
-    if (!session?.user?.id) return
-    if (typeof window === 'undefined') return
-    const stored = window.localStorage.getItem(GUEST_STORAGE_KEY)
-    if (!stored || guestImportingRef.current) return
-    const guestChat = readGuestChatForImport(stored)
-    if (!guestChat) return
-    guestImportingRef.current = true
-    void importGuestChat(guestChat.chatId, guestChat.messages).then(path => {
-      if (path) router.push(path)
-      guestImportingRef.current = false
-    })
-  }, [session?.user?.id, router, isGuest])
-
+  const guest = useGuestSession({
+    isGuest,
+    resolvedChatId,
+    uiMessages,
+    inputStore,
+    setUiMessages,
+    setShowFullChat,
+    onSendPendingQuestion: handleSendPendingPostSignInQuestion,
+  })
+  guestRef.current = guest
   const isLoading = status === 'submitted' || status === 'streaming'
+  const guestLimitReached = isGuest && !isLoading && guest.quota?.remaining === 0
 
   useAutoResume({
     autoResume: autoResume ?? true,
@@ -1835,10 +1698,10 @@ function PureChatInterfaceComponent({
   }, [messages.length, isMobile, isInitialRender, throttledScrollToBottom, autoScrollEnabled])
 
   useEffect(() => {
-    if (error && classifyChatError(error).kind !== 'stream_abort') {
+    if (!isGuest && error && classifyChatError(error).kind !== 'stream_abort') {
       checkForRateLimitError(error)
     }
-  }, [error, checkForRateLimitError])
+  }, [error, checkForRateLimitError, isGuest])
 
   const handleAttachmentsSelected = useCallback(
     async (files: FileList | File[]) => {
@@ -1879,18 +1742,25 @@ function PureChatInterfaceComponent({
     setAttachments(prev => prev.filter(att => att.url !== url))
   }, [])
 
-  const handleFormSubmit = useCallback(
-    async (e: React.FormEvent<HTMLFormElement>) => {
-      e.preventDefault()
-      const trimmed = inputStore.getState().input.trim()
+  const submitQuestion = useCallback(
+    async (suggestion?: string) => {
+      const trimmed = suggestion ?? inputStore.getState().input.trim()
       if (!trimmed && !quotedText) return
-      if (uploadingAttachments.length > 0) {
-        toast.info('hold on — files are still uploading')
+      if (!suggestion && uploadingAttachments.length > 0) {
+        toast.info('files are still uploading')
         return
       }
-      if (isGuest && guestTotalUserMessages >= GUEST_MESSAGE_LIMIT) {
-        setShowGuestLimitModal(true)
-        return
+      if (isGuest) {
+        if (guestLimitReached || isLoading) return
+        if (guest.error && trimmed === guestTurn.current.prompt && latest?.role === 'assistant' &&
+            messages.length > guestTurn.current.start) {
+          guest.clearGuestError()
+          setInput('')
+          await regenerate()
+          return
+        }
+        guest.clearGuestError()
+        guestTurn.current = { prompt: trimmed, start: messages.length }
       }
 
       setPromptHistory(prev =>
@@ -1909,24 +1779,24 @@ function PureChatInterfaceComponent({
       setHasUserInitiatedConversation(true)
 
       try {
-        const parts = buildUserMessageParts(trimmed, attachments, quotedText)
-
-        // Clear attachments and input BEFORE sending to prevent them from persisting during navigation
-        setAttachments([])
-        setUploadingAttachments([])
         setInput('')
-        setQuotedText(null)
-
-        await sendMessage({
-          role: 'user',
-          parts,
-        })
-        if (isGuest) {
-          setGuestTotalUserMessages(prev => prev + 1)
+        if (suggestion) {
+          await sendMessage({ text: trimmed })
+        } else {
+          const parts = buildUserMessageParts(trimmed, attachments, quotedText)
+          setAttachments([])
+          setUploadingAttachments([])
+          setQuotedText(null)
+          await sendMessage({ role: 'user', parts })
         }
       } catch (err) {
         console.error('Error submitting message:', err)
-        setErrorMessage('Failed to send message. Please try again.')
+        if (isGuest) {
+          guest.handleGuestError(err)
+          setInput(trimmed)
+        } else {
+          setErrorMessage('Failed to send message. Please try again.')
+        }
       }
     },
     [
@@ -1942,60 +1812,22 @@ function PureChatInterfaceComponent({
       setHasUserInitiatedConversation,
       sendMessage,
       isGuest,
-      guestTotalUserMessages,
-      setShowGuestLimitModal,
+      guest,
+      guestLimitReached,
+      latest,
+      messages,
+      regenerate,
+      isLoading,
       attachments,
       setAttachments,
       uploadingAttachments,
     ]
   )
 
-  const handleSuggestedQuestion = useCallback(
-    async (question: string) => {
-      if (isGuest && guestTotalUserMessages >= GUEST_MESSAGE_LIMIT) {
-        setShowGuestLimitModal(true)
-        return
-      }
-      setInput('')
-      setShowFollowUpSuggestions(false)
-      setLastUserMessage(question)
-      setPromptHistory(prev =>
-        prev.length && prev[prev.length - 1] === question ? prev : [...prev, question]
-      )
-
-      if (!showFullChat) {
-        setShowFullChat(true)
-        setIsFirstMessageInNewChat(true)
-      }
-      setErrorMessage(null)
-      clearRateLimitError()
-      setHasUserInitiatedConversation(true)
-
-      try {
-        await sendMessage({ text: question })
-        if (isGuest) {
-          setGuestTotalUserMessages(prev => prev + 1)
-        }
-      } catch (err) {
-        console.error('Error sending suggested question:', err)
-        setErrorMessage('Failed to send message. Please try again.')
-      }
-    },
-    [
-      showFullChat,
-      setShowFullChat,
-      clearRateLimitError,
-      setInput,
-      setShowFollowUpSuggestions,
-      setLastUserMessage,
-      setErrorMessage,
-      setHasUserInitiatedConversation,
-      sendMessage,
-      isGuest,
-      guestTotalUserMessages,
-      setShowGuestLimitModal,
-    ]
-  )
+  const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void submitQuestion()
+  }
 
   // The VTOP workflow card answers a pending step with a structured choice (option id(s), value or
   // confirm boolean). Record the card's description as the user's message and continue the
@@ -2223,6 +2055,70 @@ function PureChatInterfaceComponent({
     }
   }, [messages, updateToolResult])
 
+  const signInButton = isGuest && !guestLimitReached && (
+    <Button variant="ghost" onClick={() => guest.signIn()} className="ml-auto min-h-11 px-3">
+      <LogIn className="h-4 w-4 mr-2" aria-hidden="true" />
+      sign in
+    </Button>
+  )
+  const importNotice = !isGuest && guest.importFailed && (
+    <div role="alert" className="text-center text-sm">
+      chat saved on this device.{' '}
+      <button className="underline" onClick={guest.retryImport}>retry import</button>
+    </div>
+  )
+  const composer = guestLimitReached ? (
+    <div className="mx-auto max-w-3xl px-4 py-3">
+      <Button className="w-full min-h-11" onClick={() => guest.signIn()}>
+        sign in to continue
+      </Button>
+    </div>
+  ) : (
+    <>
+      {isGuest && guest.error && (
+        <div role="alert" className="flex items-center justify-center gap-3 text-sm">
+          {guest.error}
+          <button
+            type="button"
+            className="min-h-11 underline"
+            onClick={() => void submitQuestion(inputStore.getState().input.trim() || guestTurn.current.prompt)}
+          >
+            try again
+          </button>
+          <button type="button" className="min-h-11" onClick={guest.clearGuestError}>dismiss</button>
+        </div>
+      )}
+      <MultimodalInput
+        inputStore={inputStore}
+        handleSubmit={handleFormSubmit}
+        isLoading={isLoading}
+        lastPrompt={lastUserMessage}
+        promptHistory={promptHistory}
+        placeholder="ask anything..."
+        stop={stop}
+        getRecentMessages={getRecentMessages}
+        attachments={attachments}
+        onSelectFiles={isGuest ? undefined : handleAttachmentsSelected}
+        onRemoveAttachment={handleRemoveAttachment}
+        uploadingAttachments={uploadingAttachments}
+        showAttachments={!isGuest}
+        allowAttachments={!isGuest}
+        thinkHarder={thinkHarder}
+        onThinkHarderChange={setThinkHarder}
+        isSignedIn={!isGuest}
+        quotedText={quotedText}
+        onClearQuote={handleClearQuote}
+        onInteract={isGuest ? guest.markComposerIntent : undefined}
+      />
+      {isGuest && guest.sitekey && <GuestTurnstile sitekey={guest.sitekey} onToken={guest.onToken} />}
+      {isGuest && !isLoading && guest.quota && guest.quota.remaining <= 3 && (
+        <p className="text-center text-sm text-muted-foreground py-1">
+          {guest.quota.remaining} {guest.quota.remaining === 1 ? 'message' : 'messages'} left
+        </p>
+      )}
+    </>
+  )
+
   let hubLayout: ReactNode
 
   if (!showFullChat) {
@@ -2232,7 +2128,9 @@ function PureChatInterfaceComponent({
         onCredentialsSubmit={handleVTOPCredentials}
       >
         {/*<UpsellBanner /> */}
-        {onboardingMounted && <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />}
+        {!isGuest && onboardingMounted && (
+          <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />
+        )}
         {!isGuest && hubMounted && (
           <Hub
             isOpen={hubOpen}
@@ -2246,193 +2144,32 @@ function PureChatInterfaceComponent({
             'flex flex-col h-[100dvh] bg-transparent text-foreground relative overflow-hidden mobile-viewport-fix transition-[padding] duration-200 ease-in-out',
             sidebarOpen && 'md:pl-[280px] md:pr-10'
           )}
-          style={{ overflowX: 'hidden' }}
+          style={{ height: 'var(--app-height, 100dvh)', overflowX: 'hidden' }}
         >
           <div className="relative z-10 flex flex-col h-full">
-            <header className="flex-shrink-0 sticky top-0 z-40">
-              <div className="flex h-14 items-center px-4 gap-2">
+            <header
+              className="flex-shrink-0 sticky top-0 z-40"
+              style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+            >
+              <div className="flex w-full h-14 items-center px-4 gap-2">
                 {!sidebarOpen && !isGuest && (
                   <HamburgerButton onClick={toggleSidebar} className="md:hidden" />
                 )}
-                {isGuest && (
-                  <div className="flex items-center gap-2 ml-auto">
-                    <Button
-                      variant="ghost"
-                      onClick={() => signIn()}
-                      className={isMobile ? headerIconButtonClass : headerButtonClass}
-                      title="sign in"
-                    >
-                      <LogIn className="h-4 w-4" />
-                      {!isMobile && <span className="ml-2">sign in</span>}
-                    </Button>
-                  </div>
-                )}
+                {signInButton}
               </div>
             </header>
-            <div className="flex-1 flex flex-col items-center justify-center px-4 space-y-8 overflow-y-auto overflow-fix pt-6 md:pt-0">
-              <ChatHeader />
-              <div className="w-full max-w-3xl">
-                <MultimodalInput
-                  inputStore={inputStore}
-                  handleSubmit={handleFormSubmit}
-                  isLoading={isLoading}
-                  lastPrompt={lastUserMessage}
-                  promptHistory={promptHistory}
-                  placeholder={isGuest ? 'ask anything...' : 'ask anything...'}
-                  disabled={isGuest && showGuestLimitModal}
-                  getRecentMessages={getRecentMessages}
-                  attachments={attachments}
-                  onSelectFiles={!isGuest ? handleAttachmentsSelected : undefined}
-                  onRemoveAttachment={handleRemoveAttachment}
-                  uploadingAttachments={uploadingAttachments}
-                  allowAttachments={!isGuest}
-                  thinkHarder={thinkHarder}
-                  onThinkHarderChange={setThinkHarder}
-                  isSignedIn={!isGuest}
-                  quotedText={quotedText}
-                  onClearQuote={handleClearQuote}
-                />
-                {isGuest && (
-                  <p className="mt-2 text-center text-xs text-amber-200/80">
-                    guest mode · {guestMessagesRemaining} message
-                    {guestMessagesRemaining === 1 ? '' : 's'} left · conversations move over when you sign in
-                  </p>
-                )}{' '}
-              </div>
+            {importNotice}
+            <div className="flex-1 flex flex-col items-center justify-center px-2 sm:px-4 space-y-6 sm:space-y-8 overflow-y-auto overflow-fix py-6">
+              {isGuest ? (
+                <h1 className="text-center text-3xl sm:text-4xl font-light tracking-tight">
+                  the everything assistant
+                </h1>
+              ) : <ChatHeader />}
+              <div className="w-full max-w-3xl">{composer}</div>
 
-              {/*
-              <div className="w-full max-w-5xl flex justify-center -mt-3">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 0.2, ease: 'easeOut' }}
-                >
-                  <button
-                    onClick={() => {
-                      if (isGuest) {
-                        handleLoginClick()
-                        return
-                      }
-                      setHubOpen(true)
-                      if (showDailyBriefingLabel && typeof window !== 'undefined') {
-                        window.setTimeout(() => {
-                          try {
-                            window.localStorage.removeItem(DAILY_BRIEFING_STORAGE_KEY)
-                            window.dispatchEvent(new CustomEvent('ea.dailyBriefingReset'))
-                          } catch (error) {
-                            console.warn('failed to reset daily briefing flag', error)
-                          }
-                        }, 50)
-                      }
-                      setShowDailyBriefingLabel(false)
-                    }}
-                    aria-label="Open hub"
-                    className="hub-gradient-btn"
-                    style={{ minWidth: '320px', paddingLeft: '32px', paddingRight: '32px' }}
-                  >
-                    <span className="hub-gradient-inner">
-                      <GraduationCap className="h-4 w-4 mr-2" />
-                      <span>
-                        {isGuest
-                          ? 'sign in'
-                          : showDailyBriefingLabel
-                            ? 'daily briefing'
-                            : 'hub'}
-                      </span>
-                    </span>
-                  </button>
-                </motion.div>
+              {!isGuest && errorMessage && <StreamingErrorDisplay message={errorMessage} />}
 
-                <style jsx>{`
-                  .hub-gradient-btn {
-                    position: relative;
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    height: 40px;
-                    padding: 0 14px;
-                    border-radius: 9999px;
-                    border: 1px solid rgba(255, 255, 255, 0.08);
-                    cursor: pointer;
-                    color: var(--card-foreground);
-                    background: linear-gradient(
-                      90deg,
-                      rgba(110, 231, 249, 0.25) 0%,
-                      rgba(167, 139, 250, 0.25) 25%,
-                      rgba(244, 114, 182, 0.25) 50%,
-                      rgba(245, 158, 11, 0.25) 75%,
-                      rgba(110, 231, 249, 0.25) 100%
-                    );
-                    backdrop-filter: blur(8px);
-                    -webkit-backdrop-filter: blur(8px);
-                    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-                    transition:
-                      transform 160ms ease,
-                      box-shadow 200ms ease,
-                      border-color 200ms ease;
-                    overflow: hidden;
-                  }
-                  .hub-gradient-btn::before {
-                    content: '';
-                    position: absolute;
-                    inset: -2px;
-                    border-radius: inherit;
-                    background: linear-gradient(90deg, #6ee7f9, #a78bfa, #f472b6, #f59e0b, #6ee7f9);
-                    background-size: 200% 200%;
-                    filter: blur(10px);
-                    opacity: 0.45;
-                    z-index: 0;
-                    animation: hub-shine 5s linear infinite;
-                  }
-                  .hub-gradient-btn:hover {
-                    transform: translateY(-1px) scale(1.02);
-                    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
-                    border-color: rgba(255, 255, 255, 0.12);
-                  }
-                  .hub-gradient-inner {
-                    position: relative;
-                    z-index: 1;
-                    display: inline-flex;
-                    align-items: center;
-                    font-size: 0.9rem;
-                    line-height: 1;
-                    font-weight: 500;
-                    color: hsl(var(--foreground));
-                  }
-                  .hub-gradient-inner :global(svg) {
-                    color: hsl(var(--foreground));
-                  }
-                  .hub-gradient-btn::after {
-                    content: '';
-                    position: absolute;
-                    inset: 0;
-                    border-radius: inherit;
-                    background: radial-gradient(
-                      120% 120% at 50% 100%,
-                      rgba(255, 255, 255, 0.06) 0%,
-                      transparent 55%
-                    );
-                    z-index: 1;
-                    pointer-events: none;
-                  }
-                  @keyframes hub-shine {
-                    0% {
-                      background-position: 0% 50%;
-                    }
-                    50% {
-                      background-position: 100% 50%;
-                    }
-                    100% {
-                      background-position: 0% 50%;
-                    }
-                  }
-                `}</style>
-              </div>
-              */}
-
-              {errorMessage && <StreamingErrorDisplay message={errorMessage} />}
-
-              <RateLimitErrorDisplay />
+              {!isGuest && <RateLimitErrorDisplay />}
 
               <DynamicLoadingIndicator
                 messages={messages}
@@ -2440,11 +2177,15 @@ function PureChatInterfaceComponent({
                 showForFirstMessage={true}
               />
 
-              <SuggestedQuestions
-                isFirstMessage={true}
-                onQuestionClick={handleSuggestedQuestion}
-                sidebarOpen={sidebarOpen}
-              />
+              {isGuest ? (
+                !guestLimitReached && !isLoading && <GuestSuggestions onQuestionClick={submitQuestion} />
+              ) : (
+                <SuggestedQuestions
+                  isFirstMessage={true}
+                  onQuestionClick={submitQuestion}
+                  sidebarOpen={sidebarOpen}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -2457,7 +2198,9 @@ function PureChatInterfaceComponent({
         onCredentialsSubmit={handleVTOPCredentials}
       >
         {/* <UpsellBanner /> */}
-        {onboardingMounted && <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />}
+        {!isGuest && onboardingMounted && (
+          <OnboardingDialog isOpen={showOnboarding} onClose={closeOnboarding} />
+        )}
         {!isGuest && hubMounted && (
           <Hub
             isOpen={hubOpen}
@@ -2473,27 +2216,34 @@ function PureChatInterfaceComponent({
             sidebarOpen && 'md:pl-[280px] md:pr-10'
           )}
           style={{
-            height: '100dvh',
+            height: 'var(--app-height, 100dvh)',
             position: 'relative',
             width: '100%',
             overflowX: 'hidden',
           }}
         >
           <header
-          className={cn(
-            'flex-shrink-0 sticky top-0 z-40 bg-black/20 backdrop-blur-sm border-b border-border/50 chat-page-header',
-            isMobile && 'mobile-header-sticky'
-          )}
+            className={cn(
+              'flex-shrink-0 sticky top-0 z-40 bg-background/85 backdrop-blur-sm border-b border-border/60 chat-page-header',
+              isMobile && 'mobile-header-sticky',
+              guestLimitReached && '!hidden'
+            )}
           >
-            <div className="flex h-14 items-center px-4 gap-2">
+            <div className="flex w-full h-14 items-center px-4 gap-2">
               {!sidebarOpen && !isGuest && <HamburgerButton onClick={toggleSidebar} className="md:block" />}
               <div className="flex items-center gap-2 ml-auto">
-                {!sidebarOpen && (
+                {!sidebarOpen && !guestLimitReached && (
                   <Button
                     variant="ghost"
+                    disabled={isGuest && isLoading}
                     onClick={() => {
-                      if (isGuest && guestTotalUserMessages >= GUEST_MESSAGE_LIMIT) {
-                        setShowGuestLimitModal(true)
+                      if (isGuest) {
+                        guest.resetGuestConversation()
+                        setInput('')
+                        setHasUserInitiatedConversation(false)
+                        setIsFirstMessageInNewChat(false)
+                        setLastAssistantMessage('')
+                        setLastUserMessage('')
                         return
                       }
                       if (window.location.pathname !== '/') {
@@ -2518,11 +2268,18 @@ function PureChatInterfaceComponent({
                         router.push('/')
                       }
                     }}
-                    className={isMobile ? headerIconButtonClass : headerButtonClass}
+                    className={
+                      isGuest
+                        ? 'min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-lg border border-border/70 hover:bg-accent/70 text-sm font-normal text-foreground touch-manipulation select-none'
+                        : isMobile
+                          ? headerIconButtonClass
+                          : headerButtonClass
+                    }
                     title="new chat"
+                    aria-label="New chat"
                   >
-                    <Plus className="h-4 w-4" />
-                    {!isMobile && <span className="ml-2">new chat</span>}
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span className={cn('ml-1.5', !isGuest && isMobile && 'hidden')}>new chat</span>
                   </Button>
                 )}
                 {!isGuest && (
@@ -2561,23 +2318,17 @@ function PureChatInterfaceComponent({
                     <Download className="h-4 w-4" />
                   </Button>
                 )}
-                <div className="hidden md:block">
-                  <DesktopPdfDockButton />
-                </div>
-                <div className="md:hidden">
-                  <MobilePdfDockButton />
-                </div>
-                {isGuest && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => signIn()}
-                    className={isMobile ? headerIconButtonClass : headerButtonClass}
-                    title="sign in"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    {!isMobile && <span className="ml-2">sign in</span>}
-                  </Button>
+                {!isGuest && (
+                  <>
+                    <div className="hidden md:block">
+                      <DesktopPdfDockButton />
+                    </div>
+                    <div className="md:hidden">
+                      <MobilePdfDockButton />
+                    </div>
+                  </>
                 )}
+                {signInButton}
               </div>
             </div>
           </header>{' '}
@@ -2594,9 +2345,10 @@ function PureChatInterfaceComponent({
               {' '}
               <div
                 ref={contentRef}
-                className="w-full max-w-3xl shrink-0 min-h-full mx-auto px-4 space-y-6 pt-2 pb-6 md:pt-5 md:pb-0"
+                className="w-full max-w-3xl shrink-0 min-h-full mx-auto px-4 space-y-6 pt-3 pb-8 md:pt-5 md:pb-10"
               >
-                {errorMessage && (
+                {importNotice}
+                {!isGuest && errorMessage && (
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -2605,23 +2357,27 @@ function PureChatInterfaceComponent({
                     {errorMessage}
                   </motion.div>
                 )}
-                <RateLimitErrorDisplay />{' '}
+                {!isGuest && <RateLimitErrorDisplay />}{' '}
 
                 <VirtualizedMessages
                   messages={transcriptMessages}
                   chatId={persistedChatId ?? resolvedChatId}
                   isLoading={isLoading}
+                  isGuest={isGuest}
+                  onGuestSignInForQuestion={isGuest && !guestLimitReached ? guest.signIn : undefined}
                   onCreateCanvas={createCanvasFromMessage}
                   onLoginClick={handleLoginClick}
                   onPlacementSearch={handlePlacementSearch}
                   maximizedItem={maximizedArtifact}
                   setMaximizedItem={setMaximizedArtifact}
                   // Pass follow-up suggestions props for desktop inline display
-                  showFollowUpSuggestions={showFollowUpSuggestions && userPreferences.followUpSuggestions !== false}
+                  showFollowUpSuggestions={
+                    !isGuest && showFollowUpSuggestions && userPreferences.followUpSuggestions !== false
+                  }
                   lastAssistantMessage={lastAssistantMessage}
                   lastUserMessage={lastUserMessage}
                   conversationHistory={conversationHistory}
-                  onSuggestionClick={handleSuggestedQuestion}
+                  onSuggestionClick={submitQuestion}
                   onDismissSuggestions={handleDismissFollowUps}
                   isMobile={isMobile}
                   onQuote={handleQuote}
@@ -2646,66 +2402,31 @@ function PureChatInterfaceComponent({
           <div
             className={cn(
               'flex-shrink-0 sticky bottom-0 z-30',
-              isMobile ? 'input-area mobile-input-area' : 'input-area'
+              isMobile ? 'input-area mobile-input-area' : 'input-area bg-background/95 backdrop-blur-sm pt-2'
             )}
-            style={isMobile ? { paddingBottom: 'env(safe-area-inset-bottom)' } : undefined}
           >
-            {!isMobile && (
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background:
-                    'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.1) 70%, rgba(0, 0, 0, 0.2) 100%)',
-                  borderTop: 'none',
-                }}
-              ></div>
-            )}
             {!maximizedArtifact && (
               <div className="relative z-10">
                 {/* Mobile only: show follow-up suggestions above input */}
-                {isMobile && (
+                {isMobile && !isGuest && (
                   <FollowUpSuggestions
                     lastAssistantMessage={lastAssistantMessage}
                     lastUserMessage={lastUserMessage}
                     conversationHistory={conversationHistory}
                     isVisible={showFollowUpSuggestions && !isLoading}
-                    onSuggestionClick={handleSuggestedQuestion}
+                    onSuggestionClick={submitQuestion}
                     onDismiss={handleDismissFollowUps}
                     isMobile={true}
                   />
                 )}
-                <MultimodalInput
-                  inputStore={inputStore}
-                  handleSubmit={handleFormSubmit}
-                  isLoading={isLoading}
-                  lastPrompt={lastUserMessage}
-                  promptHistory={promptHistory}
-                  placeholder={isGuest ? 'ask anything...' : 'ask anything...'}
-                  stop={stop}
-                  getRecentMessages={getRecentMessages}
-                  disabled={isGuest && showGuestLimitModal}
-                  attachments={attachments}
-                  onSelectFiles={!isGuest ? handleAttachmentsSelected : undefined}
-                  onRemoveAttachment={handleRemoveAttachment}
-                  uploadingAttachments={uploadingAttachments}
-                  allowAttachments={!isGuest}
-                  thinkHarder={thinkHarder}
-                  onThinkHarderChange={setThinkHarder}
-                  isSignedIn={!isGuest}
-                  quotedText={quotedText}
-                  onClearQuote={handleClearQuote}
-                />
-                {isGuest && (
-                  <p className="px-2 sm:px-4 pt-2 text-center text-[11px] text-amber-200/80">
-                    guest mode · {guestMessagesRemaining} message
-                    {guestMessagesRemaining === 1 ? '' : 's'} left 
-                  </p>
+                {composer}
+                {!isGuest && (
+                  <div className="px-2 sm:px-4 pt-1 pb-0.5 hidden sm:block">
+                    <p className="text-[10px] sm:text-xs text-muted-foreground text-center leading-tight">
+                      the assistant can make mistakes. please verify information.
+                    </p>
+                  </div>
                 )}
-                <div className="px-2 sm:px-4 pb-0.5 hidden sm:block">
-                  <p className="text-[10px] sm:text-xs text-muted-foreground text-center leading-tight">
-                    the assistant can make mistakes. please verify information.
-                  </p>
-                </div>
               </div>
             )}
           </div>
@@ -2725,7 +2446,7 @@ function PureChatInterfaceComponent({
                 variant="ghost"
                 size="icon"
                 onClick={scrollToBottom}
-                className="h-10 w-10 rounded-full bg-background/80 hover:bg-background/90 border-0 shadow-sm backdrop-blur-sm"
+                className="h-11 w-11 sm:h-10 sm:w-10 rounded-full bg-card/90 hover:bg-card border border-border/70 shadow-sm backdrop-blur-sm"
                 aria-label="Scroll to latest message"
               >
                 <ChevronDown className="h-5 w-5 text-foreground/70" />
@@ -2740,11 +2461,6 @@ function PureChatInterfaceComponent({
   return (
     <HubStoreProvider initialState={hubStatePromise}>
       {hubLayout}
-      <GuestLimitDialog
-        open={showGuestLimitModal}
-        onClose={() => setShowGuestLimitModal(false)}
-        remainingMessages={guestMessagesRemaining}
-      />
       <ShareModal
         open={shareOpen}
         onOpenChange={setShareOpen}

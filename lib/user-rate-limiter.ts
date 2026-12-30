@@ -43,9 +43,7 @@ export class UserRateLimiter {
         },
       }
     }
-    const { rate } = await this.subject(userId).consumeChat(this.config)
-    if (!rate) throw new Error('Missing rate limit decision')
-    return rate
+    return this.subject(userId).consumeChat(this.config)
   }
 
   async getUserUsageStats(userId: string) {

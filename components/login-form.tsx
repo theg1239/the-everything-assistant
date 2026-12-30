@@ -53,7 +53,7 @@ export function LoginForm() {
               variant="outline"
               className="w-full h-10 sm:h-11 border-slate-700/70 bg-transparent text-slate-100 hover:bg-slate-800/70 text-sm sm:text-base"
             >
-              <Link href="/?guest=1">try the assistant</Link>
+              <Link href="/">try the assistant</Link>
             </Button>
 
             <Link 

@@ -21,7 +21,7 @@ type Buckets = { minute: Bucket; hour: Bucket; day: Bucket }
 type Challenge = { userId: string; challenge: string }
 
 export type SubjectRow = { expiresAt: number } & (
-  | { kind: 'chat'; buckets?: Buckets; guest?: Counter }
+  | { kind: 'chat'; buckets: Buckets }
   | { kind: 'window'; count: number }
   | { kind: 'step'; step: number }
   | {
@@ -113,26 +113,18 @@ export class AccessSubject {
     return row && row.expiresAt > now ? row : undefined
   }
 
-  async consumeChat(config: UserRateLimitConfig, guestLimit?: RateLimit) {
+  async consumeChat(config: UserRateLimitConfig) {
     const now = this.now()
     const row = this.live(now)
-    const prior = row?.kind === 'chat' ? row : undefined
-    const guest = guestLimit ? consume(prior?.guest, guestLimit, now) : undefined
-    const chat = config.enabled ? chatBuckets(prior?.buckets, config, now, true) : undefined
-    const buckets = chat?.buckets ?? prior?.buckets
-    const quota = guest ?? prior?.guest
-    if (guest || chat?.spent) {
+    const chat = chatBuckets(row?.kind === 'chat' ? row.buckets : undefined, config, now, true)
+    if (chat.spent) {
       await this.storage.write({
         kind: 'chat',
-        buckets,
-        guest: quota,
-        expiresAt: Math.max(
-          quota?.expiresAt ?? 0,
-          buckets ? buckets.day.lastRefill + 2 * 86_400_000 : 0
-        ),
+        buckets: chat.buckets,
+        expiresAt: chat.buckets.day.lastRefill + 2 * 86_400_000,
       })
     }
-    return { guestCount: guest?.count, rate: chat?.result }
+    return chat.result
   }
 
   async usage(config: UserRateLimitConfig) {
@@ -152,24 +144,34 @@ export class AccessSubject {
   }
 
   async resetChat() {
+    if (this.storage.read()?.kind === 'chat') await this.storage.write(undefined)
+  }
+
+  async increment(ttlSeconds: number, max: number) {
     const now = this.now()
     const row = this.live(now)
-    if (row?.kind !== 'chat' || !row.buckets) return
-    const guest = row.guest
-    await this.storage.write(
-      guest && guest.expiresAt > now
-        ? { kind: 'chat', guest, expiresAt: guest.expiresAt }
-        : undefined
-    )
+    const current = row?.kind === 'window' ? row : undefined
+    const counter = consume(current, { max, windowSeconds: ttlSeconds }, now)
+    if (!counter) return { allowed: false as const, resetAt: current!.expiresAt }
+    await this.storage.write({ kind: 'window', ...counter })
+    return { allowed: true as const, count: counter.count, resetAt: counter.expiresAt }
+  }
+
+  async decrement(resetAt: number) {
+    const row = this.live(this.now())
+    if (row?.kind === 'window' && row.expiresAt === resetAt && row.count > 0) {
+      await this.storage.write({ ...row, count: row.count - 1 })
+    }
+  }
+
+  async getCounter() {
+    const row = this.live(this.now())
+    return row?.kind === 'window' ? { count: row.count, resetAt: row.expiresAt } : null
   }
 
   async consumeWindow(limit: RateLimit) {
-    const now = this.now()
-    const row = this.live(now)
-    const counter = consume(row?.kind === 'window' ? row : undefined, limit, now)
-    if (!counter) return null
-    await this.storage.write({ kind: 'window', ...counter })
-    return counter.count
+    const result = await this.increment(limit.windowSeconds, limit.max)
+    return result.allowed ? result.count : null
   }
 
   async resetWindow() {

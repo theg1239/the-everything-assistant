@@ -563,8 +563,10 @@
     transform-origin: center;
   }
 
-  button:hover:not(:disabled) {
-    transform: translateY(-1px);
+  @media (hover: hover) and (pointer: fine) {
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
   }
 
   button:active:not(:disabled) {
@@ -590,14 +592,12 @@
     }
   } */
 
-  *:focus,
-  *:focus-visible {
-    outline: none !important;
-    box-shadow: none !important;
+  *:focus:not(:focus-visible) {
+    outline: none;
   }
 
-  button:focus-visible {
-    outline: 2px solid rgba(59, 130, 246, 0.4);
+  *:focus-visible {
+    outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
 

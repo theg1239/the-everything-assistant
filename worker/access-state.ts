@@ -28,8 +28,8 @@ export class AccessState extends DurableObject implements AccessClient {
     else await storage.deleteAll()
   }
 
-  consumeChat(config: UserRateLimitConfig, guestLimit?: RateLimit) {
-    return this.#subject.consumeChat(config, guestLimit)
+  consumeChat(config: UserRateLimitConfig) {
+    return this.#subject.consumeChat(config)
   }
 
   usage(config: UserRateLimitConfig) {
@@ -38,6 +38,18 @@ export class AccessState extends DurableObject implements AccessClient {
 
   resetChat() {
     return this.#subject.resetChat()
+  }
+
+  increment(ttlSeconds: number, max: number) {
+    return this.#subject.increment(ttlSeconds, max)
+  }
+
+  decrement(resetAt: number) {
+    return this.#subject.decrement(resetAt)
+  }
+
+  getCounter() {
+    return this.#subject.getCounter()
   }
 
   consumeWindow(limit: RateLimit) {

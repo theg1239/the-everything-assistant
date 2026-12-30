@@ -1,5 +1,5 @@
 import { asRecord, asText, getRawText, isRecord } from '@/lib/hub/guards'
-import { extractCliTables, normalizeWhitespace } from '@/lib/hub/parsers/utils'
+import { extractCliTables, normalizeWhitespace, stripAnsiCodes } from '@/lib/hub/parsers/utils'
 import schedule from '@/public/ffcs/schemas/vellore.json'
 import { dayMs, indiaDay, indiaClock } from './time'
 import { semesterStart } from '@/lib/data/academic-calendar'
@@ -59,16 +59,31 @@ function numeric(value: unknown) {
   return /^\d+(?:\.\d+)?$/.test(s) && Number.isFinite(Number(s)) ? Number(s) : null
 }
 
+function messageLines(data: Row) {
+  return Array.isArray(data.messages)
+    ? data.messages.flatMap(s => stripAnsiCodes(asText(s) ?? '').split('\n')).map(s => text(s))
+    : []
+}
+
+// Every marks table is followed by its total, such as "21.50/50", and preceded by its course.
+function marksHeadings(lines: string[]) {
+  const named = lines.filter(s => s && !/^no data found/i.test(s))
+  return named.flatMap((s, i) => (/^[\d.]+\/\d+$/.test(s) && i ? [named[i - 1]!] : []))
+}
+
 // cli-top removes table headings from the rendered text and emits them as messages.
-function tableRows(data: Row, output: string) {
+function tableRows(data: Row, output: string, part?: CampusPart) {
   const tables: Row[] = rows(data.tables)
   if (!tables.length) tables.push(...extractCliTables(output))
-  const messages = Array.isArray(data.messages) ? data.messages.map(s => text(s)) : []
-  const headings = messages.filter(s =>
-    /\b(?:mon|tue|wed|thu|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?\b|\bexams?\b|\b[A-Z]{2,6}\d{3,4}[A-Z]?\b/i.test(
-      s
-    )
-  )
+  const messages = messageLines(data)
+  const totals = part === 'marks' ? marksHeadings(messages) : []
+  const headings = totals.length
+    ? totals
+    : messages.filter(s =>
+        /\b(?:mon|tue|wed|thu|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?\b|\bexams?\b|\b[A-Z]{2,6}\d{3,4}[A-Z]?\b/i.test(
+          s
+        )
+      )
   return tables.flatMap((table, i) => {
     if (!Array.isArray(table.headers) || !Array.isArray(table.rows)) return []
     const headers = table.headers.map(h => key(text(h)))
@@ -148,15 +163,16 @@ function courseOf(row: Row, fallback?: unknown): Course | null {
   }
 }
 
-function attendance(attended: number, total: number, percentage?: unknown): Attendance {
+// A lab is held as two class hours at a time, so what can be missed is counted in whole labs.
+function attendance(attended: number, total: number, percentage?: unknown, hours = 1): Attendance {
   const percent = numeric(percentage)
   return {
     attended,
     total,
     percent:
       percent !== null && percent <= 100 ? percent : Math.round((10000 * attended) / total) / 100,
-    canMiss: Math.max(0, Math.floor((4 * attended) / 3) - total),
-    mustAttend: Math.max(0, 3 * total - 4 * attended),
+    canMiss: Math.max(0, Math.floor((Math.floor((4 * attended) / 3) - total) / hours)),
+    mustAttend: Math.max(0, Math.ceil((3 * total - 4 * attended) / hours)),
   }
 }
 
@@ -197,12 +213,22 @@ function classes(records: Row[]): CampusData | null {
 
 function results(part: 'attendance' | 'marks', records: Row[]) {
   const courses = new Map<string, Course>()
+  const isLab = (row: Row) => /\blab\b/i.test(text(row.type))
+  const theory = new Set(
+    records.filter(row => !isLab(row)).map(row => courseOf(row, row.title)?.code)
+  )
   for (const row of records) {
     const entry = courseOf(row, part === 'marks' ? row.heading : row.title)
     if (!entry) continue
+    const lab = part === 'attendance' && isLab(row)
+    // Theory and lab share a name but each needs its own 75%.
+    if (lab && theory.has(entry.code)) {
+      entry.code += ' lab'
+      entry.title += ' lab'
+    }
     const course = courses.get(entry.code) ?? entry
     if (part === 'attendance') {
-      const counts = text(row.classes).match(/^(\d+)\s*\/\s*(\d+)$/)
+      const counts = text(row.classes, row.classesattended).match(/^(\d+)\s*\/\s*(\d+)$/)
       const attended = numeric(row.attended ?? counts?.[1])
       const total = numeric(row.total ?? counts?.[2])
       if (
@@ -216,7 +242,7 @@ function results(part: 'attendance' | 'marks', records: Row[]) {
       const prev = course.attendance
       course.attendance = prev
         ? attendance(prev.attended + attended, prev.total + total)
-        : attendance(attended, total, row.percentage ?? row.percent)
+        : attendance(attended, total, row.percentage ?? row.percent, lab ? 2 : 1)
     } else {
       const name = text(row.title, row.assessment, row.assessmenttitle, row.name)
       const max = numeric(row.max ?? row.maxMarks ?? row.maxmarks)
@@ -243,6 +269,30 @@ function results(part: 'attendance' | 'marks', records: Row[]) {
   return courses.size ? { courses: [...courses.values()] } : null
 }
 
+// What cli-top prints when a page has nothing on it yet. That is an answer, not a failure.
+const nothingYet: Partial<Record<CampusPart, { said: RegExp; data: CampusData }>> = {
+  attendance: { said: /^no attendance data (?:available|found)/im, data: { courses: [] } },
+  marks: { said: /^no data found/im, data: { courses: [] } },
+  exams: { said: /^no (?:upcoming )?exams (?:scheduled|found)/im, data: { exams: [] } },
+  messages: { said: /^no class messages found/im, data: { messages: [] } },
+  calendar: { said: /^no upcoming class-impacting holidays found/im, data: { daysOff: [] } },
+  leave: { said: /^no leave requests found/im, data: { leave: [] } },
+}
+
+/** Headings and message count only. Safe to log, it holds nothing about the student. */
+export function resultShape(raw: unknown) {
+  const data = asRecord(asRecord(raw)?.structured_data) ?? {}
+  return {
+    status: text(asRecord(raw)?.status),
+    keys: Object.keys(data),
+    tables: rows(data.tables).map(table => ({
+      headers: Array.isArray(table.headers) ? table.headers.map(h => text(h)) : [],
+      rows: Array.isArray(table.rows) ? table.rows.length : 0,
+    })),
+    messages: Array.isArray(data.messages) ? data.messages.length : 0,
+  }
+}
+
 export function normalizePart(part: CampusPart, raw: unknown, at: Date): CampusData | null {
   if (
     !isRecord(raw) ||
@@ -256,7 +306,14 @@ export function normalizePart(part: CampusPart, raw: unknown, at: Date): CampusD
     return null
   const data = asRecord(raw.structured_data) ?? raw
   const output = getRawText(raw) || (typeof raw.summary === 'string' ? raw.summary : '')
-  const table = tableRows(data, output)
+  const table = tableRows(data, output, part)
+  const nothing = nothingYet[part]
+  if (
+    nothing &&
+    !table.length &&
+    nothing.said.test([stripAnsiCodes(output), ...messageLines(data)].join('\n'))
+  )
+    return nothing.data
   switch (part) {
     case 'lectures': {
       const lectures = rows(data.lectures).flatMap(row => {
@@ -298,7 +355,18 @@ export function normalizePart(part: CampusPart, raw: unknown, at: Date): CampusD
     case 'calendar': {
       const daysOff = (table.length ? table : rows(data.daysOff)).flatMap(row => {
         const day = due(text(row.date, row.day), at)?.day
-        const name = text(row.occasion, row.name, row.holiday, row.description, row.event)
+        const reasons = text(row.reason)
+          .split(/\s*;\s*/)
+          .filter(Boolean)
+        const name = text(
+          row.occasion,
+          row.name,
+          row.holiday,
+          row.description,
+          row.event,
+          [...new Set(reasons)].join(', '),
+          row.type
+        )
         return day && name ? [{ day, name }] : []
       })
       return daysOff.length ? { daysOff: daysOff.sort((a, b) => a.day.localeCompare(b.day)) } : null

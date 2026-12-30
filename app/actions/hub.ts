@@ -6,10 +6,8 @@ import { runAction, type Result } from '@/lib/action'
 import { createVITTools } from '@/lib/tools'
 import { getUserVTOPCredentialStatus } from '@/lib/server-vtop-credentials'
 import { campusPart, snapshotCommand } from '@/lib/campus/normalize'
-import { proxyParts, syncCampus, syncSnapshots } from '@/lib/campus/sync'
-import { CAMPUS_PARTS } from '@/lib/campus/types'
+import { syncCampus } from '@/lib/campus/sync'
 import { readHubSnapshots } from '@/lib/hub/snapshots'
-import { getHubCapability } from '@/lib/hub/capabilities'
 import { vtopResultSchema, type VTOPFormattedResult } from '@/lib/hub/vtop-result'
 import { getToolExecutor, HUB_DIRECT_TOOLS, ToolInputError } from '@/app/api/chat/lib/tool-helpers'
 import { parseHubCommandResult } from '@/lib/hub/parsers'
@@ -24,8 +22,6 @@ import { isRecord, toJsonValue } from '@/lib/json'
 import { requiresVtopCredentials } from '@/lib/vtop-errors'
 import { getModelConfig } from '@/lib/model-registry'
 import {
-  HUB_COMMANDS,
-  type HubSyncBatchResult,
   type HubVTOPCommand,
   type HubVTOPRefreshResult,
   type PersonalHubState,
@@ -172,58 +168,6 @@ export async function refreshVTOPSnapshotAction(
       fetchedAt: snapshot.meta?.fetchedAt ?? new Date().toISOString(),
     },
   }
-}
-
-/**
- * Commands the proxy's `/sync` accepts (`sync: true` in hub-capabilities.json). `/sync` rejects
- * the whole request if any command isn't batch-syncable, so filter before sending.
- */
-const isBatchSyncCommand = (value: string): value is HubVTOPCommand => {
-  const command = HUB_COMMANDS.find(candidate => candidate === value)
-  return command !== undefined && getHubCapability(command)?.sync === true
-}
-
-export async function syncHubSnapshotsBatch(
-  requested?: HubVTOPCommand[]
-): Promise<Result<HubSyncBatchResult>> {
-  const schema = z.array(z.enum(HUB_COMMANDS)).min(1).max(HUB_COMMANDS.length).optional()
-  return runAction({ role: 'user', schema, limit: limitHub }, requested, async ({ id }, values) => {
-    const commands = [...new Set(values ?? proxyParts(CAMPUS_PARTS))].filter(isBatchSyncCommand)
-    if (!commands.length) return { ok: false, code: 'invalid' }
-    const updated: HubVTOPCommand[] = []
-    const code = await syncSnapshots(
-      id,
-      commands,
-      {
-        force: true,
-        onPart(part, status) {
-          if (!status.error) updated.push(...proxyParts([part]))
-        },
-      },
-      async (command, result) => {
-        await formatAndPersistVTOPResult(id, command, result)
-        updated.push(command)
-      }
-    )
-    const failed =
-      code === 'link'
-        ? []
-        : commands
-            .filter(c => !updated.includes(c))
-            .map(command => ({
-              command,
-              error: code === 'busy' ? 'sync already in progress' : 'could not refresh this part',
-            }))
-    return {
-      ok: true,
-      data: {
-        state: await buildHubState(id),
-        updated,
-        failed,
-        requiresCredentials: code === 'link',
-      },
-    }
-  })
 }
 
 export async function loadPersonalHubState(): Promise<Result<PersonalHubState>> {

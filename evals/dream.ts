@@ -123,7 +123,7 @@ function campus(student: Student): CampusState {
   const uploads = student.uploads ?? (topic ? [['2026-10-09', topic] as const] : [])
   return {
     linked: true,
-    sync: { state: 'idle', parts },
+    sync: { state: 'idle', visitedAt: null, parts },
     pages: [],
     learned: [],
     changes: [],

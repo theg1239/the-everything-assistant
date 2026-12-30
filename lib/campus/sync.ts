@@ -5,8 +5,9 @@ import { callVtopSync } from '@/lib/vtop-proxy'
 import { listVTOPSnapshots } from '@/lib/vtop-snapshots'
 import { classifyVtopFailure } from '@/lib/vtop-errors'
 import type { HubVTOPCommand } from '@/types/hub'
-import { campusPart, normalizePart, snapshotCommand } from './normalize'
+import { campusPart, normalizePart, resultShape, snapshotCommand } from './normalize'
 import { withCampusLogin, pauseLogin, type Login } from './login'
+import { shouldRead } from './pace'
 import { historyMs, partStatus } from './store'
 import { campusChanges } from './changes'
 import { campusSnapshot } from './snapshot'
@@ -15,7 +16,7 @@ import { CAMPUS_PARTS, type CampusPart, type PartStatus } from './types'
 export type SyncOptions = {
   /** Defaults to stale batch commands. Course pages run separately through refreshLectures. */
   parts?: readonly CampusPart[]
-  /** Refresh even when the stored data is still fresh. */
+  /** The student asked. Reads again unless the saved copy is only minutes old. */
   force?: boolean
   onPart?: (part: CampusPart, status: PartStatus) => void
   signal?: AbortSignal
@@ -46,23 +47,26 @@ export async function syncSnapshots(
   extra?: Extra
 ): Promise<Outcome> {
   try {
+    const [saved, last] = await Promise.all([
+      listVTOPSnapshots(userId, [...commands]),
+      prisma.campusSync.findUnique({
+        where: { userId },
+        select: { updatedAt: true, pausedAt: true },
+      }),
+    ])
+    const previous = new Map(saved.map(row => [campusPart(row.command) ?? row.command, row]))
+    const pending = new Set(
+      commands.filter(command => {
+        const part = campusPart(command)
+        if (!part) return true
+        const row = previous.get(part)
+        const at = row && normalizePart(part, row.data, row.fetchedAt) ? row.fetchedAt : null
+        return shouldRead(part, { at, visited: last?.updatedAt, asked: options.force }, Date.now())
+      })
+    )
+    // Decide before claiming the login, so a page that needs nothing never signs in.
+    if (!pending.size && !last?.pausedAt) return 'ok'
     return await withCampusLogin<Outcome>(userId, async login => {
-      const saved = await listVTOPSnapshots(userId, [...commands])
-      const previous = new Map(saved.map(row => [campusPart(row.command) ?? row.command, row]))
-      const pending = new Set(
-        commands.filter(command => {
-          const part = campusPart(command)
-          const row = previous.get(part ?? command)
-          return (
-            !part ||
-            options.force ||
-            !row ||
-            partStatus(part, row.fetchedAt, null, Date.now()).stale ||
-            !normalizePart(part, row.data, row.fetchedAt)
-          )
-        })
-      )
-      if (!pending.size) return 'ok'
       const { claimedAt, errors } = login
       let stored = 0
 
@@ -72,7 +76,7 @@ export async function syncSnapshots(
         await prisma.campusSync.update({ where: { userId, claimedAt }, data: { errors } })
         for (const part of parts) {
           pending.delete(proxyCommand(part)!)
-          options.onPart?.(part, partStatus(part, previous.get(part)?.fetchedAt, error, Date.now()))
+          options.onPart?.(part, partStatus(part, previous.get(part)?.fetchedAt, error, Date.now(), claimedAt))
         }
       }
 
@@ -91,7 +95,10 @@ export async function syncSnapshots(
               rejected = true
               break
             }
-            if (!response.ok || entry.type === 'error') break
+            if (!response.ok || entry.type === 'error') {
+              console.warn('[campus] sync refused', response.status, entry.errorKind, entry.field)
+              break
+            }
             if (entry.type === 'done') {
               complete = true
               break
@@ -109,6 +116,12 @@ export async function syncSnapshots(
             for (const [part, entry] of batch) {
               const value = entry.success === true && campusSnapshot(part, entry.result, at)
               if (!value) {
+                if (entry.success === true)
+                  console.warn(
+                    '[campus] unreadable',
+                    part,
+                    JSON.stringify(resultShape(entry.result))
+                  )
                 errors[part] =
                   entry.success === true
                     ? 'could not read this result'
@@ -130,7 +143,7 @@ export async function syncSnapshots(
             for (const part of batch.keys()) {
               pending.delete(proxyCommand(part)!)
               const synced = errors[part] ? previous.get(part)?.fetchedAt : at
-              options.onPart?.(part, partStatus(part, synced, errors[part], +at))
+              options.onPart?.(part, partStatus(part, synced, errors[part], +at, claimedAt))
             }
           }
           if (rejected) {

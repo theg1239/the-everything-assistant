@@ -100,6 +100,8 @@ export type PartStatus = { syncedAt: string | null; stale: boolean; error: strin
 export type SyncStatus = {
   state: 'idle' | 'syncing' | 'paused'
   /** Paused means the login was rejected. Nothing retries it until the student links again. */
+  /** Last time the app opened VTOP for this student, whatever came of it. */
+  visitedAt: string | null
   parts: Record<CampusPart, PartStatus>
 }
 

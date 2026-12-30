@@ -1,6 +1,11 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { campusFacts } from '@/lib/campus/facts'
-import type { CampusState, CampusPart, SyncEvent } from '@/lib/campus/types'
+import {
+  CAMPUS_PARTS,
+  type CampusState,
+  type CampusPart,
+  type SyncEvent,
+} from '@/lib/campus/types'
 import { openStudyHub } from '@/app/hub/actions'
 
 export type Initial = { state: CampusState; now: number; overnight: boolean; wish: string }
@@ -29,6 +34,10 @@ export function factSource(fact: string): CampusPart | undefined {
   if (/_(attended|total|percent|can_miss|must_attend)$/.test(name)) return 'attendance'
   return undefined
 }
+
+// Course pages are read overnight, never because a page was opened.
+const needsSync = ({ sync }: CampusState) =>
+  CAMPUS_PARTS.some(part => part !== 'lectures' && sync.parts[part].stale)
 
 async function* events(body: ReadableStream<Uint8Array>) {
   const reader = body.getReader()
@@ -117,7 +126,7 @@ export function useCampus(initial: Initial) {
       if (
         result.data.state.linked &&
         result.data.state.sync.state === 'idle' &&
-        Object.values(result.data.state.sync.parts).some(p => p.stale)
+        needsSync(result.data.state)
       )
         await sync(false, result.data.state)
       else setReady(true)
@@ -130,7 +139,7 @@ export function useCampus(initial: Initial) {
   })
   const start = useEffectEvent(() => {
     if (state.sync.state === 'syncing') return
-    if (Object.values(state.sync.parts).some(p => p.stale)) void sync()
+    if (needsSync(state)) void sync()
     else setReady(true)
   })
   useEffect(() => {

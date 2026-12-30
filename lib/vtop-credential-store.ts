@@ -222,7 +222,8 @@ export function createPrismaVTOPCredentialRepository(
         prisma.vTOPCredential.upsert({ where: { userId }, create: row, update: data }),
         prisma.campusSync.updateMany({
           where: { userId },
-          data: { pausedAt: null, claimedAt: null, errors: {} },
+          // A new login has not opened VTOP yet, so its first sync should not wait.
+          data: { pausedAt: null, claimedAt: null, errors: {}, updatedAt: new Date(0) },
         }),
       ])
     },

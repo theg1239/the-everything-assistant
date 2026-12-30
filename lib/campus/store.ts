@@ -4,21 +4,7 @@ import { Prisma } from '@/prisma/generated/client'
 import { joinCampus, normalizePart, snapshotCommand, type CampusData } from './normalize'
 import { CAMPUS_PARTS, type CampusPart, type CampusState, type PartStatus } from './types'
 import { dayMs } from './time'
-
-const freshnessMinutes: Record<CampusPart, number> = {
-  timetable: 360,
-  attendance: 30,
-  da: 30,
-  exams: 180,
-  marks: 60,
-  profile: 7 * 1440,
-  cgpa: 1440,
-  'library-dues': 720,
-  leave: 15,
-  messages: 30,
-  calendar: 1440,
-  lectures: 1440,
-}
+import { shouldRead } from './pace'
 
 export const claimMs = 6 * 60_000
 export const historyMs = 30 * dayMs
@@ -27,11 +13,12 @@ export function partStatus(
   part: CampusPart,
   at: Date | undefined,
   error: unknown,
-  now: number
+  now: number,
+  visited?: Date | null
 ): PartStatus {
   return {
     syncedAt: at?.toISOString() ?? null,
-    stale: !at || now - +at >= freshnessMinutes[part] * 60_000,
+    stale: shouldRead(part, { at, visited }, now),
     error: typeof error === 'string' ? error : null,
   }
 }
@@ -61,6 +48,7 @@ type Stored = {
   linked: boolean
   claimedAt: Date | null
   pausedAt: Date | null
+  visitedAt: Date | null
   errors: unknown
   snapshots: { command: string; data: unknown; at: string }[] | null
   pages: CampusState['pages'] | null
@@ -107,7 +95,8 @@ export async function readCampus(userId: string): Promise<CampusState> {
       part,
       parsed ? at : undefined,
       errors[part] ?? (saved && !parsed ? 'could not read saved data' : null),
-      now
+      now,
+      user.visitedAt
     )
   }
   return {
@@ -118,6 +107,7 @@ export async function readCampus(userId: string): Promise<CampusState> {
         : user.claimedAt && +user.claimedAt > now - claimMs
           ? 'syncing'
           : 'idle',
+      visitedAt: user.visitedAt?.toISOString() ?? null,
       parts,
     },
     ...joinCampus(data),

@@ -205,3 +205,99 @@ test('course pages preserve the outline without dating copied or bulk uploads', 
   )
   assert.deepEqual(normalizePart('lectures', { structured_data: { lectures } }, now), { lectures })
 })
+
+test('attendance reads the table as printed and counts a lab on its own', () => {
+  const headers = [
+    'Index',
+    'Subject',
+    'Type',
+    'Faculty Name',
+    'Classes Attended',
+    'Percentage',
+    '75% Alert',
+  ]
+  const { courses } = table(
+    'attendance',
+    headers,
+    ['1', 'Machines', 'Embedded Theory', 'Ravi', '8/9', '89%', 'Can miss 1 class(es)'],
+    ['2', 'Machines', 'Embedded Lab', 'Lee', '12/12', '100%', 'Can miss 2 lab(s)'],
+    ['3', 'Drawing', 'Lab Only', 'Lee', '4/8', '50%', 'Attend 4 more lab(s)']
+  )
+  assert.deepEqual(
+    courses?.map(c => [c.code, c.attendance?.canMiss, c.attendance?.mustAttend]),
+    [
+      ['Machines', 1, 0],
+      ['Machines lab', 2, 0],
+      ['Drawing', 0, 4],
+    ]
+  )
+})
+
+test('holidays read their reason once and fall back to their type', () => {
+  assert.deepEqual(
+    table(
+      'calendar',
+      ['In', 'Date', 'Day', 'Type', 'Reason'],
+      ['2 days', '30 Dec 2026', 'Wednesday', 'Holiday', 'Winter Vacation; Winter Vacation'],
+      ['3 days', '31 Dec 2026', 'Thursday', 'No Instructional Day', '-']
+    ).daysOff,
+    [
+      { day: '2026-12-30', name: 'Winter Vacation' },
+      { day: '2026-12-31', name: 'No Instructional Day' },
+    ]
+  )
+})
+
+test('marks take the course printed above each table', () => {
+  const headers = ['Title', 'Max Marks', 'Weightage %', 'Status', 'Scored Mark', 'Weightage Mark']
+  const marks = normalizePart(
+    'marks',
+    {
+      structured_data: {
+        messages: [
+          'No Data Found for Drawing',
+          'Machines',
+          '12.00/15',
+          'Lean Manufacturing',
+          '8.00/10',
+          'Course not included in GPA/CGPA',
+          'Yoga',
+        ],
+        tables: [
+          { headers, rows: [['CAT-1', '50', '15', 'Present', '40', '12']] },
+          { headers, rows: [['Quiz', '10', '10', 'Present', '8', '8']] },
+        ],
+      },
+    },
+    now
+  )
+  assert.deepEqual(
+    marks?.courses?.map(c => [c.title, c.marks[0]?.name, c.marks[0]?.scored]),
+    [
+      ['Machines', 'CAT-1', 40],
+      ['Lean Manufacturing', 'Quiz', 8],
+    ]
+  )
+})
+
+test('nothing published yet is an answer, an unreadable table is not', () => {
+  const said = (part: CampusPart, line: string) =>
+    normalizePart(part, { structured_data: { messages: [line] } }, now)
+  assert.deepEqual(said('exams', 'No exams scheduled yet. Try checking VTOP.'), { exams: [] })
+  assert.deepEqual(said('marks', '\u001b[1;31mNo Data Found\u001b[0m'), { courses: [] })
+  assert.deepEqual(said('messages', 'No class messages found'), { messages: [] })
+  assert.equal(said('exams', 'something else'), null)
+  assert.equal(
+    normalizePart(
+      'exams',
+      {
+        structured_data: {
+          messages: ['No exams found'],
+          tables: [{ headers: ['A'], rows: [['b']] }],
+        },
+      },
+      now
+    ),
+    null
+  )
+})

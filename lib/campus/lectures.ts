@@ -5,7 +5,7 @@ import { listCoursePage, lookup, LoginRejected, matchesCourse } from './course-p
 import { withCampusLogin } from './login'
 import { lectureRows, timetableSections } from './normalize'
 import { readCampus } from './store'
-import { indiaDay } from './time'
+import { dayMs, indiaDay } from './time'
 import type { CampusState } from './types'
 
 function rotation(state: CampusState, checked: Record<string, unknown>, today: string) {
@@ -23,10 +23,11 @@ function rotation(state: CampusState, checked: Record<string, unknown>, today: s
         .sort()[0]
       return { course: c, last: typeof last === 'string' ? last : '', next: next ?? '9999-12-31' }
     })
-  // One nightly budget even across retries. Prioritise earlier deadlines within each rotation.
+  // Two a night at most, even across retries, and each course page once a week.
+  const weekAgo = new Date(Date.parse(today) - 6 * dayMs).toISOString().slice(0, 10)
   const remaining = Math.max(0, 2 - candidates.filter(c => c.last === today).length)
   return candidates
-    .filter(c => c.last !== today)
+    .filter(c => c.last < weekAgo)
     .sort((a, b) => a.last.localeCompare(b.last) || a.next.localeCompare(b.next))
     .slice(0, remaining)
 }

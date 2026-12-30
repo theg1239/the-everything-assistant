@@ -5,7 +5,7 @@ import type { VtopProxyResult } from '@/lib/vtop-proxy'
 import type { CampusPart } from './types'
 import { syncCampus } from './sync'
 import { normalizePart, snapshotCommand } from './normalize'
-import { partStatus } from './store'
+import { outdated } from './pace'
 
 export async function queryCampus(
   userId: string,
@@ -13,7 +13,7 @@ export async function queryCampus(
   force?: boolean,
   signal?: AbortSignal
 ): Promise<VtopProxyResult> {
-  const read = async () => {
+  const read = async (old = false) => {
     const row = await prisma.vTOPSnapshot.findFirst({
       where: {
         userId,
@@ -22,7 +22,7 @@ export async function queryCampus(
       },
       select: { data: true, fetchedAt: true },
     })
-    if (!row || partStatus(part, row.fetchedAt, null, Date.now()).stale) return null
+    if (!row || (!old && outdated(part, row.fetchedAt, Date.now()))) return null
     const data = asRecord(row.data)
     if (!data || !normalizePart(part, data, row.fetchedAt)) return null
     return {
@@ -36,9 +36,9 @@ export async function queryCampus(
     const cached = await read()
     if (cached) return cached
   }
-  const code = await syncCampus(userId, { parts: [part], force, signal })
+  const code = await syncCampus(userId, { parts: [part], force: true, signal })
   if (code === 'ok') {
-    const stored = await read()
+    const stored = await read(true)
     if (stored) return stored
   }
   return {

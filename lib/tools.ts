@@ -24,9 +24,7 @@ import { getVTOPCredentialsForUser } from './vtop-credential-store'
 import {
   VtopProxyUnavailableError,
   callVtopProxy,
-  vtopProxyResultSchema,
   type VtopCredentialFields,
-  type VtopProxyResult,
 } from './vtop-proxy'
 import {
   autoAdvanceSelections,
@@ -35,7 +33,6 @@ import {
   queryVTOPInputSchema,
   toQueryVTOPResult,
 } from './vtop-tool'
-import { getUserMcpToken, refreshUserMcpToken, isExpired as isMcpExpired } from './mcp-tokens'
 import { createMusicPlayerTool, type MusicPlayerToolState } from './music-player-tool'
 import { memoizeAsync, fetchAsset } from './static-data'
 import type {
@@ -198,114 +195,10 @@ const loadSyllabusEntries = memoizeAsync(async (): Promise<SyllabusEntry[]> => {
     : []
 })
 
-type McpClientConfig = {
-  endpoint?: string
-  accessToken?: string
-  clientName?: string
-}
-
 type VITToolsOptions = {
-  channel?: 'web' | 'whatsapp' | 'discord' | 'hub' | string
-  mcp?: McpClientConfig
+  channel?: 'web' | 'guest' | 'hub' | string
   sessionUser?: { name?: string | null; email?: string | null; isGuest?: boolean }
   musicPlayerState?: MusicPlayerToolState | null
-}
-
-const mcpFailure = (error: string, errorKind = 'mcp_error'): VtopProxyResult => ({
-  success: false,
-  status: 'error',
-  error,
-  errorKind,
-  message: error,
-})
-
-/**
- * Calls one VTOP proxy MCP tool (a command name or `vtop-continue`) and validates the
- * structured result. Returns null when MCP isn't configured for this caller.
- */
-async function callVtopViaMcp(options: {
-  toolName: string
-  args: Record<string, JsonValue>
-  mcp: McpClientConfig
-}): Promise<VtopProxyResult | null> {
-  const { toolName, args, mcp } = options
-
-  if (!mcp?.endpoint || !mcp?.accessToken) return null
-
-  const endpoint = mcp.endpoint.replace(/\/$/, '')
-  const baseHeaders: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${mcp.accessToken}`,
-    Accept: 'application/json, text/event-stream',
-  }
-
-  const initRes = await fetch(endpoint, {
-    method: 'POST',
-    headers: baseHeaders,
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: `init-${Date.now()}`,
-      method: 'initialize',
-      params: {
-        protocolVersion: '2025-06-18',
-        capabilities: {},
-        clientInfo: { name: mcp.clientName || 'vit-whatsapp-bot', version: '1.0.0' },
-      },
-    }),
-  })
-
-  if (!initRes.ok) {
-    console.error('MCP initialize failed', { status: initRes.status })
-    throw new Error(`MCP initialize failed (${initRes.status})`)
-  }
-
-  const sessionId =
-    initRes.headers.get('Mcp-Session-Id') || initRes.headers.get('mcp-session-id') || undefined
-  const callHeaders = { ...baseHeaders, ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}) }
-
-  const callRes = await fetch(endpoint, {
-    method: 'POST',
-    headers: callHeaders,
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: `call-${Date.now()}`,
-      method: 'tools/call',
-      params: { name: toolName, arguments: args },
-    }),
-  })
-
-  const rpc: unknown = await callRes.json().catch(() => null)
-
-  if (sessionId) {
-    fetch(endpoint, { method: 'DELETE', headers: callHeaders }).catch(() => {})
-  }
-
-  const rpcRecord = isRecord(rpc) ? rpc : {}
-  if (!callRes.ok || isRecord(rpcRecord.error)) {
-    const rpcError = isRecord(rpcRecord.error) ? rpcRecord.error : {}
-    const message = readString(rpcError.message) || `MCP call failed: ${callRes.status}`
-    console.error('MCP call failed', { status: callRes.status, message })
-    return mcpFailure(message, callRes.status === 401 ? 'unauthorized' : 'mcp_error')
-  }
-
-  const result = isRecord(rpcRecord.result) ? rpcRecord.result : null
-  const structured = result?.structuredContent
-  const parsed = vtopProxyResultSchema.safeParse(structured)
-  if (parsed.success) return parsed.data
-
-  // Older servers only return JSON text content.
-  const content = Array.isArray(result?.content) ? result.content : []
-  const first: unknown = content[0]
-  const text = isRecord(first) ? readString(first.text) : undefined
-  if (text) {
-    try {
-      const fromText = vtopProxyResultSchema.safeParse(JSON.parse(text))
-      if (fromText.success) return fromText.data
-    } catch {
-      return mcpFailure(text)
-    }
-  }
-  return mcpFailure('Invalid MCP response shape', 'protocol_error')
 }
 
 const VTOP_CREDENTIALS_REQUIRED = (command: string) => ({
@@ -631,8 +524,6 @@ function syllabusCandidate(entry: SyllabusEntry): SyllabusCandidate[] {
 
 export function createVITTools(userId: string, options: VITToolsOptions = {}) {
   const toolOptions = options
-  const mcpConfig = options.mcp
-  const channel = options.channel
   const sessionUser = options.sessionUser
 
   const webTools =
@@ -1340,86 +1231,6 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         }
         const isWrite = Boolean(input.apply || continuation)
         const { flags, ignored } = buildVtopFlags(input)
-        const isBotChannel = channel === 'whatsapp' || channel === 'discord'
-
-        // ---- MCP (WhatsApp / Discord / connector clients): credentials live in the OAuth token.
-        // Only bot channels / named MCP clients use MCP; skip the token lookup otherwise.
-        const usesMcp = Boolean(mcpConfig?.endpoint && (isBotChannel || mcpConfig.clientName))
-        let mcpAccessToken = mcpConfig?.accessToken
-        if (!mcpAccessToken && usesMcp) {
-          const stored = await getUserMcpToken(userId)
-          if (stored) {
-            const refreshed = isMcpExpired(stored) ? await refreshUserMcpToken(userId, undefined, stored) : null
-            mcpAccessToken = refreshed?.accessToken || stored.accessToken
-          }
-        }
-        if (isBotChannel && mcpConfig?.endpoint && !mcpAccessToken) {
-          return {
-            success: false,
-            requiresMcpLink: true,
-            command,
-            message:
-              'Missing or expired VTOP MCP token. Please run !linkvtop in WhatsApp to re-authorize, then retry.',
-          }
-        }
-        if (usesMcp && mcpConfig && mcpAccessToken) {
-          const args: Record<string, JsonValue> =
-            continuation !== undefined && choice !== undefined
-              ? { continuation, choice }
-              : { flags, ...(input.fresh ? { fresh: true } : {}) }
-          try {
-            const mcp = { ...mcpConfig, accessToken: mcpAccessToken }
-            const mcpResult = await callVtopViaMcp({
-              toolName: continuation !== undefined ? 'vtop-continue' : command,
-              args,
-              mcp,
-            })
-            if (mcpResult) {
-              if (isBotChannel && mcpResult.errorKind === 'unauthorized') {
-                return {
-                  success: false,
-                  requiresMcpLink: true,
-                  command,
-                  message: 'Your VTOP session token expired. Send !linkvtop again to refresh access.',
-                }
-              }
-              if (mcpResult.success || isBotChannel) {
-                // Same Decisions-based step resolution as the direct path (bots especially benefit:
-                // each chat-model round trip is a visible delay in WhatsApp/Discord).
-                const { result, decided } = await autoAdvanceSelections({
-                  result: mcpResult,
-                  request: latestUserText(messages),
-                  command,
-                  continueWith: async (next, nextChoice) =>
-                    (await callVtopViaMcp({
-                      toolName: 'vtop-continue',
-                      args: { continuation: next, choice: nextChoice },
-                      mcp,
-                    })) ?? {
-                      success: false,
-                      status: 'error',
-                      command,
-                      error: 'VTOP MCP request failed',
-                    },
-                  abortSignal,
-                })
-                return {
-                  ...toQueryVTOPResult(command, result, ignored),
-                  ...(decided.length ? { autoSelected: decided } : {}),
-                }
-              }
-            }
-          } catch (error) {
-            if (isBotChannel) {
-              return {
-                success: false,
-                command,
-                error: getErrorMessage(error) || 'MCP request failed',
-                message: 'Unable to reach the VTOP service right now. Please try again shortly.',
-              }
-            }
-          }
-        }
 
         // ---- Direct proxy call with the user's server-side stored credentials.
         let credentials: VtopCredentialFields | null = null

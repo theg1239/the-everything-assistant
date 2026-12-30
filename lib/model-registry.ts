@@ -8,7 +8,6 @@ export type ModelKey =
   | 'embedding'
   | 'knowledgeEmbedding'
   | 'followUps'
-  | 'whatsappBot'
   | 'hubVtop'
   | 'hubVtopFormatter'
   | 'placementFormatter'
@@ -30,7 +29,6 @@ const registry: Record<ModelKey, ModelConfig> = {
   embedding: { provider: 'openai', modelId: 'text-embedding-3-large' },
   knowledgeEmbedding: { provider: 'openai', modelId: 'text-embedding-3-large' },
   followUps: { provider: 'openai', modelId: 'gpt-6.1-terra' },
-  whatsappBot: { provider: 'openai', modelId: 'gpt-6.1-terra' },
   hubVtop: { provider: 'openai', modelId: 'gpt-6.1-terra' },
   hubVtopFormatter: { provider: 'openai', modelId: 'gpt-6.1-terra' },
   placementFormatter: { provider: 'openai', modelId: 'gpt-6.1-terra' },
@@ -50,7 +48,6 @@ export const modelIds: Record<ModelKey, string> = {
   embedding: registry.embedding.modelId,
   knowledgeEmbedding: registry.knowledgeEmbedding.modelId,
   followUps: registry.followUps.modelId,
-  whatsappBot: registry.whatsappBot.modelId,
   hubVtop: registry.hubVtop.modelId,
   hubVtopFormatter: registry.hubVtopFormatter.modelId,
   placementFormatter: registry.placementFormatter.modelId,

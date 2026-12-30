@@ -1,8 +1,8 @@
 import { getRawText } from '../guards'
-import type { ParsedHubResult } from './attendance'
+import type { VTOPFormattedResult } from '../vtop-result'
 import { extractCliTables } from './utils'
 
-export function parseGrades(raw: unknown): ParsedHubResult | null {
+export function parseGrades(raw: unknown): VTOPFormattedResult | null {
   const text = getRawText(raw)
   if (!text.trim()) return null
   const tables = extractCliTables(text)

@@ -17,7 +17,10 @@ import { createKnowledgeTools } from './knowledge-tools'
 import { createMemoryTool } from './memory/memory-tools'
 import { submitFeedback } from './feedback'
 import { feedbackRequestSchema } from '@/types/api/feedback'
-import { getVTOPCredentialsForUser } from './vtop-credential-store'
+import { queryCampus } from './campus/query'
+import { campusPart } from './campus/normalize'
+import { withCampusLogin, pauseLogin } from './campus/login'
+import { classifyVtopFailure } from './vtop-errors'
 import {
   VtopProxyUnavailableError,
   callVtopProxy,
@@ -846,53 +849,64 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         const { flags, ignored } = buildVtopFlags(input)
 
         abortSignal?.throwIfAborted()
-        const credentials = await getVTOPCredentialsForUser(userId).catch(() => null)
-        if (!credentials) return VTOP_CREDENTIALS_REQUIRED(command)
-
-        const attempts = isWrite ? 1 : 2
-        let last: ReturnType<typeof toQueryVTOPResult> | null = null
-        for (let attempt = 1; attempt <= attempts; attempt++) {
-          try {
-            abortSignal?.throwIfAborted()
-            const firstResult =
-              continuation !== undefined && choice !== undefined
-                ? await callVtopProxy('/vtop/continue', { ...credentials, continuation, choice }, { signal: abortSignal })
-                : await callVtopProxy('/vtop', {
-                    ...credentials,
-                    command,
-                    flags,
-                    ...(input.fresh ? { fresh: true } : {}),
-                  }, { signal: abortSignal })
-            // Resolve selection steps the user's own message already determines with one fast
-            // Decisions call each, instead of a chat-model round trip per step.
-            const { result, decided } = await autoAdvanceSelections({
-              result: firstResult,
-              request: latestUserText(messages),
-              command,
-              continueWith: (next, nextChoice) =>
-                callVtopProxy('/vtop/continue', { ...credentials, continuation: next, choice: nextChoice }, { signal: abortSignal }),
-              abortSignal,
-            })
-            last = {
-              ...toQueryVTOPResult(command, result, ignored),
-              ...(decided.length ? { autoSelected: decided } : {}),
-            }
-            // The proxy already retries VTOP hiccups; only retry here when it was too busy.
-            if (result.success || result.errorKind !== 'busy') return last
-          } catch (error) {
-            if (!(error instanceof VtopProxyUnavailableError) || attempt === attempts) {
-              return {
-                success: false,
+        const part = campusPart(command)
+        if (part && !isWrite && !Object.keys(flags).length) {
+          const result = await queryCampus(userId, part, input.fresh, abortSignal)
+          return toQueryVTOPResult(command, result, ignored)
+        }
+        const outcome = await withCampusLogin(userId, async login => {
+          const { credentials } = login
+          const attempts = isWrite ? 1 : 2
+          let last: ReturnType<typeof toQueryVTOPResult> | null = null
+          for (let attempt = 1; attempt <= attempts; attempt++) {
+            try {
+              abortSignal?.throwIfAborted()
+              const firstResult =
+                continuation !== undefined && choice !== undefined
+                  ? await callVtopProxy('/vtop/continue', { ...credentials, continuation, choice }, { signal: abortSignal })
+                  : await callVtopProxy('/vtop', {
+                      ...credentials,
+                      command,
+                      flags,
+                      ...(input.fresh ? { fresh: true } : {}),
+                    }, { signal: abortSignal })
+              // Resolve selection steps the user's own message already determines with one fast
+              // Decisions call each, instead of a chat-model round trip per step.
+              const { result, decided } = await autoAdvanceSelections({
+                result: firstResult,
+                request: latestUserText(messages),
                 command,
-                error: getErrorMessage(error) || 'Network error',
-                message: 'Unable to connect to the VTOP proxy service. Please try again shortly.',
-                retryable: true,
+                continueWith: (next, nextChoice) =>
+                  callVtopProxy('/vtop/continue', { ...credentials, continuation: next, choice: nextChoice }, { signal: abortSignal }),
+                abortSignal,
+              })
+              if (classifyVtopFailure(result) === 'auth_rejected') await pauseLogin(login)
+              last = {
+                ...toQueryVTOPResult(command, result, ignored),
+                ...(decided.length ? { autoSelected: decided } : {}),
+              }
+              // The proxy already retries VTOP hiccups; only retry here when it was too busy.
+              if (result.success || result.errorKind !== 'busy') return last
+            } catch (error) {
+              if (!(error instanceof VtopProxyUnavailableError) || attempt === attempts) {
+                return {
+                  success: false,
+                  command,
+                  error: getErrorMessage(error) || 'Network error',
+                  message: 'Unable to connect to the VTOP proxy service. Please try again shortly.',
+                  retryable: true,
+                }
               }
             }
+            await new Promise(resolve => setTimeout(resolve, 1500))
           }
-          await new Promise(resolve => setTimeout(resolve, 1500))
+          return last ?? VTOP_CREDENTIALS_REQUIRED(command)
+        })
+        if (outcome === 'link') return VTOP_CREDENTIALS_REQUIRED(command)
+        if (outcome === 'busy') {
+          return { success: false, command, errorKind: 'busy', error: 'sync already in progress' }
         }
-        return last ?? VTOP_CREDENTIALS_REQUIRED(command)
+        return outcome
       },
     }),
 

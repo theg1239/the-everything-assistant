@@ -4,23 +4,24 @@ import { generateText, Output, type LanguageModelUsage } from 'ai'
 import * as z from 'zod'
 import { runAction, type Result } from '@/lib/action'
 import { createVITTools } from '@/lib/tools'
-import { getUserVTOPCredentials, getUserVTOPCredentialStatus } from '@/lib/server-vtop-credentials'
-import { mapWithConcurrency } from '@/lib/concurrency'
+import { getUserVTOPCredentialStatus } from '@/lib/server-vtop-credentials'
+import { campusPart } from '@/lib/campus/normalize'
+import { syncCampus, syncSnapshots } from '@/lib/campus/sync'
+import { CAMPUS_PARTS } from '@/lib/campus/types'
 import { readHubSnapshots } from '@/lib/hub/snapshots'
 import { getHubCapability } from '@/lib/hub/capabilities'
 import { vtopResultSchema, type VTOPFormattedResult } from '@/lib/hub/vtop-result'
 import { getToolExecutor, HUB_DIRECT_TOOLS, ToolInputError } from '@/app/api/chat/lib/tool-helpers'
 import { parseHubCommandResult } from '@/lib/hub/parsers'
-import type { RawVTOPResult } from '@/lib/hub/parsers/attendance'
 import { languageModel, providerOptions } from '@/lib/ai'
 import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
-import { callVtopSync, vtopProxyHeaders, VTOP_COMMANDS } from '@/lib/vtop-proxy'
+import { VTOP_COMMANDS } from '@/lib/vtop-proxy'
 import { saveTokenUsage } from '@/lib/db'
 import { taskPrompt } from '@/lib/prompts'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { upsertVTOPSnapshot } from '@/lib/vtop-snapshots'
 import { isRecord, toJsonValue } from '@/lib/json'
-import { requiresVtopCredentials, STALE_CREDENTIAL_ERROR_KINDS } from '@/lib/vtop-errors'
+import { requiresVtopCredentials } from '@/lib/vtop-errors'
 import { getModelConfig } from '@/lib/model-registry'
 import {
   HUB_COMMANDS,
@@ -29,64 +30,6 @@ import {
   type HubVTOPRefreshResult,
   type PersonalHubState,
 } from '@/types/hub'
-
-/** Lenient read of a VTOP tool/proxy payload: wrong-typed fields become undefined. */
-const rawVTOPResultSchema = z
-  .object({
-    success: z.boolean().optional().catch(undefined),
-    command: z.string().optional().catch(undefined),
-    data: z.unknown(),
-    output: z.string().optional().catch(undefined),
-    raw: z.boolean().optional().catch(undefined),
-    message: z.string().optional().catch(undefined),
-    structured_data: z.unknown(),
-    meta: z.unknown(),
-  })
-  .loose()
-
-const toRawVTOPResult = (value: unknown): RawVTOPResult | null => {
-  const parsed = rawVTOPResultSchema.safeParse(value)
-  return parsed.success ? parsed.data : null
-}
-
-/** `POST {VTOP_PROXY_URL}/sync` response; malformed entries are dropped. */
-const proxySyncEntrySchema = z.object({
-  command: z.string(),
-  success: z.boolean(),
-  result: z.unknown(),
-  error: z.unknown(),
-  errorKind: z.string().optional().catch(undefined),
-})
-
-/** Proxy error kinds that mean the stored VTOP login is missing or was rejected. */
-const CREDENTIAL_ERROR_KINDS = STALE_CREDENTIAL_ERROR_KINDS
-
-const parseProxySyncResults = (value: unknown) => {
-  const results =
-    typeof value === 'object' && value !== null && 'results' in value ? value.results : undefined
-  if (!Array.isArray(results)) return []
-  return results.flatMap(entry => {
-    const parsed = proxySyncEntrySchema.safeParse(entry)
-    return parsed.success ? [parsed.data] : []
-  })
-}
-
-const HUB_CORE_COMMANDS: HubVTOPCommand[] = [
-  'profile',
-  'timetable',
-  'attendance',
-  'marks',
-  'cgpa',
-  'exams',
-  'da',
-]
-
-/**
- * Snapshot formatting/persisting (and the per-command fallback refresh, each a VTOP proxy call
- * plus possibly an LLM call) run in parallel, capped so a long client-supplied command list
- * can't fan out unbounded proxy/model calls or exhaust the DB pool.
- */
-const HUB_SYNC_CONCURRENCY = 4
 
 async function limitHub(userId: string) {
   try {
@@ -113,10 +56,7 @@ async function formatAndPersistVTOPResult(
   command: HubVTOPCommand,
   raw: unknown
 ): Promise<VTOPFormattedResult> {
-  const rawResult = toRawVTOPResult(raw)
-  let object: VTOPFormattedResult | null = rawResult
-    ? parseHubCommandResult(command, rawResult)
-    : null
+  let object: VTOPFormattedResult | null = parseHubCommandResult(command, raw)
   let usage: LanguageModelUsage | null = null
   let modelConfig: ReturnType<typeof getModelConfig> | null = null
 
@@ -167,6 +107,20 @@ async function executeVTOPCommand(
   userId: string,
   command: HubVTOPCommand
 ): Promise<VTOPCommandOutcome> {
+  const part = campusPart(command)
+  if (part) {
+    const code = await syncCampus(userId, { parts: [part], force: true })
+    if (code === 'ok') {
+      const { snapshots } = await readHubSnapshots(userId, [part])
+      const saved = snapshots[0]
+      if (saved) return { ok: true, formatted: vtopResultSchema.parse(saved) }
+    }
+    return {
+      ok: false,
+      requiresCredentials: code === 'link',
+      error: code === 'busy' ? 'sync already in progress' : 'could not refresh this part',
+    }
+  }
   const executeVtop = getToolExecutor(createVITTools(userId), 'queryVTOP')
   if (!executeVtop) {
     throw new Error('VTOP tool is unavailable')
@@ -215,7 +169,7 @@ export async function refreshVTOPSnapshotAction(
       formatted_content: snapshot.formatted_content,
       structured_data: toJsonValue(snapshot.structured_data),
       meta: snapshot.meta || null,
-      fetchedAt: new Date().toISOString(),
+      fetchedAt: snapshot.meta?.fetchedAt ?? new Date().toISOString(),
     },
   }
 }
@@ -229,123 +183,47 @@ const isBatchSyncCommand = (value: string): value is HubVTOPCommand => {
   return command !== undefined && getHubCapability(command)?.sync === true
 }
 
-const proxyErrorSchema = z
-  .object({
-    error: z.string().optional().catch(undefined),
-    errorKind: z.string().optional().catch(undefined),
-    requiresCredentials: z.boolean().optional().catch(undefined),
-  })
-  .loose()
-
-/**
- * Refreshes several hub snapshots with ONE proxy `/sync` call (one VTOP login), instead of
- * the client calling `refreshVTOPSnapshotAction` per command — server actions from one client
- * run one at a time, so that was up to N sequential round trips. Never throws for VTOP-side
- * failures: credential problems come back as `requiresCredentials` so the UI can prompt a
- * re-link, other per-command failures as `failed`.
- */
 export async function syncHubSnapshotsBatch(
   requested?: HubVTOPCommand[]
 ): Promise<Result<HubSyncBatchResult>> {
   const schema = z.array(z.enum(HUB_COMMANDS)).min(1).max(HUB_COMMANDS.length).optional()
   return runAction({ role: 'user', schema, limit: limitHub }, requested, async ({ id }, values) => {
-    const commands = [...new Set(values ?? HUB_CORE_COMMANDS)].filter(isBatchSyncCommand)
+    const commands = [...new Set(values ?? CAMPUS_PARTS)].filter(isBatchSyncCommand)
     if (!commands.length) return { ok: false, code: 'invalid' }
-    return { ok: true, data: await syncSnapshots(id, commands, values === undefined) }
-  })
-}
-
-async function syncSnapshots(
-  userId: string,
-  commands: HubVTOPCommand[],
-  manual: boolean
-): Promise<HubSyncBatchResult> {
-  const result = (partial: Omit<HubSyncBatchResult, 'state'>) =>
-    buildHubState(userId).then(state => ({ state, ...partial }))
-
-  // Fails here (clear server error) when the proxy key is missing in production.
-  const proxyHeaders = vtopProxyHeaders()
-  const creds = await getUserVTOPCredentials(userId)
-  if (!creds) return result({ updated: [], failed: [], requiresCredentials: true })
-
-  const fallback = async () => {
     const updated: HubVTOPCommand[] = []
-    const failed: HubSyncBatchResult['failed'] = []
-    let requiresCredentials = false
-    await mapWithConcurrency(commands, HUB_SYNC_CONCURRENCY, async command => {
-      try {
-        const outcome = await executeVTOPCommand(userId, command)
-        if (outcome.ok) updated.push(command)
-        else if (outcome.requiresCredentials) requiresCredentials = true
-      } catch {
-        failed.push({ command, error: 'Unable to refresh snapshot' })
+    const code = await syncSnapshots(
+      id,
+      commands,
+      {
+        force: true,
+        onPart(part, status) {
+          if (!status.error) updated.push(part)
+        },
+      },
+      async (command, result) => {
+        await formatAndPersistVTOPResult(id, command, result)
+        updated.push(command)
       }
-    })
-    return result({ updated, failed, requiresCredentials })
-  }
-
-  let response
-  try {
-    response = await callVtopSync(creds, commands, proxyHeaders)
-  } catch (error) {
-    if (manual) return fallback()
-    console.error('[hub/actions] batch sync request failed', error)
-    const failed = commands.map(command => ({ command, error: 'VTOP proxy unreachable' }))
-    return result({ updated: [], failed, requiresCredentials: false })
-  }
-  const { payload } = response
-  const topLevel = proxyErrorSchema.safeParse(payload)
-  const topLevelCredentialError =
-    topLevel.success &&
-    (topLevel.data.requiresCredentials === true ||
-      CREDENTIAL_ERROR_KINDS.has(topLevel.data.errorKind ?? ''))
-
-  if (!response.ok) {
-    if (manual && !topLevelCredentialError && response.status >= 500) return fallback()
-    const info = topLevel
-    const requiresCredentials = topLevelCredentialError
-    const error = (info.success && info.data.error) || `proxy sync failed: ${response.status}`
-    console.error(
-      '[hub/actions] batch sync failed',
-      response.status,
-      info.success ? info.data.errorKind : null
     )
-    return result({
-      updated: [],
-      failed: requiresCredentials ? [] : commands.map(command => ({ command, error })),
-      requiresCredentials,
-    })
-  }
-
-  const entries = parseProxySyncResults(payload)
-  // One login serves the whole batch: a credential failure on any entry (or at the top level
-  // of a 200 response) means the stored login is bad, so prompt a re-link instead.
-  if (
-    topLevelCredentialError ||
-    entries.some(entry => CREDENTIAL_ERROR_KINDS.has(entry.errorKind ?? ''))
-  ) {
-    return result({ updated: [], failed: [], requiresCredentials: true })
-  }
-  if (manual && !entries.length) return fallback()
-  const updated: HubVTOPCommand[] = []
-  const failed: HubSyncBatchResult['failed'] = []
-  // Formatting may call the model and each entry upserts its own row: independent, bounded.
-  await mapWithConcurrency(commands, HUB_SYNC_CONCURRENCY, async command => {
-    const entry = entries.find(candidate => candidate.command === command)
-    if (!entry || !entry.success || entry.result === undefined) {
-      failed.push({ command, error: typeof entry?.error === 'string' ? entry.error : 'no result' })
-      return
-    }
-    try {
-      await formatAndPersistVTOPResult(userId, command, entry.result)
-      updated.push(command)
-    } catch (error) {
-      console.error('[hub/actions] failed to store sync result', command, error)
-      failed.push({ command, error: 'failed to store result' })
+    const failed =
+      code === 'link'
+        ? []
+        : commands
+            .filter(c => !updated.includes(c))
+            .map(command => ({
+              command,
+              error: code === 'busy' ? 'sync already in progress' : 'could not refresh this part',
+            }))
+    return {
+      ok: true,
+      data: {
+        state: await buildHubState(id),
+        updated,
+        failed,
+        requiresCredentials: code === 'link',
+      },
     }
   })
-
-  return result({ updated, failed, requiresCredentials: false })
 }
 
 export async function loadPersonalHubState(): Promise<Result<PersonalHubState>> {

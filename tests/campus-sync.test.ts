@@ -18,6 +18,7 @@ test(
     process.env.VTOP_CREDENTIALS_KEY = Buffer.alloc(32, 7).toString('base64')
     const { prisma } = await import('../lib/prisma')
     const { syncCampus } = await import('../lib/campus/sync')
+    const { queryCampus } = await import('../lib/campus/query')
     const { readCampus } = await import('../lib/campus/store')
     const { campusStream } = await import('../lib/campus/stream')
     const { saveVTOPCredentials } = await import('../lib/vtop-credential-store')
@@ -36,7 +37,7 @@ test(
       const line = (item: unknown) => res.write(JSON.stringify(item) + '\n')
       if (mode === 'down') {
         res.writeHead(503)
-        return res.end(JSON.stringify({ errorKind: 'vtop_unavailable' }))
+        return void res.end(JSON.stringify({ errorKind: 'vtop_unavailable' }))
       }
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
       await delay(65)
@@ -47,10 +48,10 @@ test(
           command: commands[0],
           errorKind: 'invalid_credentials',
         })
-        return res.end()
+        return void res.end()
       }
       for (const command of commands) {
-        if (command === 'attendance' && mode === 'drop') return res.destroy()
+        if (command === 'attendance' && mode === 'drop') return void res.destroy()
         const table =
           command === 'marks'
             ? {
@@ -89,6 +90,9 @@ test(
     assert.equal(calls.length, 1)
     const baseline = await readCampus(userId)
     assert.deepEqual(baseline.changes, [])
+    const chat = await queryCampus(userId, 'marks')
+    assert.equal(chat.success, true)
+    assert.match(JSON.stringify(chat.structured_data), /42/)
     assert.equal(baseline.courses[0]?.marks[0]?.scored, 42)
     assert.equal(await syncCampus(userId, { parts }), 'ok')
     assert.equal(calls.length, 1)
@@ -153,5 +157,9 @@ test(
     assert.equal(final.sync.parts.attendance.error, null)
     assert.equal(final.changes.length, 2)
     assert.equal(calls.length, count + 1)
+    score = '46'
+    assert.equal((await queryCampus(userId, 'marks', true)).success, true)
+    assert.equal((await readCampus(userId)).courses[0]?.marks[0]?.scored, 46)
+    assert.deepEqual(calls.at(-1), ['marks'])
   }
 )

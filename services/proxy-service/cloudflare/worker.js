@@ -94,8 +94,11 @@ export class VtopProxy extends DurableObject {
       this.readiness ??= this.ready()
       await this.readiness
       // Replay only the readiness probe. A VTOP request can submit a form.
-      return await this.ctx.container.getTcpPort(3001).fetch(request)
-    } catch {
+      // Container ports only accept http URLs; X-Forwarded-Proto carries the public scheme.
+      const url = request.url.replace(/^https:/, 'http:')
+      return await this.ctx.container.getTcpPort(3001).fetch(new Request(url, request))
+    } catch (error) {
+      console.error('Proxy request failed:', error instanceof Error ? error.message : 'unknown error')
       this.readiness = undefined
       return Response.json({ success: false, error: 'Proxy unavailable', errorKind: 'busy', retryable: true }, { status: 503 })
     }

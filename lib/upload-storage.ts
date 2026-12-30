@@ -10,7 +10,7 @@ export type ChatUpload = {
   key: string
   body: File
   httpMetadata: { contentType: string; contentDisposition: string }
-  customMetadata: { uploader: string; originalName: string }
+  customMetadata: { uploader: string; originalName: string; expires?: string }
 }
 
 const getS3Client = () => {
@@ -56,6 +56,7 @@ export async function readUpload(key: string) {
     if (!object.Body) return null
     return {
       body: object.Body.transformToWebStream(),
+      customMetadata: object.Metadata,
       httpMetadata: {
         contentType: object.ContentType,
         contentDisposition: object.ContentDisposition,

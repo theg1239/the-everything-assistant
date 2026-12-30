@@ -14,6 +14,20 @@ describe('multi-step workflows', () => {
   const start = (command, extra = {}, user = creds()) => p.post('/vtop', { command, ...user, ...extra })
   const cont = (continuation, choice, extra = {}) => p.post('/vtop/continue', { continuation, choice, password: 'pw', ...extra })
 
+  it('lists even one choice across continuations and refuses downloads and writes', async () => {
+    let res = await start('course-page', { listing: true, flags: { semester: 1 } })
+    for (const id of ['course', 'faculty', 'materials']) {
+      assert.equal(res.json.step.id, id)
+      assert.deepEqual(res.json.files, [])
+      res = await cont(res.json.continuation, '1')
+    }
+    assert.equal(res.json.errorKind, 'invalid_input')
+    for (const [command, flags] of [['syllabus', { course: 1 }], ['da', { assignment: 1 }], ['leave', { apply: true }], ['facility', { confirm: true }]]) {
+      assert.equal((await start(command, { listing: true, flags })).json.errorKind, 'invalid_input')
+    }
+    assert.equal((await start('leave', { listing: true, confirm: true })).json.errorKind, 'invalid_input')
+  })
+
   it('walks course-page step by step with option ids', async () => {
     let res = await start('course-page')
     assert.equal(res.status, 200)
@@ -221,12 +235,6 @@ describe('multi-step workflows', () => {
     const user = creds('21BCE0310')
     const runsBefore = p.spawns()
     let res = await start('leave', { flags: { apply: true, leaveCode: 'HT1', visitingPlace: 'Chennai', reason: 'Family function' } }, user)
-    assert.equal(res.json.status, 'needs_confirmation')
-    assert.match(res.json.step.prompt, /Visiting Place: Chennai/)
-    assert.deepEqual(res.json.step.summary, { leaveCode: 'HT1', visitingPlace: 'Chennai', reason: 'Family function' })
-    assert.equal(p.spawns(), runsBefore, 'nothing submitted before confirmation')
-
-    res = await cont(res.json.continuation, true)
     assert.equal(res.json.status, 'needs_input')
     assert.equal(res.json.step.id, 'fromDate')
     assert.equal(res.json.step.inputType, 'date')
@@ -239,6 +247,10 @@ describe('multi-step workflows', () => {
     res = await cont(res.json.continuation, '09:00')
     res = await cont(res.json.continuation, '2025-11-22')
     res = await cont(res.json.continuation, '18:00')
+    assert.equal(res.json.status, 'needs_confirmation')
+    assert.equal(res.json.step.summary.toTime, '18:00')
+    assert.equal(p.spawns(), runsBefore)
+    res = await cont(res.json.continuation, true)
     assert.equal(res.json.status, 'completed')
     assert.match(res.json.message, /submitted successfully/)
 
@@ -252,6 +264,8 @@ describe('multi-step workflows', () => {
     assert.equal(byLabel.status, 400)
     assert.ok(byLabel.json.validIds.includes('HT1'))
     res = await cont(invalid.json.continuation, 'HT1')
+    assert.equal(res.json.status, 'needs_confirmation')
+    res = await cont(res.json.continuation, true)
     assert.equal(res.json.status, 'completed')
 
     const pending = await start('leave', { confirm: true, flags: { ...full, leaveCode: 'HT1' } }, creds('21BCE0310', 'pending'))
@@ -259,22 +273,16 @@ describe('multi-step workflows', () => {
     assert.equal(pending.json.errorKind, 'conflict')
   })
 
-  it('collects night slip fields from VTOP option ids', async () => {
+  it('asks for missing night slip fields before confirmation without logging in', async () => {
+    const before = p.spawns()
     let res = await start('nightslip', { flags: { apply: true, details: 'Hackathon', fromDate: '2025-11-20', fromTime: '20:00', toDate: '2025-11-20', toTime: '23:30' } }, creds('21BCE0311'))
+    for (const [field, value] of [['costCentreId','CC1'], ['appliedTo','W200'], ['roomTypeId','RT1'], ['eventId','EV1']]) {
+      assert.equal(res.json.step.id, field)
+      res = await cont(res.json.continuation, value)
+    }
     assert.equal(res.json.status, 'needs_confirmation')
-    res = await cont(res.json.continuation, true)
-    assert.equal(res.json.status, 'needs_input')
-    assert.equal(res.json.step.id, 'costCentreId')
-    assert.deepEqual(res.json.step.options.map(o => o.id), ['CC1', 'CC2'])
-    assert.equal((await cont(res.json.continuation, 'hostel office')).status, 400)
-    assert.equal((await cont(res.json.continuation, '1')).status, 400, 'indices are not ids for VTOP form options')
-    res = await cont(res.json.continuation, 'CC1')
-    assert.equal(res.json.step.id, 'appliedTo')
-    res = await cont(res.json.continuation, 'W200')
-    assert.equal(res.json.step.id, 'eventId')
-    res = await cont(res.json.continuation, 'EV1')
-    assert.equal(res.json.status, 'completed')
-    assert.deepEqual(p.readLog().at(-1).argv.slice(-6), ['--cost-centre-id', 'CC1', '--applied-to', 'W200', '--event-id', 'EV1'])
+    assert.equal(p.spawns(), before)
+    assert.equal((await cont(res.json.continuation, true)).json.status, 'completed')
   })
 
   it('exposes new read commands', async () => {
@@ -412,56 +420,7 @@ describe('sync', () => {
   })
 })
 
-describe('legacy course-page API', () => {
-  let p
-  before(async () => {
-    p = await startProxy()
-  })
-  after(() => p.close())
 
-  it('/vtop-interactive and /vtop-interactive-continue keep their response shape (exact selections)', async () => {
-    const hinted = await p.post('/vtop-interactive', { command: 'course-page-interactive', ...creds(), flags: { courseQuery: 'CSE1001' } })
-    assert.equal(hinted.status, 400)
-    assert.equal(hinted.json.errorKind, 'invalid_input')
-    assert.equal(hinted.json.interactiveState, 'error')
-    let res = await p.post('/vtop-interactive', { command: 'course-page-interactive', step: 'semester', ...creds(), flags: { course: 1 } })
-    assert.equal(res.status, 200)
-    assert.equal(res.json.step, 'faculty')
-    assert.equal(res.json.interactiveState, 'waiting_for_input')
-    assert.equal(res.json.nextStep, 'materials')
-    assert.deepEqual(res.json.options[0], { number: 1, id: '1', description: 'Anuj Kumar', text: 'Anuj Kumar', values: { FACULTY: 'Anuj Kumar' } })
-    const text = await p.post('/vtop-interactive-continue', { sessionData: res.json.sessionData, selection: 'anuj', step: 'faculty', password: 'pw' })
-    assert.equal(text.status, 400)
-    assert.deepEqual(text.json.validIds, ['1', '2', '3'])
-    res = await p.post('/vtop-interactive-continue', { sessionData: res.json.sessionData, selection: '1', step: 'faculty', password: 'pw' })
-    assert.equal(res.json.step, 'materials')
-    res = await p.post('/vtop-interactive-continue', { sessionData: res.json.sessionData, selection: '0', step: 'materials', password: 'pw' })
-    assert.equal(res.json.completed, true)
-    assert.equal(res.json.interactiveState, 'completed')
-    assert.equal(res.json.downloadInfo.filesDownloaded, 5)
-    assert.ok(res.json.downloadInfo.servedFiles[0].downloadUrl.startsWith(p.base))
-  })
-
-  it('accepts the deprecated encryptedPassword + sessionKey payload', async () => {
-    const CryptoJS = require('crypto-js')
-    const encryptedPassword = CryptoJS.AES.encrypt('pw', 'k3y').toString()
-    let res = await p.post('/vtop', { command: 'profile', username: '21BCE0500', encryptedPassword, sessionKey: 'k3y' })
-    assert.equal(res.status, 200)
-    res = await p.post('/vtop', { command: 'cgpa', username: '21BCE0500', encryptedPassword: `${encryptedPassword}:::k3y` })
-    assert.equal(res.status, 200)
-    res = await p.post('/vtop', { command: 'cgpa', username: '21BCE0500', encryptedPassword, sessionKey: 'wrong-key' })
-    assert.equal(res.status, 400)
-    assert.equal(res.json.errorKind, 'missing_credentials')
-  })
-
-  it('/commands describes params and steps', async () => {
-    const res = await p.get('/commands')
-    const coursePage = res.json.catalog.find(c => c.command === 'course-page')
-    assert.deepEqual(coursePage.steps.map(s => s.param), ['semester', 'course', 'faculty', 'materials'])
-    assert.equal(res.json.mapping['exam-schedule'], 'exams')
-    assert.ok(res.json.commands.includes('course-allocation'))
-  })
-})
 
 describe('latest.json kill-switch cache', () => {
   const { startLatestJsonServer } = require('./helpers')

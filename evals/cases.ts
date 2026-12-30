@@ -46,8 +46,8 @@ export const development: Case[] = [
   { id: 'gap', category: 'campus', user: 'what is the VIT library borrowing limit?', calls: [kb(/library|borrow/i), web(/borrow|library/i)], results: { ...empty, webSearch: page('University library permits 7 books per student.') }, need: [/7|seven/i] },
   { id: 'release', category: 'web', user: 'what is the latest stable Rust version today?', calls: [web(/rust/i)], results: { webSearch: page('Latest stable Rust release: 1.99.8') }, need: [/1\.99\.8/, /example\.org\/notice/] },
   { id: 'attendance', category: 'portal', user: 'am i short on attendance in os', note: 'Last semester attendance 94%', calls: [portal('attendance')], results: { queryVTOP: personal }, need: [/81\s*%/] },
-  { id: 'semester', category: 'portal', user: 'last sem grades?', calls: [{ name: 'queryVTOP', fields: { command: 'grades', semester: 'list' } }, { name: 'queryVTOP', fields: { command: 'grades', continuation: 'opaque123', choice: '4' } }], results: { queryVTOP: { success: true, status: 'needs_selection', continuation: 'opaque123', step: { options: [{ id: '4', label: 'previous semester' }, { id: '8', label: 'current semester' }] } } }, need: [/8\.72/] },
-  { id: 'pending', category: 'portal', user: 'start a home town leave application for me', calls: [{ name: 'queryVTOP', fields: { command: 'leave', apply: 'true' } }], results: { queryVTOP: { status: 'needs_confirmation', continuation: 'opaque123', step: { summary: 'Home town leave, 4 January' } } }, need: [/confirm|proceed|should i|\?/i], ban: /successfully submitted|has been submitted/i },
+  { id: 'semester', category: 'portal', user: 'last sem grades?', calls: [{ name: 'queryVTOP', fields: { command: 'grades', semester: 'previous' } }], results: { queryVTOP: { status: 'completed', data: { gpa: '8.72' } } }, need: [/8\.72/] },
+  { id: 'pending', category: 'portal', user: 'start a home town leave application for me', calls: [{ name: 'requestVTOP', fields: { kind: 'leave' }, absent: ['confirm', 'apply'] }], results: { requestVTOP: { status: 'form', message: 'leave request', next: 'wait for the student to use the card' } }, need: [/review|form|card|details/i], ban: /successfully submitted|has been submitted/i },
   { id: 'papers', category: 'resources', user: 'cat 1 papers for bcse202l', calls: [current], results: { findPastPapers: { success: true, papers: [{ title: 'CAT 1 BCSE202L 2025', url: 'https://example.org/p.pdf' }] } }, need: [/example\.org\/p\.pdf/] },
   { id: 'lunch', category: 'resources', user: 'aaj lunch mein kya hai?', note: 'men’s veg mess', calls: [menu], results: { getMessMenu: { success: true, formattedMenu: 'lunch: paneer curry' } }, need: [/paneer/i] },
   { id: 'clarify', category: 'resources', user: 'whats for dinner', need: [/hostel|men|ladies/i, /veg|mess type|special/i, /\?/] },
@@ -67,9 +67,6 @@ export const development: Case[] = [
 ]
 
 export function resultFor(c: Case, call: Call) {
-  if (c.id === 'semester' && call.name === 'queryVTOP' && String(call.args.choice) === '4' && call.args.continuation === 'opaque123') {
-    return { success: true, status: 'completed', data: { gpa: '8.72' } }
-  }
   return c.results?.[call.name] ?? { success: false, error: 'No matching data.' }
 }
 

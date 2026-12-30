@@ -1,0 +1,27 @@
+diff --git a/features/da.go b/features/da.go
+index 3b97fca..60cfd40 100644
+--- a/features/da.go
++++ b/features/da.go
+@@ -347,9 +347,8 @@ func PrintAllDAs(regNo string, cookies types.Cookies, courseName string, assignm
+ 			}
+ 
+ 			baseURL := "https://vtop.vit.ac.in/vtop/examinations/doDownloadQuestion/"
+-			cleanCSRF := strings.Trim(os.Getenv("CSRF"), "\"")
+ 			payloadMap := map[string]string{
+-				"_csrf":         cleanCSRF,
++				"_csrf":         cookies.CSRF,
+ 				"authorizedID":  regNo,
+ 				"code":          selectedCode,
+ 				"classIdNumber": selectedClassID,
+diff --git a/tests/feature_download_e2e_test.go b/tests/feature_download_e2e_test.go
+index a2b55bb..6f7a1d9 100644
+--- a/tests/feature_download_e2e_test.go
++++ b/tests/feature_download_e2e_test.go
+@@ -416,6 +416,7 @@ func TestDownloadFeaturesEndToEnd(t *testing.T) {
+ 	})
+ 
+ 	t.Run("PrintAllDAs", func(t *testing.T) {
++		t.Setenv("CSRF", "stale-token")
+ 		regNo := "E2E-DOWNLOAD-DA"
+ 		helpers.InvalidateSemesterCache(regNo)
+ 		t.Cleanup(func() { helpers.InvalidateSemesterCache(regNo) })

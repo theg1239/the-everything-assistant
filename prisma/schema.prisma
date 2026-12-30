@@ -72,6 +72,7 @@ model User {
   webAuthnCredentials   WebAuthnCredential[]
   whatsappConversations WhatsAppConversation[]
   vtopSnapshots         VTOPSnapshot[]
+  vtopTasks             VtopTask[]
   vtopCredential        VTOPCredential?
   campusSync            CampusSync?
   campusChanges         CampusChange[]
@@ -441,4 +442,17 @@ model HubPage {
 
   @@index([userId, key, createdAt(sort: Desc)])
   @@map("hub_pages")
+}
+
+model VtopTask {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revision  Int      @default(0)
+  state     Json
+  updatedAt DateTime @updatedAt
+  expiresAt DateTime
+
+  @@index([userId, expiresAt])
+  @@map("vtop_tasks")
 }

@@ -1,19 +1,8 @@
 import * as z from 'zod'
-import {
-  isQueryVtopInvocation,
-  sanitizeToolInvocations,
-  sanitizeVtopFields,
-} from '@/lib/sanitize-tools'
+import { isQueryVtopInvocation, sanitizeToolInvocations } from '@/lib/sanitize-tools'
 
 import type { AppUIMessage } from '@/lib/ai-message-conversion'
-import type { JsonValue } from '@/types/tools'
 import { parseMCPConfigList, type MCPClientConfig } from '@/lib/mcp-config'
-
-export type ToolCallPayload = {
-  toolName: string
-  args?: Record<string, JsonValue>
-  toolCallId?: string
-}
 
 const trackSchema = z.object({ id: z.string(), title: z.string(), artist: z.string() })
 
@@ -35,7 +24,6 @@ export type MusicPlayerState = z.infer<typeof musicPlayerStateSchema>
 export type ChatRequestPayload = {
   id?: string
   replaceFrom?: string
-  directToolCall?: ToolCallPayload
   messages?: AppUIMessage[]
   musicPlayerState?: MusicPlayerState
   mcpConfigs?: MCPClientConfig[]
@@ -44,27 +32,6 @@ export type ChatRequestPayload = {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const isJsonValue = (value: unknown): value is JsonValue => {
-  if (
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  ) {
-    return true
-  }
-
-  if (Array.isArray(value)) {
-    return value.every(isJsonValue)
-  }
-
-  if (isRecord(value)) {
-    return Object.values(value).every(isJsonValue)
-  }
-
-  return false
-}
 
 /**
  * Structural check for a UI message: id, role and a parts array. `system` is
@@ -79,30 +46,6 @@ const isUIMessageLike = (value: unknown): value is AppUIMessage =>
   (value.role === 'user' || value.role === 'assistant' || value.role === 'system') &&
   Array.isArray(value.parts) &&
   value.parts.every(isRecord)
-
-const normalizeToolCall = (value: unknown): ToolCallPayload | undefined => {
-  if (!isRecord(value) || typeof value.toolName !== 'string') {
-    return undefined
-  }
-
-  const normalizedArgs: Record<string, JsonValue> | undefined = isRecord(value.args)
-    ? Object.entries(value.args).reduce<Record<string, JsonValue>>((acc, [key, arg]) => {
-        if (isJsonValue(arg)) {
-          acc[key] = arg
-        }
-        return acc
-      }, {})
-    : undefined
-
-  return {
-    toolName: value.toolName,
-    toolCallId: typeof value.toolCallId === 'string' ? value.toolCallId : undefined,
-    args:
-      value.toolName === 'queryVTOP' && normalizedArgs
-        ? sanitizeVtopFields(normalizedArgs)
-        : normalizedArgs,
-  }
-}
 
 export const parseChatRequestPayload = (value: unknown): ChatRequestPayload | null => {
   if (!isRecord(value)) {
@@ -119,11 +62,6 @@ export const parseChatRequestPayload = (value: unknown): ChatRequestPayload | nu
     if (typeof value.replaceFrom !== 'string' || !value.replaceFrom.trim() || !payload.id)
       return null
     payload.replaceFrom = value.replaceFrom
-  }
-
-  const directToolCall = normalizeToolCall(value.directToolCall)
-  if (directToolCall) {
-    payload.directToolCall = directToolCall
   }
 
   if (Array.isArray(value.messages)) {

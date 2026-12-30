@@ -301,6 +301,9 @@ function coursePage(cap, flags, archive) {
     return
   }
   const facultyName = faculty[facultyIndex - 1]
+  if (process.env.FAKE_MANY && MATERIALS.length < 60) {
+    while (MATERIALS.length < 60) MATERIALS.push(['01-12-2026', '3', 'lesson ' + MATERIALS.length, '1', ''])
+  }
   const materialTable = [['DATE', 'MODULE', 'TOPIC', 'REF COUNT', 'WEB MATERIAL'], ...MATERIALS]
   cap.table(materialTable, 1)
   const selection = strFlag(flags, 'materials').trim()
@@ -388,6 +391,8 @@ function facility(cap, flags) {
     ['Badminton Court', '590.00', 'Registered'],
     ['Swimming Pool', '2360.00', 'Full'],
   ]
+  const receipt = path.join(process.env.FAKE_STATE_DIR || process.cwd(), 'facility-receipt')
+  if (process.env.FAKE_RECEIPT && fs.existsSync(receipt)) rows[0][2]='Registered (Not Paid)'
   cap.table([['FACILITY NAME', 'FEES (INCLUDING GST)', 'STATUS'], ...rows], 0)
   const nested = [['FACILITY NAME', 'FEES (INCLUDING GST)', 'STATUS'], ...rows]
   const index = tableSelectorFuzzy(cap, 'facility', nested, strFlag(flags, 'facility'))
@@ -396,6 +401,7 @@ function facility(cap, flags) {
   if (row[2] === 'Registered') throw new ExecError('selected facility is already registered')
   if (row[2] === 'Full') throw new ExecError('selected facility is full or unavailable for registration')
   if (!boolFlag(flags, 'confirm')) throw new ExecError('registration confirmation required; rerun with --confirm')
+  if (process.env.FAKE_RECEIPT) fs.writeFileSync(receipt, '1')
   cap.println('Registration completed successfully.')
 }
 
@@ -430,6 +436,8 @@ function normalizeTime(value, flag) {
 
 function leave(cap, flags, password) {
   const statusTable = [['PLACE', 'REASON', 'TYPE', 'FROM', 'TO', 'STATUS'], ['Chennai', 'Family visit', 'HOME TOWN', '01-Oct-2025', '03-Oct-2025', 'APPROVED']]
+  const receipt = path.join(process.env.FAKE_STATE_DIR || process.cwd(), 'leave-receipt')
+  if (process.env.FAKE_RECEIPT && fs.existsSync(receipt)) statusTable.push(JSON.parse(fs.readFileSync(receipt)))
   if (!boolFlag(flags, 'apply')) {
     cap.table(statusTable, 0)
     return
@@ -453,12 +461,19 @@ function leave(cap, flags, password) {
     cap.table(statusTable, 0)
     throw new ExecError('leave request already pending')
   }
+  if (process.env.FAKE_RECEIPT) {
+    fs.writeFileSync(receipt, JSON.stringify([flags['visiting-place'], flags.reason, match[1], flags['from-date'], flags['to-date'], 'PENDING']))
+    fs.appendFileSync(receipt + '.count', '1')
+    if (process.env.FAKE_RECEIPT === 'timeout') Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000)
+  }
   cap.println('Leave request submitted successfully.')
   cap.table([...statusTable, [strFlag(flags, 'visiting-place'), strFlag(flags, 'reason'), match[1], strFlag(flags, 'from-date'), strFlag(flags, 'to-date'), 'PENDING']], 0)
 }
 
 function nightslip(cap, flags, password) {
-  const statusTable = [['VENUE', 'EVENT', 'DETAILS', 'FROM', 'TO', 'STATUS'], ['SJT', 'Hackathon', 'Late lab', '01-Oct-2025', '01-Oct-2025', 'APPROVED']]
+  const statusTable = [['VENUE', 'EVENT', 'DETAILS', 'APPLIED TO', 'FROM', 'TO', 'FROM/TO TIME', 'STATUS'], ['SJT', 'Hackathon', 'Late lab', 'Warden B', '01-Oct-2025', '01-Oct-2025', '18:00 to 20:00', 'APPROVED']]
+  const receipt = path.join(process.env.FAKE_STATE_DIR || process.cwd(), 'nightslip-receipt')
+  if (process.env.FAKE_RECEIPT && fs.existsSync(receipt)) statusTable.push(JSON.parse(fs.readFileSync(receipt)))
   if (!boolFlag(flags, 'apply')) {
     cap.table(statusTable, 0)
     return
@@ -483,6 +498,7 @@ function nightslip(cap, flags, password) {
     if (options.length === 1) continue
     throw new ExecError(`missing --${flag}; available ${field} values: ${fmtOptions(options)}`)
   }
+  if (process.env.FAKE_RECEIPT) fs.writeFileSync(receipt, JSON.stringify([flags.venue, 'Hackathon', flags.details, 'Warden B', flags['from-date'], flags['to-date'], flags['from-time']+' to '+flags['to-time'], 'PENDING']))
   cap.println('Nightslip request submitted successfully.')
   cap.table(statusTable, 0)
 }
@@ -544,6 +560,10 @@ function dispatch(cap, command, flags, password) {
       return facility(cap, flags)
     case 'course-allocation':
       return courseAllocation(cap, flags)
+    case 'leave-form':
+      return cap.table([['FIELD', 'VALUE', 'LABEL'], ...KNOWN_LEAVE.map(row => ['leaveCode', ...row])])
+    case 'nightslip-form':
+      return cap.table([['FIELD', 'VALUE', 'LABEL'], ['costCentreId', 'CC1', 'Hostel Office'], ['roomTypeId', 'RT1', 'Lab'], ['eventId', 'EV1', 'Hackathon'], ['appliedTo', 'W200', 'Warden B']])
     case 'leave':
       return leave(cap, flags, password)
     case 'nightslip':
@@ -585,10 +605,9 @@ function runOne(command, flags, password) {
 }
 
 // ---------------------------------------------------------------- main
-async function main() {
-  const argv = process.argv.slice(2)
+async function main(argv = process.argv.slice(2), loggedIn = false) {
   const env = process.env
-  if (env.FAKE_CLI_LOG) {
+  if (!loggedIn && env.FAKE_CLI_LOG) {
     let configUuid = null
     try {
       const cfg = fs.readFileSync(path.join(process.cwd(), 'cli-top-config.env'), 'utf8')
@@ -596,7 +615,7 @@ async function main() {
     } catch {}
     fs.appendFileSync(
       env.FAKE_CLI_LOG,
-      JSON.stringify({ argv, envKeys: Object.keys(env).sort(), cwd: process.cwd(), home: os.homedir(), configUuid, pid: process.pid, at: Date.now() }) + '\n'
+      JSON.stringify({ argv: process.argv[3] === "--session" ? ["proxy", "--session"] : argv.map((v,i) => i === 2 ? "[hidden]" : v), envKeys: Object.keys(env).sort(), cwd: process.cwd(), home: os.homedir(), configUuid, pid: process.pid, at: Date.now() }) + '\n'
     )
   }
 
@@ -663,7 +682,7 @@ async function main() {
     return print()
   }
   if (password === 'slow') await sleep(parseInt(env.FAKE_SLOW_MS || '5000', 10))
-  if (env.FAKE_LOGIN_MS) await sleep(parseInt(env.FAKE_LOGIN_MS, 10))
+  if (!loggedIn && env.FAKE_LOGIN_MS) await sleep(parseInt(env.FAKE_LOGIN_MS, 10))
 
   const authFailures = {
     wrong: ['\nInvalid LoginId/Password. Please check your cli-top config and try again...\n', 'failed to initialize VTOP session'],
@@ -721,7 +740,8 @@ async function main() {
   print()
 }
 
-main().catch(error => {
+module.exports = main
+if (require.main === module) main().catch(error => {
   process.stderr.write(`fake cli-top crashed: ${error && error.stack}\n`)
   process.exit(3)
 })

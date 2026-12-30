@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 
 const idleMs = 75 * 60 * 1000
-const api = /^\/(vtop|vtop\/continue|vtop-sync|vtop-interactive|vtop-interactive-continue|sync|stats)\/?$/i
+const api = /^\/(vtop|vtop\/continue|vtop-sync|sync|stats)\/?$/i
 const download = /^\/(files\/(bundle\/)?[^/]+\/[^/]+|download\/[^/]+)\/?$/i
 
 async function authorized(headers, secret) {

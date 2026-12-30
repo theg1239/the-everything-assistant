@@ -1,3 +1,4 @@
+import { isVtopTool } from '@/lib/sanitize-tools'
 import { z } from 'zod'
 import { webUrl } from '@/lib/output-url'
 import { classifyVtopFailure } from '@/lib/vtop-errors'
@@ -205,7 +206,8 @@ const names = new Map(
   })
 )
 export function lookupLabel(name: string, command: string) {
-  return (name === 'queryVTOP' && names.get(command)) || registry.get(name)?.[0] || 'saved result'
+  if (isVtopTool(name)) return names.get(command) || 'vtop'
+  return registry.get(name)?.[0] || 'saved result'
 }
 
 const envelope = z
@@ -220,6 +222,13 @@ const envelope = z
   .catch({})
 export function getArtifactConfig(raw: unknown, name = '', _id?: string, command = '') {
   const r: UnknownRecord = envelope.parse(raw)
+  if (
+    isVtopTool(name) &&
+    r.taskId &&
+    (r.status !== 'completed' || r.files || Array.isArray(r.choices))
+  ) {
+    return { type: 'workflow', data: { ...r, toolName: name, toolCallId: _id } } as const
+  }
   if (name === 'queryVTOP') {
     const failure = classifyVtopFailure(r)
     if (failure === 'needs_credentials' || failure === 'auth_rejected')

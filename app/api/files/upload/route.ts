@@ -131,6 +131,10 @@ export async function GET(request: Request) {
   }
   const object = await readUpload(key)
   if (!object) return new Response(null, { status: 404 })
+  if (Number(object.customMetadata?.expires) <= Date.now()) {
+    await deleteUpload(key)
+    return new Response(null, { status: 410 })
+  }
   return new Response(object.body, {
     headers: {
       'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',

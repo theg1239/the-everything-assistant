@@ -19,7 +19,6 @@ const { TokenSealer } = require('./workflow/token')
 const { VtopService } = require('./service')
 const { resolvePassword } = require('./credentials')
 const { requireApiKey } = require('./http/auth')
-const { startLegacyWorkflow, continueLegacyWorkflow } = require('./workflows/course-page')
 const { createLogger } = require('./logger')
 const { absolutize } = require('./http/respond')
 
@@ -239,15 +238,23 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
         }
       }
       const creds = credentialsFrom(body)
-      return service.execute({
+      const stream = req.query.stream === '1'
+      if (stream) res.type('application/x-ndjson')
+      const result = await service.execute({
+        sessionId: body.sessionId,
+        form: body.form === true,
+        progress: stream ? message => res.write(JSON.stringify({ message }) + '\n') : undefined,
         command: body.command,
         ...creds,
         flags: body.flags,
         select: body.select,
+        listing: body.listing,
         confirm: body.confirm === true,
         fresh: body.fresh === true || /no-cache/i.test(req.get('cache-control') || ''),
         signal: abortOnClose(req, res),
       })
+      if (!stream) return result
+      res.end(JSON.stringify({ result: finalize(result, baseUrlFor(config, req)).body }) + '\n')
     })
   )
 
@@ -311,36 +318,6 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
   app.post('/sync', auth, vtopLimiter, syncHandler)
   app.post('/vtop-sync', auth, vtopLimiter, syncHandler)
 
-  // Legacy course-page interactive API.
-  app.post(
-    '/vtop-interactive',
-    auth,
-    vtopLimiter,
-    handle(async req => {
-      const body = req.body || {}
-      const creds = credentialsFrom(body)
-      return startLegacyWorkflow(service, { ...creds, flags: body.flags })
-    })
-  )
-  app.post(
-    '/vtop-interactive-continue',
-    auth,
-    vtopLimiter,
-    handle(async req => {
-      const body = req.body || {}
-      if (!body.sessionData || body.selection === undefined || body.selection === '') {
-        throw new ValidationError('Missing required fields: sessionData, selection', 'sessionData')
-      }
-      const password = resolvePassword(body, { logger })
-      return continueLegacyWorkflow(service, {
-        username: body.username,
-        password,
-        sessionData: body.sessionData,
-        selection: body.selection,
-      })
-    })
-  )
-
   app.get('/stats', auth, (req, res) => res.json({ ...service.stats(), cli: latestJson.status() }))
 
   // ------------------------------------------------------------------ MCP (OAuth-protected)
@@ -400,6 +377,7 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
       return server
     },
     stop() {
+      for (const session of runner.sessions.values()) session.close()
       latestJson.stop()
       files.stop()
     },

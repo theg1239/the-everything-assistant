@@ -1,8 +1,7 @@
 'use strict'
 
 /**
- * Legacy course-page interactive API (/vtop-interactive, /vtop-interactive-continue and the
- * course-page-interactive MCP tools), kept for existing clients. All of the actual work is the
+ * Legacy course-page MCP tools, kept for existing clients. All of the actual work is the
  * generic workflow engine (src/service.js); this module only translates request/response shapes:
  *
  *  - request flags are the exact course-page flags (option indices); `materialSelection` is an
@@ -63,13 +62,13 @@ function legacyFlags(raw = {}) {
   return flags
 }
 
-/** POST /vtop-interactive and the course-page-interactive MCP tool. */
+/** The course-page-interactive MCP tool. */
 async function startLegacyWorkflow(service, { username, password, flags }) {
   const result = await service.execute({ command: 'course-page', username, password, flags: legacyFlags(flags) })
   return toLegacy(result)
 }
 
-/** POST /vtop-interactive-continue and the course-page-interactive-continue MCP tool. */
+/** The course-page-interactive-continue MCP tool. */
 async function continueLegacyWorkflow(service, { username, password, sessionData, selection }) {
   // cli-top's --materials grammar used "0" for everything; "0" is never an option id.
   const choice = selection === '0' || selection === 0 ? 'all' : selection

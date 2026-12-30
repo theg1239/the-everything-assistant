@@ -1,5 +1,6 @@
 'use strict'
 
+const { supportsSessions, runSession } = require('./cli/session')
 const crypto = require('crypto')
 const { ProxyError, kindInfo, classifyAuthFailure, classifyExecutionError } = require('./cli/errors')
 const { parseSyncEntries } = require('./cli/envelope')
@@ -13,7 +14,7 @@ const MAX_RUNS_PER_REQUEST = 5
 // the table it returns is re-numbered (or partial), so the proxy re-runs for stable indices.
 const FILTERED_SELECTION = /^(multiple matches|no matches|no valid matches|invalid)/i
 const DEFAULT_SYNC = ['profile', 'timetable', 'attendance', 'marks', 'cgpa', 'exams', 'da']
-const RETRYABLE_KINDS = new Set(['vtop_unavailable', 'captcha_failed', 'cli_crashed'])
+const RETRYABLE_KINDS = new Set(['vtop_unavailable', 'captcha_failed', 'cli_crashed', 'session_expired'])
 const ID_RANGES = /^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/
 
 const stable = value => JSON.stringify(Object.keys(value).sort().map(key => [key, value[key]]))
@@ -72,17 +73,22 @@ class VtopService {
 
   // ---------------------------------------------------------------- one cli-top run
   /** Spawns cli-top once and normalises the envelope into an "invocation". Never throws for CLI errors. */
-  async spawnOnce(entry, args, creds, userTag) {
-    this.checkSpawnBudget(userTag)
-    this.counters.spawns++
+  async spawnOnce(entry, args, creds, userTag, { sessionId, signal, progress }) {
+    const onSpawn = () => {
+      this.checkSpawnBudget(userTag)
+      this.counters.spawns++
+    }
     const timeoutMs = entry.kind === 'download' ? this.config.cliDownloadTimeoutMs : this.config.cliTimeoutMs
-    const outcome = await this.runner.run({
-      cliCommand: entry.cliCommand,
-      args,
-      username: creds.username,
-      password: creds.password,
-      timeoutMs,
-    })
+    const request = { cliCommand: entry.cliCommand, args, ...creds, timeoutMs, signal, progress }
+    let outcome
+    if (await supportsSessions(this.runner)) {
+      outcome = await runSession(this.runner, this.credentialKey(creds) + ':' + (sessionId || crypto.randomUUID()), request, onSpawn)
+    } else {
+      if (entry.cliCommand.endsWith('-form')) throw new ProxyError('unsupported_command')
+      onSpawn()
+      progress?.('signing in')
+      outcome = await this.runner.run(request)
+    }
     try {
       return await this.normalizeOutcome(entry, outcome, userTag)
     } finally {
@@ -145,6 +151,9 @@ class VtopService {
     if (error) {
       let kind
       switch (error.kind) {
+        case 'session_expired':
+          kind = 'session_expired'
+          break
         case 'auth_failed':
           kind = classifyAuthFailure(error.message, preamble)
           break
@@ -181,7 +190,7 @@ class VtopService {
   }
 
   /** Cache -> single-flight -> scheduler -> spawn, with retry for transient failures. */
-  async invoke(entry, flags, creds, { fresh = false, signal } = {}) {
+  async invoke(entry, flags, creds, { fresh = false, signal, sessionId, progress } = {}) {
     const userTag = this.tokens.userTag(creds.username)
     const args = this.catalog.toCliArgs(flags)
     const write = this.catalog.isWrite(entry, flags)
@@ -199,7 +208,7 @@ class VtopService {
 
     const attemptOnce = () =>
       this.scheduler
-        .schedule(userTag, () => this.spawnOnce(entry, args, creds, userTag), { signal })
+        .schedule(userTag, () => this.spawnOnce(entry, args, creds, userTag, { sessionId, signal, progress }), { signal })
         .then(({ value, queuedMs }) => ({ ...value, queuedMs }))
 
     const run = async () => {
@@ -208,7 +217,7 @@ class VtopService {
         attempts++
         const inv = await attemptOnce()
         const retry =
-          !write &&
+          !write && !signal?.aborted && (!sessionId || ['cli_crashed', 'session_expired'].includes(inv.error?.kind)) &&
           inv.kind === 'error' &&
           RETRYABLE_KINDS.has(inv.error.kind) &&
           attempts <= this.config.retryAttempts
@@ -218,7 +227,7 @@ class VtopService {
       }
     }
 
-    const inv = write ? await run() : await this.flight.run(key, run)
+    const inv = write || sessionId ? await run() : await this.flight.run(key, run)
     if (inv.kind === 'ok' && cacheable && !inv.partial) {
       this.cache.set(key, inv, entry.cacheTtlSeconds * 1000, userTag)
     }
@@ -294,6 +303,8 @@ class VtopService {
       un: state.creds.username, // encrypted inside the token; lets clients continue without resending it
       c: entry.command,
       f: state.flags,
+      sessionId: state.sessionId,
+      listing: state.listing || undefined,
       cf: state.confirmed || undefined,
       s: {
         param: step.id,
@@ -325,7 +336,7 @@ class VtopService {
   }
 
   // ---------------------------------------------------------------- workflow
-  async execute({ command, username, password, flags, select, confirm, fresh, signal }) {
+  async execute({ command, username, password, flags, select, confirm, listing = false, form = false, sessionId, progress, fresh, signal }) {
     const entry = this.catalog.get(command)
     if (!entry || entry.command === 'sync') {
       return this.errorResult(null, new ProxyError('unsupported_command', `Unsupported command: ${command}`))
@@ -339,8 +350,17 @@ class VtopService {
       }
       const creds = this.validateCredentials(username, password)
       const normalized = this.catalog.normalizeParams(entry, flags)
-      const state = { creds, flags: normalized, confirmed: confirm === true, history: [], autoSelected: [], runs: 0, queries: {} }
-      return await this.drive(entry, state, { fresh, signal })
+      if (typeof listing !== 'boolean' || (listing && (confirm || normalized.apply || normalized.confirm))) {
+        throw new ValidationError('listing must be a boolean and cannot apply or confirm', 'listing')
+      }
+      if (sessionId !== undefined && (typeof sessionId !== 'string' || !/^[\w-]{16,64}$/.test(sessionId))) {
+        throw new ValidationError('invalid session id', 'sessionId')
+      }
+      if (form && (!sessionId || !['leave', 'nightslip'].includes(entry.command) || normalized.apply || confirm)) {
+        throw new ValidationError('form discovery is read only', 'form')
+      }
+      const state = { creds, listing, sessionId: sessionId || (await supportsSessions(this.runner) ? crypto.randomUUID() : undefined), progress, flags: normalized, confirmed: confirm === true, history: [], autoSelected: [], runs: 0, queries: {} }
+      return await this.drive(form ? { ...entry, cliCommand: entry.command + '-form', cacheTtlSeconds: 0 } : entry, state, { fresh, signal })
     } catch (error) {
       return this.errorResult(entry, toProxyError(error, this.logger))
     }
@@ -356,6 +376,8 @@ class VtopService {
       const state = {
         creds,
         flags: body.f || {},
+        sessionId: body.sessionId,
+        listing: body.listing,
         confirmed: Boolean(body.cf),
         history: body.hist || [],
         autoSelected: [],
@@ -409,14 +431,27 @@ class VtopService {
    * client. The only automatic step is structural: cli-top offering exactly one option.
    */
   async drive(entry, state, { fresh, signal } = {}) {
+    if (state.listing) {
+      const final = entry.steps.at(-1)?.param
+      if (state.flags.confirm || state.flags.apply || (entry.kind === 'download' && state.flags[final] !== undefined)) {
+        throw new ValidationError('a listing cannot download or submit', 'listing')
+      }
+    }
     let inv = null
     while (state.runs < MAX_RUNS_PER_REQUEST) {
+      if (state.flags.apply) {
+        const required = entry.cliCommand === 'leave'
+          ? ['leaveCode', 'visitingPlace', 'reason', 'fromDate', 'fromTime', 'toDate', 'toTime']
+          : ['details', 'fromDate', 'fromTime', 'toDate', 'toTime', 'costCentreId', 'appliedTo', 'roomTypeId', 'eventId']
+        const missing = required.find(name => !state.flags[name])
+        if (missing) return this.inputStepFromError(entry, { error: { message: 'missing --' + PARAMS[missing].cli } }, state)
+      }
       if (this.catalog.isWrite(entry, state.flags) && entry.writeWhen === 'apply' && !state.confirmed) {
         return this.pendingResult(entry, null, state, 'needs_confirmation', confirmationStep(entry, state.flags), null)
       }
 
       state.runs++
-      inv = await this.invoke(entry, state.flags, state.creds, { fresh, signal })
+      inv = await this.invoke(entry, state.flags, state.creds, { fresh, signal, sessionId: state.sessionId, progress: state.progress })
 
       if (inv.kind === 'ok') {
         if (state.flags.semester === LIST_SEMESTERS) delete state.flags.semester // cli-top did not ask
@@ -436,6 +471,11 @@ class VtopService {
         this.logger.warn(`[service] ${entry.command}: unmapped selection subject`)
         return this.completedResult(entry, inv, state)
       }
+      // A changed selection invalidates any earlier registration approval.
+      if (entry.writeWhen === 'confirm') {
+        delete state.flags.confirm
+        state.confirmed = false
+      }
       const current = state.flags[step.param]
       delete state.flags[step.param] // this step is being asked; the client's choice replaces it
       if (FILTERED_SELECTION.test(selection.message || '') && current !== undefined && current !== LIST_SEMESTERS) {
@@ -447,7 +487,7 @@ class VtopService {
 
       const options = buildOptions(selection.table)
       const isData = entry.selectionIsData && entry.steps[0] === step // the table is what was asked for
-      if (options.length === 1 && !isData) {
+      if (options.length === 1 && !isData && !state.listing) {
         this.autoSelect(state, step, options[0])
         continue
       }
@@ -482,6 +522,7 @@ class VtopService {
     const param = Object.keys(PARAMS).find(name => PARAMS[name].cli === match[2].toLowerCase())
     if (!param || !entry.params.includes(param)) return null
     const options = match[3] ? parseFormOptions(match[3]) : null
+    state.confirmed = false
     delete state.flags[param]
     const spec = PARAMS[param]
     const label = humanize(param)
@@ -498,7 +539,7 @@ class VtopService {
       ...(spec.description ? { description: spec.description } : {}),
       options: options ? options.map(publicOption) : [],
     }
-    return this.pendingResult(entry, inv, state, 'needs_input', view, options)
+    return this.pendingResult(entry, inv.tables ? inv : null, state, 'needs_input', view, options)
   }
 
   // ---------------------------------------------------------------- sync
@@ -566,13 +607,16 @@ class VtopService {
   async spawnSync(syncEntry, cliCommands, shared, creds, userTag) {
     this.checkSpawnBudget(userTag)
     this.counters.spawns++
-    const outcome = await this.runner.run({
+    const request = {
       cliCommand: 'sync',
       args: this.catalog.toCliArgs({ ...shared, commands: cliCommands.join(',') }),
       username: creds.username,
       password: creds.password,
       timeoutMs: this.config.cliTimeoutMs * 2,
-    })
+    }
+    const outcome = await supportsSessions(this.runner)
+      ? await runSession(this.runner, crypto.randomUUID(), request, () => {})
+      : await this.runner.run(request)
     try {
       const top = await this.normalizeOutcome(syncEntry, outcome, userTag)
       if (top.kind === 'error') return { error: top.error }

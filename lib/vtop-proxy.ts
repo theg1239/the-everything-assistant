@@ -140,6 +140,9 @@ export const vtopProxyResultSchema = z
     step: vtopStepSchema.optional(),
     continuation: z.string().optional(),
     progress: z.array(vtopProgressSchema).optional(),
+    tables: z
+      .array(z.object({ headers: z.array(z.string()), rows: z.array(z.array(z.string())) }))
+      .optional(),
     meta: jsonValueSchema.optional(),
     error: z.string().optional(),
     errorKind: z.string().optional(),
@@ -187,6 +190,9 @@ type VtopCredentialFields = { username: string; password: string }
 export type VtopRunRequest = VtopCredentialFields & {
   command: VtopCommand
   flags?: Record<string, string | number | boolean>
+  listing?: boolean
+  sessionId?: string
+  form?: boolean
   confirm?: boolean
   fresh?: boolean
 }
@@ -237,8 +243,11 @@ export function vtopProxyHeaders(): Record<string, string> {
 }
 
 async function postVtop(
-  path: '/vtop' | '/vtop/continue' | '/sync?stream=1',
-  body: VtopRunRequest | VtopContinueRequest | (VtopCredentialFields & { commands: readonly string[]; fresh?: boolean }),
+  path: '/vtop' | '/vtop/continue' | '/sync?stream=1' | '/vtop?stream=1',
+  body:
+    | VtopRunRequest
+    | VtopContinueRequest
+    | (VtopCredentialFields & { commands: readonly string[]; fresh?: boolean }),
   { timeoutMs = 330_000, signal }: { timeoutMs?: number; signal?: AbortSignal }
 ) {
   let response: Response
@@ -248,7 +257,9 @@ async function postVtop(
       headers: vtopProxyHeaders(),
       redirect: 'manual',
       body: JSON.stringify(body),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+        : AbortSignal.timeout(timeoutMs),
     })
   } catch (error) {
     throw new VtopProxyUnavailableError(
@@ -278,6 +289,16 @@ export async function callVtopProxy(
   body: VtopRunRequest | VtopContinueRequest,
   options: { timeoutMs?: number; signal?: AbortSignal } = {}
 ): Promise<VtopProxyResult> {
+  if (
+    typeof window === 'undefined' &&
+    'command' in body &&
+    !body.sessionId &&
+    body.listing !== undefined
+  ) {
+    const { currentSession } = await import('./vtop-session-id')
+    const sessionId = currentSession()
+    if (sessionId) body = { ...body, sessionId }
+  }
   const response = await postVtop(path, body, options)
   const payload: unknown = await response
     .text()
@@ -308,3 +329,37 @@ export const formatBytes = (size: number) =>
     : size >= 1024
       ? `${Math.round(size / 1024)} KB`
       : `${size} B`
+
+export async function callTaskProxy(
+  body: VtopRunRequest,
+  progress: (message: string) => void,
+  signal?: AbortSignal
+) {
+  const response = await postVtop('/vtop?stream=1', body, { signal, timeoutMs: 120000 })
+  const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader()
+  if (!reader) throw new VtopProxyUnavailableError()
+  let buffer = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    buffer += value ?? ''
+    const lines = buffer.split('\n')
+    buffer = done ? '' : (lines.pop() ?? '')
+    for (const line of lines) {
+      if (!line.trim()) continue
+      const event = JSON.parse(line, omitVtopCredentials)
+      if (event.result || typeof event.success === 'boolean')
+        return vtopProxyResultSchema.parse(event.result ?? event)
+      if (typeof event.message === 'string') progress(event.message)
+    }
+    if (done) throw new VtopProxyUnavailableError()
+  }
+}
+
+export async function warmVtop() {
+  const response = await fetch(vtopProxyBaseUrl() + '/stats', {
+    headers: vtopProxyHeaders(),
+    redirect: 'manual',
+    signal: AbortSignal.timeout(30000),
+  })
+  await response.body?.cancel()
+}

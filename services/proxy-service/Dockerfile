@@ -8,6 +8,7 @@ COPY services/proxy-service/src/ ./src/
 COPY services/proxy-service/public/ ./public/
 COPY services/proxy-service/index.js hub-capabilities.json ./
 COPY --chmod=0555 services/proxy-service/binary ./binary
+COPY services/proxy-service/session/ ./session/
 USER node
 EXPOSE 3001
 CMD ["node", "index.js"]

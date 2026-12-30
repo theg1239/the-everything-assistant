@@ -17,11 +17,11 @@ import { createVITTools } from '@/lib/tools'
 import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
 import { createBackgroundTasks } from './lib/background'
 import { generateChatTitle } from './lib/chat-title'
-import { executeDirectToolCall } from './lib/direct-tool-call'
+import { warmVtop } from '@/lib/vtop-proxy'
 import { buildMemoryContext } from './lib/memory-context'
 import { prepareFinalMessages } from './lib/message-prep'
 import { parseChatRequestPayload } from './lib/request'
-import { isRecord, readString, toToolSet } from './lib/tool-helpers'
+import { isRecord, toToolSet } from './lib/tool-helpers'
 import { streamReply } from './lib/stream-reply'
 import { beginTurn, finishTurn, interrupted, stopped, TurnConflict, watchStop } from './lib/turn'
 
@@ -44,13 +44,12 @@ export async function POST(req: Request) {
     const history = uiMessagesToLegacyMessages(payload?.messages ?? [])
     const last = history.at(-1)
     const question = last?.role === 'user' ? last : undefined
-    const { directToolCall, replaceFrom } = payload ?? {}
+    const { replaceFrom } = payload ?? {}
     if (
       !payload ||
-      (!question && !directToolCall) ||
+      !question ||
       (payload.id && !/^[a-zA-Z0-9_-]{1,160}$/.test(payload.id)) ||
-      (question && !question.content.trim() && !question.attachments?.length) ||
-      (directToolCall && directToolCall.toolName !== 'queryVTOP')
+      (!question.content.trim() && !question.attachments?.length)
     ) {
       return Response.json({ error: 'INVALID_REQUEST' }, { status: 400 })
     }
@@ -86,31 +85,18 @@ export async function POST(req: Request) {
           let invocations: unknown[] = []
           let mcp: Awaited<ReturnType<typeof fetchMCPTools>> | undefined
           try {
-            if (directToolCall) {
-              const { result } = await executeDirectToolCall({
-                directToolCall,
-                messages: history,
-                userId,
-                abortSignal,
-              })
-              abortSignal.throwIfAborted()
-              if (!result || !isRecord(result.result)) return
-              invocations.push(result)
-              const { toolCallId, toolName, args, result: output } = result
-              writer.write({
-                type: 'tool-input-available',
-                toolName,
-                toolCallId,
-                input: args ?? {},
-              })
-              writer.write({ type: 'tool-output-available', toolCallId, output })
-              text = readString(output, 'formatted_content')?.trim() ?? ''
-              if (text) replyText(writer, text)
-              complete = Boolean(text && (output.success !== false || output.requiresCredentials))
-              return
-            }
-
             const memory = await buildMemoryContext(userId)
+            if (
+              memory.linked &&
+              /\b(vtop|attendance|grades?|marks?|timetable|syllabus|slides?|modules?|assignments?|leave|night ?slip|cgpa|materials?)\b/i.test(
+                question.content
+              )
+            ) {
+              background.track(
+                'warm vtop',
+                warmVtop().catch(() => {})
+              )
+            }
             messages.splice(messages.length - 1, 0, ...memory.notes)
             if (payload.mcpConfigs?.length) {
               mcp = await fetchMCPTools(payload.mcpConfigs).catch(() => undefined)

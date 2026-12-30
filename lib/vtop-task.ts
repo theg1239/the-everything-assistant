@@ -1,0 +1,467 @@
+import { nanoid } from 'nanoid'
+import { z } from 'zod'
+import { prisma } from './prisma'
+import { pauseLogin, withCampusLogin, type Login } from './campus/login'
+import { queryCampus } from './campus/query'
+import { readCampus } from './campus/store'
+import { listVTOPSnapshots } from './vtop-snapshots'
+import { campusPart, timetableSections } from './campus/normalize'
+import { dayMs } from './campus/time'
+import { intent, taskCard, type Intent, type TaskCard, type StudentAction } from './vtop-contract'
+import {
+  callTaskProxy,
+  vtopOptionSchema,
+  type VtopRunRequest,
+  type VtopCommand,
+  type VtopProxyResult,
+} from './vtop-proxy'
+import { AUTH_REJECTED_ERROR_KINDS } from './vtop-errors'
+import { cell, identity, resolveOptions, rankOptions } from './vtop-resolve'
+import { formError, formFields, receipt } from './vtop-forms'
+import { keepFiles } from './vtop-files'
+
+const stored = z.object({
+  input: intent,
+  card: taskCard,
+  account: z.string().optional(),
+  chosen: z.record(z.string(), z.array(vtopOptionSchema)),
+  attempted: z.boolean().default(false),
+})
+type State = z.infer<typeof stored>
+type Context = {
+  userId: string
+  signal?: AbortSignal
+  progress?: (message: string) => void
+  request?: string
+  saveFiles?: typeof keepFiles
+}
+type Run = (
+  body: Omit<VtopRunRequest, 'username' | 'password' | 'sessionId'>
+) => Promise<VtopProxyResult>
+type View = Omit<TaskCard, 'taskId' | 'command' | 'revision'>
+const files = {
+  materials: 'course-page',
+  archive: 'course-page-archive',
+  assignment: 'da',
+  syllabus: 'syllabus',
+} as const
+function commandOf(input: Intent): VtopCommand {
+  if ('command' in input) return input.command
+  if (input.kind === 'leave' || input.kind === 'facility' || input.kind === 'nightslip')
+    return input.kind
+  return files[input.kind]
+}
+
+const failures: Record<string, string> = {
+  account_locked: 'vtop locked your account. unlock it on the portal before linking again.',
+  invalid_credentials: 'vtop rejected your login. update it to continue.',
+  login_failed: 'vtop could not verify your login. check it on the portal first.',
+  missing_credentials: 'link your account to continue',
+  busy: 'another check is running. try again in a moment.',
+  rate_limited: 'vtop is busy. try again in a few minutes.',
+  timeout: 'vtop took too long. try again.',
+  not_found: 'nothing has been uploaded here yet.',
+  cli_unavailable: 'the portal client is unavailable. try again later.',
+  unsupported_command: 'this form is unavailable here. open vtop to complete it.',
+  captcha_failed: 'the sign-in check failed. try again later.',
+  vtop_unavailable: 'vtop isn’t responding. try again later.',
+}
+function failure(kind = 'vtop_unavailable'): View {
+  return {
+    status: ['missing_credentials', 'invalid_credentials'].includes(kind) ? 'link' : 'error',
+    errorKind: kind,
+    message: failures[kind] ?? 'couldn’t finish this check. try again.',
+  }
+}
+const unknown: View = {
+  status: 'unknown',
+  message: 'couldn’t verify this request. check vtop before applying again.',
+}
+const fieldsOf = (card: TaskCard) =>
+  Object.fromEntries((card.fields ?? []).map(f => [f.name, f.value]))
+
+async function resolveRead(ctx: Context, state: State, run: Run, change?: string): Promise<View> {
+  const { input, chosen } = state
+  const command = commandOf(input)
+  const flags: NonNullable<VtopRunRequest['flags']> = {}
+  if ('semester' in input && input.semester) flags.semester = 'list'
+  const courses =
+    'kind' in input || ('course' in input && input.course)
+      ? (await readCampus(ctx.userId)).courses
+      : []
+  const slots = courses.length
+    ? timetableSections((await listVTOPSnapshots(ctx.userId, ['timetable']))[0]?.data)
+    : undefined
+  const choices: NonNullable<TaskCard['choices']> = []
+  for (let n = 0; n < 7; n++) {
+    const download = !!(
+      flags.materials ||
+      flags.assignment ||
+      (command === 'syllabus' && flags.course)
+    )
+    const result = await run({ command, flags, listing: !download, fresh: true })
+    if (!result.success) return { ...failure(result.errorKind), choices }
+    const step = result.step
+    if (!step) {
+      if ('kind' in input && !result.files?.length) return { ...failure('not_found'), choices }
+      const saved = result.files?.length
+        ? await (ctx.saveFiles ?? keepFiles)(
+            ctx.userId,
+            result.files,
+            ctx.progress ?? (() => {}),
+            ctx.signal
+          )
+        : undefined
+      return {
+        status: 'completed',
+        message: saved ? saved.length + (saved.length === 1 ? ' file' : ' files') : 'records ready',
+        data: saved ? undefined : result.data,
+        files: saved,
+        choices,
+      }
+    }
+    const field = step.id
+    const options = step.options ?? []
+    if (!options.length) return { ...failure('not_found'), choices }
+    if (
+      'command' in input &&
+      (command === 'facility' || (command === 'da' && field === 'assignment'))
+    ) {
+      return {
+        status: 'completed',
+        message: 'records ready',
+        choices,
+        data: options.map(o => [o.label, o.description].filter(Boolean).join(' · ')).join('\n'),
+      }
+    }
+    if (
+      field === 'materials' &&
+      'module' in input &&
+      input.module &&
+      !options.some(o => Number(cell(o, 'module').match(/\d+/)?.[0]) === input.module)
+    )
+      return { ...failure('not_found'), choices }
+    const selectedCourse = chosen.course?.[0]
+    const code = selectedCourse && cell(selectedCourse, 'course code')
+    const target = field === 'faculty' && code ? { ...input, course: code } : input
+    const prior = chosen[field]
+    const picked = prior
+      ? prior.flatMap(p => options.filter(o => identity(o) === identity(p)))
+      : change === field
+        ? []
+        : await resolveOptions(
+            field,
+            options,
+            target,
+            courses,
+            ctx.request ?? '',
+            ctx.signal,
+            undefined,
+            slots
+          )
+    if (
+      !picked.length ||
+      (prior && picked.length !== prior.length) ||
+      (!step.multiple && picked.length > 1)
+    ) {
+      return {
+        status: 'select',
+        field,
+        options: rankOptions(field, options, target),
+        multiple: step.multiple,
+        message: 'choose ' + step.label.toLowerCase(),
+        choices,
+      }
+    }
+    chosen[field] = picked
+    flags[field] = step.multiple ? picked.map(p => p.id).join(',') : Number(picked[0]!.id)
+    const label = picked.length > 1 ? picked.length + ' files' : picked[0]!.label
+    choices.push({ field, label })
+    ctx.progress?.(
+      (field === 'materials' ? 'downloading ' + label : 'opening ' + label)
+        .replace(/[—–]/g, '·')
+        .toLowerCase()
+    )
+  }
+  return failure('timeout')
+}
+
+async function draft(state: State, run: Run, event?: StudentAction): Promise<View> {
+  const { input, card } = state
+  if (
+    !('kind' in input) ||
+    (input.kind !== 'leave' && input.kind !== 'nightslip' && input.kind !== 'facility')
+  )
+    return failure()
+  const command = input.kind
+  const values = fieldsOf(card)
+  if (event?.action === 'review' || event?.action === 'update') {
+    for (const field of card.fields ?? []) {
+      const value = event.fields[field.name]
+      if (
+        value === undefined ||
+        (field.options && value && !field.options.some(o => o.id === value))
+      )
+        return { status: 'form', fields: card.fields, message: 'check the choices and try again' }
+      values[field.name] = value
+    }
+  }
+  const discover = (current: Record<string, string>) =>
+    run({
+      command,
+      flags:
+        command === 'nightslip'
+          ? Object.fromEntries(Object.entries(current).filter(([, v]) => v))
+          : {},
+      listing: true,
+      form: command !== 'facility',
+      fresh: true,
+    })
+  let result = await discover(values)
+  if (!result.success) return failure(result.errorKind)
+  let fields = formFields(input, result, values)
+  // A sole department, building or event can reveal another menu without a tap.
+  for (let n = 0; command === 'nightslip' && n < 4; n++) {
+    const controls = fields.filter(f =>
+      ['costCentreId', 'roomTypeId', 'buildingId', 'eventId', 'fromTime'].includes(f.name)
+    )
+    if (!controls.some(f => f.value && f.value !== values[f.name])) break
+    for (const f of controls) values[f.name] = f.value
+    result = await discover(values)
+    if (!result.success) return failure(result.errorKind)
+    fields = formFields(input, result, values)
+  }
+  if (
+    fields.some(
+      f =>
+        ['leaveCode', 'facility', 'costCentreId', 'roomTypeId', 'eventId'].includes(f.name) &&
+        !f.options?.length
+    )
+  )
+    return failure('unsupported_command')
+  const title = command === 'nightslip' ? 'night slip' : command
+  if (event?.action === 'review') {
+    const error = formError(fields)
+    const changed = fields.some(f => event.fields[f.name] !== f.value)
+    if (!error && !changed)
+      return { status: 'review', message: 'review your ' + title + ' request', fields }
+    return { status: 'form', message: error ?? 'check the updated choices', fields }
+  }
+  return { status: 'form', message: title + ' request', fields }
+}
+
+async function checkRequest(state: State, run: Run, submit: boolean): Promise<View> {
+  const { card } = state
+  const command = commandOf(state.input)
+  const fields = card.fields!
+  const status = () => run({ command, listing: true, fresh: true })
+  let refused = false
+  if (submit) {
+    const before = await status()
+    if (!before.success)
+      return {
+        status: 'refused',
+        message: 'couldn’t check existing requests. nothing was sent.',
+        fields,
+      }
+    if (receipt(command, fields, before))
+      return { status: 'refused', message: 'already listed on vtop. nothing new was sent.', fields }
+    const flags: NonNullable<VtopRunRequest['flags']> = fieldsOf(card)
+    if (command === 'facility') {
+      const current = before.step?.options?.find(o => o.id === flags.facility)
+      const previous = fields[0]?.options?.find(o => o.id === flags.facility)
+      if (!current || !previous || identity(current) !== identity(previous))
+        return { status: 'refused', message: 'facility details changed. nothing was sent.', fields }
+      flags.confirm = true
+    } else {
+      // Re-check the exact portal options in case the session was replaced during review.
+      const latest = await draft(state, run)
+      if (
+        !latest.fields ||
+        latest.fields.length !== fields.length ||
+        fields.some(f => {
+          const current = latest.fields?.find(item => item.name === f.name)
+          if (!current || current.value !== f.value) return true
+          return (
+            f.options?.find(o => o.id === f.value)?.label !==
+            current.options?.find(o => o.id === current.value)?.label
+          )
+        })
+      )
+        return {
+          status: 'refused',
+          message: 'the form changed or couldn’t be checked. nothing was sent.',
+          fields,
+        }
+      flags.apply = true
+    }
+    try {
+      const result = await run({ command, flags, confirm: true, fresh: true })
+      refused =
+        result.errorKind === 'conflict' ||
+        result.errorKind === 'invalid_input' ||
+        result.status === 'needs_input'
+      if (AUTH_REJECTED_ERROR_KINDS.has(result.errorKind ?? '')) return { ...unknown, fields }
+    } catch {
+      /* VTOP may have accepted the write before the connection closed. */
+    }
+  }
+  const after = await status()
+  const proof = receipt(command, fields, after)
+  if (proof)
+    return { status: 'submitted', message: 'listed on vtop', fields, data: proof.join(' · ') }
+  if (refused) return { status: 'refused', message: 'vtop did not accept this request', fields }
+  return { ...unknown, fields }
+}
+
+async function loginIssue(userId: string) {
+  const sync = await prisma.campusSync.findUnique({ where: { userId } })
+  const locked =
+    sync?.pausedAt &&
+    z.object({ login: z.literal('account_locked') }).safeParse(sync.errors).success
+  return failure(locked ? 'account_locked' : 'missing_credentials')
+}
+
+async function portal(ctx: Context, state: State, event?: StudentAction): Promise<View> {
+  const { input, card, attempted } = state
+  if ('command' in input && !input.semester && !input.course && !input.category) {
+    const part = campusPart(input.command)
+    if (part) {
+      const result = await queryCampus(ctx.userId, part, input.fresh, ctx.signal)
+      if (result.success)
+        return {
+          status: 'completed',
+          message: 'records ready',
+          data: result.data,
+          structured_data: result.structured_data,
+        }
+      return result.errorKind === 'missing_credentials'
+        ? loginIssue(ctx.userId)
+        : failure(result.errorKind)
+    }
+  }
+  const outcome = await withCampusLogin(ctx.userId, async (login: Login): Promise<View> => {
+    if (state.account && state.account !== login.credentials.username)
+      return { status: 'cancelled', message: 'account changed. start a new request.' }
+    state.account = login.credentials.username
+    let rejected = false
+    const run: Run = async body => {
+      if (rejected) throw Error('paused')
+      const result = await callTaskProxy(
+        { ...body, ...login.credentials, sessionId: card.taskId },
+        ctx.progress ?? (() => {}),
+        ctx.signal
+      )
+      if (AUTH_REJECTED_ERROR_KINDS.has(result.errorKind ?? '')) {
+        rejected = true
+        await pauseLogin(login)
+        if (result.errorKind === 'account_locked')
+          await prisma.campusSync.updateMany({
+            where: { userId: ctx.userId, claimedAt: login.claimedAt },
+            data: { errors: { ...login.errors, login: 'account_locked' } },
+          })
+      }
+      return result
+    }
+    if (attempted) return checkRequest(state, run, event?.action === 'submit')
+    if ('kind' in input && ['leave', 'nightslip', 'facility'].includes(input.kind))
+      return draft(state, run, event)
+    return resolveRead(ctx, state, run, event?.action === 'change' ? event.field : undefined)
+  })
+  if (typeof outcome !== 'string') return outcome
+  if (attempted) return { ...unknown, fields: card.fields }
+  return outcome === 'link' ? loginIssue(ctx.userId) : failure('busy')
+}
+
+export async function getTask(userId: string, id: string) {
+  const row = await prisma.vtopTask.findFirst({
+    where: { id, userId, expiresAt: { gt: new Date() } },
+  })
+  return row ? { state: stored.parse(row.state), updatedAt: row.updatedAt } : null
+}
+
+export async function startTask(ctx: Context, input: Intent) {
+  const taskId = nanoid(16)
+  const state: State = {
+    input,
+    chosen: {},
+    attempted: false,
+    card: {
+      taskId,
+      revision: 0,
+      command: commandOf(input),
+      status: 'working',
+      message: 'opening vtop',
+    },
+  }
+  const userId = ctx.userId
+  await prisma.vtopTask.deleteMany({ where: { userId, expiresAt: { lt: new Date() } } })
+  await prisma.vtopTask.create({
+    data: { id: taskId, userId, state, expiresAt: new Date(Date.now() + 60 * dayMs) },
+  })
+  return finish(ctx, state)
+}
+
+export async function changeTask(ctx: Context, id: string, revision: number, event: StudentAction) {
+  const row = await getTask(ctx.userId, id)
+  if (!row) return null
+  const { state } = row
+  const { card } = state
+  if (card.revision !== revision || ['cancelled', 'submitted', 'refused'].includes(card.status))
+    return card
+  if (state.attempted && event.action !== 'resume') return card
+  if (event.action === 'submit') {
+    if (card.status !== 'review' || !card.fields?.length || formError(card.fields)) return card
+    if (Date.now() - row.updatedAt.getTime() > 10 * 60000) event = { action: 'edit' }
+    else state.attempted = true
+  } else if (event.action === 'review' || event.action === 'update') {
+    if (card.status !== 'form') return card
+  } else if (event.action === 'select') {
+    if (card.status !== 'select' || !card.field || (!card.multiple && event.ids.length !== 1))
+      return card
+    const { ids } = event
+    const picked = card.options?.filter(o => ids.includes(o.id))
+    if (!picked || picked.length !== event.ids.length) return card
+    state.chosen[card.field] = picked
+  } else if (event.action === 'change') {
+    const keys = card.choices?.map(c => c.field) ?? []
+    if (!keys.includes(event.field)) return card
+    for (const key of keys.slice(keys.indexOf(event.field))) delete state.chosen[key]
+  } else if (event.action === 'edit' && card.status !== 'review') return card
+  if (card.status === 'checking' && Date.now() - row.updatedAt.getTime() < 150000) return card
+  card.revision++
+  card.status = event.action === 'cancel' ? 'cancelled' : state.attempted ? 'checking' : 'working'
+  card.message =
+    card.status === 'checking'
+      ? 'checking vtop'
+      : card.status === 'cancelled'
+        ? 'cancelled'
+        : 'opening vtop'
+  const claim = await prisma.vtopTask.updateMany({
+    where: { id, userId: ctx.userId, revision },
+    data: { state, revision: card.revision },
+  })
+  if (!claim.count) return (await getTask(ctx.userId, id))?.state.card ?? null
+  if (event.action === 'cancel') return card
+  return finish(ctx, state, event)
+}
+
+async function finish(ctx: Context, state: State, event?: StudentAction) {
+  const { taskId, revision, command } = state.card
+  let view: View
+  try {
+    view = await portal(ctx, state, event)
+  } catch {
+    view = state.attempted
+      ? { ...unknown, fields: state.card.fields }
+      : ctx.signal?.aborted
+        ? { status: 'cancelled', message: 'cancelled' }
+        : failure()
+  }
+  state.card = { taskId, revision: revision + 1, command, ...view }
+  const saved = await prisma.vtopTask.updateMany({
+    where: { id: taskId, userId: ctx.userId, revision },
+    data: { state, revision: revision + 1 },
+  })
+  return saved.count ? state.card : ((await getTask(ctx.userId, taskId))?.state.card ?? state.card)
+}

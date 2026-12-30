@@ -1,0 +1,250 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { resolveOptions } from '../lib/vtop-resolve'
+import { formError, formFields } from '../lib/vtop-forms'
+import { continueInput, requestInput } from '../lib/vtop-contract'
+import { modelView } from '../lib/vtop-tool'
+
+test('ambiguous names wait, exact timetable names win, and module filters keep every match', async () => {
+  const options = ['Operating Systems', 'Operating Systems Lab'].map((label, i) => ({
+    id: String(i + 1),
+    label,
+    values: { 'COURSE NAME': label },
+  }))
+  assert.deepEqual(
+    await resolveOptions('course', options, { kind: 'materials', course: 'operating' }, [], ''),
+    []
+  )
+  assert.deepEqual(
+    await resolveOptions('course', options, { kind: 'materials', course: 'os' }, [], ''),
+    options.slice(0, 1)
+  )
+  const rows = Array.from({ length: 60 }, (_, i) => ({
+    label: 'lecture ' + i,
+    id: String(i + 1),
+    values: { MODULE: '3' },
+  }))
+  assert.equal(
+    (await resolveOptions('materials', rows, { kind: 'materials', module: 3 }, [], '')).length,
+    60
+  )
+  const view = modelView({
+    command: 'course-page',
+    taskId: 'abcdefghijklmnop',
+    revision: 1,
+    status: 'select',
+    message: 'choose files',
+    options: rows,
+  })
+  assert.equal(view.count, 60)
+  assert.equal(view.matches?.length, 4)
+  assert.doesNotMatch(JSON.stringify(view), /lecture 59|continuation/)
+})
+
+test('model inputs cannot authorize a write. impossible dates and incomplete drafts fail review', () => {
+  assert.deepEqual(
+    continueInput.parse({ taskId: 'abcdefghijklmnop', action: 'submit', confirm: true }),
+    { taskId: 'abcdefghijklmnop' }
+  )
+  assert.deepEqual(requestInput.parse({ kind: 'leave', apply: true }), { kind: 'leave' })
+  const fields = formFields(
+    { kind: 'leave', place: 'home', reason: 'visit' },
+    { success: true, tables: [{ headers: [], rows: [['leaveCode', 'HT1', 'HOME TOWN']] }] }
+  )
+  assert.ok(formError(fields))
+  assert.equal(fields[0]?.value, 'HT1')
+  assert.equal(requestInput.safeParse({ kind: 'leave', fromDate: '2027-02-30' }).success, false)
+})
+
+const url = process.env.VTOP_TEST_DATABASE_URL
+test(
+  'offline portal, claims and readback',
+  { skip: !url && 'requires disposable local VTOP_TEST_DATABASE_URL' },
+  async t => {
+    assert.match(url!, /^postgresql:\/\/root@127\.0\.0\.1:\d+\//)
+    process.env.DATABASE_URL = url
+    process.env.VTOP_CREDENTIALS_KEY = randomBytes(32).toString('base64')
+    process.env.NEXTAUTH_URL = 'http://localhost:41837'
+    const { prisma } = await import('../lib/prisma')
+    const { saveVTOPCredentials } = await import('../lib/vtop-credential-store')
+    const { startTask, changeTask, getTask } = await import('../lib/vtop-task')
+    const { startProxy } = require('../services/proxy-service/test/helpers')
+    const settings = {
+      BINARY_PATH: require.resolve('../services/proxy-service/test/fixtures/session'),
+      FAKE_RECEIPT: 'timeout',
+      CLI_TIMEOUT: '850',
+      FAKE_MANY: '1',
+    }
+    let proxy = await startProxy(settings)
+    process.env.VTOP_PROXY_URL = proxy.base
+    process.env.VTOP_PROXY_API_KEY = 'test-proxy-key'
+    const { id: userId } = await prisma.user.create({ data: {} })
+    t.after(async () => {
+      await proxy.close()
+      await prisma.user.delete({ where: { id: userId } })
+      await prisma.$disconnect()
+    })
+    const ctx = { userId }
+    const link = async (password: string) =>
+      saveVTOPCredentials(userId, { username: '21BCE0321', password })
+    const missing = await startTask(ctx, { kind: 'materials', course: 'CSE2001' })
+    assert.equal(missing.status, 'link')
+    await link('wrong')
+    const bad = await changeTask(ctx, missing.taskId, missing.revision, { action: 'resume' })
+    assert.equal(bad?.errorKind, 'invalid_credentials')
+    const paused = await startTask(ctx, { kind: 'materials' })
+    assert.equal(paused.status, 'link')
+    assert.equal(proxy.spawns(), 1)
+    await link('locked')
+    assert.equal((await startTask(ctx, { kind: 'materials' })).errorKind, 'account_locked')
+    const lockedCount = proxy.spawns()
+    assert.equal((await startTask(ctx, { kind: 'materials' })).errorKind, 'account_locked')
+    assert.equal(proxy.spawns(), lockedCount)
+    await link('down')
+    assert.equal((await startTask(ctx, { kind: 'materials' })).errorKind, 'vtop_unavailable')
+    await link('samplepass')
+    assert.equal(
+      (await startTask(ctx, { kind: 'materials', course: 'MAT1011' })).errorKind,
+      'not_found'
+    )
+    const pick = await changeTask(ctx, missing.taskId, bad!.revision, { action: 'resume' })
+    assert.equal(pick?.options?.length, 60)
+    assert.equal(await getTask('another-user', missing.taskId), null)
+    await proxy.close()
+    proxy = await startProxy(settings)
+    process.env.VTOP_PROXY_URL = proxy.base
+    const saved: string[] = []
+    const files = await changeTask(
+      {
+        ...ctx,
+        saveFiles: async (user, files, progress, signal) => {
+          const { keepFiles } = await import('../lib/vtop-files')
+          return keepFiles(user, files, progress, signal, async upload => {
+            saved.push(upload.key)
+          })
+        },
+      },
+      pick!.taskId,
+      pick!.revision,
+      { action: 'select', ids: ['1', '3'] }
+    )
+    assert.equal(files?.files?.length, 2, JSON.stringify(files))
+    assert.equal(saved.length, 2)
+    assert.equal(proxy.spawns(), 1)
+    const start = await startTask(ctx, {
+      kind: 'leave',
+      place: 'home',
+      reason: 'visit',
+      type: 'home town',
+    })
+    assert.equal(start.status, 'form')
+    assert.equal(
+      (await changeTask(ctx, start.taskId, start.revision, { action: 'submit' }))?.status,
+      'form'
+    )
+    const fields = {
+      fromDate: '2030-09-01',
+      toDate: '2030-09-02',
+      fromTime: '08:00',
+      toTime: '18:00',
+      leaveCode: 'HT1',
+      visitingPlace: 'home',
+      reason: 'visit',
+    }
+    const review = await changeTask(ctx, start.taskId, start.revision, { action: 'review', fields })
+    assert.equal(review?.status, 'review', JSON.stringify(review))
+    await prisma.vtopTask.update({
+      where: { id: start.taskId },
+      data: { updatedAt: new Date(Date.now() - 11 * 60000) },
+    })
+    const edit = await changeTask(ctx, start.taskId, review!.revision, { action: 'submit' })
+    assert.equal(edit?.status, 'form')
+    assert.equal(
+      (await changeTask(ctx, start.taskId, review!.revision, { action: 'submit' }))?.status,
+      'form'
+    )
+    const final = await changeTask(ctx, start.taskId, edit!.revision, {
+      action: 'review',
+      fields: { ...fields, reason: 'family visit' },
+    })
+    const confirm = () => changeTask(ctx, start.taskId, final!.revision, { action: 'submit' })
+    await Promise.all([confirm(), confirm()])
+    const card = (await getTask(userId, start.taskId))?.state.card
+    assert.equal(card?.status, 'submitted', JSON.stringify(card))
+    assert.match(card!.data!, /family visit/)
+    await confirm()
+    assert.equal(readFileSync(join(proxy.tmp, 'leave-receipt.count'), 'utf8'), '1')
+    for (const kind of ['nightslip', 'facility'] as const) {
+      const task = await startTask(ctx, {
+        kind,
+        place: 'SJT',
+        reason: 'late lab',
+        fromDate: '2030-09-01',
+        fromTime: '18:00',
+        toDate: '2030-09-01',
+        toTime: '20:00',
+      })
+      assert.equal(task.status, 'form', JSON.stringify(task))
+      const fields = Object.fromEntries(task.fields!.map(f => [f.name, f.value]))
+      const review = await changeTask(ctx, task.taskId, task.revision, { action: 'review', fields })
+      assert.equal(review?.status, 'review', JSON.stringify(review))
+      const submitted = await changeTask(ctx, task.taskId, review!.revision, { action: 'submit' })
+      assert.equal(submitted?.status, 'submitted', JSON.stringify(submitted))
+    }
+    await prisma.vTOPSnapshot.create({
+      data: {
+        userId,
+        command: 'timetable',
+        data: {
+          structured_data: {
+            classes: [
+              {
+                day: 'Mon',
+                time: '08:00 - 08:50',
+                course: 'CSE1001 - Programming',
+                faculty: 'Anuj Kumar',
+              },
+              {
+                day: 'Tue',
+                time: '09:00 - 09:50',
+                course: 'CSE2001 - Data Structures',
+                faculty: 'Meera Iyer',
+              },
+            ],
+          },
+        },
+      },
+    })
+    const { listVtopLectures } = await import('../lib/vtop-session')
+    const before = proxy.spawns()
+    const listed = await listVtopLectures(userId)
+    assert.ok(typeof listed !== 'string')
+    assert.deepEqual(listed.unresolved, [])
+    assert.deepEqual([...new Set(listed.lectures.map(l => l.course))].sort(), [
+      'CSE1001',
+      'CSE2001',
+    ])
+    assert.equal(proxy.spawns() - before, 1)
+    const expired = await startTask(ctx, { kind: 'materials' })
+    await prisma.vtopTask.update({
+      where: { id: expired.taskId },
+      data: { expiresAt: new Date(0) },
+    })
+    assert.equal(
+      await changeTask(ctx, expired.taskId, expired.revision, { action: 'resume' }),
+      null
+    )
+    const draft = await startTask(ctx, { kind: 'leave' })
+    assert.equal(
+      (await changeTask(ctx, draft.taskId, draft.revision, { action: 'cancel' }))?.status,
+      'cancelled'
+    )
+    assert.equal(
+      (await changeTask(ctx, draft.taskId, draft.revision, { action: 'resume' }))?.status,
+      'cancelled'
+    )
+  }
+)

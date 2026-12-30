@@ -1,0 +1,309 @@
+diff --git a/cmd/proxy_command.go b/cmd/proxy_command.go
+index 6ed3280..560a0e8 100644
+--- a/cmd/proxy_command.go
++++ b/cmd/proxy_command.go
+@@ -21,12 +21,21 @@ import (
+ )
+ 
+ var proxyCmd = &cobra.Command{
+-	Use:                "proxy <username> <password> <command> [flags]",
+-	Short:              "Machine-facing entrypoint used by the proxy + MCP services",
+-	Hidden:             true,
+-	Args:               cobra.MinimumNArgs(3),
++	Use:    "proxy <username> <password> <command> [flags]",
++	Short:  "Machine-facing entrypoint used by the proxy + MCP services",
++	Hidden: true,
++	Args: func(cmd *cobra.Command, args []string) error {
++		if len(args) == 1 && args[0] == "--session" {
++			return nil
++		}
++		return cobra.MinimumNArgs(3)(cmd, args)
++	},
+ 	DisableFlagParsing: true,
+ 	Run: func(cmd *cobra.Command, args []string) {
++		if len(args) == 1 {
++			runSession(os.Stdin)
++			return
++		}
+ 		runProxyCommand(args)
+ 	},
+ }
+diff --git a/cmd/session.go b/cmd/session.go
+new file mode 100644
+index 0000000..2b0f829
+--- /dev/null
++++ b/cmd/session.go
+@@ -0,0 +1,122 @@
++package cmd
++
++import (
++	"bufio"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"os"
++	"strings"
++	"sync/atomic"
++	"time"
++
++	"cli-top/debug"
++	"cli-top/helpers"
++	"cli-top/internal/proxyutil"
++	"cli-top/types"
++)
++
++type sessionRequest struct {
++	Username string   `json:"username"`
++	Password string   `json:"password"`
++	Command  string   `json:"command"`
++	Args     []string `json:"args"`
++}
++
++func sessionError(command, kind, message string) {
++	start := time.Now()
++	response := proxyResponse{
++		Command:     command,
++		Version:     debug.Version,
++		RequestedAt: start.UTC().Format(time.RFC3339Nano),
++		Error:       &proxyError{Kind: kind, Message: message},
++	}
++	response.print(start)
++}
++
++func runSession(input io.Reader) {
++	hardLimit := time.AfterFunc(5*time.Minute, func() { os.Exit(1) })
++	defer hardLimit.Stop()
++	scanner := bufio.NewScanner(input)
++	var cookies types.Cookies
++	var regNo string
++
++	previous, exists := os.LookupEnv("CLI_TOP_PROXY_MODE")
++	os.Setenv("CLI_TOP_PROXY_MODE", "1")
++	if exists {
++		defer os.Setenv("CLI_TOP_PROXY_MODE", previous)
++	} else {
++		defer os.Unsetenv("CLI_TOP_PROXY_MODE")
++	}
++
++	// A refresh can replay a POST. Return control to the caller instead.
++	var expired atomic.Bool
++	restoreLogin := helpers.SetVtopLoginHandler(func() (types.Cookies, string, error) {
++		expired.Store(true)
++		return types.Cookies{}, "", errors.New("Session Timed Out")
++	})
++	defer restoreLogin()
++	fmt.Println("cli-top-session-v1")
++	for {
++		idleLimit := time.AfterFunc(90*time.Second, func() { os.Exit(1) })
++		ok := scanner.Scan()
++		idleLimit.Stop()
++		if !ok {
++			if scanner.Err() != nil {
++				sessionError("", "invalid_request", "unable to read session line (maximum 64 KiB)")
++			}
++			return
++		}
++		var request sessionRequest
++		if json.Unmarshal(scanner.Bytes(), &request) != nil || strings.TrimSpace(request.Command) == "" {
++			sessionError("", "invalid_request", "expected a JSON command")
++			continue
++		}
++		if regNo != "" && (request.Username != "" || request.Password != "") {
++			sessionError(request.Command, "invalid_request", "credentials are only accepted on the first command")
++			return
++		}
++		start := time.Now()
++		response := proxyResponse{
++			Command:     request.Command,
++			Version:     debug.Version,
++			RequestedAt: start.UTC().Format(time.RFC3339Nano),
++		}
++		switch helpers.CheckKillSwitch() {
++		case 2, 3:
++			fmt.Println("This version of cli-top has been decommissioned.")
++			return
++		}
++		if regNo == "" {
++			if strings.TrimSpace(request.Username) == "" || request.Password == "" {
++				sessionError(request.Command, "auth_failed", "missing VTOP credentials")
++				return
++			}
++			var err error
++			cookies, regNo, err = proxyLogin(request.Username, request.Password)
++			if err != nil {
++				response.Error = &proxyError{Kind: "auth_failed", Message: err.Error()}
++				response.print(start)
++				return
++			}
++		}
++		flags := proxyutil.ParseFlags(request.Args)
++		response.RegNo = regNo
++		response.Flags = flags
++		if request.Command == "sync" {
++			runSyncProxyCommand(&response, flags, cookies, regNo, start)
++			continue
++		}
++		result := executeSyncSubcommand(request.Command, flags, cookies, regNo)
++		response.Output = result.Output
++		response.StructuredRaw = result.StructuredRaw
++		response.Error = result.Error
++		response.Success = result.Success
++		if expired.Load() {
++			sessionError(request.Command, "session_expired", "VTOP session expired")
++			return
++		}
++		response.print(start)
++	}
++}
+diff --git a/cmd/session_test.go b/cmd/session_test.go
+new file mode 100644
+index 0000000..2f2952e
+--- /dev/null
++++ b/cmd/session_test.go
+@@ -0,0 +1,118 @@
++package cmd
++
++import (
++	"bytes"
++	"encoding/base64"
++	"fmt"
++	"image"
++	"image/jpeg"
++	"net/http"
++	"net/http/httptest"
++	"net/url"
++	"os"
++	"path/filepath"
++	"strings"
++	"sync/atomic"
++	"testing"
++
++	"cli-top/helpers"
++)
++
++type offlineTransport struct{ local *url.URL }
++
++func (o offlineTransport) RoundTrip(r *http.Request) (*http.Response, error) {
++	r = r.Clone(r.Context())
++	r.URL.Host = o.local.Host
++	r.URL.Scheme = o.local.Scheme
++	return http.DefaultTransport.RoundTrip(r)
++}
++
++func TestProxySession(t *testing.T) {
++	home := t.TempDir()
++	t.Setenv("HOME", home)
++	t.Chdir(home)
++	var captcha bytes.Buffer
++	jpeg.Encode(&captcha, image.NewRGBA(image.Rect(0, 0, 200, 40)), nil)
++	var logins atomic.Int32
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		switch r.URL.Path {
++		case "/latest.json":
++			fmt.Fprint(w, `{"version":"2.12.1","killSwitch":0}`)
++		case "/":
++			w.Header().Add("Set-Cookie", "JSESSIONID=before")
++			w.Header().Add("Set-Cookie", "SERVERID=server")
++			fmt.Fprint(w, `var csrfValue = /*abc*/'';`)
++		case "/vtop/prelogin/setup":
++			fmt.Fprintf(w, `<div id="captchaBlock"><img src="data:image/jpeg;base64,%s"></div>`, base64.StdEncoding.EncodeToString(captcha.Bytes()))
++		case "/vtop/login":
++			logins.Add(1)
++			if len(r.FormValue("captchaStr")) != 6 || r.FormValue("password") != "sample&only" {
++				t.Error("missing captcha or bad encoding")
++			}
++			w.Header().Add("Set-Cookie", "JSESSIONID=after")
++		case "/vtop/login/error":
++		case "/vtop/init/page":
++			fmt.Fprint(w, `var csrfValue = "abc"; let id = "21BCE0001";`)
++		default:
++			if !strings.Contains(r.Header.Get("Cookie"), "JSESSIONID=after") {
++				t.Error("session lost")
++			}
++			switch r.URL.Path {
++			case "/vtop/academics/common/Curriculum":
++				fmt.Fprint(w, `<div class="card categoty-card"><div class="row" style="cursor: pointer" onclick="categoryOnClick('core')"><div class="col-6">core</div></div></div>`)
++			case "/vtop/academics/common/curriculumCategoryView":
++				fmt.Fprint(w, `<table class="example"><tbody><tr><td>1</td><td>CSE1001</td><td>Operating Systems</td></tr></tbody></table>`)
++			case "/vtop/courseSyllabusDownload1":
++				fmt.Fprint(w, "%PDF-1.4 sample")
++			case "/vtop/hostels/student/leave/1":
++				fmt.Fprint(w, "Session Timed Out")
++			default:
++				t.Errorf("unexpected path %s", r.URL.Path)
++			}
++		}
++	}))
++	defer server.Close()
++	t.Setenv("CLI_TOP_LATEST_JSON_URL", server.URL+"/latest.json")
++	client := helpers.GetHTTPClient()
++	old := client.Transport
++	defer func() { client.Transport = old }()
++	u, _ := url.Parse(server.URL)
++	client.Transport = offlineTransport{u}
++	output, err := captureCommandOutput(func() error {
++		runSession(strings.NewReader(`{"username":"21BCE0001","password":"sample&only","command":"syllabus"}
++{"command":"syllabus","args":["--course","1"]}
++{"command":"leave"}
++`))
++		return nil
++	}, nil)
++	files := 0
++	filepath.Walk(home, func(path string, info os.FileInfo, err error) error {
++		if strings.HasSuffix(path, ".pdf") {
++			files++
++		}
++		return err
++	})
++	if err != nil || files != 1 || logins.Load() != 1 {
++		t.Fatalf("logins=%d files=%d err=%v", logins.Load(), files, err)
++	}
++	for _, want := range []string{"selection_required", "session_expired", "Operating Systems"} {
++		if !strings.Contains(output, want) {
++			t.Errorf("missing %q in session response", want)
++		}
++	}
++	if strings.Contains(output, "sample&only") {
++		t.Fatal("password in output")
++	}
++}
++
++func TestInvalidSessionInput(t *testing.T) {
++	for _, line := range []string{"{", "{}", strings.Repeat("a", 65536)} {
++		output, err := captureCommandOutput(func() error {
++			runSession(strings.NewReader(line + "\n"))
++			return nil
++		}, nil)
++		if err != nil || !strings.Contains(output, "invalid_request") {
++			t.Fatal("expected invalid request envelope")
++		}
++	}
++}
+diff --git a/docs/PROXY.md b/docs/PROXY.md
+new file mode 100644
+index 0000000..3e3b867
+--- /dev/null
++++ b/docs/PROXY.md
+@@ -0,0 +1,21 @@
++# Proxy sessions
++
++`cli-top proxy --session` starts a single-user process and prints
++`cli-top-session-v1`. Write one JSON object per line to stdin. Send credentials
++only with the first command. Keep stdin private. Close it when done.
++
++```json
++{"username":"student","password":"example","command":"syllabus"}
++{"command":"syllabus","args":["--course","1"]}
++```
++
++Wait for the proxy JSON response before sending the next line. As with
++`proxy`, login diagnostics can precede the response. Each response uses
++the existing command envelope, including selection tables. Continue by
++supplying the accumulated flags. A login error or a change of account
++ends the session. Invalid JSON produces an invalid_request error.
++Lines must be shorter than 64 KiB. An overlong line ends the session.
++
++The process stops after 90 seconds of idle time or five minutes total.
++On session_expired, start a new process. Replay only reads. A lost reply
++does not mean a submission failed. Check the status before acting again.

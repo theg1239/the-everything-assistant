@@ -32,9 +32,12 @@ console.log('Authenticated /stats completed in', Date.now() - start, 'ms')
 assert.equal((await get('/stats', { 'X-Proxy-Key': key })).status, 200)
 assert.equal((await get('/files/invalid/file.pdf')).status, 403)
 assert.equal((await post('/vtop', bearer)).status, 400)
-for (const path of ['/vtop/continue', '/sync?stream=1']) {
+for (const [path, kind] of [
+  ['/vtop/continue', 'token_invalid'],
+  ['/sync?stream=1', 'missing_credentials'],
+]) {
   const result = await post(path, bearer)
   assert.equal(result.status, 400, path)
-  assert.equal((await result.json()).errorKind, 'missing_credentials')
+  assert.equal((await result.json()).errorKind, kind)
 }
 console.log('Worker routing, authentication, closed bot routes and unsigned file rejection passed')

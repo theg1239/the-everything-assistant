@@ -22,8 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # Dummy values only. `prisma generate` requires DATABASE_URL (prisma.config.ts reads it
-      # with env()); nothing listens on this port in CI, so the one build-time query
+      # Dummy value only. Nothing listens on this port in CI, so the one build-time query
       # (/updates prerender) fails fast and the page falls back to an empty list.
       # `next build` needs no other env vars: OpenAI/Redis/R2/SMTP/auth are all read lazily.
       DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
@@ -58,6 +57,9 @@ jobs:
 
       - name: Build
         run: pnpm exec next build
+
+      - name: Build Cloudflare Worker
+        run: pnpm build:worker
 
   services:
     name: Service ${{ matrix.service }}

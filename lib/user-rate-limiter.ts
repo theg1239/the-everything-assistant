@@ -1,3 +1,4 @@
+import { requestResource } from './request-resource'
 import type { Redis } from '@upstash/redis'
 import * as z from 'zod'
 import { getRedis } from './redis'
@@ -325,13 +326,7 @@ export function loadUserRateLimitConfig(): UserRateLimitConfig {
   }
 }
 
-let sharedLimiter: UserRateLimiter | null = null
-
-/** Process-wide per-user limiter, configured from `USER_RATE_LIMIT_*` env vars. */
-export function getUserRateLimiter(): UserRateLimiter {
-  sharedLimiter ??= new UserRateLimiter(loadUserRateLimitConfig())
-  return sharedLimiter
-}
+export const getUserRateLimiter = requestResource(() => new UserRateLimiter(loadUserRateLimitConfig()))
 
 export class UserRateLimitError extends Error {
   /**
@@ -350,7 +345,7 @@ export class UserRateLimitError extends Error {
 export async function enforceUserRateLimit(userId: string | null | undefined): Promise<void> {
   // Check the env config before constructing the limiter: it requires Redis,
   // and deployments with limiting disabled shouldn't need Redis at all.
-  if (!userId || !(sharedLimiter?.getConfig() ?? loadUserRateLimitConfig()).enabled) return
+  if (!userId || !loadUserRateLimitConfig().enabled) return
   const result = await getUserRateLimiter().checkRateLimit(userId)
   if (!result.allowed) {
     // Only the exhausted window reports a non-zero reset time.

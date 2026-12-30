@@ -1,29 +1,20 @@
-/**
- * Per-instance loaders for the static datasets shipped in `public/` (faculty, syllabi,
- * FFCS, placements). They are fetched from the deployment's own URL — which works on
- * Node, Vercel and Workers alike — parsed/validated once, and shared by every request
- * the instance serves. Failures are not cached: the next call retries.
- */
+import { requestResource } from './request-resource'
+export { fetchAsset } from '@/lib/runtime'
 
-/** Absolute URL of a `public/` asset on this deployment (relative in the browser). */
-export function publicAssetUrl(path: string): string {
-  const base =
-    typeof window === 'undefined' ? process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000' : ''
-  return `${base}${path}`
-}
-
-/** Runs `load` once and shares its promise; a rejection clears the memo so it is retried. */
+// Reuse parsed data across the isolate, but only share in-flight I/O inside one Worker request.
 export function memoizeAsync<T>(load: () => Promise<T>): () => Promise<T> {
-  let pending: Promise<T> | null = null
-  return () => {
-    if (!pending) {
-      const attempt = load()
-      pending = attempt
-      attempt.catch(() => {
-        if (pending === attempt) pending = null
-      })
+  let resolved: { value: T } | undefined
+  const state = requestResource<{ pending?: Promise<T> }>(() => ({}))
+  return async () => {
+    if (resolved) return resolved.value
+    const request = state()
+    try {
+      const value = await (request.pending ??= load())
+      resolved = { value }
+      return value
+    } finally {
+      delete request.pending
     }
-    return pending
   }
 }
 

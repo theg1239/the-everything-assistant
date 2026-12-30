@@ -18,6 +18,7 @@ next-env.d.ts
 
 # prisma
 prisma/generated
+prisma/generated-worker
 
 # env files
 .env

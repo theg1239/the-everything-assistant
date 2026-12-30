@@ -1,28 +1,28 @@
-import { PrismaClient } from "@/prisma/generated/client"
+import { PrismaClient } from '@/prisma/generated/client'
 import { PrismaPg } from '@prisma/adapter-pg'
+import { requestResource } from './request-resource'
 
-declare global {
-  // Reused across dev HMR reloads so we don't open a new pool per reload.
-  var __prismaClient: PrismaClient | undefined
-  var __prismaBeforeExitHookRegistered: boolean | undefined
+const createClient = () =>
+  new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) })
+
+const getClient = requestResource(createClient)
+
+function nodeClient() {
+  const node = globalThis as typeof globalThis & { __prismaClient?: PrismaClient }
+  return (node.__prismaClient ??= createClient())
 }
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
-
-export const prisma =
-  globalThis.__prismaClient ??
-  new PrismaClient({ adapter })
-
-if (process.env.NODE_ENV !== 'production') {
-  globalThis.__prismaClient = prisma
-} 
-
-if (!globalThis.__prismaBeforeExitHookRegistered) {
-  process.on('beforeExit', async () => {
-    await prisma.$disconnect()
-  })
-  globalThis.__prismaBeforeExitHookRegistered = true
-}
+// NextAuth keeps this reference for the lifetime of the isolate. Resolve delegates at call time.
+export const prisma: PrismaClient =
+  typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers'
+    ? new Proxy(Object.create(null), {
+        get(_target, key) {
+          const client = getClient()
+          const value = Reflect.get(client, key)
+          return typeof value === 'function' ? value.bind(client) : value
+        },
+      })
+    : nodeClient()
 
 export async function checkDatabaseConnection(): Promise<boolean> {
   try {

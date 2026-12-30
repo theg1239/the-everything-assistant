@@ -21,7 +21,11 @@
     "test:performance:benchmark": "tsx scripts/test-performance.ts benchmark",
     "test:performance:stress": "tsx scripts/test-performance.ts stress",
     "test:performance:report": "tsx scripts/test-performance.ts report",
-    "test:performance:seed": "tsx scripts/test-performance.ts seed"
+    "test:performance:seed": "tsx scripts/test-performance.ts seed",
+    "build:worker": "prisma generate && cf build && next typegen",
+    "preview": "pnpm build:worker && vite preview",
+    "deploy:worker": "pnpm build:worker && cf deploy --prebuilt --no-provision",
+    "cf-typegen": "cf workers types"
   },
   "dependencies": {
     "@ai-sdk/mcp": "^2.0.88",

@@ -5,7 +5,7 @@ import Papa from 'papaparse'
 import * as z from 'zod'
 import { defaultProviderOptions, languageModel } from '@/lib/ai'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
-import { memoizeAsyncByKey, publicAssetUrl } from '@/lib/static-data'
+import { memoizeAsyncByKey, fetchAsset } from '@/lib/static-data'
 
 interface Company {
   name: string
@@ -62,7 +62,7 @@ async function readPlacementCsv(fileName: string): Promise<string> {
     return await fs.readFile(path.join(process.cwd(), 'public', 'placements', fileName), 'utf-8')
   } catch (fsError) {
     // No `public/` on the filesystem (Cloudflare Workers, trimmed serverless bundles).
-    const response = await fetch(publicAssetUrl(`/placements/${fileName}`))
+    const response = await fetchAsset(`/placements/${fileName}`)
     if (!response.ok) {
       throw new Error(
         `Could not read placements/${fileName} from disk (${String(fsError)}) or URL (${response.status})`

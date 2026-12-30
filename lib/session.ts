@@ -50,7 +50,6 @@ export async function readSessionTokenHash(): Promise<string | null> {
 
 type MfaKvGlobal = typeof globalThis & { __mfaDevMemoryKv?: MfaKv }
 
-let upstashKv: MfaKv | undefined
 let warnedUnavailable = false
 
 /**
@@ -60,10 +59,7 @@ let warnedUnavailable = false
  */
 export function getMfaKv(): MfaKv | null {
   const redis = getRedis()
-  if (redis) {
-    upstashKv ??= createUpstashMfaKv(redis)
-    return upstashKv
-  }
+  if (redis) return createUpstashMfaKv(redis)
   if (process.env.NODE_ENV === 'development') {
     // On globalThis so route handlers and server components share it across module instances.
     const scope: MfaKvGlobal = globalThis

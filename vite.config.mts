@@ -30,7 +30,7 @@ export default defineConfig({
     ],
   },
   plugins: [
-    vinext({ react: { compiler: true } }),
+    vinext(),
     cloudflare({ viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] } }),
   ],
 })

@@ -107,8 +107,8 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@tanstack/react-query-devtools": "^5.108.9",
     "@cloudflare/vite-plugin": "2.2.3",
+    "@tanstack/react-query-devtools": "^5.108.9",
     "@types/crypto-js": "^4.2.2",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
@@ -123,7 +123,6 @@
     "@vitejs/plugin-rsc": "~0.5.41",
     "babel-plugin-react-compiler": "^1.0.0",
     "cf": "1.4.0",
-    "oxc-transform-react": "^0.164.0",
     "prettier": "^3.10.3",
     "prisma": "^7.10.1",
     "react-server-dom-webpack": "19.3.1",

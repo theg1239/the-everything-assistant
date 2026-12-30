@@ -294,9 +294,6 @@ importers:
       cf:
         specifier: 1.4.0
         version: 1.4.0(@types/node@26.6.12)
-      oxc-transform-react:
-        specifier: ^0.164.0
-        version: 0.164.0
       prettier:
         specifier: ^3.10.3
         version: 3.10.3
@@ -11022,6 +11019,7 @@ snapshots:
       '@oxc-transform-react/binding-win32-arm64-msvc': 0.164.0
       '@oxc-transform-react/binding-win32-ia32-msvc': 0.164.0
       '@oxc-transform-react/binding-win32-x64-msvc': 0.164.0
+    optional: true
 
   p-finally@1.0.0: {}
 

@@ -30,11 +30,14 @@ import { Screen } from './screen'
 import { Queue, Songs } from './songs'
 
 function Timeline() {
+  const { song, offline } = useNowPlaying()
   const { time, length } = usePlayhead()
   const [held, hold] = useState<number>()
-  const at = held ?? Math.min(time, length || time)
+  const total = song ? length : 0
+  const at = song ? (held ?? Math.min(time, total || time)) : 0
+  const disabled = !song || !total || offline
   function release() {
-    if (held !== undefined) controls.seek(held)
+    if (held !== undefined && !disabled) controls.seek(held)
     hold(undefined)
   }
   return (
@@ -42,14 +45,14 @@ function Timeline() {
       <input
         type="range"
         aria-label="position in song"
-        aria-valuetext={`${clock(at)} of ${clock(length)}`}
+        aria-valuetext={`${clock(at)} of ${clock(total)}`}
         className="song-time block h-7 w-full cursor-pointer bg-transparent accent-primary disabled:cursor-default"
-        style={{ '--at': length ? at / length : 0 } as CSSProperties}
+        style={{ '--at': total ? at / total : 0 } as CSSProperties}
         min={0}
-        max={length || 1}
+        max={total || 1}
         step={1}
-        value={length ? at : 0}
-        disabled={!length}
+        value={total ? at : 0}
+        disabled={disabled}
         onChange={event => hold(event.currentTarget.valueAsNumber)}
         onPointerUp={release}
         onKeyUp={release}
@@ -57,7 +60,7 @@ function Timeline() {
       />
       <div aria-hidden className="flex justify-between text-xs tabular-nums text-muted-foreground">
         <span>{clock(at)}</span>
-        <span>{length ? clock(length) : ''}</span>
+        <span>{total ? clock(total) : ''}</span>
       </div>
     </div>
   )
@@ -105,7 +108,7 @@ const repeats: Record<Loop, string> = {
 }
 
 function Controls() {
-  const { song, playing, together } = useNowPlaying()
+  const { song, playing, together, offline } = useNowPlaying()
   const { loop, isShuffled, setLoop, toggleShuffle, previousTrack } = useMiniPlayerStore()
   return (
     <div className="flex items-center justify-center">
@@ -124,12 +127,12 @@ function Controls() {
       <Control
         big
         label={playing ? 'pause' : 'play'}
-        disabled={!song}
+        disabled={!song || offline}
         onClick={() => controls.play()}
       >
         {playing ? <Pause size={26} /> : <Play size={26} />}
       </Control>
-      <Control label="next song" disabled={!song} onClick={controls.next}>
+      <Control label="next song" disabled={!song || offline} onClick={controls.next}>
         <SkipForward size={22} />
       </Control>
       {!together && (
@@ -142,7 +145,7 @@ function Controls() {
 }
 
 function Lyrics() {
-  const { song } = useNowPlaying()
+  const { song, offline } = useNowPlaying()
   const { data = [], isPending, isError } = useLyrics(song)
   const timed = data[0]?.at !== undefined
   const line = usePlayhead(({ time }) =>
@@ -180,9 +183,10 @@ function Lyrics() {
           <button
             key={i}
             type="button"
+            disabled={offline}
             ref={i === line ? current : undefined}
             aria-current={i === line || undefined}
-            className="rounded-lg px-1 py-1 text-left text-muted-foreground transition-colors duration-200 hover:text-foreground aria-[current]:text-primary"
+            className="rounded-lg px-1 py-1 text-left text-muted-foreground transition-colors duration-200 hover:text-foreground aria-[current]:text-primary disabled:opacity-60"
             onClick={() => controls.seek(at)}
           >
             {words}
@@ -222,6 +226,8 @@ export default function Player() {
   const { open, setOpen, initializeLibrary } = useMiniPlayerStore()
   const { isOpen } = useSidebar()
   const phone = useMediaQuery('(max-width: 760px)')
+  const short = useMediaQuery('(max-height: 740px)')
+  const scrollSheet = phone && short
   const { song, together } = useNowPlaying()
   const [tab, setTab] = useState<'songs' | 'lyrics'>('songs')
   const shown = open && (phone || isOpen)
@@ -281,36 +287,49 @@ export default function Player() {
             <X size={18} />
           </button>
         </header>
-        <Screen />
-        <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 pb-2 pt-3">
-          <div className="min-h-[2.875rem] px-1">
-            <p className="truncate font-medium leading-snug" title={song?.title}>
-              {song?.title ?? (together ? 'the queue is empty' : 'nothing playing')}
-            </p>
-            <p className="truncate text-sm text-muted-foreground">{song?.artist}</p>
-          </div>
-          <Timeline />
-          <Controls />
-          <RoomStrip />
-          <div role="group" aria-label="show" className="flex gap-4 px-1">
-            {(['songs', 'lyrics'] as const).map(name => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={tab === name}
-                onClick={() => setTab(name)}
-                className="min-h-10 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-150 aria-pressed:border-primary aria-pressed:text-foreground max-md:min-h-11"
-              >
-                {name === 'songs' && together ? 'queue' : name}
-              </button>
-            ))}
-          </div>
-        </div>
         <div
-          data-scroll
-          className="relative -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 [scrollbar-width:none]"
+          data-scroll={scrollSheet || undefined}
+          className={
+            scrollSheet
+              ? 'relative -mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-1 pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-width:none]'
+              : 'flex min-h-0 flex-1 flex-col'
+          }
         >
-          {tab === 'lyrics' ? <Lyrics /> : together ? <Queue /> : <Songs />}
+          <Screen />
+          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 pb-2 pt-3">
+            <div className="min-h-[2.875rem] px-1">
+              <p className="truncate font-medium leading-snug" title={song?.title}>
+                {song?.title ?? (together ? 'the queue is empty' : 'nothing playing')}
+              </p>
+              <p className="truncate text-sm text-muted-foreground">{song?.artist}</p>
+            </div>
+            <Timeline />
+            <Controls />
+            <RoomStrip />
+            <div role="group" aria-label="show" className="flex gap-4 px-1">
+              {(['songs', 'lyrics'] as const).map(name => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={tab === name}
+                  onClick={() => setTab(name)}
+                  className="min-h-10 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-150 aria-pressed:border-primary aria-pressed:text-foreground max-md:min-h-11"
+                >
+                  {name === 'songs' && together ? 'queue' : name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div
+            data-scroll={!scrollSheet || undefined}
+            className={
+              scrollSheet
+                ? 'shrink-0'
+                : 'relative -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 [scrollbar-width:none]'
+            }
+          >
+            {tab === 'lyrics' ? <Lyrics /> : together ? <Queue /> : <Songs />}
+          </div>
         </div>
       </section>
     </>

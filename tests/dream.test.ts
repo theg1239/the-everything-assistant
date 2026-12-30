@@ -10,6 +10,10 @@ const evidence: Evidence = {
   day: '2026-12-30',
   time: '07:30',
   facts: [{ name: 'place', value: 'SJT 301', about: 'room' }],
+  lectures: [],
+  messages: [],
+  daysOff: [],
+  assignments: [],
   courses: [{ code: 'BCSE303L', title: hostile, faculty: null, marks: [], attendance: null }],
   personal: {
     questions: [{ chatId: 'own', content: hostile, date: '2026-12-29' }],

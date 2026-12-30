@@ -21,6 +21,8 @@ export function reader(userId: string, day: string): Reader {
   return async (query, abortSignal) => {
     const tools = { toolCallId: crypto.randomUUID(), messages: [], context: {}, abortSignal }
     switch (query.kind) {
+      case 'document':
+        return null
       case 'conversation':
         if (!(await memoryService.isMemoryEnabled(userId))) return null
         return prisma.message.findMany({
@@ -105,7 +107,7 @@ export async function context(
   const [personal, mail] = await Promise.all([
     personalContext(userId),
     prisma.dream.findMany({
-      where: { userId, sentAt: { not: null } },
+      where: { userId, OR: [{ sentAt: { not: null } }, { feedback: { not: null } }] },
       orderBy: { day: 'desc' },
       take: 4,
       select: { email: true, feedback: true },
@@ -124,5 +126,11 @@ export async function context(
       .slice(0, 32)
       .map(c => c.text),
     courses: state.courses,
+    lectures: [],
+    messages: [],
+    daysOff: [],
+    assignments: state.deadlines
+      .filter(a => !a.done)
+      .map(({ id, course, title }) => ({ id, course, title })),
   }
 }

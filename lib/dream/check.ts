@@ -16,9 +16,11 @@ export function checkDraft(body: string, facts: Facts, links?: ReadonlySet<strin
   const errors = checkPage(body, facts, links)
   if (/\b(vit|vellore)\b/i.test(body)) errors.push('omit campus and city names')
   if (/!\[|<Result\b/.test(body)) errors.push('no remote images or chat results')
+  if ((body.match(/^ {0,3}<Choice\b/gm)?.length ?? 0) > 1)
+    errors.push('at most one optional choice')
   // Catch hard-coded claims even if the invented value appears nowhere in the evidence.
   if (
-    /\b\d+(?:\.\d+)?\s*%(?!\w)|\b\d{1,2}:\d{2}\b|\b(?:room|seat)\s*(?:[a-z]+\s*)?\d+\b/i.test(
+    /\b\d{1,2}:\d{2}\b|\b(?:room|seat)\s*(?:[a-z]+\s*)?\d+\b/i.test(
       body.replace(/^```sketch[^]*?^```/gm, '').replace(/^<[A-Z].*$/gm, '')
     )
   )

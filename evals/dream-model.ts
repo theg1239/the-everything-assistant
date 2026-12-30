@@ -39,6 +39,10 @@ export function scriptedModel(calls: [string, object][], verdict = {}) {
           text: JSON.stringify({
             unsupported: [],
             unsafe: [],
+            answersChecked: 0,
+            wrongAnswers: [],
+            gradedSolutions: [],
+            inventedCloseness: [],
             approvedAdditions: [0],
             approvedRetirements: [],
             lasting: false,

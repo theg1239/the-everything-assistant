@@ -655,6 +655,7 @@ const PureMessageBubble = ({
       {!isUser && !interrupted && !isLoading && chatId && (hasContent || hasVisibleToolCalls) && (
         <MessageActions
           messageId={message.id}
+          vote={typeof message.metadata?.vote === 'boolean' ? message.metadata.vote : undefined}
           chatId={chatId}
           content={message.content}
           onRegenerate={onRevise && (() => onRevise(message))}

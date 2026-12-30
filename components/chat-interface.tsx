@@ -577,8 +577,18 @@ function PureChatInterfaceComponent({
     messages: initialUiMessages,
     throttle: throttleText ? 100 : undefined,
     transport: chatTransport,
-    onFinish: ({ message, isError }) => {
+    onFinish: ({ message, messages: completed, isError }) => {
       if (isGuest || isError || message.role !== 'assistant') return
+      if (!shared && message.metadata?.parentId !== completed.at(-3)?.id) {
+        void fetchPersistedChatMessages(resolvedChatId)
+          .then(page => {
+            if (page.at(-1)?.id !== message.id) return
+            setUiMessages(current =>
+              current.at(-1)?.id === message.id ? legacyMessagesToUiMessages(page) : current
+            )
+          })
+          .catch(() => {})
+      }
       if (isFirstMessageInNewChat) {
         setIsFirstMessageInNewChat(false)
         const title = readString(message.metadata?.chatTitle)

@@ -22,7 +22,12 @@ function transcript(t: test.TestContext) {
     chat: { findUnique: async () => chat },
     message: {
       findMany: async ({ take }: { take: number }) => rows.slice(-take).reverse(),
-      findFirst: async ({ where }: { where: { id: string } }) => rows.find(m => m.id === where.id),
+      findFirst: async ({ where }: { where: { id?: string } }) =>
+        where.id ? rows.find(m => m.id === where.id) : rows.at(-1),
+      delete: async ({ where }: { where: { id: string } }) => {
+        const index = rows.findIndex(m => m.id === where.id)
+        if (index >= 0) rows.splice(index, 1)
+      },
       deleteMany: async () => rows.splice(1),
       create: async ({ data }: { data: (typeof saved)[number] }) => rows.push(data),
     },
@@ -50,4 +55,38 @@ test('regenerating from a stale tab cannot remove a later correction', async t =
     TurnConflict
   )
   assert.deepEqual(rows, saved)
+})
+
+test('regenerating the last answer keeps every question exactly once', async t => {
+  const rows = transcript(t)
+  const turn = await beginTurn(
+    'owner',
+    'chat',
+    { ...question, id: '2', content: 'correction: ZEBRA' },
+    '3'
+  )
+  assert.deepEqual(rows.slice(0, -1), saved.slice(0, -1))
+  assert.equal(rows.at(-1)?.id, turn.id)
+  assert.deepEqual(
+    turn.history.map(m => m.content),
+    saved.slice(0, -1).map(m => m.content)
+  )
+})
+
+test('the owner sees a saved downvote when reopening a page of answers', async t => {
+  const { getMessagesPage } = await import('../lib/db')
+  const { toClientMessage, chatHistoryPageResponseSchema } = await import('../lib/chat-history')
+  const { message } = prisma
+  Object.assign(prisma, {
+    message: {
+      findMany: async () => [{ ...saved[3], votes: [{ is_upvoted: false }] }],
+    },
+  })
+  t.after(() => {
+    Object.assign(prisma, { message })
+  })
+  const page = await getMessagesPage('chat', { limit: 2 })
+  const response = Response.json({ ...page, messages: page.messages.map(toClientMessage) })
+  const chat = chatHistoryPageResponseSchema.parse(await response.json())
+  assert.equal(chat.messages[0]?.metadata?.vote, false)
 })

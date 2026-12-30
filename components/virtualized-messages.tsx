@@ -136,7 +136,9 @@ export const VirtualizedMessages = memo(
             !message.metadata?.sharedHistory &&
             editableFrom >= 0 &&
             hiddenCount + idx >= editableFrom &&
-            (message.role === 'user' || messages[hiddenCount + idx - 1]?.role === 'user')
+            (message.role === 'user' ||
+              (idx === visibleMessages.length - 1 &&
+                messages[hiddenCount + idx - 1]?.role === 'user'))
               ? onRevise
               : undefined
           }

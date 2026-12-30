@@ -58,7 +58,9 @@ function readAttachments(value: Prisma.JsonValue): Attachment[] | undefined {
 function toToolInvocationsJson(toolInvocations: unknown): Prisma.InputJsonValue | undefined {
   if (!toolInvocations) return undefined
   try {
-    return sanitizeToolInvocations(Array.isArray(toolInvocations) ? toolInvocations : [toolInvocations])
+    return sanitizeToolInvocations(
+      Array.isArray(toolInvocations) ? toolInvocations : [toolInvocations]
+    )
   } catch (error) {
     console.error('Failed to serialize toolInvocations for DB:', error)
     return undefined
@@ -97,6 +99,7 @@ export interface Message {
   toolInvocations?: StoredToolInvocation[]
   attachments?: Attachment[]
   created_at: Date
+  vote?: boolean
 }
 
 export interface Vote {
@@ -427,7 +430,8 @@ export async function getTokenUsageSummary() {
     _count: { _all: true },
   })
   return {
-    from: from.toISOString(), to: to.toISOString(),
+    from: from.toISOString(),
+    to: to.toISOString(),
     totalPromptTokens: _sum.inputTokens ?? 0,
     totalCompletionTokens: _sum.outputTokens ?? 0,
     totalTokens: _sum.totalTokens ?? 0,
@@ -454,7 +458,7 @@ const messageSelect = {
 } as const
 
 /** DB row -> `Message` (raw tool-invocation JSON is sanitized and not carried along). */
-const toMessage = ({
+export const toMessage = ({
   tool_invocations,
   attachments,
   role,
@@ -503,11 +507,17 @@ export async function getMessagesPage(
       where: { chatId, ...olderThan },
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       take: limit + 1,
-      select: messageSelect,
+      select: { ...messageSelect, votes: { where: { chatId }, select: { is_upvoted: true } } },
     })
     const hasMore = rows.length > limit
     const page = hasMore ? rows.slice(0, limit) : rows
-    return { messages: page.reverse().map(toMessage), hasMore }
+    return {
+      messages: page.reverse().map(({ votes, ...row }) => ({
+        ...toMessage(row),
+        vote: votes[0]?.is_upvoted,
+      })),
+      hasMore,
+    }
   } catch (error) {
     console.error('Error getting messages page:', error)
     return { messages: [], hasMore: false }

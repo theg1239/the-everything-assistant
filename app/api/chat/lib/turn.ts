@@ -1,6 +1,8 @@
 import { TURN_TIMEOUT_MS } from '@/lib/chat-errors'
 import { generateId } from 'ai'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
+import { CHAT_HISTORY_PAGE_SIZE } from '@/lib/chat-history'
+import { toMessage } from '@/lib/db'
 import { prisma } from '@/lib/prisma'
 import { sanitizeToolInvocations } from '@/lib/sanitize-tools'
 import { extractTitleFromContent } from '@/lib/utils'
@@ -31,7 +33,7 @@ function marker(id: string, status: TurnStatus) {
 export async function beginTurn(
   userId: string,
   chatId: string,
-  question: LegacyMessage | undefined,
+  question: LegacyMessage,
   replaceFrom?: string
 ) {
   const id = generateId()
@@ -40,8 +42,8 @@ export async function beginTurn(
       where: { id: chatId },
       select: { userId: true, title: true, path: true },
     })
-    if (existing && existing.userId !== userId) throw new TurnConflict()
-    if (!existing && (replaceFrom || !question)) throw new TurnConflict()
+    if (existing && (existing.userId !== userId || !existing.path)) throw new TurnConflict()
+    if (!existing && replaceFrom) throw new TurnConflict()
     const chat =
       existing ??
       (await tx.chat.create({
@@ -49,17 +51,17 @@ export async function beginTurn(
           id: chatId,
           userId,
           path: `/chat/${chatId}`,
-          title: extractTitleFromContent(question?.content ?? ''),
+          title: extractTitleFromContent(question.content),
         },
       }))
 
-    let regenerate = false
-    if (replaceFrom) {
+    const editing = replaceFrom === question.id
+    if (editing) {
       const target = await tx.message.findFirst({
-        where: { chatId, id: replaceFrom },
-        select: { id: true, role: true, created_at: true },
+        where: { chatId, id: question.id, role: 'user' },
+        select: { id: true, created_at: true },
       })
-      if (!target || !question) throw new TurnConflict()
+      if (!target) throw new TurnConflict()
       await tx.message.deleteMany({
         where: {
           chatId,
@@ -69,53 +71,48 @@ export async function beginTurn(
           ],
         },
       })
-      regenerate = target.role === 'assistant'
-      if (!regenerate && target.role !== 'user') throw new TurnConflict()
     }
 
     const latest = await tx.message.findMany({
       where: { chatId },
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
-      take: 2,
-      select: { id: true, role: true, created_at: true },
+      take: CHAT_HISTORY_PAGE_SIZE,
     })
+    const reply = latest[0]?.role === 'assistant' ? latest[0] : undefined
+    const previous = reply ? latest[1] : latest[0]
     let timestamp = Math.max(Date.now(), (latest[0]?.created_at.getTime() ?? 0) + 1)
-    if (question) {
-      const previous = latest[0]?.role === 'assistant' ? latest[1] : latest[0]
-      if (regenerate && latest[0]?.id !== question.id) throw new TurnConflict()
-      if (previous?.id === question.id) {
-        const sameQuestion = await tx.message.findFirst({
-          where: { id: question.id, chatId, role: 'user', content: question.content },
-          select: { id: true },
-        })
-        if (!sameQuestion) throw new TurnConflict()
-        const reply = latest[0]
-        if (reply?.role === 'assistant') {
-          const expired = Date.now() - reply.created_at.getTime() >= TURN_TIMEOUT_MS
-          const row = await tx.message.findUniqueOrThrow({
-            where: { id: reply.id },
-            select: { tool_invocations: true },
-          })
-          const state = Array.isArray(row.tool_invocations) && row.tool_invocations[0]
-          if (!isRecord(state) || state.toolName !== 'chatTurn' || !isRecord(state.result))
-            throw new TurnConflict()
-          if (!expired && !['failed', 'stopped'].includes(String(state.result.status)))
-            throw new TurnConflict()
-          await tx.message.delete({ where: { id: reply.id } })
-        }
-      } else {
-        await tx.message.create({
-          data: {
-            chatId,
-            id: question.id,
-            role: 'user',
-            content: question.content,
-            attachments: question.attachments?.map(file => ({ ...file })),
-            created_at: new Date(timestamp++),
-          },
-        })
+    const regenerate = replaceFrom && !editing
+    if (regenerate && (reply?.id !== replaceFrom || previous?.id !== question.id))
+      throw new TurnConflict()
+    if (previous?.id === question.id) {
+      if (previous.role !== 'user' || previous.content !== question.content)
+        throw new TurnConflict()
+      if (reply && !regenerate) {
+        const expired = Date.now() - reply.created_at.getTime() >= TURN_TIMEOUT_MS
+        const state = Array.isArray(reply.tool_invocations) && reply.tool_invocations[0]
+        if (!isRecord(state) || state.toolName !== 'chatTurn' || !isRecord(state.result))
+          throw new TurnConflict()
+        if (!expired && !['failed', 'stopped'].includes(String(state.result.status)))
+          throw new TurnConflict()
       }
+      if (reply) {
+        await tx.message.delete({ where: { id: reply.id } })
+        latest.shift()
+      }
+    } else {
+      await tx.message.create({
+        data: {
+          chatId,
+          id: question.id,
+          role: 'user',
+          content: question.content,
+          attachments: question.attachments?.map(file => ({ ...file })),
+          created_at: new Date(timestamp++),
+        },
+      })
     }
+    const history: LegacyMessage[] = latest.reverse().map(toMessage)
+    if (previous?.id !== question.id) history.push(question)
     // Even a Worker terminated before the first token leaves a retryable turn.
     await tx.message.create({
       data: {
@@ -127,7 +124,7 @@ export async function beginTurn(
         tool_invocations: marker(id, 'generating'),
       },
     })
-    return { chatId, id, title: chat.title, path: chat.path, isNew: !existing }
+    return { chatId, id, history, title: chat.title, path: chat.path, isNew: !existing }
   })
 }
 

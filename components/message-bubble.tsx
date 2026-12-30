@@ -1,20 +1,23 @@
 'use client'
 
+import { answerStart, hasAnswerTag } from '@/lib/answers/detect'
 import { webUrl, imageUrl } from '@/lib/output-url'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import dynamic from 'next/dynamic'
+import type { Segment } from './interactive-answer'
 import { ChatMarkdown } from './chat-markdown'
 import { SourceUrlPart } from './message-parts/source-url-part'
 import { MusicPlayerToolHandler } from './music-player-tool-handler'
 import { MessageActions } from './message-actions'
 import { SelectionMenu } from './selection-menu'
-import { memo, useMemo, useState, useEffect, useId, useRef, type ComponentProps } from 'react'
+import { lazy, Suspense, memo, useMemo, useState, useEffect, useId, useRef, type ComponentProps } from 'react'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
 import { ChevronDown, FileIcon, Loader2 } from 'lucide-react'
 import { generateId, isToolUIPart } from 'ai'
 import type { Attachment } from '@/types/attachment'
 
+const InteractiveAnswer = lazy(() => import('./interactive-answer'))
 const ToolCallDisplay = dynamic(() => import('./tool-call-display').then(mod => mod.ToolCallDisplay))
 
 export type NormalizedToolInvocation = {
@@ -126,6 +129,7 @@ interface MessageBubbleProps {
   onPlacementSearch?: (company: string) => void
   maximizedItem?: MaximizedItem | null
   setMaximizedItem?: (item: MaximizedItem | null) => void
+  onAsk?: (text: string) => void
   onQuote?: (text: string) => void
 }
 
@@ -236,6 +240,7 @@ const PureMessageBubble = ({
   onLoginClick,
   onPlacementSearch,
   maximizedItem,
+  onAsk,
   onQuote,
 }: MessageBubbleProps) => {
   const isUser = message.role === 'user'
@@ -329,13 +334,7 @@ const PureMessageBubble = ({
   // Build ordered render segments from message.parts
   // Reasoning is shown inline where it appears in the conversation flow
   const orderedSegments = useMemo(() => {
-    const segments: Array<{
-      type: 'reasoning' | 'text' | 'tools' | 'sources'
-      content?: string
-      toolCalls?: NormalizedToolInvocation[]
-      reasoningText?: string
-      sources?: { url: string; title?: string }[]
-    }> = []
+    const segments: Segment[] = []
 
     if (!Array.isArray(message.parts) || message.parts.length === 0) {
       // Fallback: no parts, use legacy structure
@@ -360,7 +359,7 @@ const PureMessageBubble = ({
 
     const flushText = () => {
       if (currentTextContent.trim()) {
-        segments.push({ type: 'text', content: currentTextContent.trim() })
+        segments.push({ type: 'text', content: currentTextContent })
         currentTextContent = ''
       }
     }
@@ -516,7 +515,7 @@ const PureMessageBubble = ({
           {!isUser && (() => {
             // Only show step number if there are multiple reasoning segments
             const totalReasoningSegments = orderedSegments.filter(s => s.type === 'reasoning').length
-            return orderedSegments.map((segment, idx) => {
+            const render = (segment: Segment, idx: number) => {
               if (segment.type === 'reasoning' && segment.reasoningText) {
                 const currentStepIndex = orderedSegments
                   .slice(0, idx)
@@ -574,7 +573,25 @@ const PureMessageBubble = ({
               }
 
               return null
-            })
+            }
+            if (orderedSegments.some(s => s.content && hasAnswerTag(s.content))) {
+              const prefix = orderedSegments.map((segment, index) =>
+                render(segment.content
+                  ? { ...segment, content: segment.content.split(answerStart, 1)[0] }
+                  : segment, index)
+              )
+              return (
+                <Suspense fallback={prefix}>
+                  <InteractiveAnswer
+                    id={message.id}
+                    segments={orderedSegments}
+                    render={render}
+                    ask={message.metadata?.sharedHistory ? undefined : onAsk}
+                  />
+                </Suspense>
+              )
+            }
+            return orderedSegments.map(render)
           })()}
 
           {/* Handle music player tool commands */}

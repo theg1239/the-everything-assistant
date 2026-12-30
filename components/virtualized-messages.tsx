@@ -153,6 +153,7 @@ export const VirtualizedMessages = memo(
               onPlacementSearch={onPlacementSearch}
               maximizedItem={maximizedItem}
               setMaximizedItem={setMaximizedItem}
+              onAsk={isLoading || chatId?.startsWith('share-') ? undefined : onSuggestionClick}
               onQuote={onQuote}
             />
             {!isMobile &&

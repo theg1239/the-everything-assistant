@@ -21,7 +21,6 @@ import { MobilePdfDockButton, DesktopPdfDockButton } from '@/components/pdf-dock
 import { MultimodalInput } from '@/components/multimodal-input'
 import type { HubActionHandlers } from '@/components/hub/hub'
 import { HubStoreProvider } from '@/components/hub/hub-store'
-import { ShareModal } from '@/components/share-modal'
 import { HUB_COMMANDS } from '@/types/hub'
 import type { PersonalHubState, HubVTOPCommand } from '@/types/hub'
 import { extractTitleFromContent, generateUUID } from '@/lib/utils'
@@ -67,6 +66,7 @@ import { mapWithConcurrency } from '@/components/concurrency'
 import { VTOP_WORKFLOW_CHOICE_EVENT, vtopWorkflowChoiceSchema } from '@/lib/vtop-workflow-choice'
 
 // Rarely-opened, client-only overlays: loaded on first open instead of with the chat route.
+const ShareModal = dynamic(() => import('@/components/share-modal').then(mod => mod.ShareModal))
 const loadHub = () => import('@/components/hub/hub')
 const Hub = dynamic(loadHub, { ssr: false })
 const OnboardingDialog = dynamic(
@@ -2278,13 +2278,13 @@ function PureChatInterfaceComponent({
   return (
     <HubStoreProvider initialState={hubStatePromise}>
       {hubLayout}
-      <ShareModal
+      {shareOpen && <ShareModal
         open={shareOpen}
         onOpenChange={setShareOpen}
         chatId={shareableChatId ?? resolvedChatId}
         title={currentChatTitle}
         previewMessages={messages}
-      />
+      />}
     </HubStoreProvider>
   )
 }

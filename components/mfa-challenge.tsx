@@ -6,7 +6,7 @@ import { signOut, useSession } from 'next-auth/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Sheet } from './settings/controls'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
 import { loadMfaStatus, useMFA } from '@/contexts/mfa-context'
@@ -275,10 +275,10 @@ function MfaChallengeCard({
   }
 
   return (
-    <Card className="bg-slate-900/80 backdrop-blur-xl border-slate-600/60 shadow-2xl shadow-purple-500/30 relative">
+    <Card className="bg-popover text-popover-foreground rounded-3xl shadow-none border-none relative [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal">
       <CardHeader className="text-center space-y-4">
         {title}
-        <CardDescription className="text-slate-200">
+        <CardDescription className="text-muted-foreground">
           {isBackupMode
             ? 'enter your backup code'
             : mfaStatus.mfaMethod === 'email'
@@ -294,7 +294,7 @@ function MfaChallengeCard({
             <div className="text-center">
               <Button
                 onClick={handleWebAuthnAuth}
-                className="w-full bg-purple-600 hover:bg-purple-700 text-white font-medium py-3 shadow-lg hover:shadow-xl transition-all duration-200"
+                className="w-full font-medium py-3"
                 size="lg"
                 disabled={isLoading}
               >
@@ -306,7 +306,7 @@ function MfaChallengeCard({
               <Button
                 variant="ghost"
                 onClick={toggleMode}
-                className="text-slate-300 hover:text-white text-sm"
+                className="text-muted-foreground hover:text-foreground text-sm"
                 disabled={isLoading}
               >
                 use backup code instead
@@ -321,7 +321,7 @@ function MfaChallengeCard({
                 placeholder={isBackupMode ? 'Enter backup code' : 'Enter verification code'}
                 value={code}
                 onChange={e => setCode(e.target.value)}
-                className="bg-slate-800/50 border-slate-600 text-white placeholder-slate-400 text-center text-lg tracking-widest"
+                className="bg-well border-none text-foreground shadow-press text-center text-lg tracking-widest"
                 maxLength={isBackupMode ? 20 : 6}
                 autoComplete="one-time-code"
                 disabled={isLoading}
@@ -330,7 +330,7 @@ function MfaChallengeCard({
             </div>
             <Button
               type="submit"
-              className="w-full bg-purple-600 hover:bg-purple-700 text-white font-medium py-3 shadow-lg hover:shadow-xl transition-all duration-200"
+              className="w-full font-medium py-3"
               size="lg"
               disabled={isLoading || !code.trim()}
             >
@@ -343,7 +343,7 @@ function MfaChallengeCard({
                   type="button"
                   variant="ghost"
                   onClick={() => void resendEmailCode()}
-                  className="text-slate-300 hover:text-white text-sm"
+                  className="text-muted-foreground hover:text-foreground text-sm"
                   disabled={isLoading || isSendingEmail}
                 >
                   {isSendingEmail ? 'sending...' : 'resend code'}
@@ -356,7 +356,7 @@ function MfaChallengeCard({
                 type="button"
                 variant="ghost"
                 onClick={toggleMode}
-                className="text-slate-300 hover:text-white text-sm"
+                className="text-muted-foreground hover:text-foreground text-sm"
                 disabled={isLoading}
               >
                 {isBackupMode
@@ -375,20 +375,11 @@ function MfaChallengeCard({
             type="button"
             variant="ghost"
             onClick={secondaryAction.onClick}
-            className="text-slate-400 hover:text-white text-sm"
+            className="text-muted-foreground hover:text-foreground text-sm"
             disabled={isLoading}
           >
             {secondaryAction.label}
           </Button>
-        </div>
-        <div className="text-xs text-slate-400 text-center">
-          {isBackupMode
-            ? 'having trouble? try using your primary authentication method instead'
-            : mfaStatus.mfaMethod === 'email'
-              ? 'having trouble? check your email for the latest code'
-              : mfaStatus.mfaMethod === 'security_key'
-                ? 'having trouble? ensure your authenticator is working or device security is set up'
-                : 'having trouble? check your authenticator app for the latest code'}
         </div>
       </CardContent>
     </Card>
@@ -483,7 +474,7 @@ export function MFAChallenge() {
             onClick: () => void signOut({ callbackUrl: '/login' }),
           }}
           title={
-            <CardTitle className="text-2xl font-light text-white drop-shadow-lg">
+            <CardTitle className="text-2xl font-light text-foreground">
               verify your identity
             </CardTitle>
           }
@@ -512,31 +503,19 @@ export function MfaStepUpDialog({
   const { status: mfaStatus, retry } = useMfaStatus()
 
   return (
-    <Dialog open onOpenChange={open => !open && onCancel()}>
-      <DialogContent className="max-w-md border-0 bg-transparent p-0 shadow-none">
-        <DialogDescription className="sr-only">
-          Confirm it's you with your second factor to continue.
-        </DialogDescription>
-        {mfaStatus === 'error' ? (
-          <>
-            <DialogTitle className="sr-only">verification</DialogTitle>
-            <StatusError retry={retry} />
-          </>
-        ) : mfaStatus ? (
-          <MfaChallengeCard
-            mfaStatus={mfaStatus}
-            onVerified={onVerified}
-            secondaryAction={{ label: 'cancel', onClick: onCancel }}
-            title={
-              <DialogTitle className="text-2xl font-light text-white">confirm it's you</DialogTitle>
-            }
-          />
-        ) : (
-          <DialogTitle className="py-10 text-center text-sm font-normal text-white">
-            loading…
-          </DialogTitle>
-        )}
-      </DialogContent>
-    </Dialog>
+    <Sheet title="confirm it's you" close={onCancel}>
+      {mfaStatus === 'error' ? (
+        <button onClick={retry}>could not load verification. retry</button>
+      ) : mfaStatus ? (
+        <MfaChallengeCard
+          mfaStatus={mfaStatus}
+          onVerified={onVerified}
+          secondaryAction={{ label: 'cancel', onClick: onCancel }}
+          title={null}
+        />
+      ) : (
+        <p role="status">loading…</p>
+      )}
+    </Sheet>
   )
 }

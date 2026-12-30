@@ -194,7 +194,7 @@ Live values share the type around them. Use weight 600 and a fine dotted underli
 
 Put the page switcher above the text, with lookups and close at the far end. Keep one input below the page. The plus starts a separate page. Offer undo beside the sync line, which opens the age of each source and refresh. After overnight writing, keep feedback and undo for learned details at the end of the page.
 
-On an empty page, put the input directly under the question. A student can begin with just their courses. Offer VTOP for personal details, and explain a paused login beside relink. As new lecture topics arrive, let the student choose whether to add practice.
+On an empty page, put the input directly under the question. A student can begin with just their courses. Offer VTOP for personal details, and explain a paused login beside relink. When overnight writing is off, let a linked student turn it on beside a note about which records it uses. Offer practice as course topics arrive. Upload dates say when material appeared, never when the class covered a topic.
 
 ## Components
 

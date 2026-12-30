@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { mfaUnavailableResponse } from '@/lib/session'
 import { handleCodeChallenge } from '@/lib/mfa-challenge'
 import { mfaVerifyRequestSchema } from '@/types/api/mfa'
 
@@ -22,8 +23,8 @@ export async function POST(request: Request) {
       return await handleCodeChallenge(request, { kind: 'code', code })
     }
     return NextResponse.json({ error: 'Verification code is required' }, { status: 400 })
-  } catch (error) {
-    console.error('MFA verification error:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  } catch {
+    console.error('[mfa] could not verify the code')
+    return mfaUnavailableResponse()
   }
 }

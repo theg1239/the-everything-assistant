@@ -1,5 +1,6 @@
 'use client'
 
+import { arrayBufferToBase64url, base64urlToArrayBuffer } from '@/lib/webauthn-browser'
 import { useState, useEffect, useRef } from 'react'
 import { signOut, useSession } from 'next-auth/react'
 import { Button } from '@/components/ui/button'
@@ -35,30 +36,6 @@ const normalizeTransports = (
   if (!transports) return undefined
   const filtered = transports.filter(isAuthenticatorTransport)
   return filtered.length ? filtered : undefined
-}
-
-const base64urlToArrayBuffer = (base64url: string): ArrayBuffer => {
-  const padding = '='.repeat((4 - (base64url.length % 4)) % 4)
-  const base64 = (base64url + padding).replace(/-/g, '+').replace(/_/g, '/')
-  const rawData = window.atob(base64)
-  const outputArray = new Uint8Array(rawData.length)
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i)
-  }
-  return outputArray.buffer
-}
-
-const arrayBufferToBase64url = (buffer: ArrayBuffer | ArrayBufferView): string => {
-  const bytes =
-    buffer instanceof ArrayBuffer
-      ? new Uint8Array(buffer)
-      : new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
-  let binary = ''
-  bytes.forEach(byte => {
-    binary += String.fromCharCode(byte)
-  })
-  const base64 = btoa(binary)
-  return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
 }
 
 function webAuthnErrorMessage(error: unknown): string {

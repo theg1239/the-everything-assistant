@@ -15,7 +15,6 @@ import {
   type MfaKv,
   type SessionMfaVerification,
 } from '@/lib/mfa-state'
-import { MFA_STEP_UP_REQUIRED } from '@/types/api/mfa'
 
 /**
  * Next.js glue for server-side MFA state (`lib/mfa-state.ts`): the session-token cookie, the
@@ -107,14 +106,6 @@ export async function hasFreshMfa(input: {
   if (!input.mfaEnabled) return true
   const verification = await getCurrentSessionVerification(input.userId)
   return isStepUpFresh(verification, Date.now())
-}
-
-/** `403 { error: 'MFA_STEP_UP_REQUIRED' }`: re-verify via the MFA challenge, then retry. */
-export function mfaStepUpRequiredResponse(): NextResponse {
-  return NextResponse.json(
-    { error: MFA_STEP_UP_REQUIRED, message: 'Please verify your identity again to continue.' },
-    { status: 403 }
-  )
 }
 
 export function mfaUnavailableResponse(): NextResponse {

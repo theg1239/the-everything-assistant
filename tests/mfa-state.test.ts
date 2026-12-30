@@ -360,3 +360,39 @@ test('WebAuthn assertion challenges are per session, per user and single use', a
   assert.equal(await takeWebAuthnChallenge(kv, token, USER), 'challenge-1')
   assert.equal(await takeWebAuthnChallenge(kv, token, USER), null)
 })
+
+test('setup and login share the send quota and never send when the store fails', async t => {
+  const env = process.env
+  process.env = { ...env, RESEND_API_KEY: 'test', MFA_BACKUP_CODE_PEPPER: 'test' }
+  t.after(() => {
+    process.env = env
+  })
+  const { resendClient } = await import('../lib/email/resend')
+  const { sendMfaEmail } = await import('../lib/mfa-email')
+  assert.ok(resendClient)
+  const send = t.mock.method(resendClient.emails, 'send', async () => ({
+    data: { id: 'test' },
+    error: null,
+  }))
+  const { kv, advance } = fakeStore()
+  const user = { id: USER, email: 'student@example.test', name: '<student&>' }
+  for (let i = 0; i < EMAIL_CODE_SEND_LIMIT.max; i++) {
+    assert.equal(typeof (await sendMfaEmail(kv, user, 'setup')), 'object')
+    assert.equal(await sendMfaEmail(kv, user, 'login'), 'cooldown')
+    advance(EMAIL_CODE_RESEND_COOLDOWN_MS)
+  }
+  assert.equal(await sendMfaEmail(kv, user, 'setup'), 'rate_limited')
+  await assert.rejects(
+    sendMfaEmail(
+      {
+        getByName() {
+          throw new Error('offline')
+        },
+      },
+      user,
+      'setup'
+    )
+  )
+  assert.equal(send.mock.callCount(), EMAIL_CODE_SEND_LIMIT.max)
+  assert.match(send.mock.calls[0]?.arguments[0]?.html ?? '', /&lt;student&amp;&gt;/)
+})

@@ -21,6 +21,12 @@ Use `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_POSTHOG_HOST`, and `NEXT_PUBLIC_POSTHOG
 - `NEXT_INC_CACHE_R2_BUCKET` reserves `the-everything-assistant-next-cache` for future shared caching. Leave it out of `WORKER_OPTIONAL_BINDINGS` until a cache adapter needs it. The base port uses no shared route cache.
 - Set `PAPERS_SERVICE_URL` for the papers integration.
 
+## Sign-in and VTOP
+
+Generate `MFA_SECRETS_KEY` once with `openssl rand -base64 32`. Use a separate key from `VTOP_CREDENTIALS_KEY`. Back it up securely before enabling authenticator setup. Preserve it across releases. Replacing or losing it makes enrolled secrets unreadable. New and pending authenticator secrets use AES-256-GCM with the user ID as authenticated data. A successful code check upgrades a legacy plaintext secret in place.
+
+Enable `RESEND_API_KEY` and set `RESEND_FROM` to a verified sender before serving accounts that use email MFA. If delivery is unavailable, existing factors stay enrolled and students can use backup codes. Check `WEBAUTHN_ORIGIN` and `WEBAUTHN_RP_ID` against the public origin and domain. Configure an HTTPS `VTOP_PROXY_URL` and `VTOP_PROXY_API_KEY` for production.
+
 ## Access state
 
 The Worker exports `AccessState` with SQLite storage in `cloudflare.config.ts`. The app calls its own namespace through `cloudflare:workers` exports. The class name identifies the namespace. Keep it stable across releases. No external cache credentials or database migrations are needed. At cutover, counters start empty and users with MFA must verify again.

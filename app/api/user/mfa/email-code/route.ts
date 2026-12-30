@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
 import { authAllowingPendingMfa } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { generateEmailCode, getMfaPepper, hashEmailCode, sendEmailCode } from '@/lib/mfa'
-import { issueEmailLoginCode } from '@/lib/mfa-state'
+import { sendMfaEmail } from '@/lib/mfa-email'
 import { getMfaKv, mfaUnavailableResponse } from '@/lib/session'
 
 /**
@@ -20,18 +19,23 @@ export async function POST() {
 
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { id: true, email: true, mfaEnabled: true, mfaMethod: true },
+      select: { id: true, email: true, name: true, mfaEnabled: true, mfaMethod: true },
     })
     if (!user || !user.mfaEnabled || user.mfaMethod !== 'email' || !user.email) {
       return NextResponse.json({ error: 'Email verification is not enabled' }, { status: 400 })
     }
 
-    const code = generateEmailCode()
-    const issued = await issueEmailLoginCode(kv, {
-      userId: user.id,
-      codeHash: hashEmailCode(code, getMfaPepper()),
-      now: Date.now(),
-    })
+    const issued = await sendMfaEmail(
+      kv,
+      { id: user.id, name: user.name, email: user.email },
+      'login'
+    )
+    if (issued === 'unavailable') {
+      return NextResponse.json(
+        { error: 'Email codes are unavailable. Try a backup code or try again later.' },
+        { status: 503 }
+      )
+    }
     if (issued === 'cooldown') {
       return NextResponse.json({
         success: true,
@@ -46,17 +50,12 @@ export async function POST() {
       )
     }
 
-    const sent = await sendEmailCode(user.email, code, 'login')
-    if (!sent) {
-      return NextResponse.json({ error: 'Failed to send verification email' }, { status: 502 })
-    }
     return NextResponse.json({
       success: true,
       sent: true,
       message: 'Verification code sent to your email',
     })
-  } catch (error) {
-    console.error('MFA email code error:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  } catch {
+    return mfaUnavailableResponse()
   }
 }

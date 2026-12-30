@@ -9,9 +9,9 @@ import {
 } from '@/lib/hub/constants'
 import { HUB_COMMANDS, type HubVTOPCommand } from '@/types/hub'
 
-const resendApiKey = process.env.RESEND_API_KEY
-const resendFrom = process.env.RESEND_FROM || 'Everything Assistant <assistant@assist.nptelprep.in>'
-const resendClient = resendApiKey ? new Resend(resendApiKey) : null
+const resendApiKey = process.env.RESEND_API_KEY?.trim()
+export const resendFrom = process.env.RESEND_FROM || 'Everything Assistant <assistant@assist.nptelprep.in>'
+export const resendClient = resendApiKey ? new Resend(resendApiKey) : null
 const FALLBACK_APP_URL = 'https://everything-assistant.com'
 
 type SendableDailyBriefingAction = Partial<DailyBriefingAction> & { label: string }

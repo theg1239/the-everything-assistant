@@ -1,14 +1,14 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef, memo } from 'react'
-import { readPaperSearchResponse } from './paper-search-response'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useCallback } from 'react'
+import Link from 'next/link'
+import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { Drawer } from 'vaul'
-import { 
-  FileText, 
-  ArrowLeft, 
-  Search, 
+import {
+  FileText,
+  ArrowLeft,
+  Search,
   Sparkles,
   BookOpen,
   Code,
@@ -20,11 +20,9 @@ import {
   ChevronRight,
   X,
   ArrowRight,
-  LucideIcon
 } from 'lucide-react'
 import { useHydrationSafeField } from '@/lib/hydration-safe'
 
-// Popular courses to show with paper counts
 const POPULAR_COURSES = [
   { code: 'BCSE202L', name: 'Data Structures and Algorithms', acronym: 'DSA', icon: Code },
   { code: 'BCSE302L', name: 'Database Systems', acronym: 'DBMS', icon: Database },
@@ -54,64 +52,13 @@ const FEATURES = [
 
 const SOURCES = ['VIT Papers Archive', 'ExamCooker', 'VIT Paper Vault', 'CodeChef VIT']
 
-interface PaperCount {
-  code: string
-  count: number
-  loading: boolean
-  error: boolean
-}
-
-interface CourseData {
-  code: string
-  name: string
-  acronym: string
-  icon: LucideIcon
-}
-
-// Skeleton component for loading states
-function Skeleton({ className }: { className?: string }) {
-  return (
-    <div className={`animate-pulse bg-white/10 rounded ${className}`} />
-  )
-}
-
-// Course card skeleton
-function CourseCardSkeleton() {
-  return (
-    <div className="p-4 bg-white/[0.03] border border-white/[0.06] rounded-2xl">
-      <div className="flex items-start justify-between mb-3">
-        <Skeleton className="w-10 h-10 rounded-xl" />
-        <Skeleton className="w-4 h-4 rounded" />
-      </div>
-      <Skeleton className="h-5 w-16 mb-1.5" />
-      <Skeleton className="h-3 w-full mb-3" />
-      <Skeleton className="h-4 w-24" />
-    </div>
-  )
-}
-
-// Memoized Course card component - defined OUTSIDE the main component
-interface CourseCardProps {
-  course: CourseData
-  index: number
-  paperData: PaperCount | undefined
-  onClick: () => void
-}
-
-const CourseCard = memo(function CourseCard({ course, index, paperData, onClick }: CourseCardProps) {
+function CourseCard({ course }: { course: (typeof POPULAR_COURSES)[number] }) {
   const Icon = course.icon
-  
   return (
-    <motion.button
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ 
-        duration: 0.4, 
-        delay: index * 0.05,
-        ease: [0.25, 0.46, 0.45, 0.94]
-      }}
-      onClick={onClick}
-      className="group relative p-4 bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-green-500/30 rounded-2xl text-left transition-all duration-300 active:scale-[0.98]"
+    <Link
+      href={`/features/past-papers/course/${course.code.toLowerCase()}`}
+      prefetch={false}
+      className="group block min-w-0 p-4 bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-green-500/30 rounded-2xl text-left transition-all duration-300 active:scale-[0.98]"
     >
       <div className="flex items-start justify-between mb-3">
         <div className="p-2.5 bg-green-500/10 rounded-xl group-hover:bg-green-500/15 transition-colors duration-300">
@@ -122,199 +69,61 @@ const CourseCard = memo(function CourseCard({ course, index, paperData, onClick 
       <div className="font-semibold text-white/90 group-hover:text-white transition-colors duration-300 text-base">
         {course.acronym}
       </div>
-      <div className="text-xs text-white/40 truncate mb-3 leading-relaxed">
-        {course.name}
-      </div>
-      <div className="text-xs font-medium">
-        <AnimatePresence mode="wait">
-          {paperData?.loading ? (
-            <motion.span 
-              key="loading"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="text-white/30 flex items-center gap-1.5"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-white/30 animate-pulse" />
-              loading...
-            </motion.span>
-          ) : paperData?.error ? (
-            <motion.span 
-              key="error"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="text-white/30"
-            >
-              tap to search
-            </motion.span>
-          ) : (
-            <motion.span 
-              key="count"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="text-green-400"
-            >
-              {paperData?.count || 0} papers
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </div>
-    </motion.button>
+      <div className="text-xs text-white/40 truncate mb-3 leading-relaxed">{course.name}</div>
+      <div className="text-xs font-medium text-green-400">{course.code}</div>
+    </Link>
   )
-})
-
-// Memoized drawer course card
-interface DrawerCourseCardProps {
-  course: CourseData
-  paperData: PaperCount | undefined
-  onClick: () => void
 }
-
-const DrawerCourseCard = memo(function DrawerCourseCard({ course, paperData, onClick }: DrawerCourseCardProps) {
-  const Icon = course.icon
-  
-  return (
-    <button
-      onClick={onClick}
-      className="p-4 bg-white/[0.03] border border-white/[0.06] rounded-2xl text-left active:scale-[0.98] transition-transform"
-    >
-      <div className="p-2 bg-green-500/10 rounded-xl w-fit mb-2">
-        <Icon className="w-4 h-4 text-green-400" />
-      </div>
-      <div className="font-semibold text-white/90 text-sm">
-        {course.acronym}
-      </div>
-      <div className="text-xs text-white/40 truncate mb-2">
-        {course.name}
-      </div>
-      <div className="text-xs font-medium">
-        {paperData?.loading ? (
-          <span className="text-white/30">loading...</span>
-        ) : paperData?.error ? (
-          <span className="text-white/30">tap to search</span>
-        ) : (
-          <span className="text-green-400">
-            {paperData?.count || 0} papers
-          </span>
-        )}
-      </div>
-    </button>
-  )
-})
 
 export function PastPapersClient() {
   const router = useRouter()
-  const [paperCounts, setPaperCounts] = useState<Record<string, PaperCount>>({})
   const {
     id: searchInputId,
     value: searchQuery,
     setValue: setSearchQuery,
   } = useHydrationSafeField()
   const [isSearching, setIsSearching] = useState(false)
-  const [initialLoading, setInitialLoading] = useState(true)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
-  
-  // Track if we've already fetched to prevent duplicate requests
-  const hasFetched = useRef(false)
 
-  // Fetch paper counts for popular courses - with batched state update
-  useEffect(() => {
-    if (hasFetched.current) return
-    hasFetched.current = true
-    
-    const fetchPaperCounts = async () => {
-      // Initialize with loading state
-      const initialState: Record<string, PaperCount> = {}
-      POPULAR_COURSES.forEach(course => {
-        initialState[course.code] = { code: course.code, count: 0, loading: true, error: false }
-      })
-      setPaperCounts(initialState)
+  const handleSearch = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault()
+      if (!searchQuery.trim()) return
 
-      // Small delay for smoother initial load
-      await new Promise(resolve => setTimeout(resolve, 300))
-      setInitialLoading(false)
+      setIsSearching(true)
+      sessionStorage.setItem('prefilled-query', `find ${searchQuery} past papers`)
+      router.push('/')
+    },
+    [searchQuery, router]
+  )
 
-      // Fetch all counts in parallel and batch the state update
-      const results = await Promise.all(
-        POPULAR_COURSES.map(async (course) => {
-          try {
-            const response = await fetch(`/api/public/papers/search?course=${course.code}`)
-            const data = readPaperSearchResponse(await response.json())
-            return {
-              code: course.code,
-              count: data.success ? (data.totalFound ?? 0) : 0,
-              loading: false,
-              error: !data.success
-            }
-          } catch {
-            return {
-              code: course.code,
-              count: 0,
-              loading: false,
-              error: true
-            }
-          }
-        })
-      )
-      
-      // Single state update with all results
-      const finalState: Record<string, PaperCount> = {}
-      results.forEach(result => {
-        finalState[result.code] = result
-      })
-      setPaperCounts(finalState)
-    }
-
-    fetchPaperCounts()
-  }, [])
-
-  const handleCourseClick = useCallback((course: CourseData) => {
-    router.push(`/features/past-papers/course/${course.code.toLowerCase()}`)
-  }, [router])
-
-  const handleSearch = useCallback((e: React.FormEvent) => {
-    e.preventDefault()
-    if (!searchQuery.trim()) return
-    
-    setIsSearching(true)
-    sessionStorage.setItem('prefilled-query', `find ${searchQuery} past papers`)
-    router.push('/')
-  }, [searchQuery, router])
-
-  const handleQuickQuery = useCallback((query: string) => {
-    sessionStorage.setItem('prefilled-query', query)
-    router.push('/')
-  }, [router])
+  const handleQuickQuery = useCallback(
+    (query: string) => {
+      sessionStorage.setItem('prefilled-query', query)
+      router.push('/')
+    },
+    [router]
+  )
 
   return (
     <div className="min-h-[100dvh] bg-black text-white relative overflow-x-hidden">
       {/* Background */}
       <div className="fixed inset-0 bg-gradient-to-b from-green-950/20 via-black to-black" />
       <div className="fixed inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(34,197,94,0.15),transparent)]" />
-      
+
       {/* Content */}
       <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 pb-24 sm:pb-12">
         {/* Back button */}
-        <motion.button
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3 }}
+        <button
           onClick={() => router.push('/features')}
           className="flex items-center gap-2 text-white/50 hover:text-white/80 transition-colors mb-8 sm:mb-10 group"
         >
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
           <span className="text-sm">features</span>
-        </motion.button>
+        </button>
 
         {/* Hero section */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
-          className="text-center mb-10 sm:mb-12"
-        >
+        <div className="text-center mb-10 sm:mb-12">
           <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-green-500/15 border border-green-500/20 mb-5 sm:mb-6">
             <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-green-400" />
           </div>
@@ -324,23 +133,17 @@ export function PastPapersClient() {
           <p className="text-white/50 text-base sm:text-lg max-w-md mx-auto leading-relaxed px-4">
             search and download fat, cat, quiz papers for any course
           </p>
-        </motion.div>
+        </div>
 
         {/* Search bar */}
-        <motion.form
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1, ease: [0.25, 0.46, 0.45, 0.94] }}
-          onSubmit={handleSearch}
-          className="max-w-xl mx-auto mb-10 sm:mb-12 px-2"
-        >
+        <form onSubmit={handleSearch} className="max-w-xl mx-auto mb-10 sm:mb-12 px-2">
           <div className="relative group">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30 group-focus-within:text-white/50 transition-colors" />
             <input
               id={searchInputId}
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={e => setSearchQuery(e.target.value)}
               placeholder="search any course..."
               className="w-full pl-12 pr-24 py-3.5 sm:py-4 bg-white/[0.03] border border-white/[0.08] rounded-2xl text-white placeholder:text-white/30 focus:outline-none focus:bg-white/[0.05] focus:border-green-500/30 transition-all duration-300 text-base"
             />
@@ -352,15 +155,10 @@ export function PastPapersClient() {
               search
             </button>
           </div>
-        </motion.form>
+        </form>
 
         {/* Popular courses */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.15 }}
-          className="mb-10 sm:mb-12"
-        >
+        <div className="mb-10 sm:mb-12">
           <div className="flex items-center justify-between mb-4 sm:mb-5">
             <h2 className="text-sm font-medium text-white/60 flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 text-green-400" />
@@ -375,50 +173,25 @@ export function PastPapersClient() {
               <ChevronRight className="w-3 h-3" />
             </button>
           </div>
-          
+
           {/* Desktop grid */}
           <div className="hidden sm:grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {initialLoading ? (
-              Array.from({ length: 8 }).map((_, i) => (
-                <CourseCardSkeleton key={i} />
-              ))
-            ) : (
-              POPULAR_COURSES.map((course, index) => (
-                <CourseCard 
-                  key={course.code} 
-                  course={course} 
-                  index={index}
-                  paperData={paperCounts[course.code]}
-                  onClick={() => handleCourseClick(course)}
-                />
-              ))
-            )}
+            {POPULAR_COURSES.map(course => (
+              <CourseCard key={course.code} course={course} />
+            ))}
           </div>
-          
+
           {/* Mobile: Horizontal scroll */}
           <div className="sm:hidden -mx-4 px-4">
             <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-mandatory">
-              {initialLoading ? (
-                Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="flex-shrink-0 w-[160px] snap-start">
-                    <CourseCardSkeleton />
-                  </div>
-                ))
-              ) : (
-                POPULAR_COURSES.slice(0, 4).map((course, index) => (
-                  <div key={course.code} className="flex-shrink-0 w-[160px] snap-start">
-                    <CourseCard 
-                      course={course} 
-                      index={index}
-                      paperData={paperCounts[course.code]}
-                      onClick={() => handleCourseClick(course)}
-                    />
-                  </div>
-                ))
-              )}
+              {POPULAR_COURSES.slice(0, 4).map(course => (
+                <div key={course.code} className="flex-shrink-0 w-[160px] snap-start">
+                  <CourseCard course={course} />
+                </div>
+              ))}
             </div>
           </div>
-        </motion.div>
+        </div>
 
         {/* Quick queries */}
         <motion.div
@@ -451,13 +224,17 @@ export function PastPapersClient() {
           transition={{ duration: 0.5, delay: 0.25 }}
           className="grid grid-cols-2 gap-3 mb-10 sm:mb-12"
         >
-          {FEATURES.map((feature) => (
+          {FEATURES.map(feature => (
             <div
               key={feature.title}
               className="p-4 bg-white/[0.02] border border-white/[0.05] rounded-2xl"
             >
-              <h3 className="font-medium text-white/80 mb-1 text-sm sm:text-base">{feature.title}</h3>
-              <p className="text-xs sm:text-sm text-white/40 leading-relaxed">{feature.description}</p>
+              <h3 className="font-medium text-white/80 mb-1 text-sm sm:text-base">
+                {feature.title}
+              </h3>
+              <p className="text-xs sm:text-sm text-white/40 leading-relaxed">
+                {feature.description}
+              </p>
             </div>
           ))}
         </motion.div>
@@ -471,7 +248,7 @@ export function PastPapersClient() {
         >
           <p className="text-xs text-white/30 mb-3">papers sourced from</p>
           <div className="flex flex-wrap justify-center gap-2">
-            {SOURCES.map((source) => (
+            {SOURCES.map(source => (
               <span
                 key={source}
                 className="px-3 py-1.5 bg-white/[0.02] border border-white/[0.05] rounded-full text-xs text-white/50"
@@ -504,7 +281,7 @@ export function PastPapersClient() {
       </div>
 
       {/* Mobile sticky CTA */}
-      <div className="sm:hidden fixed bottom-0 inset-x-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent pb-safe">
+      <div className="sm:hidden fixed bottom-0 inset-x-0 z-20 p-4 bg-gradient-to-t from-black via-black/95 to-transparent pb-safe">
         <button
           onClick={() => {
             sessionStorage.setItem('prefilled-query', 'find past papers')
@@ -525,7 +302,7 @@ export function PastPapersClient() {
             <div className="p-4 pb-8">
               {/* Handle */}
               <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-4" />
-              
+
               {/* Header */}
               <div className="flex items-center justify-between mb-5">
                 <h3 className="text-lg font-semibold text-white">all courses</h3>
@@ -539,16 +316,8 @@ export function PastPapersClient() {
 
               {/* Course grid */}
               <div className="grid grid-cols-2 gap-3 overflow-y-auto max-h-[60vh] pb-4">
-                {POPULAR_COURSES.map((course) => (
-                  <DrawerCourseCard
-                    key={course.code}
-                    course={course}
-                    paperData={paperCounts[course.code]}
-                    onClick={() => {
-                      handleCourseClick(course)
-                      setMobileDrawerOpen(false)
-                    }}
-                  />
+                {POPULAR_COURSES.map(course => (
+                  <CourseCard key={course.code} course={course} />
                 ))}
               </div>
             </div>

@@ -61,8 +61,8 @@ interface CourseClientProps {
 }
 
 // Parse exam type from title/snippet
-function parseExamType(title?: string, snippet?: string): string {
-  const text = `${title || ''} ${snippet || ''}`.toLowerCase()
+function parseExamType(...labels: (string | undefined)[]): string {
+  const text = labels.join(' ').toLowerCase()
   if (text.includes('fat') || text.includes('final')) return 'FAT'
   if (text.includes('cat2') || text.includes('cat 2') || text.includes('cat-2')) return 'CAT 2'
   if (text.includes('cat1') || text.includes('cat 1') || text.includes('cat-1')) return 'CAT 1'
@@ -99,7 +99,7 @@ function normalizePaper(raw: RawPaper): Paper {
     link,
     source,
     snippet,
-    examType: parseExamType(title, snippet),
+    examType: parseExamType(raw.examType, title, snippet),
     year: (raw.year ? String(raw.year) : undefined) || parseYear(title, snippet),
   }
 }
@@ -107,6 +107,7 @@ function normalizePaper(raw: RawPaper): Paper {
 export default function CourseClient({ courseCode, courseName }: CourseClientProps) {
   const router = useRouter()
   const [papers, setPapers] = useState<Paper[]>([])
+  const [partial, setPartial] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -125,6 +126,7 @@ export default function CourseClient({ courseCode, courseName }: CourseClientPro
         .map(paper => normalizePaper(pickPaperFields(paper, RAW_PAPER_FIELDS)))
         .filter(p => p.link && p.title)
 
+      setPartial(Boolean(data.partial))
       setPapers(enrichedPapers)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load papers')
@@ -218,7 +220,7 @@ export default function CourseClient({ courseCode, courseName }: CourseClientPro
               <div className="flex items-center gap-2 rounded-full bg-zinc-800/50 px-4 py-2 text-sm ring-1 ring-white/5">
                 <FileText className="h-4 w-4 text-emerald-400" />
                 <span className="text-zinc-300">
-                  {papers.length} paper{papers.length !== 1 ? 's' : ''} found
+                  {papers.length} paper{papers.length !== 1 ? 's' : ''} found{partial ? ' (partial results)' : ''}
                 </span>
               </div>
               <div className="flex items-center gap-2 rounded-full bg-zinc-800/50 px-4 py-2 text-sm ring-1 ring-white/5">

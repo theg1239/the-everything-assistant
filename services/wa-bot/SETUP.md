@@ -53,6 +53,7 @@ MAIN_APP_API_KEY=your-secure-api-key-here
 
 # WhatsApp Configuration
 WHATSAPP_SESSION_PATH=./whatsapp-session
+WHATSAPP_OWNER_NUMBER=   # digits with country code. Without it nobody has owner commands
 WHATSAPP_PUPPETEER_ARGS=--no-sandbox,--disable-setuid-sandbox
 # Optional: pin a WhatsApp Web version (defaults to the one bundled with whatsapp-web.js)
 # WHATSAPP_WEB_VERSION=2.3000.1017054665

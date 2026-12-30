@@ -2,6 +2,7 @@ const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js')
 const qrcode = require('qrcode-terminal')
 const EventEmitter = require('events')
 
+const ownerNumber = process.env.WHATSAPP_OWNER_NUMBER
 const CONTACT_LOOKUP_CONCURRENCY = 5
 
 async function mapWithConcurrency(items, limit, fn) {
@@ -651,8 +652,7 @@ class WhatsAppService extends EventEmitter {
     const { body, from, fromName, chatId, isGroup } = messageData
     const command = body.toLowerCase().split(' ')[0]
     const args = body.slice(command.length).trim()
-    const botOwnerNumber = '917975100121'
-    const isBotOwner = messageData.fromMe || from === botOwnerNumber
+    const isBotOwner = messageData.fromMe || from === ownerNumber
 
     console.log(`🤖 Processing command: ${command} from ${fromName}`)
 
@@ -721,7 +721,7 @@ class WhatsAppService extends EventEmitter {
             originalChat,
             'the !everyone command only works in group chats'
           )
-        } else if (from !== botOwnerNumber) {
+        } else if (from !== ownerNumber) {
           await this.sendMessageToChat(
             originalChat,
             'only the bot owner can use the !everyone command'
@@ -1102,7 +1102,6 @@ Keep the response concise but informative.`
     try {
       const endTime = Date.now()
       const duration = endTime - startTime
-      const botOwnerNumber = '917975100121'
 
       console.log(`✅ AI Response ready in ${duration}ms`)
 
@@ -1137,7 +1136,7 @@ Keep the response concise but informative.`
       )
       const responseLength = formattedResponse.text.length
       const isLongResponse = responseLength > 300
-      const isBotOwner = messageData.from === botOwnerNumber
+      const isBotOwner = messageData.from === ownerNumber
 
       console.log(
         `📏 Response length: ${responseLength} chars, ${isLongResponse ? (isBotOwner ? 'bot owner - sending in current chat' : 'sending to DM') : 'sending in current chat'}${shouldTagEveryone ? ' with @everyone tags' : ''}`
@@ -1179,8 +1178,7 @@ Keep the response concise but informative.`
       return false
     }
 
-    const botOwnerNumber = '917975100121'
-    if (messageData.from !== botOwnerNumber) {
+    if (messageData.from !== ownerNumber) {
       return false
     }
 

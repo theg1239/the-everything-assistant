@@ -9,11 +9,12 @@ import { saveTokenUsage } from '@/lib/db'
 import { getModelConfig } from '@/lib/model-registry'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
-import { memoizeAsyncByKey, fetchAsset } from '@/lib/static-data'
+import { memoizeAsync, fetchAsset } from '@/lib/static-data'
 
 interface Company {
   name: string
-  placed: number
+  offers: number
+  students: number
   avgCTC: string
 }
 
@@ -32,6 +33,7 @@ interface PlacementData {
 export interface PlacementResponse {
   success: boolean
   year?: string
+  coverage?: string
   data?: PlacementData
   message?: string
   lastUpdated?: string
@@ -49,21 +51,22 @@ const placementRecordSchema = z.object({
 
 type PlacementRecord = z.infer<typeof placementRecordSchema>
 
-function convertCtcToNumeric(ctc: string): number | null {
-  if (!ctc) return null
-  try {
-    const numericString = ctc.replace(/LPA/i, '').trim()
-    const value = parseFloat(numericString)
-    return isNaN(value) ? null : value
-  } catch {
-    return null
-  }
+const companyName = (value: string) => value.replace(/\s+/g, ' ').trim()
+
+function salaries(offers: PlacementRecord[]) {
+  return offers.map(o => parseFloat(o.CTC)).filter(Number.isFinite)
 }
+
+const average = (values: number[]) =>
+  values.length ? (values.reduce((a, b) => a + b, 0) / values.length).toFixed(2) + ' LPA' : 'N/A'
+
+const students = (offers: PlacementRecord[]) => new Set(offers.map(o => o.Reg_No)).size
 
 /** CSV text from `public/placements/<fileName>`: the filesystem on Node, the public URL elsewhere. */
 async function readPlacementCsv(fileName: string): Promise<string> {
   try {
-    return await fs.readFile(path.join(process.cwd(), 'public', 'placements', fileName), 'utf-8')
+    // The spreadsheet uses single-byte nonbreaking spaces between words.
+    return await fs.readFile(path.join(process.cwd(), 'public', 'placements', fileName), 'latin1')
   } catch (fsError) {
     // No `public/` on the filesystem (Cloudflare Workers, trimmed serverless bundles).
     const response = await fetchAsset(`/placements/${fileName}`)
@@ -72,7 +75,7 @@ async function readPlacementCsv(fileName: string): Promise<string> {
         `Could not read placements/${fileName} from disk (${String(fsError)}) or URL (${response.status})`
       )
     }
-    return response.text()
+    return Buffer.from(await response.arrayBuffer()).toString('latin1')
   }
 }
 
@@ -93,152 +96,96 @@ async function readCsvFile(fileName: string): Promise<PlacementRecord[]> {
   return records
 }
 
-/**
- * Parsed + de-duplicated offers per CSV, once per instance (the CSVs are static assets).
- * A read failure yields `[]` like before but is not memoised, so the next call retries.
- */
-const loadProcessedOffers = memoizeAsyncByKey(async (fileName: string) => {
-  const records = await readCsvFile(fileName)
-  return preprocessAndFilterData(records)
+const loadOffers = memoizeAsync(async () => {
+  const sources = await Promise.all(['google_sheet_data.csv', 'WITCH-P.csv'].map(readCsvFile))
+  const unique = new Map<string, PlacementRecord>()
+  for (const row of sources.flat()) {
+    const Company = companyName(row.Company)
+    if (!row.Reg_No || !Company) continue
+    // The same offer can appear in more than one monthly update.
+    const key = [row.Reg_No, Company.toLowerCase(), row.CTC.trim()].join('\0')
+    if (!unique.has(key)) unique.set(key, { ...row, Company })
+  }
+  return [...unique.values()]
 })
 
-async function getProcessedOffers(fileName: string): Promise<readonly PlacementRecord[]> {
-  try {
-    return await loadProcessedOffers(fileName)
-  } catch (error) {
-    console.error(`Error reading or parsing placement CSV ${fileName}:`, error)
-    return []
-  }
-}
-
-function preprocessAndFilterData(records: PlacementRecord[]): PlacementRecord[] {
-  const recordsWithNumericCtc: Array<PlacementRecord & { numericCTC: number | null }> = records.map(
-    record => ({
-      ...record,
-      numericCTC: convertCtcToNumeric(record.CTC),
-    })
-  )
-
-  const sorted = recordsWithNumericCtc.sort((a, b) => {
-    if (a.Reg_No !== b.Reg_No) {
-      return a.Reg_No.localeCompare(b.Reg_No)
-    }
-    if (b.numericCTC !== a.numericCTC) {
-      return (b.numericCTC ?? 0) - (a.numericCTC ?? 0)
-    }
-    return a.Company.localeCompare(b.Company)
-  })
-
-  const uniqueRecords = new Map<string, PlacementRecord>()
-  for (const record of sorted) {
-    if (!uniqueRecords.has(record.Reg_No)) {
-      uniqueRecords.set(record.Reg_No, record)
-    }
-  }
-
-  return Array.from(uniqueRecords.values())
-}
-
 export async function scrapePlacementInfo(
-  year: string = '2024-2025',
+  year?: string,
   companyFilter?: string,
-  combineWitch: boolean = false,
   campus?: 'Vellore' | 'Chennai' | 'Amaravati' | 'Bhopal'
 ): Promise<PlacementResponse> {
   try {
-    const [processedNormalOffers, processedWitchOffers] = await Promise.all([
-      getProcessedOffers('google_sheet_data.csv'),
-      getProcessedOffers('WITCH-P.csv'),
-    ])
-
-    const shouldIncludeWitch = combineWitch || !!campus
-
-    let allOffers: PlacementRecord[] = [...processedNormalOffers]
-    if (shouldIncludeWitch) {
-      allOffers = [...allOffers, ...processedWitchOffers]
-    }
-
-    let processedOffers = allOffers
-
-    if (companyFilter) {
-      const filter = companyFilter.toLowerCase()
-      processedOffers = processedOffers.filter(offer =>
-        offer.Company.toLowerCase().includes(filter)
-      )
-    }
-
-    if (campus) {
-      const campusLower = campus.toLowerCase()
-      processedOffers = processedOffers.filter(offer => {
-        if (!offer.Campus) return true
-        return offer.Campus.toLowerCase().includes(campusLower)
-      })
-    }
-
-    const totalOffers = processedOffers.length
-    const ctcValues = processedOffers.flatMap(o => {
-      const value = convertCtcToNumeric(o.CTC)
-      return value === null ? [] : [value]
-    })
-
-    const highestCTC = ctcValues.length > 0 ? Math.max(...ctcValues) : 0
-    const lowestCTC = ctcValues.length > 0 ? Math.min(...ctcValues) : 0
-    const averageCTC =
-      ctcValues.length > 0 ? ctcValues.reduce((a, b) => a + b, 0) / ctcValues.length : 0
-
-    const sortedCtc = [...ctcValues].sort((a, b) => a - b)
-    const mid = Math.floor(sortedCtc.length / 2)
-    const medianCTC =
-      sortedCtc.length > 0
-        ? sortedCtc.length % 2 === 0
-          ? ((sortedCtc[mid - 1] ?? 0) + (sortedCtc[mid] ?? 0)) / 2
-          : (sortedCtc[mid] ?? 0)
-        : 0
-
-    const companyStats = new Map<string, { count: number; ctcSum: number; ctcCount: number }>()
-    processedOffers.forEach(offer => {
-      const numericCTC = convertCtcToNumeric(offer.CTC)
-      const stats = companyStats.get(offer.Company) || { count: 0, ctcSum: 0, ctcCount: 0 }
-      stats.count++
-      if (numericCTC !== null) {
-        stats.ctcSum += numericCTC
-        stats.ctcCount++
+    const all = await loadOffers()
+    const filter = companyName(companyFilter ?? '').toLowerCase()
+    const matches = all.filter(
+      offer =>
+        offer.Company.toLowerCase().includes(filter) &&
+        (!campus || offer.Campus?.endsWith(' - ' + campus))
+    )
+    // WITCH-P has no dates. Include it only when no period was requested.
+    const offers = year
+      ? matches.filter(({ Month }) => {
+          if (!Month) return false
+          if (/^\d{4}$/.test(year)) return Month.endsWith(' ' + year)
+          const date = new Date('1 ' + Month + ' UTC')
+          const start = date.getUTCFullYear() - Number(date.getUTCMonth() < 6)
+          return (
+            year === start + '-' + (start + 1) || year === start + '-' + String(start + 1).slice(-2)
+          )
+        })
+      : matches
+    if (!offers.length) {
+      return {
+        success: true,
+        year,
+        message: year ? `no placement data for ${year}` : 'no offers found',
+        data: { statistics: { 'Total Offers': '0' }, companies: [], recentOffers: [] },
       }
-      companyStats.set(offer.Company, stats)
-    })
+    }
 
-    const companies: Company[] = Array.from(companyStats.entries())
-      .map(([name, { count, ctcSum, ctcCount }]) => ({
-        name,
-        placed: count,
-        avgCTC: ctcCount > 0 ? (ctcSum / ctcCount).toFixed(2) + ' LPA' : 'N/A',
-      }))
-      .sort((a, b) => b.placed - a.placed)
+    const ctc = salaries(offers).sort((a, b) => a - b)
+    const mid = Math.floor(ctc.length / 2)
+    const grouped = Map.groupBy(offers, o => o.Company)
+    const companies = Array.from(grouped, ([name, rows]) => ({
+      name,
+      offers: rows.length,
+      students: students(rows),
+      avgCTC: average(salaries(rows)),
+    })).sort((a, b) => b.offers - a.offers)
 
-    const recentOffers: RecentOffer[] = processedOffers.slice(0, 20).map(offer => ({
-      company: offer.Company,
-      ctc: offer.CTC,
-      date: offer.Month || 'N/A',
-    }))
-
+    const unknown = offers.filter(o => !o.Campus).length
+    const undated = offers.filter(o => !o.Month).length
+    const years = [...new Set(offers.flatMap(o => o.Month?.slice(-4) ?? []))].sort()
+    const coverage = [year || years.join(', '), undated && `${undated} undated offers`]
+      .filter(Boolean)
+      .join(' · ')
     const data: PlacementData = {
       statistics: {
-        'Total Offers': totalOffers.toString(),
-        'Highest CTC': `${highestCTC.toFixed(2)} LPA`,
-        'Lowest CTC': `${lowestCTC.toFixed(2)} LPA`,
-        'Average CTC': `${averageCTC.toFixed(2)} LPA`,
-        'Median CTC': `${medianCTC.toFixed(2)} LPA`,
-        Companies: companyStats.size.toString(),
+        'Total Offers': String(offers.length),
+        'Distinct Students': String(students(offers)),
+        ...(unknown && { 'Unknown Campus': String(unknown) }),
+        Companies: String(companies.length),
+        ...(ctc.length && {
+          'Highest CTC': ctc.at(-1)!.toFixed(2) + ' LPA',
+          'Lowest CTC': ctc[0]!.toFixed(2) + ' LPA',
+          'Average CTC': average(ctc),
+          'Median CTC': average(ctc.slice(ctc.length % 2 ? mid : mid - 1, mid + 1)),
+        }),
       },
       companies: companies.slice(0, 50),
-      recentOffers,
+      recentOffers: offers.slice(0, 20).map(offer => ({
+        company: offer.Company,
+        ctc: offer.CTC,
+        date: offer.Month || 'unknown',
+      })),
     }
 
     return {
       success: true,
       year,
+      coverage,
       data,
-      message: `Retrieved placement information for ${year}`,
+      message: coverage,
       lastUpdated: new Date().toISOString(),
     }
   } catch (err) {

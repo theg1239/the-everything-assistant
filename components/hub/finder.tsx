@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Search } from '@/components/icons'
 import { ArtifactContent } from '@/components/artifact-display'
 import { getArtifactConfig } from '@/components/artifacts/results'
-import { readArray } from '@/components/narrow'
+import { asRecord, readArray } from '@/components/narrow'
 import { Bones } from '@/components/ui/pending'
 import { Steady } from '@/components/ui/steady'
 import { Choice } from './choice'
@@ -85,7 +85,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
   const missing =
     data &&
     (data.success === false ||
-      data.totalOffers === 0 ||
+      asRecord(asRecord(data.data)?.statistics)?.['Total Offers'] === '0' ||
       [data.papers, data.faculty].some(list => list && !readArray(list).length))
   function find(query: string, how = by) {
     const wanted = query.trim()

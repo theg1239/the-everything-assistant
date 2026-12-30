@@ -634,26 +634,21 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     }),
 
     getPlacementInfo: tool({
-      description: descriptions.getPlacementInfo.description,
+      description: 'Count placement offers and distinct students. Always pass the requested year. If there is no data for it, say that first and do not substitute other years. CTC is not take-home pay.',
       inputSchema: z.object({
-        year: z.string().optional().describe(descriptions.getPlacementInfo.year),
+        year: z.string().trim().optional().describe('Requested year or academic year, e.g. 2024 or 2024-2025. Omit to include undated offers.'),
         companyFilter: z
           .string()
           .optional()
           .describe(descriptions.getPlacementInfo.companyFilter),
-        combineWitch: z
-          .boolean()
-          .optional()
-          .default(false)
-          .describe(descriptions.getPlacementInfo.combineWitch),
         campus: z
           .enum(['Vellore', 'Chennai', 'Amaravati', 'Bhopal'])
           .optional()
-          .describe(descriptions.getPlacementInfo.campus),
+          .describe('Only offers with this campus on record.'),
       }),
-      execute: async ({ year, companyFilter, combineWitch, campus }, { abortSignal }) => {
-        const raw = await scrapePlacementInfo(year, companyFilter, combineWitch, campus)
-        if (!raw.success || !userId) return { ...raw, campus }
+      execute: async ({ year, companyFilter, campus }, { abortSignal }) => {
+        const raw = await scrapePlacementInfo(year, companyFilter, campus)
+        if (!raw.data?.companies.length || !userId) return { ...raw, campus }
         abortSignal?.throwIfAborted()
         const parsed = await parsePlacementData(raw, userId, companyFilter, abortSignal)
         if (!parsed.success) return { ...raw, campus }

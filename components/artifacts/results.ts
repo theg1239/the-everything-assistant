@@ -46,29 +46,40 @@ const events = (r: UnknownRecord) => {
     }))
   )
 }
-const placement = (r: UnknownRecord) => {
+const placement = (r: UnknownRecord): { type: 'placements'; data: Records } => {
   const data = asRecord(r.data) ?? r
-  return {
-    type: 'placements',
-    data: {
-      rows: fields(data.statistics, [
-        'Total Offers',
-        'Companies',
-        'Highest CTC',
-        'Average CTC',
-        'Median CTC',
-        'Lowest CTC',
-      ]),
-      tables: [
-        ...recordTable(
-          readRecords(data.companies).map(({ name, placed, avgCTC }) => ({ name, placed, avgCTC }))
-        ),
-        ...recordTable(
-          readRecords(data.recentOffers).map(({ company, ctc, date }) => ({ company, ctc, date }))
-        ),
-      ],
-    },
-  } as const
+  if (text(asRecord(data.statistics)?.['Total Offers']) === '0') {
+    return {
+      type: 'placements',
+      data: { rows: [{ title: (r.year && text(r.message)) || 'no offers found' }], tables: [] },
+    } as const
+  }
+  const rows = fields(data.statistics, [
+    'Total Offers',
+    'Distinct Students',
+    'Unknown Campus',
+    'Companies',
+    'Highest CTC',
+    'Average CTC',
+    'Median CTC',
+    'Lowest CTC',
+  ])
+  if (text(r.coverage)) rows.unshift({ title: text(r.coverage) })
+  const companies = readRecords(data.companies)
+  const tables = recordTable(
+    readRecords(data.recentOffers).map(({ company, ctc, date }) => ({ company, ctc, date }))
+  )
+  if (companies.length) {
+    const columns =
+      companies[0]?.offers === undefined
+        ? ['name', 'placed', 'avgCTC']
+        : ['name', 'offers', 'students', 'avgCTC']
+    tables.unshift({
+      headers: columns,
+      rows: companies.map(c => columns.map(column => text(c[column]))),
+    })
+  }
+  return { type: 'placements', data: { rows, tables } } as const
 }
 const syllabus = (r: UnknownRecord) => {
   const items = readRecords(r.matches ?? r.syllabi ?? [asRecord(r.data) ?? r])

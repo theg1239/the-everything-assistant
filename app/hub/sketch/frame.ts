@@ -3,8 +3,17 @@ const runtime = String.raw`
 const nodes = new Map()
 const facts = Object.create(null)
 let launch
-function element({id, textContent, value, checked, disabled, tagName}) {
-  const node = {id, tagName, focus:()=>postMessage({id, op:'focus'})}
+function query(scope) {
+  const all=selector=>[...nodes.values()].filter(node=>{
+    if(scope!==null && !node.parents.includes(scope))return false
+    if(selector.startsWith('#'))return node.id===selector.slice(1)
+    if(selector.startsWith('.'))return node.classes.includes(selector.slice(1))
+    return node.tagName.toLowerCase()===selector.toLowerCase()
+  })
+  return {querySelectorAll:all,querySelector:selector=>all(selector)[0]??null}
+}
+function element({key,id,classes,parents,textContent,value,checked,disabled,tagName}) {
+  const node = {id,tagName,classes,parents,...query(key),focus:()=>postMessage({key,op:'focus'})}
   const listeners = new Map()
   node.addEventListener = (type, fn) => listeners.set(type,fn)
   node.fire = type => {
@@ -12,19 +21,19 @@ function element({id, textContent, value, checked, disabled, tagName}) {
     node['on'+type]?.(event)
     listeners.get(type)?.call(node,event)
   }
-  for(const [op,v] of Object.entries({textContent,value,checked,disabled})) {
+  for(const [op,v] of Object.entries({textContent,value,checked,disabled,innerHTML:""})) {
     let current = v
     Object.defineProperty(node,op,{
       get:()=>current,
-      set:x=>{current=x;postMessage({id,op,value:x})}
+      set:x=>{current=x;postMessage({key,op,value:x})}
     })
   }
   Object.defineProperty(node,'valueAsNumber',{get:()=>Number(node.value)})
-  nodes.set(id,node)
+  nodes.set(key,node)
 }
 const document = {
-  getElementById:id=>nodes.get(id)??null,
-  querySelector:s=>s.startsWith('#')?nodes.get(s.slice(1))??null:null
+  ...query(null),
+  getElementById:id=>[...nodes.values()].find(n=>n.id===id)??null
 }
 onunhandledrejection=()=>postMessage({op:'error'})
 onmessage=({data})=>{
@@ -32,10 +41,10 @@ onmessage=({data})=>{
   if(data.nodes){
     data.nodes.forEach(element)
     launch()
-  }else if(data.id){
-    const node=nodes.get(data.id)
-    node.value=data.value
-    node.checked=data.checked
+  }else if(data.key!==undefined){
+    const node=nodes.get(data.key)
+    if(data.value!==undefined)node.value=data.value
+    if(data.checked!==undefined)node.checked=data.checked
     node.fire(data.type)
   }
   postMessage({op:'ready'})
@@ -76,22 +85,26 @@ function request(data){
   pending=true
   worker.postMessage(data)
 }
-function start(html){
+function clean(html,scripts=[]){
   const t=document.createElement('template')
   t.innerHTML=html
-  const scripts=[]
   const allowed=/^(div|span|p|b|strong|i|em|small|sup|sub|label|input|select|option|textarea|button|output|h[1-6]|section|article|ul|ol|li|dl|dt|dd|pre|code|br|hr|table|thead|tbody|tfoot|tr|th|td|caption|details|summary|style|progress|meter|fieldset|legend|figure|figcaption|svg|g|line|rect|path|circle|ellipse|polygon|polyline|text|tspan)$/
-  const attrs=/^(id|class|style|type|title|role|aria-[a-z-]+|for|placeholder|value|min|max|step|disabled|checked|selected|name|tabindex|colspan|rowspan|viewBox|width|height|x|y|x1|x2|y1|y2|d|r|rx|ry|cx|cy|stroke|stroke-width|fill|points|transform|text-anchor)$/
+  const attrs=/^(id|class|style|type|title|role|scope|aria-[a-z-]+|for|placeholder|value|min|max|step|disabled|checked|selected|name|tabindex|colspan|rowspan|viewBox|width|height|x|y|x1|x2|y1|y2|d|r|rx|ry|cx|cy|stroke|stroke-width|fill|points|transform|text-anchor)$/
   for(const el of t.content.querySelectorAll('*')){
     if(el.localName==='script')scripts.push(el.textContent)
     if(!allowed.test(el.localName)){el.remove();continue}
     for(const attr of [...el.attributes])if(!attrs.test(attr.name))el.removeAttributeNode(attr)
     if(el.localName==='input' && !/^(text|number|radio|checkbox|range|date)$/.test(el.type))el.type='text'
   }
-  root.append(t.content)
+  return t.content
+}
+function start(html){
+  const scripts=[]
+  root.append(clean(html,scripts))
   new ResizeObserver(()=>send(Math.ceil(root.getBoundingClientRect().height))).observe(root)
   if(!scripts.length){send('ready');return}
-  const elements=new Map([...root.querySelectorAll('[id]')].map(el=>[el.id,el]))
+  const elements=[...root.querySelectorAll('*:not(style)')]
+  const keys=new Map(elements.map((el,i)=>[el,i]))
   const source=${JSON.stringify(runtime)}+scripts.join('\\n')+'\\n}'
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))
   worker=new Worker(url)
@@ -100,27 +113,34 @@ function start(html){
   worker.onmessageerror=stop
   worker.onmessage=({data})=>{
     if(!data)return stop()
-    const {id,op,value}=data
+    const {key,op,value}=data
     if(op==='ready'){
       pending=false
       clearTimeout(timer)
       send('ready')
       return
     }
-    const el=elements.get(id)
+    const el=Number.isInteger(key)&&elements[key]
     if(!el)return stop()
     if(op==='focus')el.focus()
+    else if(op==='innerHTML'&&typeof value==='string'&&value.length<=64000)el.replaceChildren(clean(value))
     else if((op==='textContent'||op==='value') && (typeof value==='string'||typeof value==='number'))el[op]=value
     else if(op==='checked'||op==='disabled')el[op]=!!value
     else stop()
   }
   for(const type of ['click','input','change']){
     root.addEventListener(type,e=>{
-      const el=e.target.closest('[id]')
-      if(el)request({type,id:el.id,value:el.value,checked:el.checked})
+      let el=e.target
+      while(el&&!keys.has(el))el=el.parentElement
+      if(el)request({type,key:keys.get(el),value:el.value,checked:el.checked})
     })
   }
-  return [...elements.values()].map(({id,textContent,tagName,value,checked,disabled})=>({id,textContent,tagName,value,checked,disabled}))
+  return elements.map((el,key)=>{
+    const {id,textContent,tagName,value,checked,disabled}=el
+    const parents=[]
+    for(let p=el.parentElement;p&&p!==root;p=p.parentElement)parents.push(keys.get(p))
+    return {key,id,classes:[...el.classList],parents,textContent,tagName,value,checked,disabled}
+  })
 }
 let started=false
 addEventListener('message',e=>{

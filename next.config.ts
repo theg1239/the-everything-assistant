@@ -1,4 +1,4 @@
-import { securityHeaders, contentSecurityPolicy } from './lib/security-headers'
+import { securityHeaders, contentSecurityPolicy, sketchPolicy } from './lib/security-headers'
 import type { NextConfig } from 'next'
 
 /**
@@ -22,6 +22,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: SECURITY_HEADERS },
+      {
+        source: '/hub/sketch',
+        headers: [
+          { key: 'Content-Security-Policy', value: sketchPolicy },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
       ...['/onboarding-artwork/:path*', '/icons/:path*', '/assets/:path*', '/og-image.jpg'].map(
         source => ({
           source,

@@ -116,6 +116,15 @@ test(
     await proxy.close()
     proxy = await startProxy(settings)
     process.env.VTOP_PROXY_URL = proxy.base
+    const fetch = globalThis.fetch
+    const visits: { command: string; flags: Record<string, unknown> }[] = []
+    t.mock.method(globalThis, 'fetch', (url: string, init?: RequestInit) => {
+      if (String(url).includes('/vtop?stream=1')) {
+        const { command, flags } = JSON.parse(String(init?.body))
+        visits.push({ command, flags })
+      }
+      return fetch(url, init)
+    })
     const saved: string[] = []
     const files = await changeTask(
       {
@@ -133,7 +142,33 @@ test(
     )
     assert.equal(files?.files?.length, 2, JSON.stringify(files))
     assert.equal(saved.length, 2)
+    assert.equal(visits.length, 1)
+    assert.equal(visits[0]?.flags.materials, '1,3')
     assert.equal(proxy.spawns(), 1)
+    const failed = await changeTask(
+      {
+        ...ctx,
+        saveFiles: async () => {
+          throw Error('storage unavailable')
+        },
+      },
+      files!.taskId,
+      files!.revision,
+      { action: 'resume' }
+    )
+    assert.match(failed!.message, /file couldn’t be saved/)
+    assert.deepEqual(visits.slice(1), [visits[0]])
+    const grades = await startTask(ctx, { command: 'grades' })
+    assert.equal(grades.status, 'completed')
+    const count = visits.length
+    assert.equal((await startTask(ctx, { command: 'grades' })).data, grades.data)
+    assert.equal(visits.length, count)
+    await startTask(ctx, { command: 'grades', fresh: true })
+    assert.equal(visits.length, count + 1)
+    await startTask(ctx, { command: 'grades', semester: 'previous' })
+    assert.equal(visits.length, count + 3)
+    await startTask(ctx, { command: 'grades', semester: 'previous' })
+    assert.equal(visits.length, count + 3)
     const start = await startTask(ctx, {
       kind: 'leave',
       place: 'home',
@@ -189,8 +224,15 @@ test(
       })
       assert.equal(task.status, 'form', JSON.stringify(task))
       const fields = Object.fromEntries(task.fields!.map(f => [f.name, f.value]))
-      const review = await changeTask(ctx, task.taskId, task.revision, { action: 'review', fields })
+      const reads: number = visits.length
+      let review = await changeTask(ctx, task.taskId, task.revision, { action: 'review', fields })
       assert.equal(review?.status, 'review', JSON.stringify(review))
+      if (kind === 'facility') {
+        const edit = await changeTask(ctx, task.taskId, review!.revision, { action: 'edit' })
+        review = await changeTask(ctx, task.taskId, edit!.revision, { action: 'review', fields })
+        assert.equal(review?.status, 'review')
+        assert.equal(visits.length, reads)
+      }
       const submitted = await changeTask(ctx, task.taskId, review!.revision, { action: 'submit' })
       assert.equal(submitted?.status, 'submitted', JSON.stringify(submitted))
     }

@@ -48,7 +48,14 @@ test('the same course joins across proxy tables and saved snapshots, independent
     code: 'CSE1001',
     title: 'Operating Systems',
     faculty: 'Lee',
-    attendance: { attended: 7, total: 10, percent: 70, canMiss: 0, mustAttend: 2 },
+    attendance: {
+      attended: 7,
+      total: 10,
+      percent: 70,
+      hoursPerSession: 1,
+      canMiss: 0,
+      mustAttend: 2,
+    },
     marks: [{ name: 'CAT1', scored: 42, max: 50, weight: 15 }],
   })
   assert.equal(state.courses[1]?.attendance?.canMiss, 4)
@@ -317,7 +324,9 @@ test('chat gives the whole sessions a student can miss or needs to attend at 75%
       ['Mechanics', 'Lab Only', '5/8']
     ),
   ])
-  const parts = Object.fromEntries(CAMPUS_PARTS.map(part => [part, { syncedAt: now.toISOString() }]))
+  const parts = Object.fromEntries(
+    CAMPUS_PARTS.map(part => [part, { syncedAt: now.toISOString() }])
+  )
   const brief = campusBrief({ ...data, sync: { parts } } as CampusState, now)
   const advice = Object.fromEntries(brief!.courses.map(c => [c.title, c.attendance]))
   assert.match(advice.Machines!, /can miss 2 classes/)

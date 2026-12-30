@@ -5,7 +5,8 @@ import { pauseLogin, whenFree, withCampusLogin, type Login } from './campus/logi
 import { queryCampus } from './campus/query'
 import { readCampus } from './campus/store'
 import { listVTOPSnapshots } from './vtop-snapshots'
-import { campusPart, timetableSections } from './campus/normalize'
+import { attendanceAdvice } from './campus/brief'
+import { campusPart, normalizePart, timetableSections } from './campus/normalize'
 import { dayMs } from './campus/time'
 import { intent, taskCard, type Intent, type TaskCard, type StudentAction } from './vtop-contract'
 import {
@@ -80,6 +81,22 @@ const unknown: View = {
 const fieldsOf = (card: TaskCard) =>
   Object.fromEntries((card.fields ?? []).map(f => [f.name, f.value]))
 
+function records(command: string, result: VtopProxyResult): View {
+  const message = result.message ?? 'records ready'
+  if (command === 'attendance') {
+    const courses = normalizePart('attendance', result, new Date())?.courses
+    if (!courses) return { status: 'error', message: 'couldn’t read attendance. try again later.' }
+    const data = courses.map(c => c.title + ' · ' + attendanceAdvice(c.attendance!)).join('\n')
+    return { status: 'completed', message, data: data || 'no attendance listed yet' }
+  }
+  return {
+    status: 'completed',
+    message,
+    data: result.data,
+    structured_data: result.structured_data,
+  }
+}
+
 async function resolveRead(ctx: Context, state: State, run: Run, change?: string): Promise<View> {
   const { input, chosen } = state
   const command = commandOf(input)
@@ -104,6 +121,7 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
     const step = result.step
     if (!step) {
       if ('kind' in input && !result.files?.length) return { ...failure('not_found'), choices }
+      if (command === 'attendance') return { ...records(command, result), choices }
       const saved = result.files?.length
         ? await (ctx.saveFiles ?? keepFiles)(
             ctx.userId,
@@ -328,13 +346,7 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
     const part = campusPart(input.command)
     if (part) {
       const result = await queryCampus(ctx.userId, part, input.fresh, ctx.signal)
-      if (result.success)
-        return {
-          status: 'completed',
-          message: result.message ?? 'records ready',
-          data: result.data,
-          structured_data: result.structured_data,
-        }
+      if (result.success) return records(input.command, result)
       return result.errorKind === 'missing_credentials'
         ? loginIssue(ctx.userId)
         : failure(result.errorKind)

@@ -128,11 +128,12 @@ export function campusFacts(state: CampusState, now: Date, calendar = keyDates):
     add(code + '_faculty', course.faculty, name + ' faculty')
     const a = course.attendance
     if (a) {
-      add(code + '_attended', a.attended, name + ' classes attended')
-      add(code + '_total', a.total, name + ' classes held')
+      const unit = a.hoursPerSession === 2 ? 'labs' : 'classes'
+      add(code + '_attended', a.attended, name + ' hours attended')
+      add(code + '_total', a.total, name + ' hours held')
       add(code + '_percent', a.percent, name + ' attendance percentage')
-      add(code + '_can_miss', a.canMiss, name + ' classes you can miss at 75%')
-      add(code + '_must_attend', a.mustAttend, name + ' consecutive classes needed for 75%')
+      add(code + '_can_miss', a.canMiss, name + ' ' + unit + ' you can miss at 75%')
+      add(code + '_must_attend', a.mustAttend, name + ' consecutive ' + unit + ' needed for 75%')
     }
     for (const mark of course.marks) {
       const prefix = code + '_' + slug(mark.name)

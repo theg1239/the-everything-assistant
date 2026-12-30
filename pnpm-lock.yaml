@@ -131,6 +131,9 @@ importers:
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       framer-motion:
         specifier: ^15.0.3
         version: 15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -218,6 +221,9 @@ importers:
       tiktoken:
         specifier: ^1.0.22
         version: 1.0.22
+      unpdf:
+        specifier: ^3.1.1
+        version: 3.1.1(@napi-rs/canvas@0.1.80)(pdfjs-dist@5.4.296)
       uuid:
         specifier: ^14.0.3
         version: 14.0.3
@@ -5831,6 +5837,17 @@ packages:
 
   universal-user-agent@7.0.3:
     resolution: {integrity: sha512-TmnEAEAsBJVZM/AADELsK76llnwcf9vMKuPz8JflO1frO8Lchitr0fNaN9d+Ap0BjKtqWqd/J17qeDnXh8CL2A==}
+
+  unpdf@3.1.1:
+    resolution: {integrity: sha512-z2oX9nHQRqr2yF2URCVgwwxRGMGLGaCLbSJgKPYkfUhNpPIAR6zFf4GuUxbLQccKuccIE98I593zEOgn0ebLpA==}
+    peerDependencies:
+      '@napi-rs/canvas': ^0.1.69 || ^1.0.0
+      pdfjs-dist: '*'
+    peerDependenciesMeta:
+      '@napi-rs/canvas':
+        optional: true
+      pdfjs-dist:
+        optional: true
 
   unpic@4.2.2:
     resolution: {integrity: sha512-z6T2ScMgRV2y2H8MwwhY5xHZWXhUx/YxtOCGJwfURSl7ypVy4HpLIMWoIZKnnxQa/RKzM0kg8hUh0paIrpLfvw==}
@@ -11960,6 +11977,11 @@ snapshots:
       unist-util-visit-parents: 6.1.0
 
   universal-user-agent@7.0.3: {}
+
+  unpdf@3.1.1(@napi-rs/canvas@0.1.80)(pdfjs-dist@5.4.296):
+    optionalDependencies:
+      '@napi-rs/canvas': 0.1.80
+      pdfjs-dist: 5.4.296
 
   unpic@4.2.2: {}
 

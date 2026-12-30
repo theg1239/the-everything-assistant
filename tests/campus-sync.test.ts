@@ -163,3 +163,207 @@ test(
     assert.deepEqual(calls.at(-1), ['marks'])
   }
 )
+
+test(
+  'nightly listings use the right section, keep missing pages quiet, and download only requested documents',
+  {
+    skip: !url && 'set CAMPUS_TEST_DATABASE_URL to a local throwaway database',
+  },
+  async t => {
+    assert.ok(url && new URL(url).hostname === '127.0.0.1')
+    process.env.DATABASE_URL = url
+    process.env.VTOP_CREDENTIALS_KEY = Buffer.alloc(32, 7).toString('base64')
+    const { prisma } = await import('../lib/prisma')
+    const { syncCampus } = await import('../lib/campus/sync')
+    const { refreshLectures } = await import('../lib/campus/lectures')
+    const { readCampusDocument } = await import('../lib/campus/documents')
+    const { readCampus } = await import('../lib/campus/store')
+    const { listVTOPSnapshots } = await import('../lib/vtop-snapshots')
+    const { saveVTOPCredentials } = await import('../lib/vtop-credential-store')
+    const { id: userId } = await prisma.user.create({ data: {} })
+    await saveVTOPCredentials(userId, { username: '21BCE0001', password: 'test' })
+    const page = { userId, key: 'today', title: 'today', writtenBy: 'dream' }
+    await prisma.hubPage.create({ data: { ...page, body: 'old', createdAt: new Date(0) } })
+    await prisma.hubPage.create({ data: { ...page, body: 'new' } })
+    const { id: dreamId } = await prisma.dream.create({ data: { userId, day: '2026-12-28' } })
+    await prisma.memory.createMany({
+      data: [
+        { userId, dreamId, content: 'new memory' },
+        { userId, retiredBy: dreamId, retiredAt: new Date(), content: 'retired' },
+        { userId, dreamId, retiredBy: 'someone else', retiredAt: new Date(), content: 'unrelated' },
+      ],
+    })
+    const initial = await readCampus(userId)
+    assert.deepEqual(initial.learned.map(m => m.text).sort(), ['new memory', 'retired'])
+    assert.deepEqual(
+      initial.pages.map(p => p.body),
+      ['new']
+    )
+    assert.deepEqual(initial.pages[0]?.marks, { inputs: {}, ticks: {}, answers: {} })
+    await prisma.memorySettings.create({ data: { userId, isEnabled: false } })
+    const { PDFDocument } = await import('pdf-lib')
+    const pdf = await PDFDocument.create()
+    pdf.addPage().drawText('Course outline')
+    const syllabus = await pdf.save()
+    const { zipSync, strToU8 } = await import('fflate')
+    const slides = zipSync({ 'ppt/slides/slide1.xml': strToU8('<a:t>Lecture notes</a:t>') })
+    const files: Record<string, Uint8Array> = {
+      'lecture.pptx': slides,
+      'outline.pdf': syllabus,
+      'assignment.txt': strToU8('Question paper'),
+    }
+    const downloads: string[] = []
+    const calls: string[] = []
+    const tables: Record<string, string[][]> = {
+      timetable: [
+        ['DAY', 'TIME', 'COURSE', 'SLOT'],
+        ['Mon', '08:00 - 08:50', 'CSE1001', 'A1'],
+        ['Tue', '09:00 - 09:50', 'MAT1002', 'B1'],
+      ],
+      attendance: [
+        ['SUBJECT', 'FACULTY', 'CLASSES'],
+        ['CSE1001 - Systems', 'Lee', '7/10'],
+      ],
+      da: [
+        ['COURSE', 'TITLE', 'DUE'],
+        ['CSE1001', 'DA1', '2030-01-02'],
+      ],
+      holiday: [
+        ['DATE', 'OCCASION'],
+        ['2030-01-01', 'New Year'],
+      ],
+      msg: [
+        ['COURSE', 'MESSAGE', 'DATE'],
+        ['CSE1001', 'Read chapter two', '2026-12-28 09:00'],
+      ],
+    }
+    const proxy = createServer(async (req, res) => {
+      if (req.url?.startsWith('/files/')) {
+        const name = req.url.split('/').pop()!
+        downloads.push(name)
+        res.end(files[name])
+        return
+      }
+      let body = ''
+      for await (const chunk of req) body += chunk
+      const { commands, command, flags, listing } = JSON.parse(body)
+      if (req.url === '/sync?stream=1') {
+        assert.deepEqual(commands, Object.keys(tables))
+        for (const command of commands) {
+          const [headers, ...rows] = tables[command]!
+          res.write(
+            JSON.stringify({
+              type: 'entry',
+              command,
+              success: true,
+              result: { success: true, command, structured_data: { tables: [{ headers, rows }] } },
+            }) + '\n'
+          )
+        }
+        res.end('{"type":"done","success":true}\n')
+        return
+      }
+      assert.equal(req.url, '/vtop')
+      calls.push(command)
+      const send = (reply: object) => res.end(JSON.stringify({ command, success: true, ...reply }))
+      const completed = (name: string) =>
+        send({
+          status: 'completed',
+          files: [{ id: 'item', name, size: files[name]!.length, url: '/files/item/' + name }],
+        })
+      const select = (id: string, options: object[], data?: object) =>
+        send({
+          status: 'needs_selection',
+          step: { id, kind: 'select', label: id, options },
+          structured_data: data,
+        })
+      if (command === 'syllabus') {
+        // Old proxy auto-selected and downloaded the sole option already.
+        assert.equal(listing, true)
+        completed('outline.pdf')
+      } else if (!flags.course) {
+        assert.equal(listing, true)
+        select('course', [
+          { id: '1', label: 'CSE1001 - Systems' },
+          { id: '2', label: 'MAT1002' },
+        ])
+      } else if (command === 'da') {
+        if (!flags.assignment) select('assignment', [{ id: '1', label: 'DA1' }])
+        else {
+          assert.equal(listing, false)
+          completed('assignment.txt')
+        }
+      } else if (flags.course === '2') {
+        send({ success: false, status: 'error', errorKind: 'not_found' })
+      } else if (!flags.faculty) {
+        assert.equal(listing, true)
+        select(
+          'faculty',
+          ['B1', 'A1'].map((slot, i) => ({
+            id: String(i + 1),
+            label: 'Lee',
+            values: { SLOT: slot },
+          }))
+        )
+      } else if (!flags.materials) {
+        assert.equal(flags.faculty, '2')
+        assert.equal(listing, true)
+        select('materials', [{ id: '1', label: 'Loops' }], {
+          tables: [
+            {
+              headers: ['DATE', 'MODULE', 'TOPIC', 'REF COUNT'],
+              rows: [['2026-12-28', '2', 'Loops', '1']],
+            },
+          ],
+        })
+      } else {
+        assert.equal(listing, false)
+        assert.equal(flags.materials, '1')
+        completed('lecture.pptx')
+      }
+    })
+    await new Promise<void>(resolve => proxy.listen(0, '127.0.0.1', resolve))
+    const address = proxy.address()
+    assert.ok(address && typeof address === 'object')
+    process.env.VTOP_PROXY_URL = 'http://127.0.0.1:' + address.port
+    t.after(async () => {
+      proxy.close()
+      await prisma.user.delete({ where: { id: userId } })
+      await prisma.$disconnect()
+    })
+    assert.equal(
+      await syncCampus(userId, {
+        parts: ['timetable', 'attendance', 'da', 'calendar', 'messages', 'lectures'],
+      }),
+      'ok'
+    )
+    assert.equal(calls.length, 0)
+    assert.equal(await refreshLectures(userId), 'ok')
+    assert.equal(await refreshLectures(userId), 'ok')
+    assert.equal(calls.length, 4)
+    assert.deepEqual(downloads, [])
+    const state = await readCampus(userId)
+    assert.deepEqual(state.learned, [])
+    assert.equal(state.lectures[0]?.topic, 'Loops')
+    assert.equal(state.sync.parts.lectures.error, null)
+    assert.equal(state.daysOff[0]?.name, 'New Year')
+    assert.equal(state.messages[0]?.at, '2026-12-28T03:30:00.000Z')
+    const course = 'CSE1001'
+    const request = { kind: 'lecture', course, id: 'Loops' } as const
+    assert.equal(await readCampusDocument(userId, request), 'Lecture notes')
+    assert.equal(await readCampusDocument(userId, request), 'Lecture notes')
+    assert.equal(calls.length, 8)
+    assert.equal(
+      await readCampusDocument(userId, { kind: 'syllabus', course, id: course }),
+      'Course outline'
+    )
+    assert.equal(calls.length, 9)
+    assert.equal(
+      await readCampusDocument(userId, { kind: 'assignment', course, id: state.deadlines[0]!.id }),
+      'Question paper'
+    )
+    assert.equal(calls.length, 12)
+    assert.deepEqual(downloads, ['lecture.pptx', 'outline.pdf', 'assignment.txt'])
+    assert.equal((await listVTOPSnapshots(userId)).length, 6)
+  }
+)

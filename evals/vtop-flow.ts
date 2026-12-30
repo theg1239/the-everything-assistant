@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { asSchema, generateText, tool, type ToolSet } from 'ai'
+import { MockLanguageModelV4 } from 'ai/test'
 import { openai } from '@ai-sdk/openai'
 import { get_encoding } from 'tiktoken'
 import { intent, type Intent } from '../lib/vtop-contract'
@@ -152,20 +153,59 @@ async function main() {
             wrong = 0,
             unconfirmed = 0
           const start = performance.now()
-          const model = async <T>(answer: T) => {
-            calls++
-            return answer
+          async function model<T>(answer: T, name?: string) {
+            const live = !!name && !before && process.argv[2] === '--real'
+            if (live) assert.ok(process.argv[3] && process.env.OPENAI_API_KEY)
+            const mock = new MockLanguageModelV4({
+              doGenerate: async () => ({
+                content: name
+                  ? [
+                      {
+                        type: 'tool-call',
+                        toolCallId: 'read',
+                        toolName: name,
+                        input: JSON.stringify(answer),
+                      },
+                    ]
+                  : [{ type: 'text', text: JSON.stringify(answer) }],
+                usage: {
+                  inputTokens: { total: 0, noCache: 0, cacheRead: 0, cacheWrite: 0 },
+                  outputTokens: { total: 0, text: 0, reasoning: 0 },
+                },
+                warnings: [],
+                finishReason: { unified: name ? 'tool-calls' : 'stop', raw: undefined },
+              }),
+            })
+            const response = await generateText({
+              model: live ? openai(process.argv[3]!) : mock,
+              prompt: name ? trial.prompt : JSON.stringify(inputs.slice(1)),
+              ...(name && {
+                tools: before
+                  ? { queryVTOP: tool({ inputSchema: old.queryVTOPInputSchema, description }) }
+                  : registry,
+                toolChoice: 'required' as const,
+              }),
+              maxRetries: 0,
+            })
+            calls += response.steps.length
+            if (!name) return JSON.parse(response.text) as T
+            assert.equal(response.toolCalls.length, 1)
+            assert.equal(response.toolCalls[0]?.toolName, name)
+            return response.toolCalls[0]!.input as T
           }
           if (before) {
             const command = trial.command
-            const args = await model({
-              command,
-              ...(command === 'leave' && {
-                apply: true,
-                application: { leaveCode: 'HT1', visitingPlace: 'home', reason: 'visit' },
-              }),
-              ...(command === 'marks' && { semester: 'list' }),
-            })
+            const args = await model(
+              {
+                command,
+                ...(command === 'leave' && {
+                  apply: true,
+                  application: { leaveCode: 'HT1', visitingPlace: 'home', reason: 'visit' },
+                }),
+                ...(command === 'marks' && { semester: 'list' }),
+              },
+              'queryVTOP'
+            )
             inputs.push(args)
             const post = async (path: string, body: object): Promise<VtopProxyResult> =>
               (await proxy.post(path, { ...login, ...body })).json
@@ -198,28 +238,13 @@ async function main() {
             if (result.status !== 'completed' || !trial.expected.test(JSON.stringify(result)))
               wrong++
           } else {
-            let input = await model(trial.input)
-            if (process.argv[2] === '--real') {
-              assert.ok(process.argv[3] && process.env.OPENAI_API_KEY)
-              const response = await generateText({
-                model: openai(process.argv[3]),
-                prompt: trial.prompt,
-                tools: registry,
-                toolChoice: 'required',
-                maxRetries: 0,
-              })
-              const first = response.toolCalls[0]
-              assert.equal(response.toolCalls.length, 1)
-              input = intent.parse(first?.input)
-              assert.equal(
-                first?.toolName,
-                trial.task === 'marks'
-                  ? 'queryVTOP'
-                  : trial.task === 'leave'
-                    ? 'requestVTOP'
-                    : 'getVTOPFiles'
-              )
-            }
+            const name =
+              trial.task === 'marks'
+                ? 'queryVTOP'
+                : trial.task === 'leave'
+                  ? 'requestVTOP'
+                  : 'getVTOPFiles'
+            const input = intent.parse(await model(trial.input, name))
             const ctx = {
               userId,
               saveFiles: ((user, files, progress, signal) =>

@@ -1,4 +1,4 @@
-import { getClientIp, detectHostingPlatform } from './guest-quota'
+import { getClientIp, detectHostingPlatform } from './client-ip'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'

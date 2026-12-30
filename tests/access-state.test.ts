@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createMemoryAccessStore } from '../lib/access-state'
-import { consumeGuestQuota, loadGuestQuotaConfig } from '../lib/guest-quota'
 import {
   issueEmailLoginCode,
   recordSessionVerification,
@@ -56,34 +55,6 @@ test('parallel feedback submissions share a first-use window that denials cannot
   assert.equal(await send(), null)
   now++
   assert.equal(await send(), 1)
-})
-
-test('guest and IP caps hold across concurrent requests and guest rate resets', async () => {
-  const store = createMemoryAccessStore()
-  const guest = { guestId: 'a', ip: '192.0.2.8' }
-  const config = loadGuestQuotaConfig({ GUEST_IP_DAILY_LIMIT: '3' })
-  const send = (guestId: string) =>
-    consumeGuestQuota(store, { ...guest, guestId }, config, DEFAULT_USER_RATE_LIMITS)
-  const results = await race(() => send('a'))
-  assert.equal(results.filter(r => r.allowed).length, 2)
-  await new UserRateLimiter(DEFAULT_USER_RATE_LIMITS, store).resetUserLimits('guest:a')
-  assert.deepEqual(await send('a'), { allowed: false, reason: 'guest' })
-  const peers = await race(() => send(crypto.randomUUID()))
-  assert.equal(peers.filter(r => r.allowed).length, 1)
-})
-
-test('an IP denial still charges the cookie, even when chat rate limits are disabled', async () => {
-  const store = createMemoryAccessStore()
-  const send = (guestId: string, ip: string) =>
-    consumeGuestQuota(
-      store,
-      { guestId, ip },
-      { perGuestLimit: 1, perIpLimit: 1, windowSeconds: 60 },
-      { ...DEFAULT_USER_RATE_LIMITS, enabled: false }
-    )
-  assert.equal((await send('a', '192.0.2.1')).allowed, true)
-  assert.deepEqual(await send('b', '192.0.2.1'), { allowed: false, reason: 'ip' })
-  assert.deepEqual(await send('b', '192.0.2.2'), { allowed: false, reason: 'guest' })
 })
 
 test('only one concurrent email send clears the cooldown', async () => {

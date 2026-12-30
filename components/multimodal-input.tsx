@@ -2,7 +2,6 @@
 
 import type React from 'react'
 import { useRef, useEffect, useCallback, memo, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowUpIcon,
   StopCircleIcon,
@@ -56,6 +55,7 @@ interface MultimodalInputProps {
   isSignedIn?: boolean
   quotedText?: string | null
   onClearQuote?: () => void
+  onInteract?: () => void
 }
 
 const wrapTextToLines = (
@@ -280,42 +280,16 @@ const PureMultimodalInput = ({
   isSignedIn = false,
   quotedText,
   onClearQuote,
+  onInteract,
 }: MultimodalInputProps) => {
   const input = useStore(inputStore, state => state.input)
   const setInput = useStore(inputStore, state => state.setInput)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const autoFocusing = useRef(false)
   const [isFocused, setIsFocused] = useState(false)
-  const [introPlayed, setIntroPlayed] = useState(false)
   const [historyIndex, setHistoryIndex] = useState<number>(-1)
   const [ghostSuggestion, setGhostSuggestion] = useState('')
-  const borderRef = useRef<HTMLDivElement | null>(null)
   const autocomplete = useRef<AbortController | null>(null)
-  const [borderMetrics, setBorderMetrics] = useState<{
-    width: number
-    height: number
-    radius: number
-    borderWidth: number
-    borderColor: string
-  } | null>(null)
-
-
-  const lightenColor = (color: string, amount = 0.22) => {
-    const m = color.replace(/\s+/g, '').match(/^rgba?\((\d+),(\d+),(\d+)(?:,(\d*\.?\d+))?\)$/i)
-    const [, rStr, gStr, bStr, aStr] = m ?? []
-    if (rStr && gStr && bStr) {
-      const r = Math.min(255, Math.max(0, parseInt(rStr, 10)))
-      const g = Math.min(255, Math.max(0, parseInt(gStr, 10)))
-      const b = Math.min(255, Math.max(0, parseInt(bStr, 10)))
-      const a = aStr !== undefined ? Math.max(0, Math.min(1, parseFloat(aStr))) : 1
-      const nr = Math.round(r + (255 - r) * amount)
-      const ng = Math.round(g + (255 - g) * amount)
-      const nb = Math.round(b + (255 - b) * amount)
-      return `rgba(${nr}, ${ng}, ${nb}, ${a})`
-    }
-    const pct = Math.round(amount * 100)
-    return `color-mix(in oklab, ${color} ${100 - pct}%, white ${pct}%)`
-  }
 
   const safeInput = input ?? ''
   const inputDisabled = disabled || isLoading
@@ -375,6 +349,7 @@ const PureMultimodalInput = ({
       const value = e.target.value
       if (maxLength && value.length <= maxLength) {
         warmChatMarkdown()
+        onInteract?.()
         setInput(value)
         // Clear ghost suggestion immediately on input change to avoid stale suggestions
         setGhostSuggestion('')
@@ -382,7 +357,7 @@ const PureMultimodalInput = ({
         adjustHeight()
       }
     },
-    [setInput, adjustHeight, maxLength, inputDisabled]
+    [setInput, adjustHeight, maxLength, inputDisabled, onInteract]
   )
 
   const acceptSuggestion = useCallback(() => {
@@ -517,12 +492,13 @@ const PureMultimodalInput = ({
       if (input.trim() && !isLoading) {
         autocomplete.current?.abort()
         handleSubmit(e)
-        setInput('')
         setGhostSuggestion('')
-        resetHeight()
+        if (!inputStore.getState().input) {
+          resetHeight()
+        }
       }
     },
-    [input, isLoading, handleSubmit, resetHeight, setInput, inputDisabled]
+    [input, isLoading, handleSubmit, resetHeight, inputStore, inputDisabled]
   )
   const characterCount = safeInput.length
   const showCharacterCount = Boolean(maxLength) && characterCount > 0
@@ -632,43 +608,6 @@ const PureMultimodalInput = ({
   )
 
   useEffect(() => {
-    const t = setTimeout(() => setIntroPlayed(true), 1600)
-    return () => clearTimeout(t)
-  }, [])
-
-  useEffect(() => {
-    if (!borderRef.current) return
-    const node = borderRef.current
-
-    const compute = () => {
-      if (!node) return
-      const rect = node.getBoundingClientRect()
-      const cs = getComputedStyle(node)
-      const rStr = cs.borderTopLeftRadius || '0px'
-      const bwStr = cs.borderWidth || '1px'
-      const r = parseFloat(rStr) || 0
-      const bw = parseFloat(bwStr) || 1
-      const color = cs.borderColor || 'hsl(var(--border))'
-      setBorderMetrics({
-        width: rect.width,
-        height: rect.height,
-        radius: r,
-        borderWidth: bw,
-        borderColor: color,
-      })
-    }
-
-    compute()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => compute()) : null
-    if (ro) ro.observe(node)
-    window.addEventListener('resize', compute)
-    return () => {
-      if (ro) ro.disconnect()
-      window.removeEventListener('resize', compute)
-    }
-  }, [])
-
-  useEffect(() => {
     const partial = safeInput.trim()
     const field = textareaRef.current
     setGhostSuggestion('')
@@ -708,65 +647,12 @@ const PureMultimodalInput = ({
         className="relative max-w-3xl w-full px-4"
         aria-label="Chat composer"
       >
-        <motion.div
-          ref={borderRef}
-          initial={{ borderColor: 'rgba(255, 255, 255, 0)' }}
-          animate={{ borderColor: 'rgba(255, 255, 255, 0.14)' }}
-          transition={{ duration: 0.9, delay: 0.1 }}
+        <div
           className={cn(
-            'relative flex flex-col w-full rounded-2xl bg-transparent backdrop-blur-md overflow-hidden transition-all duration-200 border',
-            isFocused ? 'border-white/55' : ''
+            'relative flex flex-col w-full rounded-2xl bg-card/90 dark:bg-card/95 overflow-hidden transition-colors duration-150 border border-border dark:border-white/20',
+            isFocused && 'border-primary/80 dark:border-primary/80'
           )}
         >
-          {!introPlayed && borderMetrics && (
-            <motion.svg
-              className="absolute inset-0 w-full h-full pointer-events-none"
-              width={borderMetrics.width}
-              height={borderMetrics.height}
-              viewBox={`0 0 ${borderMetrics.width} ${borderMetrics.height}`}
-              preserveAspectRatio="none"
-              initial={false}
-            >
-              {(() => {
-                const w = borderMetrics.width
-                const h = borderMetrics.height
-                const bw = borderMetrics.borderWidth
-                const r = Math.max(0, Math.min(borderMetrics.radius, Math.min(w, h) / 2 - bw))
-                const x0 = bw / 2
-                const y0 = bw / 2
-                const x1 = w - bw / 2
-                const y1 = h - bw / 2
-                const strokeColor = lightenColor(borderMetrics.borderColor, 0.25)
-                const strokeWidth = Math.max(1, bw)
-                const d = [
-                  `M ${w / 2} ${y1}`,
-                  `H ${x1 - r}`,
-                  `A ${r} ${r} 0 0 0 ${x1} ${y1 - r}`,
-                  `V ${y0 + r}`,
-                  `A ${r} ${r} 0 0 0 ${x1 - r} ${y0}`,
-                  `H ${x0 + r}`,
-                  `A ${r} ${r} 0 0 0 ${x0} ${y0 + r}`,
-                  `V ${y1 - r}`,
-                  `A ${r} ${r} 0 0 0 ${x0 + r} ${y1}`,
-                  `H ${w / 2}`,
-                ].join(' ')
-                return (
-                  <motion.path
-                    d={d}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth={strokeWidth}
-                    vectorEffect="non-scaling-stroke"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    initial={{ pathLength: 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={{ duration: 1.3, ease: 'easeOut' }}
-                  />
-                )
-              })()}
-            </motion.svg>
-          )}
 
           {/* Attachments row - above the input */}
           {quotedText && (
@@ -815,7 +701,7 @@ const PureMultimodalInput = ({
           )}
 
           {/* Main input area */}
-          <div className="relative flex-1">
+          <div className={cn("relative flex-1", !isSignedIn && "pr-16")}>
             {ghostSuggestion && isFocused && !isLoading && (
               <div
                 aria-hidden
@@ -839,53 +725,65 @@ const PureMultimodalInput = ({
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              onPointerDown={warmChatMarkdown}
+              onPointerDown={() => {
+                warmChatMarkdown()
+                onInteract?.()
+              }}
               onFocus={() => {
-                if (!autoFocusing.current) warmChatMarkdown()
+                if (!autoFocusing.current) {
+                  warmChatMarkdown()
+                  onInteract?.()
+                }
                 setIsFocused(true)
               }}
               onBlur={() => setIsFocused(false)}
               placeholder={placeholder}
-              className="min-h-[52px] max-h-[200px] w-full resize-none border-0 bg-transparent px-3 sm:px-4 py-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+              enterKeyHint="send"
+              className="min-h-[52px] max-h-[200px] w-full resize-none border-0 bg-transparent px-3.5 sm:px-4 py-3 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
               disabled={inputDisabled}
               autoComplete="off"
               style={{ height: '66px' }}
               maxLength={maxLength}
               aria-label="Message input"
-              aria-describedby={showCharacterCount && maxLength ? 'composer-charcount' : undefined}
+              aria-describedby={isSignedIn && showCharacterCount && maxLength ? 'composer-charcount' : undefined}
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 px-2 sm:px-3 py-1.5 border-t border-border/20">
+          <div className={cn(
+            'flex items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5',
+            isSignedIn ? 'border-t border-border/30' : 'absolute bottom-1 right-0'
+          )}>
             <div className="flex items-center gap-1">
-              <div className={cn((disabled || !allowAttachments) && 'pointer-events-none opacity-50')}>
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg hover:bg-muted/50"
-                        onClick={handleFileButton}
-                        disabled={disabled || isLoading || !allowAttachments || attachments.length >= maxAttachments}
-                        aria-label="Attach files"
-                      >
-                        <PaperclipIcon className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>attach image or pdf</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  multiple
-                  className="hidden"
-                  onChange={handleFileChange}
-                />
-              </div>
+              {showAttachments && allowAttachments && (
+                <div className={cn(disabled && 'pointer-events-none opacity-50')}>
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-9 w-9 rounded-lg hover:bg-muted/50"
+                          onClick={handleFileButton}
+                          disabled={disabled || isLoading || attachments.length >= maxAttachments}
+                          aria-label="Attach files"
+                        >
+                          <PaperclipIcon className="h-4 w-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>attach image or pdf</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    multiple
+                    className="hidden"
+                    onChange={handleFileChange}
+                  />
+                </div>
+              )}
 
               {isSignedIn && onThinkHarderChange && (
                 <TooltipProvider>
@@ -917,11 +815,11 @@ const PureMultimodalInput = ({
 
             {/* Right side - character count and send button */}
             <div className="flex items-center gap-2 sm:gap-3">
-              {showCharacterCount && maxLength && (
+              {showCharacterCount && maxLength && isSignedIn && (
                 <span
                   className={cn(
-                    'text-[10px] tabular-nums hidden sm:inline',
-                    isNearLimit ? 'text-amber-500' : 'text-muted-foreground/70'
+                    'text-[11px] sm:text-[10px] tabular-nums',
+                    isNearLimit ? 'inline text-amber-500' : 'hidden sm:inline text-muted-foreground/70'
                   )}
                   aria-live="polite"
                   id="composer-charcount"
@@ -930,64 +828,28 @@ const PureMultimodalInput = ({
                 </span>
               )}
               
-              <AnimatePresence mode="wait">
-                {isLoading ? (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    key="stop"
-                    transition={{ duration: 0.15 }}
-                  >
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={stop}
-                            className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                            aria-label="Stop generating"
-                          >
-                            <StopCircleIcon className="h-4 w-4" />
-                            <span className="sr-only">stop generating</span>
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>stop generating</TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    key="submit"
-                    transition={{ duration: 0.15 }}
-                  >
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            type="submit"
-                            size="sm"
-                            disabled={!safeInput.trim() || inputDisabled}
-                            className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40"
-                            aria-label="Send message"
-                          >
-                            <ArrowUpIcon className="h-4 w-4" />
-                            <span className="sr-only">send message</span>
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>send message</TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      key={isLoading ? 'stop' : 'send'}
+                      type={isLoading ? 'button' : 'submit'}
+                      size="icon"
+                      variant={isLoading ? 'destructive' : 'default'}
+                      disabled={!isLoading && (!safeInput.trim() || inputDisabled)}
+                      onClick={isLoading ? stop : undefined}
+                      className="h-11 w-11 sm:h-9 sm:w-9 rounded-xl sm:rounded-lg disabled:opacity-40 touch-manipulation"
+                      aria-label={isLoading ? 'Stop generating' : 'Send message'}
+                    >
+                      {isLoading ? <StopCircleIcon className="h-4 w-4" /> : <ArrowUpIcon className="h-4 w-4" />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{isLoading ? 'stop generating' : 'send message'}</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             </div>
           </div>
-        </motion.div>
+        </div>
 
         <div className="h-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-hidden />
       </form>

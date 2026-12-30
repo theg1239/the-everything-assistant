@@ -55,6 +55,18 @@ export type Exam = {
   seat: string | null
 }
 
+/** A lecture as the faculty listed it on the course page. */
+export type Lecture = {
+  course: string
+  day: string
+  module: string | null
+  topic: string
+  materials: number
+}
+
+/** An announcement a faculty member posted to a class. */
+export type ClassMessage = { id: string; course: string | null; at: string | null; text: string }
+
 /** Something a sync found different from the sync before it. */
 export type CampusChange = {
   id: string
@@ -76,6 +88,9 @@ export const CAMPUS_PARTS = [
   'cgpa',
   'library-dues',
   'leave',
+  'lectures',
+  'messages',
+  'calendar',
 ] as const
 export type CampusPart = (typeof CAMPUS_PARTS)[number]
 
@@ -127,6 +142,9 @@ export type CampusState = {
   courses: Course[]
   deadlines: Deadline[]
   exams: Exam[]
+  lectures: Lecture[]
+  messages: ClassMessage[]
+  daysOff: { day: string; name: string }[]
   dues?: number
   leave?: Leave[]
   cgpa?: number

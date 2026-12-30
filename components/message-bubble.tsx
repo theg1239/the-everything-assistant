@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic'
 import type { Segment } from './interactive-answer'
 import { ChatMarkdown } from './chat-markdown'
 import { SourceUrlPart } from './message-parts/source-url-part'
-import { MusicPlayerToolHandler } from './music-player-tool-handler'
+import { AnswerMusic } from './music/answer-music'
 import { MessageActions } from './message-actions'
 import { lazy, Suspense, memo, useMemo, useState, useId, type ComponentProps } from 'react'
 import type { LegacyMessage } from '@/lib/ai-message-conversion'
@@ -427,7 +427,10 @@ const PureMessageBubble = ({
     : undefined
 
   if (!isUser && !hasContent && !guestPersonalQuestion && !interrupted) {
-    if (!hasVisibleToolCalls && !hasKnowledgeBaseInProgress && !reasoningText) {
+    const playsMusic = toolInvocations?.some(
+      t => t.toolName === 'musicPlayer' && isRecord(t.result) && t.result.action
+    )
+    if (!hasVisibleToolCalls && !hasKnowledgeBaseInProgress && !reasoningText && !playsMusic) {
       return null
     }
   }
@@ -435,6 +438,10 @@ const PureMessageBubble = ({
   return (
     <div className="flex min-w-0 flex-col gap-2" data-role={message.role}>
       {/* Render ordered segments for assistant messages */}
+      {!isUser && !message.metadata?.sharedHistory && (
+        <AnswerMusic toolInvocations={toolInvocations} live={!!isLoading} />
+      )}
+
       {!isUser &&
         (() => {
           const render = (segment: Segment, idx: number) => {
@@ -512,11 +519,6 @@ const PureMessageBubble = ({
           }
           return orderedSegments.map(render)
         })()}
-
-      {/* Handle music player tool commands */}
-      {!message.metadata?.sharedHistory && (
-        <MusicPlayerToolHandler toolInvocations={toolInvocations} live={!!isLoading} />
-      )}
 
       {isUser &&
         (editing && onRevise ? (

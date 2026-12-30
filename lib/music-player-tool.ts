@@ -1,10 +1,17 @@
-import { descriptions } from './tool-descriptions'
 import { tool } from 'ai'
 import * as z from 'zod'
+import type { Song } from './listen/room'
+import { searchSongs } from './listen/search-songs'
+import { findSong, videoId } from './listen/song'
+import { descriptions } from './tool-descriptions'
+
+type NamedSong = Required<Song>
 
 export type MusicPlayerToolState = {
+  /** In a listening room, where the queue belongs to everyone. */
+  together: boolean
   isPlaying: boolean
-  currentTrack: { id: string; title: string; artist: string } | null
+  currentTrack: NamedSong | null
   progress: string
   duration: string
   progressPercent: number
@@ -12,247 +19,97 @@ export type MusicPlayerToolState = {
   loopMode: 'none' | 'all' | 'current'
   shuffle: boolean
   trackCount: number
-  tracks: Array<{ id: string; title: string; artist: string }>
+  tracks: NamedSong[]
 }
 
-type PlayerTrack = MusicPlayerToolState['tracks'][number]
+const copy = descriptions.musicPlayer
+const inputSchema = z.object({
+  action: z
+    .enum([
+      'search',
+      'playSong',
+      'queueSong',
+      'getStatus',
+      'play',
+      'pause',
+      'next',
+      'previous',
+      'toggleShuffle',
+      'setLoopMode',
+    ])
+    .describe(copy.action),
+  query: z.string().trim().min(1).max(150).optional().describe(copy.query),
+  songId: z.string().optional().describe(copy.songId),
+  loopMode: z.enum(['none', 'all', 'current']).optional().describe(copy.loopMode),
+})
 
-const MAX_SEARCH_RESULTS = 10
+const failed = (message: string) => ({ success: false as const, message })
 
-/**
- * Case-insensitive substring search over the loaded tracks' title and artist. Returns every
- * candidate in queue order; the model picks one by id (nothing is chosen here).
- */
-function searchTracks(tracks: readonly PlayerTrack[], query: string): PlayerTrack[] {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return []
-  return tracks.filter(
-    track =>
-      track.title.toLowerCase().includes(needle) || track.artist.toLowerCase().includes(needle)
-  )
-}
+export function createMusicPlayerTool(player?: MusicPlayerToolState | null) {
+  const found = new Map<string, Song>()
 
-export function createMusicPlayerTool(playerState?: MusicPlayerToolState | null) {
+  /** The songs whose title or artist holds every word asked for. */
+  function owned(query: string) {
+    const words = query.toLowerCase().split(/\s+/)
+    return (player?.tracks ?? []).filter(({ title, artist }) => {
+      const name = `${title} ${artist}`.toLowerCase()
+      return words.every(word => name.includes(word))
+    })
+  }
+
+  async function songFor(id: string, signal?: AbortSignal): Promise<Song> {
+    const video = videoId(id) ?? ''
+    const known = player?.tracks.find(track => track.id === video) ?? found.get(video)
+    return known ?? (await findSong(id, signal))
+  }
+
   return {
     musicPlayer: tool({
-      description: descriptions.musicPlayer.description,
-      inputSchema: z.object({
-        action: z
-          .enum([
-            'getStatus',
-            'search',
-            'play',
-            'pause',
-            'togglePlay',
-            'next',
-            'previous',
-            'playTrack',
-            'toggleShuffle',
-            'toggleLoop',
-            'setLoopMode',
-          ])
-          .describe(descriptions.musicPlayer.action),
-        query: z.string().optional().describe(descriptions.musicPlayer.query),
-        trackId: z.string().optional().describe(descriptions.musicPlayer.trackId),
-        loopMode: z
-          .enum(['none', 'all', 'current'])
-          .optional()
-          .describe(descriptions.musicPlayer.loopMode),
-      }),
-      execute: async ({ action, query, trackId, loopMode }) => {
+      description: copy.description,
+      inputSchema,
+      execute: async ({ action, query, songId, loopMode }, { abortSignal }) => {
         switch (action) {
-          case 'getStatus': {
-            if (!playerState) {
-              return {
-                success: true,
-                action: 'getStatus',
-                clientAction: 'GET_STATUS',
-                status: 'unknown',
-                message:
-                  'Music player state is not available. Open the music player to load tracks.',
-              }
-            }
-
-            if (!playerState.currentTrack) {
-              return {
-                success: true,
-                action: 'getStatus',
-                clientAction: 'GET_STATUS',
-                status: 'idle',
-                isPlaying: false,
-                currentTrack: null,
-                trackCount: playerState.trackCount,
-                message: 'No track is currently loaded in the music player.',
-              }
-            }
-
-            return {
-              success: true,
-              action: 'getStatus',
-              clientAction: 'GET_STATUS',
-              status: playerState.isPlaying ? 'playing' : 'paused',
-              isPlaying: playerState.isPlaying,
-              currentTrack: playerState.currentTrack,
-              progress: playerState.progress,
-              duration: playerState.duration,
-              progressPercent: playerState.progressPercent,
-              trackPosition: playerState.trackPosition,
-              loopMode: playerState.loopMode,
-              shuffle: playerState.shuffle,
-              trackCount: playerState.trackCount,
-              message: playerState.isPlaying
-                ? `Now playing: "${playerState.currentTrack.title}" by ${playerState.currentTrack.artist} (${playerState.progress} / ${playerState.duration})`
-                : `Paused: "${playerState.currentTrack.title}" by ${playerState.currentTrack.artist}`,
-            }
-          }
-
           case 'search': {
-            if (!query) {
-              return {
-                success: false,
-                action: 'search',
-                error: 'Search query required',
-                message: 'Please provide a search term to find songs.',
-              }
-            }
-
-            if (!playerState?.tracks?.length) {
-              return {
-                success: true,
-                action: 'search',
-                query,
-                searchResults: [],
-                totalResults: 0,
-                message: 'No tracks loaded in the music player to search.',
-              }
-            }
-
-            const results = searchTracks(playerState.tracks, query)
-
+            if (!query) return failed('Search needs a query.')
+            const mine = owned(query).slice(0, 5)
+            const songs = await searchSongs(query, abortSignal).catch((error: unknown) => {
+              console.error('Song search failed', error)
+              return null
+            })
+            if (!songs && !mine.length) return failed('Song search is not working right now.')
+            for (const song of songs ?? []) found.set(song.id, song)
+            const more = (songs ?? []).filter(song => !mine.some(({ id }) => id === song.id))
+            return { success: true, inTheirList: mine, onYouTube: more }
+          }
+          case 'playSong':
+          case 'queueSong': {
+            if (!songId) return failed('Search first, then pass the id of a result.')
+            const song = await songFor(songId, abortSignal).catch(() => null)
+            if (!song) return failed('That video cannot be played here. Pick another result.')
+            const waits =
+              action === 'queueSong' ||
+              (player?.together && !player.tracks.some(({ id }) => id === song.id))
             return {
               success: true,
-              action: 'search',
-              query,
-              clientAction: 'SEARCH',
-              searchResults: results.slice(0, MAX_SEARCH_RESULTS),
-              totalResults: results.length,
-              message:
-                results.length > 0
-                  ? `Found ${results.length} track${results.length > 1 ? 's' : ''} matching "${query}"`
-                  : `No tracks found matching "${query}"`,
+              action,
+              song,
+              message: !waits
+                ? 'Playing now.'
+                : player?.together
+                  ? 'Added to the queue of the listening room they are in.'
+                  : 'Up next, or playing now if there was no music on.',
             }
           }
-
-          case 'play': {
-            return {
-              success: true,
-              action: 'play',
-              clientAction: 'PLAY',
-              message: 'Resuming playback.',
-            }
+          case 'getStatus': {
+            if (!player) return failed('The player has not said what is on.')
+            const { tracks: _, ...status } = player
+            return { success: true, ...status }
           }
-
-          case 'pause': {
-            return {
-              success: true,
-              action: 'pause',
-              clientAction: 'PAUSE',
-              message: 'Pausing playback.',
-            }
-          }
-
-          case 'togglePlay': {
-            return {
-              success: true,
-              action: 'togglePlay',
-              clientAction: 'TOGGLE_PLAY',
-              message: 'Toggling playback.',
-            }
-          }
-
-          case 'next': {
-            return {
-              success: true,
-              action: 'next',
-              clientAction: 'NEXT',
-              message: 'Skipping to next track.',
-            }
-          }
-
-          case 'previous': {
-            return {
-              success: true,
-              action: 'previous',
-              clientAction: 'PREVIOUS',
-              message: 'Going to previous track.',
-            }
-          }
-
-          case 'playTrack': {
-            if (!trackId) {
-              return {
-                success: false,
-                action: 'playTrack',
-                error: 'trackId required',
-                message:
-                  'playTrack needs an exact trackId. Call action "search" first and pick the id from searchResults.',
-              }
-            }
-            const knownTrack = playerState?.tracks.find(track => track.id === trackId)
-            return {
-              success: true,
-              action: 'playTrack',
-              trackId,
-              clientAction: 'PLAY_TRACK',
-              ...(knownTrack ? { matchedTrack: knownTrack } : {}),
-              message: knownTrack
-                ? `Playing: "${knownTrack.title}" by ${knownTrack.artist}`
-                : `Playing track with ID: ${trackId}`,
-            }
-          }
-
-          case 'toggleShuffle': {
-            return {
-              success: true,
-              action: 'toggleShuffle',
-              clientAction: 'TOGGLE_SHUFFLE',
-              message: 'Toggling shuffle mode.',
-            }
-          }
-
-          case 'toggleLoop': {
-            return {
-              success: true,
-              action: 'toggleLoop',
-              clientAction: 'TOGGLE_LOOP',
-              message: 'Cycling loop mode.',
-            }
-          }
-
-          case 'setLoopMode': {
-            if (!loopMode) {
-              return {
-                success: false,
-                action: 'setLoopMode',
-                error: 'Loop mode required',
-                message: 'Please specify loop mode: none, all, or current.',
-              }
-            }
-            return {
-              success: true,
-              action: 'setLoopMode',
-              loopMode,
-              clientAction: 'SET_LOOP_MODE',
-              message: `Setting loop mode to: ${loopMode === 'none' ? 'off' : loopMode === 'all' ? 'loop all' : 'loop current track'}`,
-            }
-          }
-
+          case 'setLoopMode':
+            if (!loopMode) return failed('setLoopMode needs a loopMode.')
+            return { success: true, action, loopMode }
           default:
-            return {
-              success: false,
-              error: 'Unknown action',
-              message: 'Invalid music player action.',
-            }
+            return { success: true, action }
         }
       },
     }),

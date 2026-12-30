@@ -254,3 +254,13 @@ A leave or night slip opens with a drawing of the sky over the trip: the sun's p
 ## Icons
 
 Every icon is drawn in `components/icons.tsx` on a 24 unit grid with a 1.5 line, like the campus tower. Closed shapes get a faint violet fill, the way the tower's windows are lit. Add a drawing there instead of installing an icon package.
+
+## Shared pieces
+
+- `FrontDoor`: sign in and verification. One title, one thing to do, the tower behind.
+- `PublicShell` and `FeaturePage`: pages open to everyone. Each one holds the working thing, such as today's menu or the attendance planner, not a list of prompts.
+- `CampusScene`: the campus on the bottom edge of the hub and public pages. Buildings stand at staggered depths with plain names on the ground. No roads, boxes or stalks.
+- `Steady`: keeps a card at its tallest height, so choosing an option moves nothing.
+- `Faces`: people as photos. The name shows on hover, focus or tap.
+- Music lives in the sidebar over the chat list, and in a sheet on phones. A song in an answer is a `SongCard`, which plays from there.
+- Toasts are one short line in the theme's own colours.

@@ -51,17 +51,20 @@ export function FollowUpSuggestions({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {suggestions.map((suggestion, index) => (
-        <button
-          key={index}
-          className="min-h-11 rounded-full border border-edge px-3 text-left text-[.8125rem] hover:bg-secondary"
-          onClick={() => onSuggestionClick(suggestion)}
-        >
-          {suggestion}
-        </button>
+        <span key={index} className="flex max-w-full items-center">
+          <button
+            className="min-h-11 min-w-0 rounded-full border border-edge px-3 text-left text-[.8125rem] hover:bg-secondary"
+            onClick={() => onSuggestionClick(suggestion)}
+          >
+            {suggestion}
+          </button>
+          {index === suggestions.length - 1 && (
+            <button className="chat-icon" onClick={onDismiss} aria-label="dismiss suggestions">
+              <X size={16} />
+            </button>
+          )}
+        </span>
       ))}
-      <button className="chat-icon" onClick={onDismiss} aria-label="dismiss suggestions">
-        <X size={16} />
-      </button>
     </div>
   )
 }

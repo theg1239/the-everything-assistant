@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import { nanoid } from 'nanoid'
 import * as z from 'zod'
 import type { Song } from '@/lib/listen/room'
+import { videoId, watch } from '@/lib/listen/song'
 
 const trackSchema = z.object({
   id: z.string(),
@@ -36,6 +37,8 @@ export interface MiniPlayerState extends Required<z.infer<typeof savedSchema>> {
   open: boolean
   /** Songs played before this one, newest last. */
   played: string[]
+  /** Songs asked for next, soonest first. They play before the list goes on. */
+  upNext: string[]
   setEnabled: (enabled: boolean) => void
   setOpen: (open: boolean) => void
   setIsPlaying: (playing: boolean) => void
@@ -46,7 +49,10 @@ export interface MiniPlayerState extends Required<z.infer<typeof savedSchema>> {
   previousTrack: () => void
   /** The song ran out. Moves on, or stops at the end of a list that does not repeat. */
   finishTrack: () => void
-  addTrackFromUrl: (link: string) => Promise<Track>
+  /** Plays any song, and keeps it in the list. */
+  playSong: (song: Song) => void
+  /** Plays a song after this one, or right away when there is no music yet. */
+  queueSong: (song: Song) => void
   removeTrack: (id: string) => void
   playTrack: (id: string) => void
   createPlaylist: (name: string, trackId: string) => void
@@ -55,43 +61,9 @@ export interface MiniPlayerState extends Required<z.infer<typeof savedSchema>> {
   togglePlaylistTrack: (trackId: string, playlistId: string) => void
 }
 
-const VIDEO = /^[\w-]{11}$/
-
-/** The video in a YouTube link, or the id itself. */
-export function videoId(input: string): string | null {
-  const text = input.trim()
-  if (VIDEO.test(text)) return text
-  try {
-    const url = new URL(text.includes('://') ? text : 'https://' + text)
-    const host = url.hostname.replace(/^(www|m|music)\./, '')
-    if (host !== 'youtube.com' && host !== 'youtu.be') return null
-    const parts = url.pathname.split('/')
-    const id = url.searchParams.get('v') ?? (host === 'youtu.be' ? parts[1] : parts[2])
-    return id && VIDEO.test(id) ? id : null
-  } catch {
-    return null
-  }
-}
-
-const watch = (id: string) => 'https://www.youtube.com/watch?v=' + id
-
 export function toSong({ id, url, title, artist }: Track): Song | null {
   const video = videoId(url) ?? videoId(id)
   return video ? { id: video, title, artist } : null
-}
-
-/** The name and channel of a video. Throws when the video cannot be played here. */
-export async function findSong(link: string): Promise<Song> {
-  const id = videoId(link)
-  if (!id) throw new Error('that is not a youtube link')
-  const response = await fetch(
-    `https://www.youtube.com/oembed?url=${encodeURIComponent(watch(id))}&format=json`
-  ).catch(() => null)
-  if (!response?.ok) throw new Error('youtube won’t share that video')
-  const { title, author_name: artist } = z
-    .object({ title: z.string().min(1), author_name: z.string().optional() })
-    .parse(await response.json())
-  return { id, title, artist }
 }
 
 async function starterTracks(): Promise<Track[]> {
@@ -135,11 +107,21 @@ function step(state: MiniPlayerState, by: 1 | -1) {
   return songs[(at + by + songs.length) % songs.length]
 }
 
+/** The list with a song in it, and the name the list knows it by. */
+function withSong(state: MiniPlayerState, song: Song) {
+  const known = state.tracks.find(track => toSong(track)?.id === song.id)
+  return {
+    id: known?.id ?? song.id,
+    tracks: known ? state.tracks : [{ ...song, url: watch(song.id) }, ...state.tracks],
+  }
+}
+
 const goTo = (state: MiniPlayerState, id: string): Partial<MiniPlayerState> => ({
   currentId: id,
   isPlaying: true,
   active: true,
   played: state.currentId ? [...state.played, state.currentId].slice(-50) : state.played,
+  upNext: state.upNext.filter(next => next !== id),
 })
 
 export const useMiniPlayerStore = create<MiniPlayerState>()(
@@ -156,6 +138,7 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
       loop: 'all',
       isShuffled: true,
       played: [],
+      upNext: [],
       setEnabled: enabled =>
         set(enabled ? { enabled } : { enabled, isPlaying: false, active: false, open: false }),
       setOpen: open => set(state => ({ open, active: state.active || open })),
@@ -173,8 +156,8 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
       },
       nextTrack: () =>
         set(state => {
-          const next = step(state, 1)
-          return next ? goTo(state, next.id) : state
+          const id = state.upNext[0] ?? step(state, 1)?.id
+          return id ? goTo(state, id) : state
         }),
       previousTrack: () =>
         set(state => {
@@ -187,27 +170,35 @@ export const useMiniPlayerStore = create<MiniPlayerState>()(
       finishTrack: () => {
         const state = get()
         const last = songList(state).at(-1)?.id === state.currentId
-        if (state.loop === 'none' && !state.isShuffled && last) set({ isPlaying: false })
-        else state.nextTrack()
+        if (state.upNext.length || state.loop === 'all') state.nextTrack()
+        else if (state.loop === 'none') {
+          if (last && !state.isShuffled) set({ isPlaying: false })
+          else state.nextTrack()
+        }
       },
-      addTrackFromUrl: async link => {
-        const song = await findSong(link)
-        const track = { ...song, url: watch(song.id) }
+      playSong: song =>
         set(state => {
-          const known = state.tracks.find(item => toSong(item)?.id === song.id)
+          const { id, tracks } = withSong(state, song)
+          const listed = songList(state).some(track => track.id === id)
           return {
-            ...goTo(state, known?.id ?? track.id),
-            tracks: known ? state.tracks : [track, ...state.tracks],
-            activePlaylistId: null,
+            ...goTo(state, id),
+            tracks,
+            activePlaylistId: listed ? state.activePlaylistId : null,
           }
-        })
-        return track
+        }),
+      queueSong: song => {
+        const state = get()
+        if (!state.active) return state.playSong(song)
+        const { id, tracks } = withSong(state, song)
+        if (id !== state.currentId)
+          set({ tracks, upNext: [...state.upNext.filter(next => next !== id), id] })
       },
       removeTrack: id =>
         set(state => {
           const next = state.currentId === id ? step(state, 1) : undefined
           return {
             tracks: state.tracks.filter(track => track.id !== id),
+            upNext: state.upNext.filter(next => next !== id),
             playlists: state.playlists.map(list => ({
               ...list,
               trackIds: list.trackIds.filter(item => item !== id),

@@ -38,7 +38,7 @@ export function Screen() {
       player.setIsPlaying((told.current = false))
     if (now !== ENDED) return
     if (together) return controls.next()
-    if (player.loop !== 'current') player.finishTrack()
+    player.finishTrack()
     const after = useMiniPlayerStore.getState()
     if (after.isPlaying && after.currentId === player.currentId) video?.seekTo(0, true)
   })
@@ -80,6 +80,19 @@ export function Screen() {
     if (playing) video.playVideo()
     else video.pauseVideo()
   }, [video, playing])
+
+  // A browser may refuse to start sound that nobody tapped for. Then the song is not playing.
+  useEffect(() => {
+    if (!video || !playing || together) return
+    const timer = setTimeout(() => {
+      const now = video.getPlayerState()
+      if (now === PLAYING || now === BUFFERING) return
+      told.current = false
+      useMiniPlayerStore.getState().setIsPlaying(false)
+      toast('tap play to listen')
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [video, id, playing, together])
 
   useEffect(() => {
     if (muted) video?.mute()

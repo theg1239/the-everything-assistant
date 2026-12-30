@@ -22,9 +22,9 @@ export function MusicRow({ onOpen }: { onOpen: () => void }) {
   if (!enabled) return null
   const on = active && song
   return (
-    <div className="flex">
+    <div className="flex min-w-0">
       <button
-        className="history-action min-w-0 !w-auto flex-1"
+        className="history-action min-w-0 !w-auto !flex-1"
         onClick={() => {
           setOpen(true)
           onOpen()

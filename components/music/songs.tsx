@@ -9,14 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { Song } from '@/lib/listen/room'
 import { useNowPlaying } from '@/lib/listen/now-playing'
 import { tell, useRoom } from '@/lib/listen/use-room'
-import {
-  findSong,
-  songList,
-  toSong,
-  useMiniPlayerStore,
-  videoId,
-  type Track,
-} from '@/lib/stores/useMiniPlayerStore'
+import { findSong, videoId } from '@/lib/listen/song'
+import { songList, toSong, useMiniPlayerStore, type Track } from '@/lib/stores/useMiniPlayerStore'
 import { plainName } from '@/lib/utils'
 import { Bars } from './music-row'
 
@@ -180,7 +174,11 @@ export function Songs() {
   const shown = songList(player).filter(track => isLink(text) || matches(track, text))
   return (
     <>
-      <Field text={text} onText={setText} onLink={player.addTrackFromUrl} />
+      <Field
+        text={text}
+        onText={setText}
+        onLink={async link => player.playSong(await findSong(link))}
+      />
       {playlists.length > 0 && (
         <div className="flex items-center pt-1">
           <select
@@ -213,6 +211,7 @@ export function Songs() {
           <Row
             key={track.id}
             song={track}
+            note={player.upNext.includes(track.id) ? 'up next' : undefined}
             on={track.id === currentId}
             onClick={() => player.playTrack(track.id)}
           >

@@ -83,9 +83,11 @@ export const descriptions = {
   requestVTOP: { description: 'Draft a leave, night slip or facility request. Fill only known details. Resolve dates in IST. The student reviews and submits in the card. Never claim submission or ask for fields separately.' },
   continueVTOP: { description: 'Read a task or pass the student’s own answer to an open file or record choice. Cannot submit. Leave forms and confirmation to the card.' },
   musicPlayer: {
-    description: 'Inspect or control the student’s mini player on request. Exclude general music questions. Search before playing an unknown track. Clarify ambiguous matches.',
-    action: 'Requested playback control, status or search.', query: 'Title or artist substring for search.',
-    trackId: 'Exact ID from search or status for playTrack.', loopMode: 'For setLoopMode, repeat none, all tracks or the current track.',
+    description: 'Play any song for the student, or control their player. Not for questions about music. To play or queue, search first, then pass the best result. Any song on YouTube works, not only the ones in their list. When they name a mood, an artist or a comparison, choose a fitting song yourself and search for it by title and artist. Prefer official audio or video over covers, live versions, remixes and compilations unless asked. Do not ask which version. When one result is unavailable, try another. The player shows the song, so confirm in a few words without links.',
+    action: 'playSong starts a song now. queueSong plays it after the current one. The rest control playback, or read what is on.',
+    query: 'For search, the song title and artist.',
+    songId: 'For playSong and queueSong, an id from search or status, or a YouTube link the student gave.',
+    loopMode: 'For setLoopMode, repeat none, all songs or the current song.',
   },
 } as const
 

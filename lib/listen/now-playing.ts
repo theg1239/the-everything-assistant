@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import type { MusicPlayerToolState } from '@/lib/music-player-tool'
 import {
   clock,
@@ -6,7 +7,9 @@ import {
   toSong,
   useMiniPlayerStore,
   usePlayhead,
+  type Track,
 } from '@/lib/stores/useMiniPlayerStore'
+import type { Song } from './room'
 import { tell, useRoom } from './use-room'
 
 const inRoom = () => useRoom.getState().status !== 'out'
@@ -44,28 +47,43 @@ export const controls = {
   },
 }
 
+/** Plays any song. In a room, a song nobody queued yet waits its turn. */
+export async function playSong(song: Song) {
+  const waiting = inRoom() && useRoom.getState().room?.queue.find(({ id }) => id === song.id)
+  if (waiting) tell({ do: 'pick', key: waiting.key })
+  else if (inRoom()) await queueSong(song)
+  else (await ready()).playSong(song)
+}
+
+export async function queueSong(song: Song) {
+  if (inRoom()) {
+    tell({ do: 'add', song })
+    toast('added to the queue')
+  } else (await ready()).queueSong(song)
+}
+
+/** Your own player, turned on and with its songs loaded. */
+async function ready() {
+  const player = useMiniPlayerStore.getState()
+  player.setEnabled(true)
+  await player.initializeLibrary()
+  return player
+}
+
 /** What the chat's music tool is told about the player. */
 export function musicPlayerState(): MusicPlayerToolState {
   const player = useMiniPlayerStore.getState()
   const { room } = useRoom.getState()
   const { time, length } = usePlayhead.getState()
-  const named = ({
-    id,
-    title,
-    artist = 'Unknown Artist',
-  }: {
-    id: string
-    title: string
-    artist?: string
-  }) => ({
-    id,
-    title,
-    artist,
-  })
-  const songs = inRoom() ? (room?.queue ?? []) : songList(player)
-  const current = inRoom() ? room?.current : currentTrack(player)
+  const named = ({ id, title, artist = 'Unknown Artist' }: Song) => ({ id, title, artist })
+  const mine = (track: Track | null) => (track && toSong(track)) ?? undefined
+  const songs = inRoom()
+    ? (room?.queue ?? [])
+    : songList(player).flatMap(track => mine(track) ?? [])
+  const current = inRoom() ? room?.current : mine(currentTrack(player))
   const place = songs.findIndex(song => song.id === current?.id)
   return {
+    together: inRoom(),
     isPlaying: inRoom() ? !!room?.playing : player.isPlaying,
     currentTrack: current ? named(current) : null,
     progress: clock(time),
@@ -75,6 +93,6 @@ export function musicPlayerState(): MusicPlayerToolState {
     loopMode: player.loop,
     shuffle: player.isShuffled,
     trackCount: songs.length,
-    tracks: songs.slice(0, 20).map(named),
+    tracks: songs.slice(0, 100).map(named),
   }
 }

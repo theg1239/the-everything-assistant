@@ -7,6 +7,7 @@ import { parseMCPConfigList, type MCPClientConfig } from '@/lib/mcp-config'
 const trackSchema = z.object({ id: z.string(), title: z.string(), artist: z.string() })
 
 const musicPlayerStateSchema = z.object({
+  together: z.boolean().default(false),
   isPlaying: z.boolean(),
   currentTrack: trackSchema.nullable(),
   progress: z.string(),

@@ -326,26 +326,7 @@ export default async function RootLayout({
                 </MFAGate>
               </SidebarProvider>
             </QueryProvider>
-            <Toaster
-              position="top-right"
-              closeButton
-              richColors
-              theme="dark"
-              toastOptions={{
-                style: {
-                  background: 'hsl(var(--card))',
-                  border: '1px solid hsl(var(--border))',
-                  color: 'hsl(var(--card-foreground))',
-                  borderRadius: '0.75rem',
-                  padding: '12px 16px',
-                  fontSize: '14px',
-                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-                  backdropFilter: 'blur(8px)',
-                  maxWidth: '400px',
-                },
-                className: 'sonner-toast',
-              }}
-            />
+            <Toaster position="top-right" toastOptions={{ unstyled: true, className: 'toast' }} />
             {isFullySignedIn && (
               <Suspense fallback={null}>
                 <LatestBroadcast />

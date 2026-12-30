@@ -818,3 +818,16 @@
 .history-action svg {flex: none}
 .chat-history {overflow-y: auto; padding-bottom: max(14px,env(safe-area-inset-bottom))}
 .chat-history :focus-visible {outline-offset: -2px}
+
+.answer-columns > .answer-part {border-top: 0; padding-top: 0}
+.answer-columns output {font-size: 2.125rem}
+.interactive-answer .answer-part + .answer-part {border-top: 0; padding-top: 0}
+.chat-thread .streamdown-content :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  background: hsl(var(--card));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-paper-reader] {animation: paper-enter 180ms cubic-bezier(.2,.8,.25,1)}
+  @keyframes paper-enter {from {transform: translateX(16px); opacity: 0}}
+}

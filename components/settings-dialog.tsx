@@ -221,7 +221,6 @@ function Settings({
           <aside
             ref={rail}
             inert={phone && !!page}
-            data-allow-touch-scroll
             className={
               'flex min-w-0 flex-col px-[20px] pb-[max(18px,env(safe-area-inset-bottom))] pt-4 min-[761px]:w-[min(368px,39vw)] min-[761px]:px-0 min-[761px]:pl-[17px] min-[761px]:pt-7 ' +
               (phone && page
@@ -311,7 +310,6 @@ function Settings({
             <div
               ref={scroll}
               className="min-h-0 overflow-y-auto overscroll-contain px-[20px] pb-[max(32px,env(safe-area-inset-bottom))] pt-2 min-[761px]:px-9"
-              data-allow-touch-scroll
             >
               <div key={active}>
                 {!index && active === 'preferences' && <Preferences />}

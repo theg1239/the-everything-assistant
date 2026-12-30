@@ -11,6 +11,7 @@ button,input,select,textarea{font:inherit;max-width:100%;color:inherit;min-heigh
 button,input:not([type=range]),select,textarea{padding:.45em .85em;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 button{cursor:pointer}
 button:hover{color:var(--accent)}
+button[aria-pressed=true],button[aria-selected=true]{border-color:var(--accent);color:var(--accent)}
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 table{width:100%;border-collapse:collapse;text-align:left}

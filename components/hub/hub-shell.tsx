@@ -266,7 +266,6 @@ export function StudyHub({ initial }: { initial: Initial }) {
       </header>
       <div
         ref={scroll}
-        data-allow-touch-scroll
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         <div className={width + ' pb-10 pt-6 md:pt-14'}>

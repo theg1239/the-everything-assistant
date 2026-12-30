@@ -3,23 +3,14 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --app-height: 100vh;
-  }
-
-  @supports (-webkit-touch-callout: none) {
-    :root {
-      --app-height: -webkit-fill-available;
-    }
-  }
-
   html,
   body {
-    height: 100%;
-    height: var(--app-height);
+    height: var(--app-height, 100dvh);
     width: 100%;
     overscroll-behavior-y: none;
-    -webkit-overflow-scrolling: touch;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   @layer base {
@@ -406,40 +397,6 @@
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
-
-  @layer utilities {
-
-    .chat-container {
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-      width: 100%;
-      position: relative;
-      max-width: 100%;
-      transition: all 0.3s ease-in-out;
-      overflow-x: hidden;
-    }
-
-    .chat-container > div {
-      width: 100%;
-      max-width: 100%;
-    }
-  }
-
-  @media (max-width: 768px) {
-
-    .mobile-prevent-auto-scroll {
-      scroll-behavior: auto !important;
-      scroll-margin-top: 0 !important;
-      scroll-padding-top: 0 !important;
-    }
-
-    .mobile-chat-container {
-      touch-action: pan-y;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior-y: contain;
-    }
-  }
 }
 
 /* Sonner Toast Styling to match chat interface */
@@ -609,31 +566,6 @@
     max-width: none !important;
     min-width: auto !important;
     width: 100% !important;
-  }
-}
-
-@layer utilities {
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-
-  .horizontal-scroll-touch {
-    overflow-x: scroll !important;
-    overflow-y: hidden !important;
-    -webkit-overflow-scrolling: touch !important;
-    touch-action: pan-x !important;
-    scroll-behavior: smooth;
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .horizontal-scroll-touch::-webkit-scrollbar {
-    display: none;
   }
 }
 

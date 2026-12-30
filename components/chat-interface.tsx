@@ -1259,7 +1259,7 @@ function PureChatInterfaceComponent({
         {!showFullChat ? (
           <div
             className={cn(
-              'flex flex-col h-[100dvh] bg-transparent text-foreground relative overflow-hidden mobile-viewport-fix transition-[padding] duration-200 ease-in-out',
+              'flex flex-col h-[100dvh] bg-transparent text-foreground relative overflow-hidden transition-[padding] duration-200 ease-in-out',
               sidebarOpen && 'md:pl-[280px] md:pr-10'
             )}
             style={{ height: 'var(--app-height, 100dvh)', overflowX: 'hidden' }}
@@ -1377,7 +1377,6 @@ function PureChatInterfaceComponent({
               </div>
               <div
                 className="chat-scroll"
-                data-allow-touch-scroll
                 role="region"
                 aria-label="conversation"
                 tabIndex={0}

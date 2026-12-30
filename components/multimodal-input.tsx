@@ -649,7 +649,7 @@ const PureMultimodalInput = ({
         className={inChat ? 'chat-form' : 'relative max-w-3xl w-full px-4'}
         aria-label="Chat composer"
       >
-        <div className={inChat ? 'space-composer' : 'home-composer'} data-allow-touch-scroll>
+        <div className={inChat ? 'space-composer' : 'home-composer'}>
           {/* Attachments row - above the input */}
           {quotedText && (
             <div className="flex items-start gap-3 px-4 pt-4 pb-3 border-b border-border/30 bg-muted/20">

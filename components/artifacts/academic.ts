@@ -1,3 +1,4 @@
+import { shownPercent } from '@/lib/campus/attendance'
 import { asRecord, readRecords, type UnknownRecord } from '../narrow'
 import { column, join, recordTable, tablesOf, text, type RecordRow, type Table } from './records'
 
@@ -43,9 +44,9 @@ function course(r: Record<string, string>): Course[] {
     ''
   ).replace(/\s*%$/, '')
   const rate = counts
-    ? (counts.attended / counts.total) * 100
+    ? shownPercent(counts.attended, counts.total)
     : /^\d+(\.\d+)?$/.test(percent)
-      ? Number(percent)
+      ? Math.ceil(Number(percent))
       : NaN
   return title && rate >= 0 && rate <= 100 ? [{ title, code, rate, counts }] : []
 }

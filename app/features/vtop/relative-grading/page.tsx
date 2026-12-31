@@ -14,7 +14,7 @@ export const metadata = linkPreview('grades', {
 const answers: readonly Answer[] = [
   [
     'what is the VIT relative grading formula?',
-    'for theory classes of more than 10 students, S needs mean + 1.5 sd and at least 90, A is mean + 0.5 sd up to S, B is mean - 0.5 sd up to A, C is mean - 1 sd up to B, D is mean - 1.5 sd up to C, and E goes down to mean - 2 sd. your total out of 100 is rounded up to the next whole number first.',
+    'for theory classes of more than 10 students, S needs mean + 1.5 sd and at least 90, A is mean + 0.5 sd up to S, B is mean - 0.5 sd up to A, C is mean - 1 sd up to B, D is mean - 1.5 sd up to C, and E goes down to mean - 2 sd. your total out of 100 is rounded up to the next whole number first, and the grade limits are rounded to the nearest one.',
   ],
   [
     'when does an S grade drop below 90 or use fixed marks?',

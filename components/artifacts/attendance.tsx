@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ChevronDown } from '@/components/icons'
+import { shownPercent } from '@/lib/campus/attendance'
 import type { Course } from './academic'
 
 function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
@@ -33,7 +34,7 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
         </thead>
         <tbody>
           {[1, 2].map(missed => {
-            const projected = (100 * attended) / (total + missed)
+            const projected = shownPercent(attended, total + missed)
             const delta = projected - 75
             return (
               <tr
@@ -43,10 +44,10 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
                 <th scope="row" className="text-left">
                   miss {missed === 1 ? 'one' : 'two'}
                 </th>
-                <td className={delta < 0 ? 'text-warning' : ''}>{projected.toFixed(1)}%</td>
+                <td className={delta < 0 ? 'text-warning' : ''}>{projected}%</td>
                 <td className={delta < 0 ? 'text-warning' : ''}>
                   {delta > 0 ? '+' : ''}
-                  {delta.toFixed(1)} pts
+                  {delta} pts
                   <span className="hidden [@container(max-width:16rem)]:inline"> vs. 75%</span>
                 </td>
               </tr>
@@ -81,9 +82,7 @@ export function Attendance({ courses }: { courses: Course[] }) {
                   </span>
                 )}
               </span>
-              {!active && (
-                <span className={'text-xl font-semibold ' + warning}>{rate.toFixed(1)}%</span>
-              )}
+              {!active && <span className={'text-xl font-semibold ' + warning}>{rate}%</span>}
               <ChevronDown size={16} className={active ? 'rotate-180' : ''} aria-hidden />
             </button>
             {active && (
@@ -95,7 +94,7 @@ export function Attendance({ courses }: { courses: Course[] }) {
                       warning
                     }
                   >
-                    {rate.toFixed(1)}
+                    {rate}
                     <span className="text-[.65em]">%</span>
                   </strong>
                   {counts && (

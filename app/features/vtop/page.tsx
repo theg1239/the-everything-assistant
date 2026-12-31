@@ -58,7 +58,7 @@ export default function VTOPPage() {
         can i skip networks tomorrow?
       </p>
       <p className="my-6 text-[1.0625rem] leading-relaxed">
-        yes. you’re at 84.4%, and you can miss four more and stay on 75%.
+        yes. you’re at 85%, and you can miss four more and stay on 75%.
       </p>
       <div className="rounded-[20px] bg-popover py-1 shadow-lift">
         <Attendance courses={courses} />

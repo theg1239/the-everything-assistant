@@ -22,6 +22,7 @@ const EPSILON = 1e-9
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
 const ceilSafe = (value: number) => Math.ceil(value - EPSILON)
+const nearest = (value: number) => Math.floor(value + 0.5 + EPSILON)
 
 export function roundUpWhole(total: number): number {
   if (!Number.isFinite(total) || total <= 0) return 0
@@ -41,7 +42,7 @@ export function relativeGrade({
   const s = Number.isFinite(sd) ? Math.max(0, sd) : 0
   const roundedTotal = roundUpWhole(total)
 
-  const rawS = Math.max(90, ceilSafe(m + 1.5 * s))
+  const rawS = Math.max(90, nearest(m + 1.5 * s))
   const sFallback = rawS > 100
 
   let ceiling = sFallback ? 100 : rawS - 1
@@ -52,11 +53,11 @@ export function relativeGrade({
   ]
 
   const lowerThresholds: readonly [Exclude<Grade, 'S' | 'F'>, number][] = [
-    ['A', Math.max(0, ceilSafe(m + 0.5 * s))],
-    ['B', Math.max(0, ceilSafe(m - 0.5 * s))],
-    ['C', Math.max(0, ceilSafe(m - s))],
-    ['D', Math.max(0, ceilSafe(m - 1.5 * s))],
-    ['E', Math.max(0, Math.min(50, ceilSafe(m - 2 * s)))],
+    ['A', Math.max(0, nearest(m + 0.5 * s))],
+    ['B', Math.max(0, nearest(m - 0.5 * s))],
+    ['C', Math.max(0, nearest(m - s))],
+    ['D', Math.max(0, nearest(m - 1.5 * s))],
+    ['E', Math.max(0, Math.min(50, nearest(m - 2 * s)))],
   ]
 
   for (const [grade, min] of lowerThresholds) {

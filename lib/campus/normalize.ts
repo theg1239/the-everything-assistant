@@ -1,6 +1,7 @@
 import { asRecord, asText, getRawText, isRecord } from '@/lib/hub/guards'
 import { extractCliTables, normalizeWhitespace, stripAnsiCodes } from '@/lib/hub/parsers/utils'
 import schedule from '@/public/ffcs/schemas/vellore.json'
+import { canMiss, mustAttend, shownPercent } from './attendance'
 import { dayMs, indiaDay, indiaClock } from './time'
 import { semesterStart } from '@/lib/data/academic-calendar'
 import {
@@ -194,10 +195,10 @@ function attendance(
     attended,
     total,
     percent:
-      percent !== null && percent <= 100 ? percent : Math.round((10000 * attended) / total) / 100,
+      percent !== null && percent <= 100 ? percent : shownPercent(attended, total),
     hoursPerSession: hours,
-    canMiss: Math.max(0, Math.floor((Math.floor((4 * attended) / 3) - total) / hours)),
-    mustAttend: Math.max(0, Math.ceil((3 * total - 4 * attended) / hours)),
+    canMiss: canMiss(attended, total, hours),
+    mustAttend: mustAttend(attended, total, hours),
   }
 }
 

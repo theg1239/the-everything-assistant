@@ -60,7 +60,7 @@ test('the same course joins across proxy tables and saved snapshots, independent
     },
     marks: [{ name: 'CAT1', scored: 42, max: 50, weight: 15 }],
   })
-  assert.equal(state.courses[1]?.attendance?.canMiss, 4)
+  assert.equal(state.courses[1]?.attendance?.canMiss, 5)
   assert.equal(
     normalizePart(
       'attendance',

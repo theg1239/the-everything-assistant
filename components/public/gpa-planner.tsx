@@ -70,7 +70,7 @@ export function GpaPlanner() {
                 field + ' w-[4.25rem] shrink-0 cursor-pointer border-0 pl-2 text-[.9375rem]'
               }
             >
-              {[1, 1.5, 2, 3, 4, 5].map(n => (
+              {[1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20].map(n => (
                 <option key={n} value={n}>
                   {n} cr
                 </option>

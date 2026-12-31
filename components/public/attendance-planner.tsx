@@ -1,22 +1,23 @@
 'use client'
 
 import { useState } from 'react'
+import { canMiss, mustAttend, shownPercent } from '@/lib/campus/attendance'
 
-const NEEDED = 0.75
 const classes = (n: number) => `${n} more ${n === 1 ? 'class' : 'classes'}`
 
 export function plan(attended: number, missed: number) {
   const held = attended + missed
-  const rate = held ? attended / held : 1
-  return rate >= NEEDED
-    ? { rate, spare: Math.floor(attended / NEEDED - held + 1e-9), owed: 0 }
-    : { rate, spare: 0, owed: Math.ceil((NEEDED * held - attended) / (1 - NEEDED) - 1e-9) }
+  return {
+    percent: shownPercent(attended, held),
+    spare: canMiss(attended, held),
+    owed: mustAttend(attended, held),
+  }
 }
 
 export function AttendancePlanner() {
   const [attended, setAttended] = useState(27)
   const [missed, setMissed] = useState(5)
-  const { rate, spare, owed } = plan(attended, missed)
+  const { percent, spare, owed } = plan(attended, missed)
   const held = attended + missed > 0
   const sticks = [
     ...Array<string>(attended).fill('bg-primary'),
@@ -32,7 +33,7 @@ export function AttendancePlanner() {
             (owed ? 'text-warning' : '')
           }
         >
-          {held ? (rate * 100).toFixed(1) : '0'}
+          {percent}
           <span className="text-[.5em]">%</span>
         </span>
         <span className="mt-4 block text-xl">

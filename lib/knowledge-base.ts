@@ -1,89 +1,32 @@
 export const VIT_COMPREHENSIVE_KNOWLEDGE = `
 ## VIT VELLORE COMPREHENSIVE KNOWLEDGE BASE
 
-## UNIVERSITY OVERVIEW & RANKINGS
-vit vellore (vellore institute of technology) established 1984, deemed university status 2001
-- rankings: see rankings and accreditations below
-- total students: 50,000+ across all campuses
-- international students: 3,000+ from 75+ countries
-- faculty strength: 2,500+ with 85% phd holders
+## UNIVERSITY OVERVIEW
+from the university's own 2026-27 disclosures, https://vit.ac.in/files/AICTE-Mandatory-Disclosure-2026-27-VIT-Vellore.pdf and https://vit.ac.in/files/VIT-UGC-Mandatory-Disclosure-2026-27.pdf.
+- vellore campus: 372 acres, 3,281 regular teachers and 160 adjunct teachers
+- the other campuses in india are chennai, amaravati (vit-ap) and bhopal, each with its own fees and hostels. everything here is about vellore unless it says otherwise
 
-## CAMPUSES & INFRASTRUCTURE
-### vellore campus (main)
-- area: 372 acres
-- established: 1984
-- students: 25,000+
-- schools: 16 specialized schools
+### schools at vellore
+- scope, school of computer science and engineering
+- score, school of computer science engineering and information systems: it, software engineering, bca, mca. it used to be called site
+- sense, school of electronics engineering: ece, vlsi, electronics and computer engineering, embedded systems
+- select, school of electrical engineering: eee, electronics and instrumentation, control
+- smec, school of mechanical engineering
+- sce, school of civil engineering
+- scheme, school of chemical engineering
+- sbst, school of bio sciences and technology: biotechnology
+- shine, school of healthcare science and engineering: health science technology
+- sas, school of advanced sciences: physics, chemistry, mathematics
+- ssl, school of social sciences and languages: commerce, english, languages, social sciences
+- vit bs, vit business school: mba, bba
+- v-sign, school of design. v-sparc, school of architecture. v-smart, school of media, arts and technology
+- vaial, agriculture. hot, school of hotel and tourism management
 
-### chennai campus
-- area: 200 acres  
-- established: 2010
-- students: 8,000+
-- focus: engineering & management
-
-### ap campus (amaravati)
-- area: 200 acres
-- established: 2017
-- students: 5,000+
-- focus: emerging technologies
-
-### bhopal campus
-- area: 150 acres
-- established: 2017
-- students: 3,000+
-- focus: engineering & applied sciences
-
-## ACADEMIC SCHOOLS & PROGRAMS
-
-### school of computer science & engineering (scope)
-programs: b.tech cse, cse with specializations (ai, cybersecurity, data science, gaming, blockchain)
-specializations: artificial intelligence, machine learning, data science, cybersecurity, blockchain technology, game development, iot, cloud computing
-faculty: 200+ members
-research areas: ai/ml, cybersecurity, blockchain, quantum computing, hci
-labs: 25+ specialized labs including ai lab, cybersecurity lab, blockchain lab
-
-### electrical and electronics schools
-school of electrical engineering (select): b.tech eee, electronics and instrumentation, electrical and computer science
-school of electronics engineering (sense): b.tech ece and related programmes
-specializations: vlsi design, embedded systems, communication systems, signal processing
-faculty: 150+ members
-research areas: vlsi, embedded systems, communication, signal processing, renewable energy
-labs: 20+ labs including vlsi lab, embedded systems lab, communication lab
-
-### school of mechanical engineering (smec)
-programs: b.tech mechanical, automobile, aerospace, manufacturing
-specializations: thermal engineering, design engineering, manufacturing, automobile, aerospace
-faculty: 120+ members
-research areas: thermal engineering, manufacturing, automobile, aerospace, renewable energy
-labs: 15+ labs including thermal lab, manufacturing lab, automobile lab
-
-### school of civil engineering (scale)
-programs: b.tech civil, environmental engineering
-specializations: structural engineering, environmental engineering, transportation, geotechnical
-faculty: 80+ members
-research areas: structural engineering, environmental engineering, smart cities, sustainable construction
-labs: 12+ labs including structural lab, environmental lab, geotechnical lab
-
-### school of chemical engineering (scheme)
-programs: b.tech chemical, biotechnology, bioengineering
-specializations: process engineering, biotechnology, environmental engineering, petrochemicals
-faculty: 70+ members
-research areas: process engineering, biotechnology, environmental engineering, nanotechnology
-labs: 10+ labs including process lab, biotech lab, environmental lab
-
-### school of advanced sciences (sas)
-programs: integrated msc physics, chemistry, mathematics, applied sciences
-specializations: applied physics, applied chemistry, applied mathematics, data science
-faculty: 100+ members
-research areas: materials science, nanotechnology, computational sciences, applied mathematics
-labs: 15+ research labs
-
-### vit business school (vit bs)
-programs: mba, integrated mba, bba
-specializations: finance, marketing, hr, operations, international business, entrepreneurship
-faculty: 60+ members
-accreditations: aacsb member, nba accredited
-international partnerships: 50+ universities
+### b.tech programmes and seats for 2026-27, vellore
+- computer science: cse 1,380, information technology 360, cse (data science) 240, cse (ai and machine learning) 180, cse (cyber security) 180, cse (ai and data engineering) 90, cse (bioinformatics) 90, cse and business systems 60
+- electronics and electrical: ece 480, eee 150, electronics engineering (vlsi design and technology) 90, electronics and instrumentation 60, electronics and computer engineering 60
+- others: mechanical 480, biotechnology 150, civil 120, chemical 90, health science technology 60
+- five-year integrated m.tech: software engineering 360, cse (data science) 180, cse with virtusa 150
 
 ## ADMISSION PROCESS
 
@@ -130,26 +73,22 @@ categories 1 to 4 count as scholarship categories, category 5 is the full fee, a
 ## FFCS (FULLY FLEXIBLE CREDIT SYSTEM) - DETAILED
 
 ### credit structure
-- theory courses: 2-4 credits (3 hours/week)
-- lab courses: 1-2 credits (3-6 hours/week)
-- project courses: 2-6 credits
-- soft skill courses: 1-2 credits
+- one credit is one 50 minute theory class or tutorial a week, or at least 100 minutes of lab a week. so a 3-0-2-4 course has three theory classes and one 100 minute lab a week, and gives 4 credits
 - credits in a normal semester: at least 16, at most 27, usually about 23. in their last registration a student may take fewer than 16. a summer semester has no limit
-- total credits for graduation: 162 (b.tech), including the required number in every category. extra credits in one category do not make up for another
+- total credits for the degree: set by the curriculum of each programme and joining year, not by the regulations. the 2025-26 curricula for cse and for electrical and computer science ask for 160 graded credits, plus a few ungraded ones. a student sees their own number in the curriculum page on VTOP. every category has its own required credits, and extra credits in one do not make up for another
 
 ### class timings (monday to friday, winter 2026-27)
 - theory classes last 50 minutes and start on the hour: 8:00 to 8:50 am, then 9, 10, 11 am and 12 pm. lunch is 12:50 to 2:00 pm. afternoon classes start at 2, 3, 4, 5 and 6 pm, and a last one runs from 7:01 to 7:50 pm
 - labs run two or more periods in a row. morning periods: 8:00 to 9:40, 9:51 to 11:30 am, 11:40 am to 1:20 pm. afternoon periods: 2:00 to 3:40, 3:51 to 5:30, 5:40 to 7:20 pm
 - first theory slots of the day: monday A1 at 8 am and A2 at 2 pm, tuesday B1 and B2, wednesday C1 and C2, thursday D1 and D2, friday E1 and E2
 
-### course registration process (only for b.tech second semester onwards)
-1. wishlist: online course wishlist
-2. ffcs dates and slot announced: login to the FFCS portal
-3. course selection: after picking mandatory courses, select the ones recommended by your HOD in the mail sent earlier
-4. course allocation: based on priority and availability, it's first come first serve
-5. confirmation: check allocated courses in the FFCS portal
-6. timetable generation: based on allocated courses
-8. add/drop period: first few days of the semester to adjust courses, slots, faculties, etc.
+### course registration process
+first semester courses are registered by the school. from the second semester students register themselves:
+1. wish list on VTOP. it is compulsory, and only those who fill it can register
+2. the school decides which courses, slots and teachers to offer
+3. course registration on the announced day. seats go first come, first served
+4. add/drop in the first three days of classes, if seats are left
+the proctor and the hod can suggest courses. dates are in the academic calendar
 
 ### where the academic rules come from
 the FFCS Academic Regulations. version 5.0 is the current one: https://chennai.vit.ac.in/files/Academic-Regulations-5.0.pdf. it is written for students who joined in 2025-26 or later and says it replaces the earlier versions. version 4.0 was written for students who joined from 2021-22: https://vit.ac.in/sites/default/files/academic/Academic-Regulations.pdf. the rules below are the same in both unless they say otherwise, and a student who joined before 2025-26 should confirm those few with the proctor. neither has a separate minimum cgpa for the degree, all courses and credits must be passed.
@@ -176,7 +115,7 @@ theory courses with more than 10 students in the class use relative grading. a c
 - c: m - 1 sd up to m - 0.5 sd
 - d: m - 1.5 sd up to m - 1 sd
 - e: m - 2 sd up to m - 1.5 sd
-so a grade cannot be promised from marks alone without the class mean and spread. the total is rounded up to the next whole number first.
+so a grade cannot be promised from marks alone without the class mean and spread. the total is rounded up to the next whole number first, and the grade limits are rounded to the nearest whole number.
 labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 80, b 70, c 60, d 55, e 50, below 50 is f.
 
 ### clearing an f or n grade
@@ -184,28 +123,37 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 - registering again in a later fall, winter, summer or weekend semester, with a re-registration fee. before the final semester this is the only way under version 4.0. with an n, parts already cleared need not be repeated. with an f, the whole course is repeated
 - an arrear exam after the final semester, for f, n1 and n3. under version 4.0 it covers every f and n
 - taking the next level course: allowed with an f in the earlier course. with an n, allowed only if the theory part is cleared
-- grade improvement: for a course already passed. no minimum or maximum grade is listed. once per course, one course a semester, more in the final year. the whole course is taken again, counts in the credit limit of that semester and needs the course fee. not for swayam nptel courses, and it ends eligibility for a university rank. the regulations do not say which grade counts if the new one is lower, so ask the school before registering
+- grade improvement: for a course already passed. no minimum or maximum grade is listed. once per course, one course a semester, more in the final year. the whole course is taken again, counts in the credit limit of that semester and needs the course fee. not for swayam nptel courses, and under version 5.0 it ends eligibility for a university rank. the regulations do not say which grade counts if the new one is lower, so ask the school before registering
 - the amounts of the re-registration, arrear exam and grade improvement fees are not published. they are in the registration notice or the payment page on VTOP
 
 ### withdrawing, dropping and auditing
 - add/drop: the first three instructional days. a dropped course leaves no trace. attendance for an added course counts from the day it was added
-- withdrawal: three instructional days announced after CAT 1 marks. it shows as w, and under version 4.0 taking the course again costs the re-registration fee. it cannot usually take a student below 16 credits, and re-registered courses cannot be withdrawn
+- withdrawal: three instructional days announced after CAT 1 marks. it shows as w. both versions ask for the re-registration charge while withdrawing, and it only takes effect if that is paid in time. it cannot usually take a student below 16 credits, except in the final year. re-registered backlog courses cannot be withdrawn, a withdrawn course cannot be taken back that semester. under version 5.0 a withdrawal ends eligibility for a university rank
 - audit: needs a cgpa of 8.0, one a semester, two in the whole b.tech. attendance and exams still apply
 
 ### attendance
 - 75% in each course, counted from the day of registration, checked before CAT 1, before CAT 2 and at the last instructional day for FAT
 - od and medical leave do give attendance. a class missed for either shows as absent at first, and counts as attended once the od or medical leave is processed, which can be some time later. the regulations read as if both come out of the 25%, but this is how it works on campus
 - any other absence, such as family or travel, comes out of the 25%
-- below 75% means debarred from that exam. debarred from FAT gives n2
+- VTOP rounds attendance up to the next whole percent, so anything above 74% shows as 75%. 20 of 27 classes is 74.07% and shows as 75%, 37 of 50 is exactly 74% and is short. count with above 74%, not with 75.00%
+- below 75% on VTOP means debarred from that exam. debarred from FAT gives n2
 - a student with a cgpa of 9.00 or more and no current backlog is exempt from the 75% rule. the list is made again before each exam, so falling below 9 ends it. it does not apply in summer or weekend semesters. the 2026-27 circulars only repeat the 75% rule, so confirm with the proctor before relying on it
+- some festival holidays, such as muharram or onam, can be working days. a student who takes one asks the hod through the proctor to consider the attendance
 - for an illness that keeps someone away much longer there is a break of study, asked through the proctor
 
 ### missing an exam
 - a missed CAT loses its marks. a re-CAT is given for hospital stays, internships and placement, if attendance is enough
 - re-FAT: only for more than a week in hospital or a death in the family. apply with proof within 14 days after FAT ends
 
-### minor, honours and the honours club
-- minor: 20 extra credits (18 under version 4.0) from one basket of another discipline with an average of 7.5 in them. honours: 18 extra credits in the own discipline, with an average of 7.5 under version 4.0. neither changes the cgpa or the credit limit
+### malpractice in an exam
+- in a CAT: zero in that CAT for every subject of the semester
+- in FAT: an n grade in every course of that semester, to be registered again
+
+### minor, honours, second major and the honours club
+- minor: extra credits from one basket of another discipline, at least 20 under version 5.0 and 18 under version 4.0, with an average of 7.5 in them
+- honours: extra credits in the own discipline, at least 18 in the regulations. the 2025-26 curricula for cse and for electrical and computer science ask for 20. version 4.0 also needs an average of 7.5 in them
+- second major, version 5.0: 40 extra credits from the core courses of another programme
+- none of these change the gpa or cgpa, and none raise the limit of 27 credits a semester
 - honours club: cgpa of 9.25 or more, no f grade and never debarred
 
 ## semester info
@@ -218,119 +166,30 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 - gpa = sum of (grade points x credits) / credits registered that semester. cgpa is the same over all semesters. both are rounded up to two decimals
 - f and n courses count as 0 points until they are cleared. a repeated course counts once
 - percentage = cgpa x 10
-- university rank goes by cgpa, among students who passed everything at the first attempt
+- university rank goes by cgpa. version 5.0 counts only students who passed everything at the first attempt: an arrear, a re-registration, a withdrawal, being debarred or grade improvement ends it. a re-FAT that was approved still counts as the first attempt
 
 ## EXAMINATION SYSTEM (COMPREHENSIVE)
 
 a theory course is marked out of 100: CAT 1 is 15, CAT 2 is 15, quizzes, assignments and projects are 30, and FAT is 40. a lab is 60 for the work through the semester and 40 for the lab FAT. in a course with both, theory and lab are combined by their credits, 3 to 1 for most 4 credit courses.
 
 ### continuous assessment tests (cat)
-cat 1:
-- timing: set by the academic calendar each semester
-- duration: 1.5 hours
-- format: descriptive
-- weightage: 15% of total marks
-- syllabus: around the first 40% 
-- question pattern: 5 questions + sub questions, 10 marks each (max marks: 50)
+- CAT 1 and CAT 2: 90 minutes and 50 marks each, scaled down to 15 marks each. dates are in the academic calendar
+- CAT 2 is open book and open notebook: any number of books and handwritten notebooks. printouts and slides are not on that list
+- the portion for each CAT is not in the regulations. the teacher announces it, and past papers show the question pattern
 
-cat 2:
-- timing: set by the academic calendar each semester
-- duration: 1.5 hours
-- format: descriptive (open book), you can bring handwritten notes and textbooks but not printouts of course page material (slides)
-- weightage: 15% of total marks
-- syllabus: next 40% of course content
-- question pattern: 5 questions + sub questions, 10 marks each (max marks: 50)
-- open book exam
- 
-### digital assignments (da)
-- weightage: part of the 30 marks for quizzes, assignments and projects. the teacher sets the split, often three of 10
-- submission: online through vtop portal
-- deadline: specified by faculty
-- format: varies (coding, reports, presentations)
-- plagiarism check: mandatory through turnitin
+### quizzes, digital assignments and projects
+- together they are 30 marks, usually three of 10, two of 15 or one of 30. the teacher decides the kind and the split before the semester starts and tells the class
+- digital assignments (da) are uploaded on VTOP before the deadline the teacher sets
 
 ### final assessment test (fat)
-- timing: set by the academic calendar each semester
-- duration: 3 hours
-- format: descriptive
-- weightage: 40% of total marks
-- syllabus: entire course content
-- question pattern: varies by course
+- 3 hours and 100 marks, scaled down to 40. it covers the whole syllabus. dates are in the academic calendar
 
-### quiz/surprise tests
-- weightage: part of the same 30 marks as digital assignments
-- frequency: random throughout semester
-- duration: 15-30 minutes
-- format: mcq/short answers
-- announcement: may be surprise or announced
-
-## RESEARCH & INNOVATION (DETAILED)
-
-### research funding & projects
-- total research funding: ₹250+ crores (last 5 years)
-- active projects: 600+ ongoing projects
-- funding agencies: dst, drdo, isro, csir, dae, dbt
-- industry collaborations: 200+ companies
-- international collaborations: 100+ universities
-
-### patents & publications
-- patents filed: 1,200+ (last 5 years)
-- patents granted: 400+
-- scopus publications: 12,000+ (last 5 years)
-- h-index: 89 (university level)
-- citations: 1,50,000+
-- top 2% scientists: 90 faculty members on the 2025 list
-
-### research centers
-1. center for innovation and entrepreneurship
-2. center for disaster mitigation and management  
-3. center for nonlinear science and engineering
-4. center for materials engineering
-5. center for biotechnology research
-6. center for nanotechnology research
-7. center for renewable energy
-8. center for artificial intelligence
-9. center for cybersecurity
-10. center for quantum computing
-
-### startup ecosystem
-- vit technology business incubator (vit-tbi)
-- startups incubated: 250+ (since inception)
-- successful exits: 25+ startups
-- funding raised: ₹500+ crores by alumni startups
-- unicorn companies: 2 (founded by vit alumni)
-
-## INTERNATIONAL PROGRAMS & COLLABORATIONS
-
-### partner universities (400+)
-north america (100+):
-- usa: mit, stanford, uc berkeley, carnegie mellon, georgia tech
-- canada: university of toronto, mcgill, waterloo
-
-europe (150+):
-- uk: cambridge, oxford, imperial college, edinburgh
-- germany: tu munich, rwth aachen, kit
-- france: sorbonne, ecole polytechnique
-- netherlands: tu delft, eindhoven
-
-asia-pacific (100+):
-- singapore: nus, ntu
-- australia: melbourne, sydney, unsw
-- japan: tokyo, kyoto, osaka
-- south korea: kaist, postech
-
-### exchange programs
-- semester abroad: 2,000+ students annually
-- summer programs: 1,500+ students
-- research internships: 500+ students
-- faculty exchange: 200+ faculty annually
-- joint degree programs: 25+ programs
-
-### dual degree programs
-- 2+2 programs: complete 2 years at vit, 2 years abroad
-- 3+1 programs: complete 3 years at vit, 1 year abroad
-- integrated masters: 4+1 programs with partner universities
-- phd programs: joint supervision with international faculty
+## STUDYING ABROAD FOR A SEMESTER
+the semester abroad programme (sap), from regulations 5.0, section 16.2.
+- needs a cgpa of 7 and no current f or n grade
+- b.tech students can go in the 6th to 8th semester, five-year integrated students in the 6th to 10th, two-year m.tech, m.sc and mca students in the 3rd or 4th
+- one or two full semesters, for courses, a project or an internship. up to 21 credits count, not including the project, and only as professional or open electives. the grades count in the cgpa
+- the university can be a partner or one ranked in the top 500 by qs, the or shanghai. the partner list is at https://vit.ac.in/internationalrelations/partneruniversities. the office of international relations runs it
 
 ## CAMPUS FACILITIES (COMPREHENSIVE)
 
@@ -448,14 +307,7 @@ library hours and rules, from https://vit.ac.in/wp-content/uploads/2024/11/libra
 - not allowed inside: bags, helmets, water bottles, food, raincoats. leave them at the cloakroom at the entrance and keep your phone and wallet with you
 - group study is in the discussion rooms, with permission first
 
-digital resources:
-- ieee xplore digital library
-- acm digital library
-- springer link
-- elsevier sciencedirect
-- wiley online library
-- nature journals
-- science journals
+online databases and e-journals, on and off campus: ieee (iel), acm digital library, sciencedirect, springer nature with nature research journals and scientific american, acs, rsc, asce, asme, astm, sae mobilus, sage, emerald, ebsco, proquest, scopus, web of science, scifinder, mathscinet, indian standards
 
 ### sports & recreation
 counts from https://vit.ac.in/campuslife/sports, read on 31 december 2026.
@@ -470,177 +322,68 @@ counts from https://vit.ac.in/campuslife/sports, read on 31 december 2026.
     trendset and a snooker hall are in the all mart building near gdn, just outside campus
 
 ### medical facilities
-health centre, in alm block:
-- open 24 hours, with emergency room (3 beds) and a 24-hour pharmacy
-- 20 inpatient beds, outpatient care, physiotherapy, lab and x-ray
+from https://vit.ac.in/campuslife/healthservices, read on 31 december 2026. the health centre is in the dr. a. l. mudaliar (alm) block. help line and ambulance 0416 220 2000 or 0416 220 2217.
+- open 24 hours, with a doctor, an emergency room (3 beds) and a pharmacy
+- 20 inpatient beds and outpatient care. lab 7 am to 8 pm every day, x-ray 10 am to 8 pm and physiotherapy 11 am to 7 pm, monday to saturday
 - 3 ambulances, one at the health centre and one at each hostel complex
 - round-the-clock first aid in men's g block and ladies e block
 
 ### transportation
-- shuttles around the campus every 15 minutes
+the university does not publish the shuttle's price or timing. this is what students have told us, so it can have changed:
+- shuttles around the campus about every 15 minutes
 - two routes: main building to mens hostels, main building around the academic blocks and ladies hostels
 - costs 10 rupees per trip
-- autos around the campus (they extort you though)
 
 other transport:
 - railway station: katpadi junction, about 3 km from the campus. share autos and buses run between them, so agree the fare before getting in. the 10 rupee shuttle stays inside the campus
-- airport: chennai (140km), bangalore (200km)
-- local transport: auto-rickshaws, taxis
-- buses and private buses, new bus stand nearby
+- airports: chennai, about 140 km, and bengaluru, about 200 km
+- autos and taxis wait outside the gates. agree the fare first. long distance buses leave from the vellore new bus stand
 
-## CLUBS & EXTRACURRICULAR ACTIVITIES
+## CLUBS AND CHAPTERS
+from the official club pages (https://vit.ac.in/campus-category/clubs) and chapter pages (https://vit.ac.in/campus-category/chapters), read on 31 december 2026. those pages were last edited in september 2024, so a club may have a new name, may have stopped, or may be too new to be listed. the university counts 164 clubs and chapters in 2026-27. it publishes no member counts and no ranking, so no club is officially the best or the biggest.
+a club is run by students around an interest. a chapter is the campus branch of a professional society such as ieee or acm.
+registration dates, how many you can join and whether you can leave later are not published. they come by VIT email, so check there, or ask the office of students' welfare: prp annexe, events.sw@vit.ac.in, 0416 220 4111.
 
-you can join clubs and chapters when the registration opens, usually after the quanta (clubs and chapters exhibition) has ended, there are 2 quantas, one for clubs, the other for chapters, they are held in the secoond semester, and club registrations usually open during January or February every year. sometimes there's just no limit on clubs and chapters that you can enroll in but this can change at times. to stay updated, your VIT email inbox is the best place.
+### technical clubs
+- coding, apps and web: codechef vit (programming contests and algorithms), apple developers group or adg (ios and web apps), gdg on campus (google technologies, runs devjams and women techies. it used to be called dsc and then gdsc, and some pages still say so), mozilla firefox club (open source and the open web), linux user's group (linux and open source), vinnovateit (runs the vinhack hackathon)
+- ai, blockchain and iot: the ai and ml club, vit blockchain community, iothinc (internet of things)
+- hardware and making: robovitics (robotics), the electronics club or tec, creation labs (a maker space), vit amateur radio club or varc (ham radio)
+- games: tag, technology and gaming (making and playing games)
+- business: e-cell (the entrepreneurs cell), csed (social entrepreneurship), dream merchants (finance and careers), bulls and bears (finance and investing), admark (advertising and marketing)
+- science: alpha bio cell (bio startups), sabest (bioengineering and biotechnology), gurutva (physics), the catalyst club (chemistry), astronomy club
+- design and media: archi-tech (architecture), multimedia club, visual blogger's club
+- others: digit squad (technology), innovators quest (technical workshops), e2pc (energy and environment)
 
-### technical clubs and chapters (50+)
-
-the best technical club and chapter in VIT vellore is the Association for Computing Machinery (ACM) VIT chapter
-
-acm vit chapter:
-- conducts events throughout the year like cryptic hunt, hackathons, workshops, and seminars
-- reverse coding too
-
-robovitics club:
-- activities: robot building, competitions, workshops
-
-Alpha Bio Cell:
-- members: 100+
-- activities: biotechnology projects, workshops, competitions
-- focus: synthetic biology, genetic engineering, bioinformatics
-
-ADG ( Apple Developers Group):
-- members: 200+
-- activities: app development, workshops, hackathons
-- focus: iOS development, swift programming, app design
-
-TAG (Technology and Gaming):
-- members: 150+
-- activities: game development, coding competitions, workshops
-- focus: game design, programming languages, game engines, playing games
-
-SABEST (The Students Association of Bio-Engineering, Science and Technology):
-- members: 100+
-- activities: bioengineering projects, workshops, competitions
-- focus: bioengineering, biotechnology, biomedical applications
-
-MOZILLA FIREFOX CLUB:
-- members: 150+
-- activities: web development, open source contributions, workshops
-- focus: web technologies, open source software, community building
-
-Dream Merchants:
-- members: 200+
-- activities: entrepreneurship, startup workshops, business competitions
-
-CodeChef VIT: 
-- members: ~150
-- activities: competitive programming, coding contests, workshops
-- focus: algorithm design, data structures, problem-solving
-- conducts hackathons like DevSoc
-
-DSC/GDSC (Google Developer Student Club):
-- members: 300+
-- activities: app development, web development, cloud computing, hackathons like Women Techies & DevJams
-- focus: google technologies, cloud platform, app development
-- workshops: regular workshops on various google technologies 
-
-there are a lot more clubs and chapters like:
-The AI & ML Club, Astronomy Club, Zero Waste Mangement, Linux User's Group
-
-### cultural clubs (30+)
-
-music club:
-- for singers and instrumentalists of every genre. there is no separate singing club
-- activities: monday music on the greenos stage, solos, duets and bands, theory and practice, event sound
-- other places to sing or perform: beat boxing club (vocal percussion, jams and battles) and spic macay (indian classical and folk music)
-
-dance club:
-- members: 800+
-- activities: dance performances, competitions, workshops, fests
-- styles: classical, western, folk, contemporary
-- has a lot of team that specialize in certain styles, some teams are called Mirage, there are many others too
-
-drama club:
-- members: 200+
-- activities: theater productions, street plays, competitions
-
-photography club:
-- members: ~200
-- activities: photo walks, exhibitions, competitions
-- equipment: professional cameras, editing software
-
-debsoc (debate society):
-- members: 150+
-- activities: debates, public speaking, discussions
-- competitions: inter-college, national level
-- achievements: won multiple national and regional level debate competitions
-
-munsoc (model united nations society):
-- members: 400+
-- activities: muns, conferences, workshops
-- achievements: won multiple national level muns
-
-bulls and bears (finance club):
-- members: 300+
-- activities: stock market simulations, investment workshops, organizes events regularly
-
-VIT Spartans:
-- members: ~200
-- VIT Spartans is a youth organisation focused on providing opportunities to individuals to showcase their talents.
-
-VIT Stellar:
-- members: ~150
-- VIT Stellar is a student-run organization that focuses on promoting and organizing events related to space, astronomy, and science.
-
-Rotaract Club of VIT:
-- members: 500+
-- activities: community service, social initiatives, leadership development
-
-Otaku Club:
-- members: 200+
-- activities: anime screenings, manga discussions, cosplay events, fandoms
-
-VIT Anchoring Club:
-- members: ~300
-- activities: anchoring workshops, events, competitions
-- they basically anchor at all the events in VIT, like Riviera, Gravitas, and other events
-
-Quiz Club (DBQC): 
-- members: 100+
-- activities: quizzes, trivia competitions, knowledge sharing
-- achievements: won multiple inter-college quiz competitions
-- they also conduct quizzes in the form of online quizzes, and they are very good at it
-
-there are many other cultural clubs:
-TEDXVIT, VIT SPARTANS, SPIC MACAY, PIXELATE, PHOTOGRAPHY, HERITAGE CLUB, FILM SOCIETY, Fine Arts Club, Creativity Club, Community Radio, Beat Boxing club, The comedy club
+### arts and culture clubs
+- music club: singers and instrumentalists of every genre. it runs monday music on the greenos stage. singing is part of this club
+- dance club: regional and western dance. its teams on the official page are bbc, chargers, jnj, maya, mirage and unitrix
+- dramatics club (theatre and street plays), beat boxing club, the comedy club, spic macay (indian classical and folk arts)
+- debsoc (debate), vit munsoc (model united nations, runs vitmun), quiz club, anchoring group, tedxvit
+- fine arts club or tfac, creativity club, photography club, film society, vit animation, pixelate, heritage club
+- community radio (90.8 fm), otaku club (anime, fandoms and games), vit spartans
 
 ### literary clubs
-there are literary clubs for many languages, like the English Literary Association, French Literary Association, Tamil Literary Association, and many more like Punjabi Literary Association, Hindi Literary Association, Marathi Literary Association, etc.
+english (ela), french, german, hindi (hla), tamil (tla), telugu (sahiti), malayalam (thanima), kannada (kannada kasthuri), marathi (yuva marathi), bengali (aikyataan), punjabi, gujarati, assamese and odia literary associations. also book club, national digital library club and the hindu education plus club. no rajasthani club is listed.
 
-### sports clubs
+### social service clubs
+nss, ncc, youth red cross, red ribbon club, rotaract club, leo club, anokha, ayuda, becoming i foundation, fepsi, 5th pillar (against corruption), juvenile care (children's education), uddeshya (youth and public policy), hearts
 
-cricket club:
-- members: 400+
-- achievements: inter-university champions
+### environment clubs
+solai club (organic farming and composting), zero waste management club, nature lover's club, vriksh (tree planting)
 
-football club:
-- members: 300+
-- achievements: south zone champions
+### health and sports clubs
+sports club, cycling club, trekking club, skating club, yoga club, fitness n beyond, health club, nutrition club, culinary club, cubing club, board gamers club, smile over stress or sos (mental health)
 
-basketball club:
-- members: 250+
-- achievements: state level champions
-
-tennis club:
-- members: 100+
-- achievements: national level players
-
-badminton club:
-- members: 500+
-- achievements: inter-university champions
-
-cycling club: 
-- members: 200+
+### chapters
+- computing: acm, csi (computer society of india), ieee computer society
+- ieee: also the student branch and the societies for communications, circuits and systems, electron devices, engineering in medicine and biology, industry applications, information theory, microwave, nuclear and plasma, power and energy, power electronics, product safety, professional communication, robotics and automation, signal processing, social implications of technology (ssit), technology management, electromagnetic compatibility, and women in engineering
+- electronics and instrumentation: iet, iete, isa (automation), isoi, optical society
+- mechanical, automotive and manufacturing: asme, sae, imeche, sme, amsi (3d printing), ashrae and ishrae (air conditioning), iise (industrial engineering), asm (materials)
+- civil: asce, igs (geotechnical), iset (earthquake), ici (concrete), iwrs (water)
+- chemical, bio and energy: aiche, iiche, sbe, brsi, spe (petroleum), sesi (solar), isgf (smart grid), aee
+- maths, science and space: siam, vitmas (mathematics), sigma xi, seds (space)
+- design and architecture: ixda, idsa, adi, nasa india (architecture students)
+- general: iste, institution of engineers (india), toastmasters (public speaking), oikos (sustainable business)
 
 ### major events
 
@@ -654,12 +397,9 @@ riviera (cultural fest), from https://riviera.vit.ac.in, read on 31 december 202
 
 gravitas (technical fest):
 - gravitas'26 was 18 to 20 september 2026. the 2027 date is not out
-- duration: 3 days
-- participants: 25,000+ from 400+ colleges
-- events: 150+ technical competitions
-- workshops: 50+ technical workshops
-- prize money: ₹20 lakh+
-- industry participation: 100+ companies
+- it is a three-day fest. in 2026 it had 227 events, 76 of them held before the main days, with hackathons, workshops, technical competitions and entrepreneurship events
+- more than 40,000 students from over 300 institutions were expected in 2026, and prizes were about ₹25 lakh in cash and ₹1.5 crore in kind, as reported by dt next on 17 september 2026
+- site: https://gravitas.vit.ac.in. questions: enquiry.gravitas@vit.ac.in
 
 ## PLACEMENTS
 from the career development centre charts on https://vit.ac.in/cdc-tracker and https://vit.ac.in/cdc-highlights, read on 31 december 2026.
@@ -671,23 +411,6 @@ from the career development centre charts on https://vit.ac.in/cdc-tracker and h
 - after a super dream offer a student cannot sit for another company. after a dream offer they can still try for super dream
 - vit publishes no average or median pay and guarantees no placement rate
 
-## ALUMNI NETWORK & ACHIEVEMENTS
-
-### alumni statistics
-- total alumni: 3,00,000+ globally (75,788 actively connected via VITAA)
-- countries: 50+ countries
-- ceos/founders: 500+ companies
-- unicorn founders: 5+ startups (no new public updates)
-- patents: 2,000+ by alumni (likely same, no updated count)
-- publications: 10,000+ research papers (approximate, no new tally)
-
-### alumni association
-- chapters: 25+ global chapters (includes New Jersey, Toronto, UAE, Rwanda, etc.)
-- events: 100+ events annually (e.g., Seattle & Raleigh meets, Silver Jubilee Vellore July 2025)
-- mentorship: 1,000+ mentors (via VITAA's Alumni Assist program)
-- scholarships: ₹5 crore annually (via V4V, STARS programs)
-- placement support: 500+ referrals annually (job boards, lateral hiring by alumni)
-
 ## RANKINGS & ACCREDITATIONS
 
 ### national rankings (nirf 2025, the latest out by 31 december 2026)
@@ -695,20 +418,18 @@ from the career development centre charts on https://vit.ac.in/cdc-tracker and h
 - research: 14th
 - engineering: 16th
 - overall: 21st
-- innovation: 11-50 band
 
 ### international rankings
 - qs world university rankings 2027: joint 597th. it was joint 691st in 2026
 - qs asia rankings 2027: 156th, as reported by the university
 - qs by subject 2026: engineering and technology 119th, computer science 86th, electrical and electronic engineering 87th, mathematics 104th, materials science 137th, mechanical engineering 148th, data science and ai 101-200, chemical engineering 201-250, civil engineering 201-275, art and design 201-300
-- times higher education world rankings 2025: 601-800 band
+- times higher education world rankings 2026: 601-800 band
+- shanghai ranking (arwu) 2026: 601-700 band, as stated by the university
 
 ### accreditations
-- naac: a++ grade (3.66/4), fourth cycle
-- nba until 30 june 2031: chemical, electrical and electronics, electronics and instrumentation, and mechanical engineering
-- ACBSP & ACCA: VIT Business School and BBA program respectively accredited
-- washington accord: signatory through ABET coverage
-- iso 9001:2015: quality management certification
-
-this comprehensive knowledge base covers all aspects of vit vellore. use this information along with real-time web scraping tools to provide accurate, detailed, and current information to students and stakeholders.
+from the 2026-27 disclosures.
+- naac: a++ grade, 3.66 out of 4, fourth cycle
+- nba until 2031: chemical, electrical and electronics, electronics and instrumentation, and mechanical engineering
+- mba: aacsb and acbsp. b.sc (hons.) agriculture: icar, 2024 to 2029
+- the disclosures also mention abet without naming the programmes, so check https://www.abet.org for a branch
 `

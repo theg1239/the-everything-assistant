@@ -169,7 +169,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'theory classes with more than 10 students use relative grading, where one class is one course, slot and teacher. your total out of 100 is rounded up to the next whole number first, then graded using the class mean (m) and standard deviation (sd).',
+              'theory classes with more than 10 students use relative grading, where one class is one course, slot and teacher. your total out of 100 is rounded up to the next whole number first, then graded using the class mean (m) and standard deviation (sd). the grade limits are rounded to the nearest whole number.',
           },
           { type: 'curve' },
           {
@@ -223,7 +223,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'neither version 4.0 nor 5.0 sets a separate minimum CGPA for the degree; all required courses and credits must be passed. university rank goes by CGPA among students who passed every course on the first attempt.',
+              'neither version 4.0 nor 5.0 sets a separate minimum CGPA for the degree; all required courses and credits must be passed. university rank goes by CGPA, and version 5.0 counts only students who passed every course on the first attempt.',
           },
         ],
       },
@@ -330,7 +330,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'you take the whole course again and it counts inside your semester credit limit. it is not allowed for SWAYAM NPTEL courses, and taking it ends eligibility for a university rank. the regulations do not say which grade counts if the new one is lower, so confirm with your school before registering.',
+              'you take the whole course again and it counts inside your semester credit limit. it is not allowed for SWAYAM NPTEL courses, and under version 5.0 taking it ends eligibility for a university rank. the regulations do not say which grade counts if the new one is lower, so confirm with your school before registering.',
           },
         ],
       },
@@ -377,6 +377,11 @@ export const GUIDES: readonly Guide[] = [
             content:
               'attendance is checked three times each semester: before CAT 1, before CAT 2, and on the last instructional day before FAT. attendance rules also apply to audit courses.',
           },
+          {
+            type: 'paragraph',
+            content:
+              'VTOP rounds attendance up to the next whole percent, so anything above 74% shows as 75%. 20 of 27 classes is 74.07% and shows as 75%. 37 of 50 is exactly 74% and is short.',
+          },
         ],
       },
       {
@@ -402,7 +407,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'falling below 75% debars you from that exam. being debarred from FAT gives an N2 grade, which carries 0 grade points and must be cleared as a backlog.',
+              'falling below 75% on VTOP debars you from that exam. being debarred from FAT gives an N2 grade, which carries 0 grade points and must be cleared as a backlog.',
           },
         ],
       },
@@ -434,7 +439,7 @@ export const GUIDES: readonly Guide[] = [
     h1: 'VIT CAT and FAT exams',
     summary: 'marks weightage, CAT 2 open-book rules, FAT pass mark and missing an exam.',
     description:
-      'marks weightage, question patterns, CAT 2 open-book rules, FAT pass marks, digital assignments and what happens if you miss an exam.',
+      'marks weightage, CAT 2 open-book rules, FAT pass marks, digital assignments and what happens if you miss an exam.',
     checked: '2026-12-31',
     picture: 'exams',
     at: 'library',
@@ -470,17 +475,17 @@ export const GUIDES: readonly Guide[] = [
       },
       {
         id: 'cat-rules',
-        heading: 'what are the CAT 1 and CAT 2 rules and pattern?',
+        heading: 'what are the CAT 1 and CAT 2 rules?',
         blocks: [
           {
             type: 'paragraph',
             content:
-              'both CAT 1 and CAT 2 are descriptive 1.5-hour exams for 50 marks, with 5 questions and sub-questions of 10 marks each. dates are set by the academic calendar each semester. CAT 1 covers around the first 40% of the syllabus, and CAT 2 covers the next 40%.',
+              'CAT 1 and CAT 2 are 90 minutes and 50 marks each, scaled down to 15 marks each. dates are in the academic calendar. the regulations do not fix the portion for each CAT, so go by what your teacher announces, and use past papers for the question pattern.',
           },
           {
             type: 'paragraph',
             content:
-              'CAT 2 is an open-book exam. you can bring handwritten notes and textbooks, but printouts of course page material such as slides are not allowed.',
+              'CAT 2 is an open-book exam. you can bring any number of books and handwritten notebooks. printouts and slides are not on that list.',
           },
         ],
       },
@@ -491,12 +496,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'quizzes, digital assignments and projects share the 30 internal marks, with the split set by the teacher (often three assignments of 10). digital assignments are submitted online through VTOP by the faculty deadline in formats such as coding, reports or presentations, with mandatory turnitin plagiarism checks.',
-          },
-          {
-            type: 'paragraph',
-            content:
-              'quizzes last 15 to 30 minutes as MCQs or short answers and can be announced or surprise.',
+              'quizzes, digital assignments and projects share the 30 internal marks, usually as three of 10, two of 15 or one of 30. the teacher picks the kind and the split before the semester starts and tells the class. digital assignments are uploaded on VTOP before the deadline your teacher sets.',
           },
         ],
       },
@@ -507,7 +507,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'FAT is a 3-hour descriptive exam covering the entire course, and the question pattern varies by course.',
+              'FAT is a 3-hour exam for 100 marks on the whole course, scaled down to 40. the question pattern varies by course.',
           },
           {
             type: 'paragraph',
@@ -551,7 +551,7 @@ export const GUIDES: readonly Guide[] = [
     about: 'FFCS',
     facts: [
       ['16 to 27', 'credits in a semester'],
-      ['162', 'credits for a B.Tech'],
+      ['50 min', 'of class a week is one credit'],
       ['3 days', 'to add or drop a course'],
       ['8.0', 'CGPA to audit a course'],
     ],
@@ -580,15 +580,13 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'in a normal fall or winter semester you take at least 16 and at most 27 credits, usually about 23. in your last registration you may take fewer than 16, and a summer semester has no credit limit. graduation in b.tech requires 162 credits across every required category, and extra credits in one category do not cover another.',
+              'in a normal fall or winter semester you take at least 16 and at most 27 credits, usually about 23. in your last registration you may take fewer than 16, and a summer semester has no credit limit. the total for your degree is in the curriculum page on VTOP. for CSE from 2025-26 it is 160 graded credits plus a few ungraded ones.',
           },
           {
             type: 'terms',
             items: [
-              ['theory courses', '2 to 4 credits.'],
-              ['lab courses', '1 to 2 credits.'],
-              ['project courses', '2 to 6 credits.'],
-              ['soft skill courses', '1 to 2 credits.'],
+              ['theory', 'one 50 minute class or tutorial a week is one credit.'],
+              ['lab', '100 minutes a week is one credit.'],
             ],
           },
         ],
@@ -620,12 +618,10 @@ export const GUIDES: readonly Guide[] = [
             type: 'list',
             ordered: true,
             items: [
-              'submit the online course wishlist.',
-              'wait for FFCS dates and your slot to be announced.',
-              'pick mandatory courses first, then the ones recommended by your HOD by email.',
-              'seats are allocated first come, first served based on priority and availability.',
-              'confirm your allocated courses and check the generated timetable.',
-              'use add/drop to adjust courses, slots or faculty.',
+              'fill the wish list on VTOP. it is compulsory, and only those who fill it can register.',
+              'your school decides which courses, slots and teachers to offer.',
+              'register on the announced day. seats go first come, first served.',
+              'use add/drop in the first three days of classes, if seats are left.',
             ],
           },
         ],
@@ -643,7 +639,7 @@ export const GUIDES: readonly Guide[] = [
               ],
               [
                 'withdrawal',
-                'three instructional days announced after CAT 1 marks. it shows as W with no GPA effect and is not a backlog. it cannot usually take you below 16 credits, and re-registered courses cannot be withdrawn. under version 4.0, taking a withdrawn course again counts as re-registration.',
+                'three instructional days announced after CAT 1 marks. it shows as W with no GPA effect and is not a backlog. it cannot usually take you below 16 credits, except in the final year, and backlog courses cannot be withdrawn. you pay the re-registration charge while withdrawing, and it only counts if that is paid in time.',
               ],
               [
                 'audit',
@@ -664,7 +660,7 @@ export const GUIDES: readonly Guide[] = [
   {
     slug: 'minor-and-honours',
     topic: 'rules',
-    title: 'VIT minor and honours degrees',
+    title: 'VIT minor, honours and second major',
     h1: 'VIT minor and honours',
     summary: 'extra credit and grade rules for a minor or honours degree, plus the honours club.',
     description:
@@ -676,7 +672,7 @@ export const GUIDES: readonly Guide[] = [
     about: 'minors and honours',
     facts: [
       ['20', 'extra credits for a minor'],
-      ['18', 'extra credits for honours'],
+      ['40', 'extra credits for a second major'],
       ['7.5', 'average needed in those courses'],
       ['27', 'credit limit, still the same'],
     ],
@@ -689,7 +685,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'a minor is earned by completing extra courses from one basket of another discipline on top of your 162 b.tech graduation credits.',
+              'a minor is earned by completing extra courses from one basket of another discipline on top of the credits for your degree.',
           },
           {
             type: 'paragraph',
@@ -705,14 +701,15 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'an honours degree needs 18 extra credits in your own discipline. under version 4.0, those courses require an average of 7.5; students checking version 5.0 or earlier rules should confirm exact honours conditions with their proctor.',
+              'an honours degree needs at least 18 extra credits in your own discipline. your curriculum on VTOP has the exact number: for CSE from 2025-26 it is 20. version 4.0 also asks for an average of 7.5 in those courses.',
           },
           {
             type: 'table',
             headers: ['option', 'version 5.0', 'version 4.0'],
             rows: [
               ['minor', '20 extra credits, 7.5 average', '18 extra credits, 7.5 average'],
-              ['honours', '18 extra credits in own discipline', '18 extra credits, 7.5 average'],
+              ['honours', '18 or more extra credits', '18 extra credits, 7.5 average'],
+              ['second major', '40 extra credits', 'not listed'],
             ],
           },
         ],
@@ -724,7 +721,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'no. neither a minor nor an honours degree changes your CGPA, and neither raises the normal semester credit limit of 27 credits. because extra credits in one graduation category do not cover another, these courses are planned alongside your 162 degree credits within regular semester caps.',
+              'no. neither a minor nor an honours degree changes your CGPA, and neither raises the normal semester credit limit of 27 credits.',
           },
         ],
       },
@@ -871,103 +868,145 @@ export const GUIDES: readonly Guide[] = [
     topic: 'campus',
     title: 'VIT Vellore clubs and chapters',
     h1: 'VIT clubs and chapters',
-    summary:
-      'technical, cultural, literary and sports groups, plus how registration works after quanta.',
+    summary: 'clubs and chapters from the official list, by what they do.',
     description:
-      'technical, cultural, literary and sports clubs at VIT Vellore, how registration works after quanta and the main annual fests.',
+      'the clubs and chapters at VIT Vellore by what they do: coding, robotics, music, dance, debate, literary, social service, sports, IEEE, ACM and other societies.',
     checked: '2026-12-31',
     picture: 'clubs',
     at: 'gate',
-    card: 'who they are and when to join',
+    card: 'clubs and chapters by what they do',
     about: 'clubs',
     facts: [
-      ['jan or feb', 'registrations usually open'],
-      ['2', 'quanta fairs, one for clubs and one for chapters'],
+      ['164', 'clubs and chapters'],
       ['11 feb', 'riviera 2027 starts'],
     ],
     questions: ['which club should i join', 'which clubs do web development'],
     sections: [
       {
-        id: 'joining-clubs',
-        heading: 'when do club and chapter registrations open?',
+        id: 'technical-clubs',
+        heading: 'which technical clubs are there?',
+        blocks: [
+          {
+            type: 'terms',
+            items: [
+              [
+                'coding and apps',
+                "apple developers group (ADG), GDG on campus (it used to be GDSC, and runs devjams and women techies), mozilla firefox club, linux user's group and VinnovateIT (runs vinhack).",
+              ],
+              [
+                'AI, blockchain and IoT',
+                'the AI and ML club, VIT blockchain community and IoThinC.',
+              ],
+              [
+                'robots and hardware',
+                'RoboVITics, the electronics club (TEC), creation labs and the VIT amateur radio club (VARC).',
+              ],
+              ['games', 'technology and gaming club (TAG).'],
+              [
+                'business and finance',
+                'E-Cell, CSED, dream merchants, bulls and bears, and AdMark for marketing.',
+              ],
+              [
+                'science',
+                'alpha bio cell, SABEST for bioengineering, gurutva for physics, the catalyst club for chemistry, and the astronomy club.',
+              ],
+              ['design and media', "archi-tech, multimedia club and the visual blogger's club."],
+              ['others', 'digit squad, innovators quest and E2PC for energy and environment.'],
+            ],
+          },
+        ],
+      },
+      {
+        id: 'arts-and-culture',
+        heading: 'which arts and culture clubs are there?',
+        blocks: [
+          {
+            type: 'terms',
+            items: [
+              [
+                'music',
+                'music club, for singers and instrumentalists. it runs monday music on the greenos stage. also beat boxing club and SPIC MACAY.',
+              ],
+              ['dance and theatre', 'dance club, dramatics club and the comedy club.'],
+              [
+                'speaking and quizzes',
+                'DebSoc for debate, VIT MUNSoc, quiz club, anchoring group and TEDxVIT.',
+              ],
+              [
+                'art, photos and film',
+                'fine arts club, creativity club, photography club, film society, VIT animation and pixelate.',
+              ],
+              [
+                'more',
+                'community radio, otaku club for anime and fandoms, heritage club and VIT spartans.',
+              ],
+            ],
+          },
+        ],
+      },
+      {
+        id: 'literary-social-health',
+        heading: 'which literary, social and health clubs are there?',
+        blocks: [
+          {
+            type: 'terms',
+            items: [
+              [
+                'literary',
+                'english, french, german, hindi, tamil, telugu, malayalam, kannada, marathi, bengali, punjabi, gujarati, assamese and odia associations, and the book club.',
+              ],
+              [
+                'social service',
+                'NSS, NCC, youth red cross, red ribbon club, rotaract, leo club, anokha, ayuda, becoming I foundation, FEPSI, 5th pillar, juvenile care, uddeshya and HEARTS.',
+              ],
+              [
+                'environment',
+                "solai club, zero waste management club, nature lover's club and vriksh.",
+              ],
+              [
+                'sports and health',
+                'sports, cycling, trekking, skating, yoga, fitness, health, nutrition, culinary, cubing and board games clubs, and smile over stress for mental health.',
+              ],
+            ],
+          },
+        ],
+      },
+      {
+        id: 'chapters',
+        heading: 'what are chapters, and which ones are there?',
         blocks: [
           {
             type: 'paragraph',
             content:
-              'registrations usually open in january or february during the second semester, after the two quanta exhibitions (one for clubs and one for chapters). whether there is a limit on how many clubs and chapters you can join can change, so watch your VIT email inbox for updates.',
+              'a chapter is the campus branch of a professional society. most run workshops, talks and competitions in one field.',
           },
-        ],
-      },
-      {
-        id: 'technical-clubs',
-        heading: 'which technical clubs and chapters are at VIT Vellore?',
-        blocks: [
           {
             type: 'terms',
             items: [
+              ['computing', 'ACM, CSI and the IEEE computer society.'],
               [
-                'ACM VIT chapter',
-                'hackathons, cryptic hunt, reverse coding, workshops and seminars.',
+                'IEEE',
+                'the student branch, women in engineering, and societies for robotics, communications, signal processing, power, circuits and more.',
               ],
-              ['robovitics club', 'robot building, competitions and workshops.'],
-              [
-                'ADG (apple developers group)',
-                'iOS and swift app development, workshops and hackathons.',
-              ],
-              [
-                'DSC / GDSC (google developer student club)',
-                'web, app and cloud development, workshops and hackathons including women techies and devjams.',
-              ],
-              [
-                'mozilla firefox club',
-                'web technologies, open-source contributions and community workshops.',
-              ],
-              [
-                'TAG (technology and gaming)',
-                'game design, game engines, coding competitions and gaming.',
-              ],
-              ['alpha bio cell', 'synthetic biology, genetic engineering and bioinformatics.'],
-              [
-                'SABEST (students association of bio-engineering, science and technology)',
-                'bioengineering, biotechnology and biomedical applications.',
-              ],
-              ['dream merchants', 'entrepreneurship, startup workshops and business competitions.'],
-              [
-                'other technical groups',
-                "the AI and ML club, astronomy club, zero waste management and linux user's group.",
-              ],
+              ['electronics', 'IET, IETE, ISA, ISOI and the optical society.'],
+              ['mechanical', 'ASME, SAE, IMechE, SME, AMSI, ISHRAE, ASHRAE, IISE and ASM.'],
+              ['civil', 'ASCE, IGS, ISET, ICI and IWRS.'],
+              ['chemical, bio and energy', 'AIChE, IIChE, SBE, BRSI, SPE, SESI, ISGF and AEE.'],
+              ['maths and space', 'SIAM, VITMAS, sigma xi and SEDS.'],
+              ['design', 'IxDA, IDSA, ADI and NASA India for architecture students.'],
+              ['open to all fields', 'ISTE, institution of engineers, toastmasters and oikos.'],
             ],
           },
         ],
       },
       {
-        id: 'cultural-literary-sports',
-        heading: 'which cultural, literary and sports clubs exist?',
+        id: 'joining-clubs',
+        heading: 'how do you join a club?',
         blocks: [
           {
-            type: 'terms',
-            items: [
-              [
-                'music, dance and drama',
-                'music club (all genres, monday music on greenos stage; there is no separate singing club), beat boxing club, SPIC MACAY (indian classical and folk music), dance club (classical, western, folk and contemporary teams including mirage) and drama club.',
-              ],
-              [
-                'speaking, quiz and media',
-                'debsoc (debate society), munsoc (model united nations), VIT anchoring club (campus events including riviera and gravitas), quiz club (DBQC), photography club, film society, pixelate, community radio and the comedy club.',
-              ],
-              [
-                'interest and service',
-                'bulls and bears (finance), rotaract club of VIT (community service), otaku club (anime, manga and cosplay), VIT spartans, VIT stellar (space, astronomy and science), TEDxVIT, heritage club, fine arts club and creativity club.',
-              ],
-              [
-                'literary associations',
-                'english, french, tamil, punjabi, hindi and marathi literary associations.',
-              ],
-              [
-                'sports clubs',
-                'cricket, football, basketball, tennis, badminton and cycling clubs.',
-              ],
-            ],
+            type: 'paragraph',
+            content:
+              "registration dates and how many you can join are sent to your VIT email. the university does not publish them. for questions, write to the office of students' welfare at events.sw@vit.ac.in.",
           },
         ],
       },
@@ -984,8 +1023,12 @@ export const GUIDES: readonly Guide[] = [
       },
     ],
     source: [
+      { text: 'names are from the official ' },
+      { text: 'clubs', href: 'https://vit.ac.in/campus-category/clubs' },
+      { text: ' and ' },
+      { text: 'chapters', href: 'https://vit.ac.in/campus-category/chapters' },
       {
-        text: 'active clubs, chapters and enrollment limits change from year to year; confirm current openings in your VIT email inbox after quanta.',
+        text: ' pages, which were last edited in 2024. a club can be renamed, stop or start after that.',
       },
     ],
     tools: [

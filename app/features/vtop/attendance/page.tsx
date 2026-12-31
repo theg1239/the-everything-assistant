@@ -17,10 +17,15 @@ const answers: readonly Answer[] = [
     'you need 75% attendance in each course, counted from the day of registration. it is checked before CAT 1, before CAT 2 and on the last instructional day for FAT.',
   ],
   [
+    'does VTOP round attendance up?',
+    'yes. VTOP rounds up to the next whole percent, so anything above 74% shows as 75%. 20 of 27 classes is 74.07% and shows as 75%, while 37 of 50 is exactly 74% and is short. this calculator counts the same way.',
+  ],
+  [
     'what happens if attendance is below 75%?',
     <>
-      falling below 75% means you are debarred from that exam, and being debarred from FAT gives an
-      N2 grade. check how N grades affect your <Link href="/features/vtop/grades">CGPA</Link>.
+      falling below 75% on VTOP means you are debarred from that exam, and being debarred from FAT
+      gives an N2 grade. check how N grades affect your{' '}
+      <Link href="/features/vtop/grades">CGPA</Link>.
     </>,
   ],
   [

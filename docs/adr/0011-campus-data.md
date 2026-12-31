@@ -49,6 +49,8 @@
 
 **Fees and admission** (`lib/knowledge-base.ts`)
 
+- Every campus fact needs a source: an official page, a circular, the regulations or a student's own VTOP record. A fact without one is removed, not softened. Member counts, partner universities and the best club were in the file for a year with nothing behind them. Where practice differs from the printed rule, such as OD, the practice is stated once someone on campus confirms it.
+- What only students have told us, such as the shuttle price, says so.
 - Figures come from the official pages and circulars, with their year. A figure nobody published, such as a closing rank for a category, is said to be unpublished.
 - Grades, passing, attendance, backlogs and credits come from the academic regulations. The full text of the current version is embedded section by section (`scripts/sync-regulations.ts`), and a new version replaces the old one. The summary in the file names the rules that were different in version 4.0, for students who joined before 2025-26.
 

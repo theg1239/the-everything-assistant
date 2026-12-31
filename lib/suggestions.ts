@@ -21,7 +21,21 @@ export function openQuestions(now: Date) {
   ]
 }
 
-export function followUpLines(text: string) {
+const wordsOf = (text: string) =>
+  (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(word => word.replace(/s$/, ''))
+const filler = new Set(wordsOf('a an the for of in on to me my some any all more and with from'))
+
+function repeats(line: string, seen: string[]) {
+  const ask = /^(?:find|get|show|give|open|search|list|check)\s+(.+)/i.exec(line)?.[1]
+  if (!ask) return false
+  const wanted = wordsOf(ask).filter(word => !filler.has(word))
+  return seen.some(text => {
+    const words = new Set(wordsOf(text))
+    return wanted.every(word => words.has(word))
+  })
+}
+
+export function followUpLines(text: string, seen: string[] = []) {
   const lines = text
     .split('\n')
     .map(line =>
@@ -38,7 +52,8 @@ export function followUpLines(text: string) {
         !line.includes('\\') &&
         line.split(/\s+/).length <= 12 &&
         (line.match(/\p{L}{3,}/gu)?.length ?? 0) >= 2 &&
-        !/^(?:can|could|would) you\b|^please\b|^i can\b/i.test(line)
+        !/^(?:can|could|would) you\b|^please\b|^i can\b/i.test(line) &&
+        !repeats(line, seen)
     )
   return [...new Set(lines)].slice(0, 3)
 }

@@ -11,7 +11,8 @@
 
 - A title is looked up by the codes it matches as well as its words. The collections spell titles differently, so words alone missed most papers for some courses.
 - One file can hold several exams. It is listed under each of them.
-- A collection may file a paper under a whole academic year. A search for 2025 finds the winter of 2024-25 and not its fall (`lib/papers/held-in.ts`). When the term is unknown, either year finds it.
+- A collection may file a paper under a whole academic year. A search for 2025 finds the winter of 2024-25 and not its fall (`lib/papers/held-in.ts`). When the term is unknown, either year finds it. The year menu on a card follows the same rule.
+- The model often searches twice, once for an exam and once without. Results for the same course become one card that opens on the exam or year asked for (`lib/papers/merge.ts`).
 - All sources are searched at once. One that fails is named and the others still answer.
 - People often leave out the last letter of a code, so `BCSE302` finds `BCSE302L`.
 - Our own uploads are stored as `CAT-1`, callers send `cat1`. Labels are compared by letters and digits.
@@ -36,6 +37,7 @@
 **Fees and admission** (`lib/knowledge-base.ts`)
 
 - Figures come from the official pages and circulars, with their year. A figure nobody published, such as a closing rank for a category, is said to be unpublished.
+- Grades, passing, attendance, backlogs and credits come from the academic regulations. The full text of the current version is embedded section by section (`scripts/sync-regulations.ts`), and a new version replaces the old one. The summary in the file names the rules that were different in version 4.0, for students who joined before 2025-26.
 
 **Sections**
 

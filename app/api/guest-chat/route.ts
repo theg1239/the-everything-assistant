@@ -42,6 +42,7 @@ import {
   reserveGuestSearch,
 } from '@/lib/guest-policy'
 import { verifyTurnstileToken } from '@/lib/guest-turnstile'
+import { quizNote } from '@/lib/quiz-picks'
 
 const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'knowledgeBase',
@@ -54,6 +55,7 @@ const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'planTimetable',
   'getCampusInfo',
   'findPastPapers',
+  'calculate',
 ])
 
 const GUEST_MAX_HISTORY_MESSAGES = 12
@@ -145,6 +147,8 @@ export async function POST(req: Request) {
       if (!content || m.role === 'system') continue
       messages.push({ role: m.role, content })
     }
+
+    messages.splice(messages.length - 1, 0, ...quizNote(payload.quizPicks))
 
     const question = messages.at(-1)
     if (question?.role !== 'user' || typeof question.content !== 'string') {

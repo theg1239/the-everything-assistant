@@ -119,7 +119,7 @@ function extractYearInfo(title: string): { academicYear?: string; year?: string 
     if (start && end) {
       return {
         academicYear: `${start}-${end}`,
-        year: start,
+        year: Number(end) === Number(start) + 1 ? `${start}-${end}` : start,
       }
     }
   }

@@ -38,8 +38,10 @@ export function modelView(card: TaskCard) {
     next: card.fields
       ? 'the card shows these values, and later whether it was sent. never mention sending. confirm only a value they asked to change, as it is here.'
       : card.status === 'select'
-        ? 'wait for the student to use the card'
-        : undefined,
+        ? 'the card asks them to choose and says how. your text stays after they have chosen, so never mention choosing, the card or what to pick. say in a few words what this is about, or nothing.'
+        : card.errorKind === 'not_enrolled'
+          ? 'if they meant one of their own courses by another name, ask again with its title from the saved records. otherwise say it is not one of their courses this semester and offer an earlier semester, or notes written by you.'
+          : undefined,
   }
 }
 

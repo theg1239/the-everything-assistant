@@ -6,7 +6,7 @@ import { renderToReadableStream } from 'react-dom/server'
 import { ToolCallDisplay } from '../components/tool-call-display'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { resolveOptions } from '../lib/vtop-resolve'
+import { couldBeTheirs, resolveOptions } from '../lib/vtop-resolve'
 import { changedFields, formError, formFields } from '../lib/vtop-forms'
 import { continueInput, requestInput, type TaskCard } from '../lib/vtop-contract'
 import { modelView } from '../lib/vtop-tool'
@@ -391,3 +391,18 @@ test(
     )
   }
 )
+
+test('a named course they do not take is spotted, and a short or partial name is not', () => {
+  const courses = ['Operating Systems', 'Discrete Mathematics and Graph Theory'].map(title => ({
+    code: title,
+    title,
+    faculty: null,
+    marks: [],
+    attendance: null,
+  }))
+  for (const name of ['os lab', 'operating', 'maths', 'Operating Systems'])
+    assert.equal(couldBeTheirs(courses, name), true, name)
+  for (const name of ['biochemistry', 'dbms', 'theory of computation'])
+    assert.equal(couldBeTheirs(courses, name), false, name)
+  assert.equal(couldBeTheirs([], 'biochemistry'), true)
+})

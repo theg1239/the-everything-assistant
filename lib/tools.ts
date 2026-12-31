@@ -1,4 +1,5 @@
 import { descriptions } from './tool-descriptions'
+import { evaluate } from './answers/formula'
 import { tool, type Tool, type ToolExecutionOptions } from 'ai'
 import { searchTool, extractTool } from '@parallel-web/ai-sdk-tools'
 import * as z from 'zod'
@@ -393,6 +394,22 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           }),
         }
       },
+    }),
+    calculate: tool({
+      description: descriptions.calculate.description,
+      inputSchema: z.object({
+        sums: z
+          .array(z.string().trim().min(1).max(256))
+          .min(1)
+          .max(12)
+          .describe(descriptions.calculate.sums),
+      }),
+      execute: async ({ sums }) => ({
+        results: sums.map(sum => {
+          const value = evaluate(sum, new Map())
+          return { sum, value: value === undefined ? 'not a valid sum' : +value.toPrecision(12) }
+        }),
+      }),
     }),
     searchCourseCatalog: tool({
       description: descriptions.searchCourseCatalog.description,

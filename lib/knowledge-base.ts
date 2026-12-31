@@ -120,9 +120,8 @@ categories 1 to 4 count as scholarship categories, category 5 is the full fee, a
 - lab courses: 1-2 credits (3-6 hours/week)
 - project courses: 2-6 credits
 - soft skill courses: 1-2 credits
-- minimum credits/semester: 16
-- maximum credits/semester: 27.5
-- total credits for graduation: 162 (b.tech)
+- credits in a normal semester: at least 16, at most 27, usually about 23. in their last registration a student may take fewer than 16. a summer semester has no limit
+- total credits for graduation: 162 (b.tech), including the required number in every category. extra credits in one category do not make up for another
 
 ### course registration process (only for b.tech second semester onwards)
 1. wishlist: online course wishlist
@@ -133,16 +132,59 @@ categories 1 to 4 count as scholarship categories, category 5 is the full fee, a
 6. timetable generation: based on allocated courses
 8. add/drop period: first few days of the semester to adjust courses, slots, faculties, etc.
 
-### grading system
-- s grade: 10 points (90-100%) - outstanding
-- a grade: 9 points (80-89%) - excellent  
-- b grade: 8 points (70-79%) - very good
-- c grade: 7 points (60-69%) - good
-- d grade: 6 points (50-59%) - satisfactory
-- e grade: 5 points (45-49%) - marginal
-- f grade: 0 points (below 45%) - unsatisfactory
-- n grade: audit (no grade points)
-- w grade: withdrawal (no impact on gpa)
+### where the academic rules come from
+the FFCS Academic Regulations. version 5.0 is the current one: https://chennai.vit.ac.in/files/Academic-Regulations-5.0.pdf. it is written for students who joined in 2025-26 or later and says it replaces the earlier versions. version 4.0 was written for students who joined from 2021-22: https://vit.ac.in/sites/default/files/academic/Academic-Regulations.pdf. the rules below are the same in both unless they say otherwise, and a student who joined before 2025-26 should confirm those few with the proctor. neither has a separate minimum cgpa for the degree, all courses and credits must be passed.
+
+### grades and grade points
+s 10, a 9, b 8, c 7, d 6, e 5. all of these are passes.
+- f: 0 points. failed because the total was below the pass range. a backlog
+- n: 0 points. the course is incomplete. it is not an audit and must be cleared. n1 is a theory or lab part not cleared, n2 is debarred from FAT for attendance, n3 is absent in FAT, n4 is malpractice or indiscipline
+- w: withdrawn. no effect on gpa and not a backlog
+- u: an audit course that was completed. no effect on gpa
+- p: passed a pass or fail course. no effect on gpa
+
+### passing a course
+- at least 40% in the theory FAT, so 40 out of 100
+- at least 50% in the lab or project part, if there is one
+- at least 50 out of 100 overall for courses with a lab or project. a theory only course uses the relative pass mark, which is never above 50
+- there is no minimum for CATs or other internal marks
+
+### how marks become grades
+theory courses with more than 10 students in the class use relative grading. a class is one course, slot and teacher. with the class mean m and standard deviation sd of the total out of 100:
+- s: m + 1.5 sd or more, and at least 90. if nobody can get s that way, the top 5% of the class or 3 students get it, and under version 5.0 they need 80 or more
+- a: m + 0.5 sd up to m + 1.5 sd
+- b: m - 0.5 sd up to m + 0.5 sd
+- c: m - 1 sd up to m - 0.5 sd
+- d: m - 1.5 sd up to m - 1 sd
+- e: m - 2 sd up to m - 1.5 sd
+so a grade cannot be promised from marks alone without the class mean and spread. the total is rounded up to the next whole number first.
+labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 80, b 70, c 60, d 55, e 50, below 50 is f.
+
+### clearing an f or n grade
+- make-up exam after results, only under version 5.0 (joined 2025-26 or later): for f and n1. one chance, and the best grade it can give is e
+- registering again in a later fall, winter, summer or weekend semester, with a re-registration fee. before the final semester this is the only way under version 4.0. with an n, parts already cleared need not be repeated. with an f, the whole course is repeated
+- an arrear exam after the final semester, for f, n1 and n3. under version 4.0 it covers every f and n
+- an f or n in one course does not stop a student from taking the next level course. grade improvement: once per course, one course a semester, whole course again, and the fee applies
+
+### withdrawing, dropping and auditing
+- add/drop: the first three instructional days. a dropped course leaves no trace. attendance for an added course counts from the day it was added
+- withdrawal: three instructional days announced after CAT 1 marks. it shows as w, and under version 4.0 taking the course again costs the re-registration fee. it cannot usually take a student below 16 credits, and re-registered courses cannot be withdrawn
+- audit: needs a cgpa of 8.0, one a semester, two in the whole b.tech. attendance and exams still apply
+
+### attendance
+- 75% in each course, counted from the day of registration, checked before CAT 1, before CAT 2 and at the last instructional day for FAT
+- the other 25% covers everything: illness, medical leave, family, events, od, clubs and competitions. a medical certificate or od does not add attendance on top of it
+- below 75% means debarred from that exam. debarred from FAT gives n2
+- a student with a cgpa of 9.00 or more and no current backlog is exempt from the 75% rule. the list is made again before each exam, so falling below 9 ends it. it does not apply in summer or weekend semesters. the 2026-27 circulars only repeat the 75% rule, so confirm with the proctor before relying on it
+- after a long illness the way out is a break of study, asked through the proctor
+
+### missing an exam
+- a missed CAT loses its marks. a re-CAT is given for hospital stays, internships and placement, if attendance is enough
+- re-FAT: only for more than a week in hospital or a death in the family. apply with proof within 14 days after FAT ends
+
+### minor, honours and the honours club
+- minor: 20 extra credits (18 under version 4.0) from one basket of another discipline with an average of 7.5 in them. honours: 18 extra credits in the own discipline, with an average of 7.5 under version 4.0. neither changes the cgpa or the credit limit
+- honours club: cgpa of 9.25 or more, no f grade and never debarred
 
 ## semester info
 
@@ -151,15 +193,14 @@ categories 1 to 4 count as scholarship categories, category 5 is the full fee, a
 - Apart from that, there is also a Summer Semester that runs during the summer vacation, where students can register courses that they have a backlog (F/N grade) in, and they can clear these backlogs by attending classes and writing the Mid Term exam and the FAT exam.
 
 ### gpa calculation
-- sgpa = Σ(grade points * credits) / total credits (semester)
-- cgpa = Σ(grade points * credits) / total credits (cumulative)
-- minimum cgpa for graduation: 6.0
-- attendance with a cgpa of 9.0 or more: such students have been let off the 75% minimum before, but the 2026-27 circulars ask for 75% and name no exception, so confirm with your proctor before relying on it
-- university rank: based on cgpa
+- gpa = sum of (grade points x credits) / credits registered that semester. cgpa is the same over all semesters. both are rounded up to two decimals
+- f and n courses count as 0 points until they are cleared. a repeated course counts once
+- percentage = cgpa x 10
+- university rank goes by cgpa, among students who passed everything at the first attempt
 
 ## EXAMINATION SYSTEM (COMPREHENSIVE)
 
-there are three exams throughout a regular semester, two continuous assessment tests (cats), digital assignments (das), and a final assessment test (fat). there are also quizzes/surprise tests.
+a theory course is marked out of 100: CAT 1 is 15, CAT 2 is 15, quizzes, assignments and projects are 30, and FAT is 40. a lab is 60 for the work through the semester and 40 for the lab FAT. in a course with both, theory and lab are combined by their credits, 3 to 1 for most 4 credit courses.
 
 ### continuous assessment tests (cat)
 cat 1:
@@ -180,7 +221,7 @@ cat 2:
 - open book exam
  
 ### digital assignments (da)
-- weightage: 10% of total marks
+- weightage: part of the 30 marks for quizzes, assignments and projects. the teacher sets the split, often three of 10
 - submission: online through vtop portal
 - deadline: specified by faculty
 - format: varies (coding, reports, presentations)
@@ -190,12 +231,12 @@ cat 2:
 - timing: set by the academic calendar each semester
 - duration: 3 hours
 - format: descriptive
-- weightage: 50% of total marks
+- weightage: 40% of total marks
 - syllabus: entire course content
 - question pattern: varies by course
 
 ### quiz/surprise tests
-- weightage: 10% of total marks
+- weightage: part of the same 30 marks as digital assignments
 - frequency: random throughout semester
 - duration: 15-30 minutes
 - format: mcq/short answers

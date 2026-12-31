@@ -1,5 +1,7 @@
 import { fromMarkdown } from 'mdast-util-from-markdown'
 
+const quote = /^\s*(?:>\s?)+/
+
 export function normalizeMath(source: string) {
   if (!/\\[[(]/.test(source)) return source
 
@@ -7,16 +9,21 @@ export function normalizeMath(source: string) {
     return text.replace(
       /(?<!\\)\\\(([\s\S]*?)\\\)|(?<!\\)\\\[([\s\S]*?)\\\]/g,
       (match, inline, display, offset) => {
-        const math = (inline ?? display).trim()
+        const line = text.slice(text.lastIndexOf('\n', offset) + 1, offset)
+        const quoted = quote.test(line)
+        const lines: string[] = (inline ?? display).split('\n')
+        const math = lines
+          .map((part, i) => (quoted && i ? part.replace(quote, '') : part))
+          .join('\n')
+          .trim()
         if (!math) return match
         if (display !== undefined) {
-          const line = text.slice(text.lastIndexOf('\n', offset) + 1, offset)
           const end = text.slice(offset + match.length).split('\n', 1)[0]
-          if (!line.trim() && !end?.trim()) {
+          if (!line.replace(quote, '').trim() && !end?.trim()) {
             return ['$$', ...math.split('\n'), '$$'].join('\n' + line)
           }
         }
-        return '$' + math + '$'
+        return '$' + (quoted ? math.replaceAll('\n', ' ') : math) + '$'
       }
     )
   }

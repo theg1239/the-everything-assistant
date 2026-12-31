@@ -60,6 +60,7 @@ import {
 } from '@/lib/stores/chat-input-store'
 import { soonLabel } from '@/lib/campus/time'
 import { readPreHydrationValue } from '@/lib/hydration-safe'
+import { recentPicks } from '@/lib/quiz-picks'
 import { CHAT_HISTORY_PAGE_SIZE, chatHistoryPageResponseSchema } from '@/lib/chat-history'
 
 const loadShare = () => import('@/components/share-modal').then(mod => mod.ShareModal)
@@ -483,7 +484,9 @@ function PureChatInterfaceComponent({
             return response
           },
       prepareSendMessagesRequest: ({ messages: outgoingMessages, body, ...rest }) => {
-        if (isGuest) return { ...rest, body: { messages: outgoingMessages, id: resolvedChatId } }
+        const quizPicks = recentPicks(outgoingMessages.slice(-8).map(message => message.id))
+        if (isGuest)
+          return { ...rest, body: { messages: outgoingMessages, id: resolvedChatId, quizPicks } }
         queuedStop.current = false
         replyId.current = null
         const question = outgoingMessages.at(-1)
@@ -494,6 +497,7 @@ function PureChatInterfaceComponent({
             ...(body || {}),
             messages: outgoingMessages,
             id: resolvedChatId,
+            quizPicks,
             musicPlayerState: musicPlayerState(),
             mcpConfigs: getEnabledMCPConfigs(),
             thinkHarder: useChatStore.getState().thinkHarder,

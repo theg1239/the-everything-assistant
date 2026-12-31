@@ -14,6 +14,7 @@ import { getChatShareWithMessages, saveTokenUsage, updateChat } from '@/lib/db'
 import { closeMCPClients, fetchMCPTools } from '@/lib/mcp-server'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { createVITTools } from '@/lib/tools'
+import { quizNote } from '@/lib/quiz-picks'
 import { readSettings } from '@/lib/settings'
 import { enforceUserRateLimit, UserPausedError, UserRateLimitError } from '@/lib/user-rate-limiter'
 import { createBackgroundTasks } from './lib/background'
@@ -110,7 +111,7 @@ export async function POST(req: Request) {
                 warmVtop().catch(() => {})
               )
             }
-            messages.splice(messages.length - 1, 0, ...memory.notes)
+            messages.splice(messages.length - 1, 0, ...memory.notes, ...quizNote(payload.quizPicks))
             if (payload.mcpConfigs?.length) {
               mcp = await fetchMCPTools(payload.mcpConfigs).catch(() => undefined)
             }

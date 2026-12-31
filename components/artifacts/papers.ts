@@ -1,9 +1,11 @@
 import { z } from 'zod'
 import { webUrl } from '@/lib/output-url'
+import { yearsHeld } from '@/lib/papers/held-in'
 import { fileNumbers } from './paper-files'
 import { join, text } from './records'
 
 const field = z.unknown().transform(text)
+const examName = (exam: string) => exam.toUpperCase().replace(/^CAT[- ]?([12])$/, 'CAT-$1')
 const paper = z
   .object({
     title: field,
@@ -28,11 +30,13 @@ const paper = z
     const label = [p.title, p.metadata].join(' ')
     const exam =
       p.examType || p.exam || p.paperType || label.match(/\b(?:FAT|CAT[- ]?[12]?)\b/i)?.[0] || ''
+    const year = p.year || p.academicYear || label.match(/\b20\d{2}(?:[-–]\d{2,4})?\b/)?.[0] || ''
     return {
       title: p.title || 'past paper',
       code: p.courseCode || label.match(/\b[A-Z]{2,5}\d{3,4}[A-Z]?\b/i)?.[0] || '',
-      year: p.year || p.academicYear || label.match(/\b20\d{2}(?:[-–]\d{2,4})?\b/)?.[0] || '',
-      exam: exam.toUpperCase().replace(/^CAT[- ]?([12])$/, 'CAT-$1'),
+      year,
+      years: yearsHeld(year, p.semester, label),
+      exam: examName(exam),
       slot: p.slot || label.match(/\b[A-G][12]\b/i)?.[0]?.toUpperCase() || '',
       archive: join(
         p.source,
@@ -51,6 +55,8 @@ export const papers = z
     courseCode: field.optional(),
     courseName: field.optional(),
     totalFound: z.number().int().positive().optional(),
+    exam: field.optional(),
+    heldIn: field.optional(),
     papers: z.array(paper.nullable().catch(null)).optional(),
     rankedPapers: z.array(paper.nullable().catch(null)).optional(),
   })
@@ -70,6 +76,14 @@ export const papers = z
     const code =
       codes.length === 1 ? codes[0] : codes.length ? '' : r.courseCode || r.courses[0]?.code
     const title = r.courses.find(c => c.code === code)?.name || r.courseName || 'past papers'
-    return { items, title, code, total: r.totalFound }
+    const exam = examName(r.exam ?? '')
+    return {
+      items,
+      title,
+      code,
+      total: r.totalFound,
+      exam: items.some(p => p.exam.split(' + ').includes(exam)) ? exam : '',
+      year: items.some(p => p.years.includes(r.heldIn ?? '')) ? (r.heldIn ?? '') : '',
+    }
   })
 export type Papers = z.output<typeof papers>

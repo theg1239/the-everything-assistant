@@ -27,6 +27,21 @@ export function courseMatch(courses: Course[], query: string) {
   return matches.length === 1 ? matches[0] : undefined
 }
 
+const stems = (s: string) =>
+  normal(s)
+    .split(' ')
+    .filter(w => w.length > 2 && !/^(?:and|for|the|lab|theory|course|introduction)$/.test(w))
+    .map(w => w.slice(0, 4))
+
+export function couldBeTheirs(courses: Course[], query: string) {
+  const wanted = new Set(stems(query))
+  if (!courses.length || !wanted.size || courseMatch(courses, query)) return true
+  const words = normal(query).split(' ')
+  return courses.some(
+    c => words.includes(initials(c.title)) || stems(c.title).some(stem => wanted.has(stem))
+  )
+}
+
 export async function resolveOptions(
   field: string,
   options: VtopOption[],

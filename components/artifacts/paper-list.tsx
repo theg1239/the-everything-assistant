@@ -17,17 +17,18 @@ export function Syllabi({ items }: { items: RecordRow[] }) {
 
 const select = 'min-h-11 max-w-full bg-card text-sm text-muted-foreground'
 
-export function PaperList({ data: { items, title, code, total } }: { data: Papers }) {
-  const [exam, setExam] = useState('')
+export function PaperList({ data }: { data: Papers }) {
+  const { items, title, code, total } = data
+  const [exam, setExam] = useState(data.exam)
   const [course, setCourse] = useState('')
-  const [year, setYear] = useState('')
+  const [year, setYear] = useState(data.year)
   const [page, setPage] = useState(0)
   const exams = [...new Set(items.flatMap(p => p.exam.split(' + ')).filter(Boolean))].sort()
-  const years = [...new Set(items.map(p => p.year).filter(Boolean))].sort().reverse()
+  const years = [...new Set(items.flatMap(p => p.years))].sort().reverse()
   const matches = items.filter(
     p =>
       (!exam || p.exam.split(' + ').includes(exam)) &&
-      (!year || p.year === year) &&
+      (!year || p.years.includes(year)) &&
       (!course || p.code === course)
   )
   const counts = Map.groupBy(items, p => p.code)

@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { isQueryVtopInvocation, sanitizeToolInvocations } from '@/lib/sanitize-tools'
 
 import type { AppUIMessage } from '@/lib/chat-message'
+import type { QuizPick } from '@/lib/quiz-picks'
 import { parseMCPConfigList, type MCPClientConfig } from '@/lib/mcp-config'
 
 const trackSchema = z.object({ id: z.string(), title: z.string(), artist: z.string() })
@@ -30,7 +31,12 @@ export type ChatRequestPayload = {
   musicPlayerState?: MusicPlayerState
   mcpConfigs?: MCPClientConfig[]
   thinkHarder?: boolean
+  quizPicks?: QuizPick[]
 }
+
+const quizPicksSchema = z
+  .array(z.tuple([z.string().max(1000), z.string().max(500), z.boolean()]))
+  .max(20)
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -85,6 +91,9 @@ export const parseChatRequestPayload = (value: unknown): ChatRequestPayload | nu
   if (typeof value.thinkHarder === 'boolean') {
     payload.thinkHarder = value.thinkHarder
   }
+
+  const quizPicks = quizPicksSchema.safeParse(value.quizPicks)
+  if (quizPicks.success) payload.quizPicks = quizPicks.data
 
   return payload
 }

@@ -13,14 +13,18 @@ type SyncOptions = {
   model: string
   prepareRows: () => Promise<RagRow[]>
   assertCurrentHead: () => Promise<void>
+  source?: string
+  replaces?: string[]
 }
 
+const repositorySource = 'vercel-rag-sync'
 const countSql =
-  "SELECT count(*)::int AS count FROM vit_rag_chunks WHERE metadata->>'source' = 'vercel-rag-sync' AND metadata->>'corpusHash' = $1"
+  "SELECT count(*)::int AS count FROM vit_rag_chunks WHERE metadata->>'source' = $1 AND metadata->>'corpusHash' = $2"
 
 export async function syncGeneratedCorpus(options: SyncOptions): Promise<'current' | 'synced'> {
   const { client, hash, count, commit, model, prepareRows, assertCurrentHead } = options
-  const existing = await client.query(countSql, [hash])
+  const { source = repositorySource, replaces = ['seed-rag-ts'] } = options
+  const existing = await client.query(countSql, [source, hash])
   if (Number(existing.rows[0].count) === count) return 'current'
   const rows = await prepareRows()
   if (rows.length !== count) throw new Error('Embedding count does not match corpus')
@@ -28,15 +32,15 @@ export async function syncGeneratedCorpus(options: SyncOptions): Promise<'curren
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE')
-      const current = await client.query(countSql, [hash])
+      const current = await client.query(countSql, [source, hash])
       if (Number(current.rows[0].count) === count) {
         await client.query('COMMIT')
         return 'current'
       }
       await assertCurrentHead()
-      await client.query(
-        "DELETE FROM vit_rag_chunks WHERE metadata->>'source' IN ('seed-rag-ts', 'vercel-rag-sync')"
-      )
+      await client.query("DELETE FROM vit_rag_chunks WHERE metadata->>'source' = ANY($1)", [
+        [source, ...replaces],
+      ])
       const batchSize = 25
       for (let start = 0; start < rows.length; start += batchSize) {
         const batch = rows.slice(start, start + batchSize)
@@ -44,7 +48,7 @@ export async function syncGeneratedCorpus(options: SyncOptions): Promise<'curren
         const placeholders = batch.map((row, offset) => {
           const idx = start + offset
           const metadata = {
-            source: 'vercel-rag-sync',
+            source,
             corpusHash: hash,
             commit,
             model,

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from '@/components/icons'
 import { webUrl } from '@/lib/output-url'
+import { yearsHeld } from '@/lib/papers/held-in'
 import { cn } from '@/lib/utils'
 import { FileLink } from './file-link'
 import { fileNumbers } from './artifacts/paper-files'
@@ -50,13 +51,15 @@ export function compareExamTypes(a: string, b: string): number {
 }
 
 export function compareYearsDesc(a: string, b: string): number {
-  const na = Number(a)
-  const nb = Number(b)
+  const na = Number.parseInt(a, 10)
+  const nb = Number.parseInt(b, 10)
   if (Number.isFinite(na) && Number.isFinite(nb) && na > 0 && nb > 0) return nb - na
   if (Number.isFinite(na) && na > 0) return -1
   if (Number.isFinite(nb) && nb > 0) return 1
   return a.localeCompare(b)
 }
+
+const heldYears = (paper: PaperRowItem) => yearsHeld(paper.year, paper.metadata, paper.title)
 
 const SLOT_PATTERN = /\b(?:slot\s+)?([A-G][1-2](?:\+T[A-G][1-2])?)\b/i
 
@@ -89,7 +92,10 @@ function extractExtraDetail(paper: PaperRowItem, slot?: string): string | undefi
   }
   if (paper.year) {
     text = text.replace(
-      new RegExp(`\\b${escapeRegExp(paper.year)}(?:\\s*[-/]\\s*(?:20)?\\d{2})?\\b`, 'g'),
+      new RegExp(
+        `\\b${escapeRegExp(paper.year.slice(0, 4))}(?:\\s*[-/]\\s*(?:20)?\\d{2})?\\b`,
+        'g'
+      ),
       ' '
     )
   }
@@ -210,14 +216,7 @@ export function PaperCard({
   }, [papers])
 
   const years = useMemo(() => {
-    const unique = Array.from(
-      new Set(
-        papers
-          .map(paper => paper.year)
-          .filter((year): year is string => Boolean(year && year !== 'unknown'))
-      )
-    )
-    return unique.sort(compareYearsDesc)
+    return [...new Set(papers.flatMap(heldYears))].sort(compareYearsDesc)
   }, [papers])
 
   const activeExam = selectedExam && examTypes.includes(selectedExam) ? selectedExam : null
@@ -228,7 +227,7 @@ export function PaperCard({
       .filter(paper => {
         const exam = paper.examType || normalizeExamLabel(paper.title, paper.metadata)
         if (activeExam && exam !== activeExam) return false
-        if (activeYear && paper.year !== activeYear) return false
+        if (activeYear && !heldYears(paper).includes(activeYear)) return false
         return true
       })
       .sort((a, b) => {

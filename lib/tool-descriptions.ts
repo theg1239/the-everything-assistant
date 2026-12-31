@@ -50,6 +50,11 @@ export const descriptions = {
     examType: 'Requested exam only. Omit for all types.',
     year: 'Four-digit calendar year. Omit for all years.',
   },
+  calculate: {
+    description:
+      'Exact arithmetic. Use it before stating any gpa, cgpa, average, percentage, required mark or other sum with more than one step, then give its numbers. Send every sum you need at once.',
+    sums: 'Numbers with + - * / %, parentheses, and min max round floor ceil abs, such as (9*4+8*3)/7.',
+  },
   searchCourseCatalog: {
     description:
       'List course codes for a title or partial code. Expand nicknames first. Skip it for papers and syllabi, which take a name directly.',

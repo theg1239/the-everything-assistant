@@ -14,7 +14,7 @@ import { intent, taskCard, type Intent, type TaskCard, type StudentAction } from
 import { vtopOptionSchema, type VtopCommand, type VtopProxyResult } from './vtop-schema'
 import { callTaskProxy, type VtopRunRequest } from './vtop-proxy'
 import { AUTH_REJECTED_ERROR_KINDS } from './vtop-errors'
-import { cell, identity, resolveOptions, rankOptions } from './vtop-resolve'
+import { cell, couldBeTheirs, identity, resolveOptions, rankOptions } from './vtop-resolve'
 import { formError, formFields, receipt } from './vtop-forms'
 import { keepFiles } from './vtop-files'
 
@@ -123,10 +123,11 @@ function records(command: string, result: VtopProxyResult): View {
 }
 
 async function notTheirs(userId: string, input: Intent) {
-  if (!('kind' in input) || !('course' in input) || input.semester) return false
-  const typed = input.course?.match(/\b[a-z]{3,5}\s?\d{3,4}[a-z]?\b/i)?.[0]
-  if (!typed) return false
+  if (!('kind' in input) || !('course' in input) || !input.course) return false
+  if (input.semester || input.kind === 'archive') return false
+  const typed = input.course.match(/\b[a-z]{3,5}\s?\d{3,4}[a-z]?\b/i)?.[0]
   const { courses } = await readCampus(userId)
+  if (!typed) return !couldBeTheirs(courses, input.course)
   const code = normalizeCourseCode(typed)
   return courses.length > 0 && !courses.some(course => codeOf(course)?.startsWith(code))
 }

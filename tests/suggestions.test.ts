@@ -95,3 +95,21 @@ work through \(\frac{a}{b}\) step by step`
   )
   for (const nothing of ['', 'none', 'None.']) assert.deepEqual(followUpLines(nothing), [])
 })
+
+test('a suggestion to look up what was already asked for or shown is dropped', () => {
+  const lines = [
+    'find operating systems CAT-1 papers',
+    'get the DBMS syllabus',
+    'show my attendance in physics',
+    'how do i solve deadlock questions',
+  ].join('\n')
+  assert.deepEqual(
+    followUpLines(lines, [
+      'operating system cat 1 paper please',
+      'past papers',
+      'syllabus DBMS BCSE302L',
+    ]),
+    ['show my attendance in physics', 'how do i solve deadlock questions']
+  )
+  assert.equal(followUpLines(lines).length, 3)
+})

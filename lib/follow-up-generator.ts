@@ -43,7 +43,8 @@ export async function generateFollowUpSuggestions(
       ...normalizeTokenUsage(result.usage),
       meta: { type: 'suggestions' },
     })
-    return followUpLines(result.text)
+    const asked = conversationHistory?.filter(m => m.role === 'user').map(m => m.content) ?? []
+    return followUpLines(result.text, [...asked, userMessage ?? '', shown ?? ''])
   } catch (error) {
     console.error('Error generating follow-up suggestions:', error)
     return []

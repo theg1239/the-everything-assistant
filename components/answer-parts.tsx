@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { Attributes, Tag } from '@/lib/answers/registry'
 import { evaluate, figure } from '@/lib/answers/formula'
+import { readPicks, savePicks } from '@/lib/quiz-picks'
 
 export type Runtime = {
   id: string
@@ -195,18 +196,35 @@ export function Checklist({ data, id, checklist }: Props<'Checklist'>) {
   )
 }
 
-export function Quiz({ data, quiz }: Props<'Quiz'>) {
-  const [step, setIndex] = useState(() => {
-    if (!quiz) return 0
-    const first = quiz.items.findIndex(([q, options]) => !options.includes(quiz.answers[q] ?? ''))
-    return first < 0 ? quiz.items.length - 1 : first
-  })
-  const [local, pick] = useState<number[]>([])
-  const index = Math.min(step, data.items.length - 1)
-  const [key, options] = quiz?.items[index] ?? data.items[index]!
-  const answers = quiz
-    ? quiz.items.map(([q, choices]) => choices.indexOf(quiz.answers[q] ?? ''))
-    : local
+function useKeptQuiz(id: string, items: Attributes<'Quiz'>['items']) {
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  useEffect(() => {
+    setAnswers(Object.fromEntries(readPicks(id).map(([question, choice]) => [question, choice])))
+  }, [id])
+  return {
+    items,
+    answers,
+    save(next: Record<string, string>) {
+      setAnswers(next)
+      savePicks(
+        id,
+        items.flatMap(([question, choices, answer]) => {
+          const choice = next[question]
+          return choice === undefined ? [] : [[question, choice, choices[answer] === choice]]
+        })
+      )
+    },
+  }
+}
+
+export function Quiz({ id, data, quiz: saved }: Props<'Quiz'>) {
+  const kept = useKeptQuiz(id, data.items)
+  const quiz = saved ?? kept
+  const [step, setIndex] = useState<number>()
+  const answers = quiz.items.map(([q, choices]) => choices.indexOf(quiz.answers[q] ?? ''))
+  const open = answers.indexOf(-1)
+  const index = Math.min(step ?? (open < 0 ? Infinity : open), data.items.length - 1)
+  const [key, options] = quiz.items[index]!
   const picked = answers[index] === -1 ? undefined : answers[index]
   const score = data.items.filter((item, i) => answers[i] === item[2]).length
   const last = index + 1 === data.items.length
@@ -225,8 +243,8 @@ export function Quiz({ data, quiz }: Props<'Quiz'>) {
             number={numbered(index)}
             picked={picked}
             onPick={i => {
-              if (quiz) quiz.save({ ...quiz.answers, [key]: options[i]! })
-              else pick([...local, i])
+              setIndex(index)
+              quiz.save({ ...quiz.answers, [key]: options[i]! })
             }}
           />
         </div>
@@ -237,16 +255,20 @@ export function Quiz({ data, quiz }: Props<'Quiz'>) {
             score {score}/{data.items.length}
           </output>
         )}
+        {index > 0 && (
+          <button type="button" className={button} onClick={() => setIndex(index - 1)}>
+            previous
+          </button>
+        )}
         <button
           type="button"
           className={button + (picked === undefined ? ' invisible' : '')}
           onClick={() => {
-            if (last && quiz) {
+            if (last) {
               const answers = { ...quiz.answers }
               for (const [q] of quiz.items) delete answers[q]
               quiz.save(answers)
             }
-            if (last) pick([])
             setIndex((index + 1) % data.items.length)
           }}
         >

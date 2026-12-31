@@ -28,6 +28,7 @@ const internal = new Set([
   'saveMemory',
   'musicPlayer',
   'askToSignIn',
+  'calculate',
   'searchCourseCatalog',
   'lookupCourseCode',
 ])
@@ -207,6 +208,13 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
   const lastOf = new Map([...calls].map(([key, tool]) => [taskOf(tool), key]))
   for (const [key, tool] of calls)
     if (taskOf(tool) && lastOf.get(taskOf(tool)) !== key) calls.delete(key)
+  const names = [...calls]
+  for (const [index, [key, tool]] of names.entries())
+    if (
+      asRecord(tool.result)?.errorKind === 'not_enrolled' &&
+      names.slice(index + 1).some(([, later]) => later.toolName === tool.toolName)
+    )
+      calls.delete(key)
   if (!calls.size) return null
   const quiet = [...calls.values()].filter(readQuietly)
   const labelOf = (tool: ToolCallInput) => lookupLabel(tool.toolName ?? '', commandOf(tool))

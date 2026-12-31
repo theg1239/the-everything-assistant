@@ -15,6 +15,10 @@
 - Going back to a chat returns to where the reader left it. A shared chat opens at the top.
 - One part that cannot be drawn leaves the rest of the answer readable (`components/part-boundary.tsx`).
 
+**Quizzes**
+
+- Answers to a quiz in a chat stay in the browser, like ticks in a checklist (`lib/quiz-picks.ts`). The latest ones go along with the next message as data, so the assistant can explain a wrong one.
+
 **Sharing**
 
 - A link shows the chat as it was when shared. New messages need a new link.

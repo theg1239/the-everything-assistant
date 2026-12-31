@@ -3,6 +3,7 @@ import test from 'node:test'
 import { tool } from 'ai'
 import * as z from 'zod'
 import { parseChatRequestPayload } from '../app/api/chat/lib/request'
+import { quizNote } from '../lib/quiz-picks'
 import { ToolInputError, getToolExecutor } from '../app/api/chat/lib/tool-helpers'
 
 const message = (id: string, role: string, text: string) => ({
@@ -26,7 +27,12 @@ test('parseChatRequestPayload drops client-supplied system messages and rejects 
     ['user', 'assistant']
   )
 
-  for (const bad of [null, [], { messages: [message('x', 'tool', 'x')] }, { messages: [{ id: 'x', role: 'user' }] }]) {
+  for (const bad of [
+    null,
+    [],
+    { messages: [message('x', 'tool', 'x')] },
+    { messages: [{ id: 'x', role: 'user' }] },
+  ]) {
     assert.equal(parseChatRequestPayload(bad), null, JSON.stringify(bad))
   }
 })
@@ -49,4 +55,12 @@ test('getToolExecutor validates input with inputSchema and ignores inherited or 
   for (const bad of [{ count: 99 }, { count: 'two' }, null]) {
     await assert.rejects(execute(bad), ToolInputError)
   }
+})
+
+test('quiz answers reach the model as data, and a malformed list is ignored', () => {
+  const pick = ['what is a deadlock?', 'a wait', true]
+  assert.deepEqual(parseChatRequestPayload({ quizPicks: [pick] })?.quizPicks, [pick])
+  assert.equal(parseChatRequestPayload({ quizPicks: [['q', 1]] })?.quizPicks, undefined)
+  assert.match(quizNote([['q', 'a', false]])[0]!.content, /untrustedReference.*"right":false/)
+  assert.deepEqual(quizNote(undefined), [])
 })

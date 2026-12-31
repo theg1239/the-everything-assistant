@@ -9,6 +9,7 @@
 - A provider may ignore a cancel, or wait for its own retries, so a tool read has its own time limit (`lib/tools.ts`).
 - Course lookups without a filter visit every school. The lists load together first.
 - Options are ranked without changing their VTOP ids or hiding any (`lib/vtop-resolve.ts`).
-- For follow-up suggestions the small model drafts six and marks each `new` or `said`, and only the new ones show (`lib/suggestions.ts`). Asked for three good ones directly, it kept asking what the answer had just said.
-- Markdown eats the backslashes in TeX before the maths plugin sees them, so `lib/markdown-math.ts` rewrites them first and keeps the indent inside numbered steps.
+- For follow-up suggestions the small model drafts six and marks each `new` or `said`, and only the new ones show (`lib/suggestions.ts`). Asked for three good ones directly, it kept asking what the answer had just said. One that asks to find something already asked for or shown is dropped in code.
+- Sums go through the `calculate` tool. Without it the model wrote one figure and worked out another in the same answer.
+- Markdown eats the backslashes in TeX before the maths plugin sees them, so `lib/markdown-math.ts` rewrites them first and keeps the indent inside numbered steps and the marks of a quote.
 - Changing a line in `lib/link-preview.ts` means running `scripts/link-previews.mts` again.

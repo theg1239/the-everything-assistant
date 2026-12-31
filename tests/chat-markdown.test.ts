@@ -51,3 +51,21 @@ test('literal math stays intact in code, escaped delimiters and unfinished repli
   ])
     assert.equal(normalizeMath(source), source)
 })
+
+test('an equation inside a quote keeps its lines and gains no quote marks', () => {
+  assert.equal(
+    normalizeMath(String.raw`> so
+> \[
+> a > b \\
+> c
+> \]
+> and \(x
+> + y\) end`),
+    String.raw`> so
+> $$
+> a > b \\
+> c
+> $$
+> and $x + y$ end`
+  )
+})

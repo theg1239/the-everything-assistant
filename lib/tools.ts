@@ -21,7 +21,7 @@ import { courseLists, listedSemester } from './planner/offered'
 import { planFromRequest } from './planner/request'
 import { weekdays } from './planner/slots'
 import { createKnowledgeTools } from './knowledge-tools'
-import { searchStudentNotes, studentQuestion } from './student-notes/search'
+import { askStudents, studentQuestion } from './student-notes/search'
 import { createMemoryTool } from './memory/memory-tools'
 import { submitFeedback } from './feedback'
 import { feedbackRequestSchema } from '@/types/api/feedback'
@@ -318,7 +318,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     studentExperience: tool({
       description: descriptions.studentExperience.description,
       inputSchema: studentQuestion,
-      execute: searchStudentNotes,
+      execute: askStudents,
     }),
     ...createMemoryTool(userId),
     ...createMusicPlayerTool(options.musicPlayerState),

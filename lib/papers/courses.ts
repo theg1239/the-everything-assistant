@@ -1,9 +1,8 @@
 import { generateText, Output } from 'ai'
 import { z } from 'zod'
-import { languageModel, providerOptions } from '@/lib/ai'
+import { activeModel, languageModel, providerOptions } from '@/lib/ai'
 import { COURSE_MAP, searchCourseCatalog } from '@/lib/course-map'
 import { saveTokenUsage } from '@/lib/db'
-import { modelRegistry } from '@/lib/model-registry'
 import { taskPrompt } from '@/lib/prompts'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 
@@ -34,7 +33,7 @@ export async function coursesMeant(wanted: string, userId: string, signal?: Abor
     })
     await saveTokenUsage({
       userId,
-      model: modelRegistry.matching.modelId,
+      model: (await activeModel('matching')).modelId,
       ...normalizeTokenUsage(usage),
       meta: { type: 'courses' },
     })

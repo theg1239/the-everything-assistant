@@ -44,6 +44,7 @@ Links in a letter are signed. Opening one only asks. Pressing the button votes o
 | `silent`        | Page written, no letter                            |
 | `ready`         | Letter waiting for its time                        |
 | `sent`          | Letter accepted by the mail service                |
+| `unsent`        | Page written, the letter was never handed over     |
 | `uncertain`     | The mail service gave no clear answer              |
 | `failed`        | Nothing was written, usually because VTOP was down |
 

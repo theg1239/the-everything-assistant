@@ -50,7 +50,6 @@ Answers contain text from models, web pages, VTOP and other students. Chats can 
 **Server actions** (`lib/action.ts`)
 
 - Actions are public addresses. Each one checks the session, the input and the limit, in that order, and scopes every query to the person. Without an admin address, nobody is an admin.
-- Progress is stored under the person's id, so knowing somebody's run id reveals nothing (`app/api/paper-progress/scope.ts`).
 
 **Elsewhere**
 

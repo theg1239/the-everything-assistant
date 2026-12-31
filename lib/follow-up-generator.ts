@@ -5,9 +5,8 @@ import { readCampus } from '@/lib/campus/store'
 import { indiaDay } from '@/lib/campus/time'
 import { termNow } from '@/lib/data/academic-calendar'
 import { taskPrompt } from '@/lib/prompts'
-import { languageModel, providerOptions } from '@/lib/ai'
+import { activeModel, languageModel, providerOptions } from '@/lib/ai'
 import { saveTokenUsage } from '@/lib/db'
-import { modelRegistry } from '@/lib/model-registry'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { enforceHintLimit } from '@/lib/user-rate-limiter'
 
@@ -53,7 +52,7 @@ export async function generateFollowUpSuggestions(
 
     await saveTokenUsage({
       userId,
-      model: modelRegistry.followUps.modelId,
+      model: (await activeModel('followUps')).modelId,
       ...normalizeTokenUsage(result.usage),
       meta: { type: 'suggestions' },
     })

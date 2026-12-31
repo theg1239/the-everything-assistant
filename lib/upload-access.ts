@@ -16,6 +16,9 @@ export const uploadPrefixes = (userId: string) => [
   `temp/${ownerOf(userId)}/`,
 ]
 
+export const isUpload = (url: URL) =>
+  url.pathname === uploadPath && url.origin === new URL(process.env.NEXTAUTH_URL!).origin
+
 export function fileId(url: URL) {
   const id = url.searchParams.get('id')
   return id && /^t?[\w-]{21}$/.test(id) ? id : null
@@ -29,11 +32,7 @@ function signature(key: string, expires: string) {
 
 export function modelUploadUrl(url: URL, userId: string) {
   const file = fileId(url)
-  if (
-    !file ||
-    url.pathname !== uploadPath ||
-    url.origin !== new URL(process.env.NEXTAUTH_URL!).origin
-  ) {
+  if (!file || !isUpload(url)) {
     throw new Error('Invalid upload location')
   }
   const key = uploadKey(userId, file)

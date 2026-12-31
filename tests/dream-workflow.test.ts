@@ -42,6 +42,7 @@ test(
     for (const scenario of [
       'replay',
       'ambiguous',
+      'limited',
       'paused',
       'off',
       'stale',
@@ -149,6 +150,8 @@ test(
           async send(message: Parameters<EmailBinding['send']>[0]) {
             sent.push(message)
             if (scenario === 'ambiguous') throw new Error('accepted, response lost')
+            if (scenario === 'limited')
+              throw Object.assign(new Error('full'), { code: 'E_DAILY_LIMIT_EXCEEDED' })
             return { messageId: 'test' }
           },
         },
@@ -196,9 +199,12 @@ test(
       assert.equal(pages, gated || scenario === 'failed' ? 0 : 1, scenario)
       assert.equal(
         sent.length,
-        ['replay', 'ambiguous', 'off', 'saved'].includes(scenario) ? 1 : 0,
+        ['replay', 'ambiguous', 'limited', 'off', 'saved'].includes(scenario) ? 1 : 0,
         scenario
       )
+      const outcome = { replay: 'sent', ambiguous: 'uncertain', limited: 'unsent' }[scenario]
+      if (outcome)
+        assert.equal((await prisma.dream.findUnique({ where: { id, userId } }))?.status, outcome)
       if (!pages) assert.equal(model.doStreamCalls.length, 0)
       if (sent.length) assert.equal(sent[0]?.subject, 'go to SJT 401')
       if (scenario === 'saved')

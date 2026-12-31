@@ -4,7 +4,7 @@ const fs = require('fs')
 const path = require('path')
 const express = require('express')
 const helmet = require('helmet')
-const rateLimit = require('express-rate-limit')
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit')
 const { randomUUID } = require('crypto')
 const { AsyncLocalStorage } = require('async_hooks')
 
@@ -17,7 +17,7 @@ const { TtlCache, SingleFlight } = require('./cache')
 const { FileStore } = require('./files/store')
 const { TokenSealer } = require('./workflow/token')
 const { VtopService } = require('./service')
-const { requireApiKey } = require('./http/auth')
+const { apiKeyCheck, requireApiKey } = require('./http/auth')
 const { createLogger } = require('./logger')
 const { absolutize } = require('./http/respond')
 
@@ -106,7 +106,7 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
   app.use(express.json({ limit: '1mb' }))
-  app.use(rateLimit({ windowMs: 60_000, limit: config.globalRateLimit, standardHeaders: true, legacyHeaders: false }))
+  app.use(rateLimit({ windowMs: 60_000, limit: config.globalRateLimit, skip: apiKeyCheck(config), standardHeaders: true, legacyHeaders: false }))
   app.use((req, res, next) => {
     const origin = req.headers.origin
     if (origin && config.allowedOrigins.includes(origin)) res.header('Access-Control-Allow-Origin', origin)
@@ -127,6 +127,10 @@ function createProxy(config, { logger = createLogger(config) } = {}) {
   const vtopLimiter = rateLimit({
     windowMs: 60_000,
     limit: config.vtopRateLimit,
+    keyGenerator: req => {
+      const { username } = req.body || {}
+      return typeof username === 'string' && username ? 'student:' + username.trim().toUpperCase() : ipKeyGenerator(req.ip)
+    },
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, error: 'Too many requests', errorKind: 'rate_limited' },

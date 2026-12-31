@@ -10,7 +10,9 @@ export class RequestLifetime {
 
   async finish() {
     while (this.tasks.length) await Promise.allSettled(this.tasks.splice(0))
-    await Promise.all(this.cleanup.map(close => close()))
+    const closed = await Promise.allSettled(this.cleanup.map(close => close()))
+    for (const result of closed)
+      if (result.status === 'rejected') console.error('Worker cleanup failed', result.reason)
   }
 }
 

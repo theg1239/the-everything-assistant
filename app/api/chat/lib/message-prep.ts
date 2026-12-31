@@ -3,7 +3,7 @@ import { answerText } from '@/lib/answers/parse'
 import { fromStored, type StoredMessage } from '@/lib/chat-message'
 import { isRecord } from '@/lib/json'
 import { WORD } from '@/lib/word-type'
-import { isUpload } from './linked-files'
+import { isUpload } from '@/lib/upload-access'
 import { stopped } from './turn'
 
 const ROOM_FOR_RESULTS = 60_000
@@ -20,7 +20,7 @@ function forModel(message: StoredMessage): StoredMessage | [] {
   if (message.role === 'user') {
     const attachments = message.attachments?.filter(
       ({ url, contentType }) =>
-        MODEL_MEDIA_TYPES.has(contentType) || (contentType === WORD && isUpload(url))
+        MODEL_MEDIA_TYPES.has(contentType) || (contentType === WORD && isUpload(new URL(url)))
     )
     return message.content.trim() || attachments?.length ? { ...message, attachments } : []
   }

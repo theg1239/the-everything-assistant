@@ -54,6 +54,7 @@ test('only provider quota errors pause the batch, and a missing binding disables
     ['E_RATE_LIMIT_EXCEEDED', 'limited'],
     ['E_SENDER_DOMAIN_NOT_AVAILABLE', 'unavailable'],
     ['E_RECIPIENT_SUPPRESSED', 'unavailable'],
+    [undefined, 'uncertain'],
   ]) {
     const outcome = await send({
       async send() {

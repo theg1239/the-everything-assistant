@@ -150,7 +150,8 @@ export class AccessSubject {
     const row = this.live(now)
     const current = row?.kind === 'window' ? row : undefined
     const counter = consume(current, { max, windowSeconds: ttlSeconds }, now)
-    if (!counter) return { allowed: false as const, resetAt: current!.expiresAt }
+    if (!counter)
+      return { allowed: false as const, resetAt: current?.expiresAt ?? now + ttlSeconds * 1000 }
     await this.storage.write({ kind: 'window', ...counter })
     return { allowed: true as const, count: counter.count, resetAt: counter.expiresAt }
   }

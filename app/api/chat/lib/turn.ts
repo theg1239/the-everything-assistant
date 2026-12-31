@@ -143,6 +143,7 @@ export async function stopTurn(userId: string, chatId: string, id: string) {
 export function watchStop(id: string, controller: AbortController) {
   let done = false
   let timer: ReturnType<typeof setTimeout>
+  let checking = Promise.resolve()
   const check = async () => {
     try {
       const active = await prisma.message.findFirst({
@@ -153,12 +154,16 @@ export function watchStop(id: string, controller: AbortController) {
     } catch (error) {
       console.error('Stop check failed', error)
     }
-    if (!done && !controller.signal.aborted) timer = setTimeout(check, 750)
+    if (!done && !controller.signal.aborted) next()
   }
-  timer = setTimeout(check, 750)
+  const next = () => {
+    timer = setTimeout(() => (checking = check()), 750)
+  }
+  next()
   return () => {
     done = true
     clearTimeout(timer)
+    return checking
   }
 }
 

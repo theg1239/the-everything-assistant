@@ -134,7 +134,10 @@ export async function sendFeedback(vote: 'up' | 'down'): Promise<Result<null>> {
     vote,
     async ({ id: userId }, feedback) => {
       const dream = await prisma.dream.findFirst({
-        where: { userId, status: { in: ['ready', 'silent', 'claimed', 'sent', 'uncertain'] } },
+        where: {
+          userId,
+          status: { in: ['ready', 'silent', 'claimed', 'sent', 'unsent', 'uncertain'] },
+        },
         orderBy: { day: 'desc' },
         select: { id: true },
       })

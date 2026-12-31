@@ -51,5 +51,6 @@
 
 **Access**
 
+- Requests are counted per student, not per address. The app calls from one address, so counting addresses made all students share one limit. Callers without the key are still counted by address.
 - Without a key every protected address answers 503. The switch that turns this off works only outside production.
 - For the MCP server, unknown clients are not registered during sign in unless that is switched on with a list of addresses. Redirects need https, or loopback for programs on the same computer. There is no default consent secret. A refresh token works once.

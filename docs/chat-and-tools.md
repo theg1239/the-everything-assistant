@@ -41,25 +41,26 @@ After changing a prompt, run a few evals. See [Scripts](scripts.md#evals).
 
 Defined in `lib/tools.ts` and the files it uses.
 
-| Tool                                                       | Reads                                              | Guests |
-| ---------------------------------------------------------- | -------------------------------------------------- | ------ |
-| `knowledgeBase`                                            | The campus knowledge base                          | yes    |
-| `studentExperience`                                        | What students say on their forum, as short notes   | yes    |
-| `getCampusInfo`                                            | Calendar, exams, holidays and events in `lib/data` | yes    |
-| `searchCourseCatalog`, `lookupCourseCode`, `getCourseInfo` | Course names and the sections on offer             | yes    |
-| `planTimetable`                                            | The same sections, through the planner             | yes    |
-| `getFacultyInfo`                                           | `public/faculty.json`                              | yes    |
-| `getSyllabus`                                              | `public/syllabi.json`                              | yes    |
-| `findPastPapers`                                           | Our archive and two other sites                    | yes    |
-| `readDocuments`                                            | What is inside papers, syllabi and VTOP files      | yes    |
-| `thinkFirst`                                               | Nothing. The rest of the reply thinks at medium    | yes    |
-| `getMessMenu`                                              | The current menus                                  | yes    |
-| `getPlacementInfo`                                         | `public/placements`                                |        |
-| `queryVTOP`, `getVTOPFiles`, `requestVTOP`, `continueVTOP` | VTOP, see [VTOP](vtop.md)                          |        |
-| `saveMemory`                                               | Writes a note about the student                    |        |
-| `musicPlayer`                                              | Finds and plays songs                              |        |
-| `webSearch`, `webExtract`                                  | The web, through Parallel                          |        |
-| `submitFeedback`, `contributeKnowledge`                    | Opens a GitHub issue without the student's name    |        |
+| Tool                                                       | Reads                                            | Guests |
+| ---------------------------------------------------------- | ------------------------------------------------ | ------ |
+| `knowledgeBase`                                            | The campus knowledge base                        | yes    |
+| `studentExperience`                                        | What students say on their forum, as short notes | yes    |
+| `getCampusInfo`                                            | Academic buildings, written in the tool          | yes    |
+| `searchCourseCatalog`, `lookupCourseCode`, `getCourseInfo` | Course names and the sections on offer           | yes    |
+| `planTimetable`                                            | The same sections, through the planner           | yes    |
+| `getFacultyInfo`                                           | `public/faculty.json`                            | yes    |
+| `getSyllabus`                                              | `public/syllabi.json`                            | yes    |
+| `findPastPapers`                                           | Our archive and two other sites                  | yes    |
+| `readDocuments`                                            | What is inside papers, syllabi and VTOP files    | yes    |
+| `thinkFirst`                                               | Nothing. The rest of the reply thinks at medium  | yes    |
+| `getMessMenu`                                              | The current menus                                | yes    |
+| `getPlacementInfo`                                         | `public/placements`                              |        |
+| `queryVTOP`, `getVTOPFiles`, `requestVTOP`, `continueVTOP` | VTOP, see [VTOP](vtop.md)                        |        |
+| `saveMemory`, `forgetMemories`                             | Notes about the student                          |        |
+| `calculate`, `countDays`                                   | Nothing. Exact sums and dates                    | yes    |
+| `musicPlayer`                                              | Finds and plays songs                            |        |
+| `webSearch`, `webExtract`                                  | The web, through Parallel                        |        |
+| `submitFeedback`, `contributeKnowledge`                    | Opens a GitHub issue without the student's name  |        |
 
 Guests can also use OpenAI's web search a few times a day, and `askToSignIn` shows a button when the answer needs their own records.
 

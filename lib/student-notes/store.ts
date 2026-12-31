@@ -1,17 +1,17 @@
 import { createHash } from 'node:crypto'
 import type { Pool } from 'pg'
 import * as z from 'zod'
-import { campuses, readingInstructions, type StudentNote } from './read'
-import { threadLink, threadSchema, threadText, type Thread } from './thread'
+import { readingInstructions, type StudentNote } from './read'
+import { threadSchema, threadText, type Thread } from './thread'
 
 type Client = Pick<Pool, 'query'>
 export type StoredNote = StudentNote & { vector: number[] }
 
 export const noteText = ({ question, claim }: StudentNote) => `${question}\n${claim}`
 
-export const threadHash = (thread: Thread) =>
+export const threadHash = (thread: Thread, models: string) =>
   createHash('sha256')
-    .update(JSON.stringify([readingInstructions, threadText({ ...thread, comments: [] })]))
+    .update(JSON.stringify([models, readingInstructions, threadText({ ...thread, comments: [] })]))
     .update(JSON.stringify(thread.comments.map(({ body }) => body).sort()))
     .digest('hex')
 
@@ -50,20 +50,20 @@ const postRow = z.object({
 })
 const commentRow = z.object({
   thread: z.string(),
-  depth: z.number().nullable(),
-  score: z.number().nullable(),
+  depth: z.coerce.number(),
+  score: z.coerce.number(),
   body: z.string().nullable(),
 })
 
 export async function savedThreads(client: Client): Promise<Thread[]> {
   const posts = await client.query(
-    `SELECT reddit_id AS id, subreddit AS forum, created_utc AS "postedAt", title, content AS body,
-            extracted_text AS "imageText"
-     FROM reddit_posts WHERE reddit_id LIKE 't3!_%' ESCAPE '!' ORDER BY created_utc`
+    `SELECT reddit_id AS id, subreddit AS forum, created_utc AT TIME ZONE 'UTC' AS "postedAt", title,
+            content AS body, nullif(extracted_text, content) AS "imageText"
+     FROM reddit_posts WHERE reddit_id ~ '^t3_[a-z0-9]+$' ORDER BY created_utc`
   )
   const comments = await client.query(
     `SELECT post_reddit_id AS thread, depth, score, content AS body
-     FROM reddit_comments ORDER BY score DESC, created_utc`
+     FROM reddit_comments ORDER BY id`
   )
   const replies = Map.groupBy(z.array(commentRow).parse(comments.rows), ({ thread }) => thread)
   return z
@@ -76,15 +76,15 @@ export async function savedThreads(client: Client): Promise<Thread[]> {
         body: body ?? '',
         imageText: imageText ?? '',
         comments: (replies.get(post.id) ?? []).map(({ depth, score, body }) => ({
-          depth: depth ?? 0,
-          score: score ?? 0,
+          depth,
+          score,
           body: body ?? '',
         })),
       })
     )
 }
 
-export async function unreadThreads(client: Client, threads: Thread[]) {
+export async function unreadThreads(client: Client, threads: Thread[], models: string) {
   const { rows } = await client.query('SELECT id, hash FROM student_threads')
   const known = new Map(
     z
@@ -92,18 +92,24 @@ export async function unreadThreads(client: Client, threads: Thread[]) {
       .parse(rows)
       .map(({ id, hash }) => [id, hash])
   )
-  return threads.filter(thread => known.get(thread.id) !== threadHash(thread))
+  return threads.filter(thread => known.get(thread.id) !== threadHash(thread, models))
 }
 
 const conflict = z.object({ code: z.literal('40001') })
 
-export async function saveThread(client: Client, thread: Thread, notes: StoredNote[], tries = 5) {
+export async function saveThread(
+  client: Client,
+  thread: Thread,
+  notes: StoredNote[],
+  models: string,
+  tries = 5
+): Promise<void> {
   try {
     await client.query('BEGIN')
     await client.query('DELETE FROM student_notes WHERE thread_id = $1', [thread.id])
     await client.query(
       'UPSERT INTO student_threads (id, hash, forum, posted_at) VALUES ($1, $2, $3, $4)',
-      [thread.id, threadHash(thread), thread.forum, thread.postedAt]
+      [thread.id, threadHash(thread, models), thread.forum, thread.postedAt]
     )
     for (const { question, claim, campus, agree, disagree, vector } of notes)
       await client.query(
@@ -113,38 +119,9 @@ export async function saveThread(client: Client, thread: Thread, notes: StoredNo
       )
     await client.query('COMMIT')
   } catch (error) {
-    await client.query('ROLLBACK')
+    await client.query('ROLLBACK').catch(() => {})
     if (tries > 1 && conflict.safeParse(error).success)
-      return saveThread(client, thread, notes, tries - 1)
+      return saveThread(client, thread, notes, models, tries - 1)
     throw error
   }
-}
-
-const noteRow = z.object({
-  claim: z.string(),
-  campus: z.enum(campuses),
-  agree: z.coerce.number(),
-  disagree: z.coerce.number(),
-  thread: z.string(),
-  postedAt: z.date(),
-})
-
-export async function nearestNotes(client: Client, vector: number[], most: number) {
-  const { rows } = await client.query(
-    `SELECT claim, campus, agree, disagree, thread_id AS thread, posted_at AS "postedAt"
-     FROM (
-       SELECT *, embedding <-> $1 AS distance FROM student_notes ORDER BY distance LIMIT $2
-     ) AS nearest
-     JOIN student_threads ON student_threads.id = nearest.thread_id
-     ORDER BY distance`,
-    [JSON.stringify(vector), most]
-  )
-  return z
-    .array(noteRow)
-    .parse(rows)
-    .map(({ thread, postedAt, ...note }) => ({
-      ...note,
-      month: postedAt.toISOString().slice(0, 7),
-      link: threadLink(thread),
-    }))
 }

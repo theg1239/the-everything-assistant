@@ -40,7 +40,6 @@
     "@radix-ui/react-select": "^2.5.1",
     "@radix-ui/react-slot": "^1.5.4",
     "@radix-ui/react-switch": "^1.4.6",
-    "@radix-ui/react-visually-hidden": "^1.2.17",
     "@simplewebauthn/server": "^14.2.1",
     "@streamdown/cjk": "^1.0.8",
     "@streamdown/code": "^2.0.2",
@@ -55,7 +54,6 @@
     "crypto-js": "^4.2.0",
     "dotenv": "^18.0.10",
     "fflate": "0.8.4",
-    "framer-motion": "^15.0.3",
     "katex": "^0.19.1",
     "mdast-util-from-markdown": "2.1.0",
     "nanoid": "^6.0.2",
@@ -76,7 +74,6 @@
     "tailwindcss-animate": "^1.0.7",
     "tiktoken": "^1.0.22",
     "unpdf": "^3.1.1",
-    "uuid": "^14.0.3",
     "xss": "^1.0.17",
     "zod": "^4.6.7",
     "zustand": "^5.1.1"

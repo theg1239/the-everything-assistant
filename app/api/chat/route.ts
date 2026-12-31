@@ -167,7 +167,7 @@ export async function POST(req: Request) {
           } catch (error) {
             if (!abortSignal.aborted) console.error('Chat generation failed', error)
           } finally {
-            stopWatching()
+            background.track('stop watching', stopWatching())
             if (mcp) background.track('close MCP clients', closeMCPClients(mcp.clients))
             const status = await finishTurn(
               turn.id,

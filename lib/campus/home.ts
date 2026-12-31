@@ -1,11 +1,10 @@
 import 'server-only'
 import { generateText, Output } from 'ai'
 import { z } from 'zod'
-import { languageModel, providerOptions } from '@/lib/ai'
+import { activeModel, languageModel, providerOptions } from '@/lib/ai'
 import { termNow } from '@/lib/data/academic-calendar'
 import { saveTokenUsage } from '@/lib/db'
 import { kept } from '@/lib/kept'
-import { modelRegistry } from '@/lib/model-registry'
 import { indiaTime, taskPrompt } from '@/lib/prompts'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { campusBrief } from './brief'
@@ -30,7 +29,7 @@ export async function homeQuestions(records: object | null, now: Date, userId?: 
   })
   await saveTokenUsage({
     userId,
-    model: modelRegistry.followUps.modelId,
+    model: (await activeModel('followUps')).modelId,
     ...normalizeTokenUsage(usage),
     meta: { type: 'home' },
   })

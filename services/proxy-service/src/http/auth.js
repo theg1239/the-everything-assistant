@@ -12,16 +12,23 @@ function presentedKey(req) {
   return (req.get('x-proxy-key') || '').trim()
 }
 
-function requireApiKey(config) {
+function apiKeyCheck(config) {
   const expected = config.apiKey ? digest(config.apiKey) : null
+  return req => {
+    const provided = presentedKey(req)
+    return Boolean(expected && provided) && crypto.timingSafeEqual(digest(provided), expected)
+  }
+}
+
+function requireApiKey(config) {
+  const isOurs = apiKeyCheck(config)
   return (req, res, next) => {
     if (config.authDisabled) return next()
-    if (!expected) {
+    if (!config.apiKey) {
       const info = kindInfo('auth_not_configured')
       return res.status(info.status).json({ success: false, error: info.message, errorKind: 'auth_not_configured' })
     }
-    const provided = presentedKey(req)
-    if (!provided || !crypto.timingSafeEqual(digest(provided), expected)) {
+    if (!isOurs(req)) {
       const info = kindInfo('unauthorized')
       res.set('WWW-Authenticate', 'Bearer realm="vtop-proxy"')
       return res.status(info.status).json({ success: false, error: info.message, errorKind: 'unauthorized' })
@@ -30,4 +37,4 @@ function requireApiKey(config) {
   }
 }
 
-module.exports = { requireApiKey }
+module.exports = { apiKeyCheck, requireApiKey }

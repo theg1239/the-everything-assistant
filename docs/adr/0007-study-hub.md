@@ -35,7 +35,8 @@ The hub should say what matters to one student today. Fixed sections cannot, so 
 **Who gets one** (`lib/dream/activity.ts`)
 
 - Only people who opened the hub signed in or pressed something. Mail scanners do not count.
-- The run keeps what it was given and every step, so it can be replayed and graded.
+- `evals/dream.ts` keeps what a run was given and every step, so it can be graded. A real night keeps only what it wrote.
+- A letter held back by a limit or a switch is `unsent`. Only one that was handed over without a clear answer is `uncertain`.
 - A memory the run replaces is retired, not deleted, and can be undone.
 
 **What the chat knows** (`lib/campus/brief.ts`, `lib/campus/home.ts`)

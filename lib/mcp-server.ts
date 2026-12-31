@@ -82,21 +82,6 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): P
   }
 }
 
-let mcpAvailable: boolean | null = null
-
-async function isMCPAvailable(): Promise<boolean> {
-  if (mcpAvailable !== null) return mcpAvailable
-
-  try {
-    require.resolve('@ai-sdk/mcp')
-    mcpAvailable = true
-    return true
-  } catch {
-    mcpAvailable = false
-    return false
-  }
-}
-
 export async function createMCPClientFromConfig(
   config: MCPClientConfig
 ): Promise<MCPClient | null> {
@@ -109,11 +94,6 @@ export async function createMCPClientFromConfig(
   await assertPublicHost(check.url.hostname.replace(/^\[|\]$/g, ''))
 
   try {
-    if (!(await isMCPAvailable())) {
-      console.warn('[@ai-sdk/mcp] Package not installed. Install with: pnpm add @ai-sdk/mcp')
-      return null
-    }
-
     const { experimental_createMCPClient: createMCPClient } = await import('@ai-sdk/mcp')
 
     return await createMCPClient({

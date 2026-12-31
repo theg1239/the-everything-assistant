@@ -12,7 +12,7 @@ npm ci
 npm run init
 ```
 
-Set `REDDIT_DATABASE` and `OPENAI_API_KEY`. A database made before the `video` column needs `npm run migrate` once.
+Set `REDDIT_DATABASE`. A database made before the `video` column needs `npm run migrate` once.
 
 ## Commands
 
@@ -32,14 +32,14 @@ This also needs `DATABASE_URL2` in the same file.
 
 ## Settings
 
-| Variable                  | Default  | Purpose                             |
-| ------------------------- | -------- | ----------------------------------- |
-| `REDDIT_DATABASE`         | required | Its own database                    |
-| `OPENAI_API_KEY`          | required | Reading pictures and videos         |
-| `TARGET_SUBREDDITS`       | `Vit`    | Forums to read, separated by commas |
-| `MAX_POSTS_PER_SUBREDDIT` | `5000`   | Most posts for each forum           |
-| `MAX_PAGES_PER_SUBREDDIT` | `50`     | Most pages of the list to open      |
-| `IMAGE_ANALYSIS_ENABLED`  | `false`  | Reads the text in pictures          |
-| `VIDEO_ANALYSIS_ENABLED`  | `false`  | Reads videos                        |
+| Variable                  | Default                      | Purpose                             |
+| ------------------------- | ---------------------------- | ----------------------------------- |
+| `REDDIT_DATABASE`         | required                     | Its own database                    |
+| `OPENAI_API_KEY`          | only for pictures and videos | Reads what is in them               |
+| `TARGET_SUBREDDITS`       | `Vit`                        | Forums to read, separated by commas |
+| `MAX_POSTS_PER_SUBREDDIT` | `5000`                       | Most posts for each forum           |
+| `MAX_PAGES_PER_SUBREDDIT` | `50`                         | Most pages of the list to open      |
+| `IMAGE_ANALYSIS_ENABLED`  | `false`                      | Reads the text in pictures          |
+| `VIDEO_ANALYSIS_ENABLED`  | `false`                      | Reads videos                        |
 
 `npm test` checks the page reader without a database or network.

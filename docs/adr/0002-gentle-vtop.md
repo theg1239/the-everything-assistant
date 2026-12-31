@@ -18,6 +18,7 @@ VTOP is the university's own portal. It locks an account after repeated wrong pa
 
 **One visit at a time** (`lib/campus/login.ts`)
 
+- Everything done while holding the login shares one VTOP session, so reading several course pages signs in once.
 - The claim is a single atomic statement, so two tabs or an overnight run cannot sign in twice, even for a student who never synced.
 - Whoever asks second waits for the first. Writes check the claim again, so a new link or a takeover wins.
 

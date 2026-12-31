@@ -30,17 +30,14 @@ export async function POST(req: Request) {
   }
 
   const userId = session.user.id
-  const id = payload.chatId ?? generateUUID()
   const title = extractTitleFromContent(messages.find(m => m.role === 'user')?.content ?? '')
-  let chat = await getChat(id, userId)
-  if (!chat) {
-    try {
-      chat = await createChat(userId, title, `/chat/${id}`, id)
-    } catch (error) {
-      chat = await getChat(id, userId)
-      if (!chat) throw error
-    }
-  }
+  const create = (id: string) => createChat(userId, title, `/chat/${id}`, id)
+  const known = payload.chatId
+  const chat =
+    (known &&
+      ((await getChat(known, userId)) ??
+        (await create(known).catch(() => getChat(known, userId))))) ||
+    (await create(generateUUID()))
 
   const existing = await prisma.message.findMany({
     where: { chatId: chat.id },

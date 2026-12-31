@@ -5,7 +5,6 @@ const { parseDocument } = require('htmlparser2')
 const { selectAll, selectOne } = require('css-select')
 const { getAttributeValue, getInnerHTML, getOuterHTML, textContent } = require('domutils')
 const logger = require('../utils/logger')
-const { mapWithConcurrency } = require('../utils/concurrency')
 const { generateText, Output } = require('ai')
 const { openai } = require('@ai-sdk/openai')
 const { z } = require('zod')
@@ -14,8 +13,6 @@ const fs = require('fs').promises
 const path = require('path')
 const { spawn } = require('child_process')
 const sharp = require('sharp')
-
-const COMMENT_STORE_CONCURRENCY = 4
 
 class RedditScraper {
   constructor() {
@@ -29,7 +26,8 @@ class RedditScraper {
     this.imageAnalyzer = new ImageAnalyzer()
     this.imageAnalysisEnabled = process.env.IMAGE_ANALYSIS_ENABLED === 'true'
 
-    if (!process.env.OPENAI_API_KEY) {
+    const reads = this.imageAnalysisEnabled || process.env.VIDEO_ANALYSIS_ENABLED === 'true'
+    if (reads && !process.env.OPENAI_API_KEY) {
       throw new Error('OPENAI_API_KEY environment variable is required')
     }
 
@@ -720,7 +718,7 @@ class RedditScraper {
           is_video: post.postType === 'video',
           post_type: post.postType || 'text',
           images: post.images || [],
-          extracted_text: post.content || '',
+          extracted_text: '',
           tags: post.flair ? [post.flair] : [],
         }
 
@@ -913,7 +911,7 @@ class RedditScraper {
           }
         }
 
-        const postId = await kb.storePost(postData)
+        await kb.storePost(postData)
 
         if (post.comments && post.comments.length > 0) {
           logger.info(`Processing ${post.comments.length} comments for post ${postData.reddit_id}`)
@@ -929,33 +927,19 @@ class RedditScraper {
             return true
           })
 
-          await mapWithConcurrency(storableComments, COMMENT_STORE_CONCURRENCY, async comment => {
-            const commentData = {
+          await kb.replaceComments(
+            postData.reddit_id,
+            storableComments.map(comment => ({
               reddit_id: comment.id,
-              post_reddit_id: postData.reddit_id,
               parent_comment_id: comment.parentId,
               subreddit: subredditName,
               author: comment.author || 'unknown',
               content: comment.content,
               created_utc: this.parseTimestamp(comment.timestamp),
-              upvotes: comment.score || 0,
-              downvotes: 0,
               score: comment.score || 0,
               depth: comment.depth || 0,
-              is_submitter: false,
-              tags: [],
-            }
-
-            try {
-              await kb.storeComment(commentData)
-              logger.info(`Stored comment ${comment.id} for post ${postData.reddit_id}`)
-            } catch (error) {
-              logger.error(
-                `Failed to store comment ${comment.id} for post ${postData.reddit_id}:`,
-                error
-              )
-            }
-          })
+            }))
+          )
         } else {
           logger.info(`No comments to process for post ${postData.reddit_id}`)
         }
@@ -968,6 +952,7 @@ class RedditScraper {
         logger.error('Full error details:', error)
       }
     }
+    await kb.cleanup()
   }
 
   async downloadAndAnalyzeImage(imageUrl, postContext = {}) {
@@ -1404,7 +1389,6 @@ class RedditScraper {
           title: postContext.title || 'Unknown',
           subreddit: postContext.subreddit || 'Unknown',
           content: postContext.content || '',
-          author: postContext.author || 'Unknown',
           score: postContext.score || 0,
           flair: postContext.flair || 'None',
         },
@@ -1418,7 +1402,7 @@ class RedditScraper {
           .slice(0, 5)
           .map(
             c =>
-              `- ${c.author} (${c.score} points): ${c.content.substring(0, 200)}${c.content.length > 200 ? '...' : ''}`
+              `- (${c.score} points): ${c.content.substring(0, 200)}${c.content.length > 200 ? '...' : ''}`
           )
           .join('\n')
 
@@ -1458,7 +1442,6 @@ class RedditScraper {
 **POST CONTEXT:**
 - Title: "${contextInfo.post.title}"
 - Content: "${contextInfo.post.content}"
-- Author: ${contextInfo.post.author}
 - Score: ${contextInfo.post.score} upvotes
 - Flair: ${contextInfo.post.flair}${commentsContext}
 
@@ -1517,19 +1500,6 @@ Based on the post context, comments, and video frames, please analyze the video 
         context_alignment: 'Unable to determine alignment',
         frame_count: frameImages.length,
       }
-    }
-  }
-
-  async cleanupVideoFiles(videoPath, framesDir) {
-    try {
-      await fs.unlink(videoPath).catch(() => {})
-
-      const files = await fs.readdir(framesDir).catch(() => [])
-      for (const file of files) {
-        await fs.unlink(path.join(framesDir, file)).catch(() => {})
-      }
-    } catch (error) {
-      logger.error(`Error cleaning up video files: ${error.message}`)
     }
   }
 }

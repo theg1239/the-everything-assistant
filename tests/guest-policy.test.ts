@@ -69,6 +69,12 @@ test('a store failure rolls back reservations and refuses the request', async ()
   assert.equal((await readGuestQuotaStatus(store, 'a', config)).remaining, 2)
 })
 
+test('a limit of zero refuses instead of failing', async () => {
+  const store = guestPolicyStore(createMemoryAccessStore())!
+  const search = await reserveGuestSearch(store, 'a', { ...config, globalWebSearchDailyLimit: 0 })
+  assert.equal(search.allowed, false)
+})
+
 test('parallel turns cannot share a final search slot, unused slots return', async () => {
   const store = guestPolicyStore(createMemoryAccessStore())!
   const send = () =>

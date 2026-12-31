@@ -1,8 +1,7 @@
 import { generateText } from 'ai'
-import { languageModel, providerOptions } from '@/lib/ai'
+import { activeModel, languageModel, providerOptions } from '@/lib/ai'
 import { saveTokenUsage } from '@/lib/db'
 import { fetchDirect } from '@/lib/fetch-direct'
-import { modelRegistry } from '@/lib/model-registry'
 import { papersPath } from '@/lib/output-url'
 import { transcribePaper } from '@/lib/prompts'
 import { normalizeTokenUsage } from '@/lib/token-usage'
@@ -64,7 +63,7 @@ export async function readPaper(url: string, userId: string, signal: AbortSignal
   })
   await saveTokenUsage({
     userId,
-    model: modelRegistry.chat.modelId,
+    model: (await activeModel('chat')).modelId,
     ...normalizeTokenUsage(usage),
     meta: { type: 'paper' },
   })

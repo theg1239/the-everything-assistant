@@ -1,4 +1,6 @@
+import { getAccessStore } from '@/lib/access-store'
 import { auth } from '@/lib/auth'
+import { readSettings } from '@/lib/settings'
 import { taskAction } from '@/lib/vtop-contract'
 import { changeTask, getTask } from '@/lib/vtop-task'
 import { lifetime } from '@/worker/lifetime'
@@ -24,6 +26,10 @@ export async function POST(request: Request) {
   if (!userId) return new Response(null, { status: 401 })
   const parsed = taskAction.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return new Response(null, { status: 400 })
+  if ((await readSettings()).paused.includes(userId)) return new Response(null, { status: 403 })
+  const presses = getAccessStore()?.getByName(`vtop-task:${userId}`)
+  if (presses && !(await presses.consumeWindow({ max: 60, windowSeconds: 600 })))
+    return new Response(null, { status: 429 })
   const { taskId, revision, event } = parsed.data
   const stream = new ReadableStream({
     start(controller) {

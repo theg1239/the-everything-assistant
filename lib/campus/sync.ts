@@ -85,7 +85,7 @@ export async function syncSnapshots(
       async function fail(parts: CampusPart[], error: string) {
         if (!parts.length) return
         for (const part of parts) errors[part] = error
-        await prisma.campusSync.update({ where: { userId, claimedAt }, data: { errors } })
+        await prisma.campusSync.updateMany({ where: { userId, claimedAt }, data: { errors } })
         for (const part of parts) {
           pending.delete(proxyCommand(part)!)
           options.onPart?.(

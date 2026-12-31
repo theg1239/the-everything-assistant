@@ -102,29 +102,6 @@ export interface Vote {
   is_upvoted: boolean
 }
 
-export async function getUser(email: string): Promise<User | null> {
-  try {
-    const user = await prisma.user.findUnique({
-      where: { email },
-    })
-    return user ? { ...user, email: user.email ?? email } : null
-  } catch (error) {
-    console.error('Error getting user:', error)
-    return null
-  }
-}
-
-export async function createUser(email: string, name: string, image?: string): Promise<User> {
-  const user = await prisma.user.create({
-    data: {
-      email,
-      name,
-      image,
-    },
-  })
-  return { ...user, email: user.email ?? email }
-}
-
 export async function getChats(
   userId: string,
   limit = 15,
@@ -295,68 +272,6 @@ export async function createChat(
   return { ...chat, path: resolvedPath }
 }
 
-export async function createChatWithFirstMessage(
-  userId: string,
-  title: string,
-  path: string,
-  messageContent: string,
-  messageId?: string
-): Promise<{ chat: Chat; message: Message }> {
-  const result = await prisma.$transaction(
-    async tx => {
-      const chat = await tx.chat.create({
-        data: {
-          userId,
-          title,
-          path,
-        },
-        select: {
-          id: true,
-          userId: true,
-          title: true,
-          created_at: true,
-          updated_at: true,
-          path: true,
-        },
-      })
-
-      const message = await tx.message.create({
-        data: {
-          id: messageId,
-          chatId: chat.id,
-          role: 'user',
-          content: messageContent,
-          tool_invocations: undefined,
-        },
-        select: {
-          id: true,
-          chatId: true,
-          role: true,
-          content: true,
-          tool_invocations: true,
-          created_at: true,
-        },
-      })
-
-      return {
-        chat,
-        message: {
-          ...message,
-          role: toMessageRole(message.role),
-          toolInvocations: readToolInvocations(message.tool_invocations),
-        },
-      }
-    },
-    {
-      isolationLevel: 'ReadCommitted',
-      maxWait: 5000,
-      timeout: 10000,
-    }
-  )
-
-  return result
-}
-
 export async function updateChat(id: string, title: string): Promise<void> {
   await prisma.chat.update({
     where: { id },
@@ -414,33 +329,6 @@ export async function saveTokenUsage(params: {
       meta: params.meta,
     },
   })
-}
-
-export async function getRecentTokenUsage() {
-  const rows = await prisma.tokenUsage.findMany({
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: 25,
-    omit: { meta: true },
-  })
-  return rows.map(row => ({ ...row, createdAt: row.createdAt.toISOString() }))
-}
-
-export async function getTokenUsageSummary() {
-  const to = new Date()
-  const from = new Date(to.getTime() - 86400000)
-  const { _sum, _count } = await prisma.tokenUsage.aggregate({
-    where: { createdAt: { gte: from, lte: to } },
-    _sum: { inputTokens: true, outputTokens: true, totalTokens: true },
-    _count: { _all: true },
-  })
-  return {
-    from: from.toISOString(),
-    to: to.toISOString(),
-    totalPromptTokens: _sum.inputTokens ?? 0,
-    totalCompletionTokens: _sum.outputTokens ?? 0,
-    totalTokens: _sum.totalTokens ?? 0,
-    count: _count._all,
-  }
 }
 
 export async function restoreChat(id: string, userId: string) {
@@ -520,28 +408,6 @@ export async function getMessagesPage(
   }
 }
 
-export async function saveMessage(
-  chatId: string,
-  role: 'user' | 'assistant' | 'system',
-  content: string,
-  toolInvocations?: unknown,
-  messageId?: string,
-  attachments?: Attachment[]
-): Promise<Pick<Message, 'id' | 'created_at'>> {
-  const safeToolInvocations = toToolInvocationsJson(toolInvocations)
-  return prisma.message.create({
-    data: {
-      id: messageId,
-      chatId,
-      role,
-      content,
-      tool_invocations: safeToolInvocations,
-      attachments: attachments?.filter(file => webUrl(file.url)),
-    },
-    select: { id: true, created_at: true },
-  })
-}
-
 export async function saveMessagesInOrder(
   chatId: string,
   messages: ReadonlyArray<{
@@ -564,26 +430,6 @@ export async function saveMessagesInOrder(
       created_at: new Date(firstAt + index),
     })),
   })
-}
-
-export async function updateMessageToolInvocations(
-  messageId: string,
-  toolInvocations: unknown
-): Promise<void> {
-  await prisma.message.update({
-    where: { id: messageId },
-    data: { tool_invocations: toToolInvocationsJson(toolInvocations) },
-    select: { id: true },
-  })
-}
-
-export async function getLatestMessage(chatId: string): Promise<Message | null> {
-  const message = await prisma.message.findFirst({
-    where: { chatId },
-    orderBy: { created_at: 'desc' },
-    select: messageSelect,
-  })
-  return message ? toMessage(message) : null
 }
 
 export async function saveVote(params: {

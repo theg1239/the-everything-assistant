@@ -93,7 +93,9 @@ export async function readSettings({ fresh = false } = {}): Promise<Settings> {
   if (fresh) return readRows()
   if (kept && Date.now() - kept.at < KEPT_FOR) return kept.settings
   const state = request()
-  return (state.pending ??= load())
+  return (state.pending ??= load().finally(() => {
+    state.pending = undefined
+  }))
 }
 
 export type Shown = Pick<Settings, 'features' | 'planner' | 'notice'>

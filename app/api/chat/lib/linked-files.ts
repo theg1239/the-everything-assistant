@@ -1,14 +1,13 @@
 import type { StoredMessage } from '@/lib/chat-message'
 import type { Attachment } from '@/types/attachment'
 import { checkMCPServerUrl } from '@/lib/mcp-url-policy'
+import { isUpload } from '@/lib/upload-access'
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024
 
-export const isUpload = (url: string) =>
-  url.startsWith(process.env.NEXT_PUBLIC_BASE_URL + '/api/files/upload?')
-
 async function opens(file: Attachment, get: typeof fetch) {
-  if (isUpload(file.url)) return true
+  const url = URL.parse(file.url)
+  if (url && isUpload(url)) return true
   if (!checkMCPServerUrl(file.url.replace(/^http:/i, 'https:')).ok) return false
   try {
     const response = await get(file.url, { signal: AbortSignal.timeout(3000) })

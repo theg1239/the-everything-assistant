@@ -376,15 +376,12 @@ test(
         },
       },
     })
-    const { listVtopLectures } = await import('../lib/vtop-session')
+    const { refreshLectures } = await import('../lib/campus/lectures')
+    const { readCampus } = await import('../lib/campus/store')
     const before = proxy.spawns()
-    const listed = await listVtopLectures(userId)
-    assert.ok(typeof listed !== 'string')
-    assert.deepEqual(listed.unresolved, [])
-    assert.deepEqual([...new Set(listed.lectures.map(l => l.course))].sort(), [
-      'CSE1001',
-      'CSE2001',
-    ])
+    assert.equal(await refreshLectures(userId), 'ok')
+    const { lectures } = await readCampus(userId)
+    assert.deepEqual([...new Set(lectures.map(l => l.course))].sort(), ['CSE1001', 'CSE2001'])
     assert.equal(proxy.spawns() - before, 1)
     const expired = await startTask(ctx, { kind: 'materials' })
     await prisma.vtopTask.update({

@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { AUTH_REJECTED_ERROR_KINDS } from '@/lib/vtop-errors'
 import { claimMs } from './store'
 import { getVTOPCredentialsForUser, type VTOPCredentials } from '@/lib/vtop-credential-store'
+import { inSession } from '@/lib/vtop-session-id'
 
 export type Login = {
   userId: string
@@ -30,7 +31,7 @@ export async function withCampusLogin<T>(
   try {
     const credentials = await getVTOPCredentialsForUser(userId)
     if (!credentials) return 'link'
-    return await work({ userId, claimedAt, errors: claim.errors, credentials })
+    return await inSession(() => work({ userId, claimedAt, errors: claim.errors, credentials }))
   } finally {
     await prisma.campusSync.updateMany({ where: { userId, claimedAt }, data: { claimedAt: null } })
   }

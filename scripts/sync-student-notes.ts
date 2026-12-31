@@ -13,6 +13,8 @@ import {
 } from '../lib/student-notes/store'
 
 const readers = 12
+const reader = modelRegistry.matching.modelId
+const models = `${reader} ${ragEmbeddingModelId} ${ragEmbeddingDim}`
 
 async function main() {
   const { REDDIT_DATABASE, DATABASE_URL2, OPENAI_API_KEY } = process.env
@@ -28,7 +30,7 @@ async function main() {
   const openai = createOpenAI({ apiKey: OPENAI_API_KEY })
   try {
     await createNoteTables(pool, ragEmbeddingDim)
-    const unread = await unreadThreads(pool, threads)
+    const unread = await unreadThreads(pool, threads, models)
     const batches = inBatches(unread)
     console.log(
       `${threads.length} threads saved, ${unread.length} to read in ${batches.length} batches`
@@ -41,7 +43,7 @@ async function main() {
       for (const batch of queue)
         try {
           const signal = AbortSignal.timeout(120_000)
-          const notes = await readThreads(openai(modelRegistry.matching.modelId), batch, signal)
+          const notes = await readThreads(openai(reader), batch, signal)
           const all = [...notes.values()].flat()
           const { embeddings } = await embedMany({
             model: openai.embedding(ragEmbeddingModelId),
@@ -54,7 +56,7 @@ async function main() {
               .get(thread.id)!
               .map(note => ({ ...note, vector: vectors.get(note)! }))
             const client = await pool.connect()
-            await saveThread(client, thread, found).finally(() => client.release())
+            await saveThread(client, thread, found, models).finally(() => client.release())
           }
           kept += all.length
         } catch (error) {

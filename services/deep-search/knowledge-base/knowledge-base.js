@@ -164,7 +164,7 @@ class KnowledgeBase {
         postData.title,
         postData.content,
         postData.author,
-        postData.created_utc,
+        postData.created_utc.toISOString(),
         postData.upvotes,
         postData.downvotes,
         postData.score,
@@ -195,73 +195,35 @@ class KnowledgeBase {
     }
   }
 
-  async storeComment(commentData) {
-    if (!commentData.reddit_id) {
-      const error = new Error('Comment reddit_id is required')
-      logger.error(`Error storing comment unknown:`, error)
-      throw error
-    }
-    if (!commentData.content || !commentData.content.trim()) {
-      const error = new Error('Comment content is required')
-      logger.error(`Error storing comment ${commentData.reddit_id}:`, error)
-      throw error
-    }
-
+  async replaceComments(postId, comments) {
     const client = await this.pool.connect()
     try {
       await client.query('BEGIN')
-
-      const insertCommentSQL = `
-        INSERT INTO reddit_comments (
-          reddit_id, post_reddit_id, parent_comment_id, subreddit, author,
-          content, created_utc, upvotes, downvotes, score, depth,
-          is_submitter, tags
-        ) VALUES (
-          $1, $2, $3, $4, $5,
-          $6, $7, $8, $9, $10,
-          $11, $12, $13
-        )
-        ON CONFLICT (reddit_id) DO UPDATE SET
-          post_reddit_id = EXCLUDED.post_reddit_id,
-          parent_comment_id = EXCLUDED.parent_comment_id,
-          author      = EXCLUDED.author,
-          content     = EXCLUDED.content,
-          created_utc = EXCLUDED.created_utc,
-          upvotes     = EXCLUDED.upvotes,
-          downvotes   = EXCLUDED.downvotes,
-          score       = EXCLUDED.score
-        RETURNING id
-      `
-      const result = await client.query(insertCommentSQL, [
-        commentData.reddit_id,
-        commentData.post_reddit_id,
-        commentData.parent_comment_id,
-        commentData.subreddit,
-        commentData.author,
-        commentData.content,
-        commentData.created_utc,
-        commentData.upvotes,
-        commentData.downvotes,
-        commentData.score,
-        commentData.depth,
-        commentData.is_submitter,
-        commentData.tags,
-      ])
-
-      const commentId = result.rows[0].id
-      await client.query('COMMIT')
-      return commentId
-    } catch (error) {
-      await client.query('ROLLBACK')
-
-      if (error.message && error.message.includes('null value in column "reddit_id"')) {
-        logger.error(`Comment reddit_id validation failed: ${JSON.stringify(commentData)}`)
-        throw new Error(
-          `Comment reddit_id cannot be null. Comment data: ${JSON.stringify(commentData)}`
+      await client.query('DELETE FROM reddit_comments WHERE post_reddit_id = $1', [postId])
+      for (const comment of comments) {
+        await client.query(
+          `INSERT INTO reddit_comments (
+             reddit_id, post_reddit_id, parent_comment_id, subreddit, author,
+             content, created_utc, upvotes, score, depth
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9)
+           ON CONFLICT (reddit_id) DO NOTHING`,
+          [
+            comment.reddit_id,
+            postId,
+            comment.parent_comment_id,
+            comment.subreddit,
+            comment.author,
+            comment.content,
+            comment.created_utc.toISOString(),
+            comment.score,
+            comment.depth,
+          ]
         )
       }
-
-      logger.error(`Error storing comment ${commentData.reddit_id || 'unknown'}:`, error)
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK')
+      logger.error(`Error storing comments of post ${postId}:`, error)
       throw error
     } finally {
       client.release()

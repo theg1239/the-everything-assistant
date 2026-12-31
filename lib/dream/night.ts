@@ -141,7 +141,10 @@ async function deliver(night: Night, services: Services) {
   const outcome = await sendEmail(store, 'briefing', recipient, subject!, mail, services.mail)
   await prisma.dream.update({
     where: { id, userId },
-    data: outcome === 'sent' ? { status: 'sent', sentAt: services.now() } : { status: 'uncertain' },
+    data:
+      outcome === 'sent'
+        ? { status: 'sent', sentAt: services.now() }
+        : { status: outcome === 'uncertain' ? 'uncertain' : 'unsent' },
   })
   return outcome === 'sent'
 }

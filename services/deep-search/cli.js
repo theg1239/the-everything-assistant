@@ -5,7 +5,6 @@ require('dotenv').config({ quiet: true })
 const { program } = require('commander')
 const KnowledgeBase = require('./knowledge-base/knowledge-base')
 const RedditScraper = require('./scrapers/reddit-scraper')
-const logger = require('./utils/logger')
 
 program
   .name('reddit-scraper-cli')
@@ -47,21 +46,10 @@ program
 program
   .command('scrape')
   .description('Scrape Reddit data')
-  .option('-s, --subreddit <name>', 'Specific subreddit to scrape')
-  .option('-l, --limit <number>', 'Number of posts to scrape', '50')
-  .action(async options => {
+  .action(async () => {
     try {
       console.log('Starting Reddit scraping...')
-      const scraper = new RedditScraper()
-
-      if (options.subreddit) {
-        console.log(`Scraping r/${options.subreddit}...`)
-        await scraper.scrapeSubreddit(options.subreddit)
-      } else {
-        console.log('Scraping all target subreddits...')
-        await scraper.scrapeAllTargetSubreddits()
-      }
-
+      await new RedditScraper().scrapeAllTargetSubreddits()
       console.log('Scraping completed successfully')
     } catch (error) {
       console.error('Scraping failed:', error.message)

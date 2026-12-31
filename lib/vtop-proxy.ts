@@ -156,6 +156,7 @@ export async function callTaskProxy(
 }
 
 export async function warmVtop() {
+  if (!(await featureOn('vtop'))) return
   const response = await fetch(vtopProxyBaseUrl() + '/stats', {
     headers: vtopProxyHeaders(),
     redirect: 'manual',

@@ -1,8 +1,7 @@
 import { generateText, Output } from 'ai'
 import { z } from 'zod'
-import { languageModel, providerOptions } from './ai'
+import { activeModel, languageModel, providerOptions } from './ai'
 import { saveTokenUsage } from './db'
-import { modelRegistry } from './model-registry'
 import { taskPrompt } from './prompts'
 import { normalizeTokenUsage } from './token-usage'
 import type { VtopOption } from './vtop-schema'
@@ -42,7 +41,7 @@ export async function chooseRows({ userId, list, rows, several, wanted, signal }
     })
     await saveTokenUsage({
       userId,
-      model: modelRegistry.matching.modelId,
+      model: (await activeModel('matching')).modelId,
       ...normalizeTokenUsage(usage),
       meta: { type: 'matching' },
     })

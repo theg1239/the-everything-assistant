@@ -13,14 +13,13 @@ export const threadSchema = z.object({
 })
 export type Thread = z.infer<typeof threadSchema>
 
-export const threadLink = (id: string) => `https://www.reddit.com/comments/${id.replace('t3_', '')}`
-
 const personal: [RegExp, string][] = [
   [/\bu\/[\w-]+/gi, '[person]'],
-  [/https?:\/\/\S+/gi, '[link]'],
-  [/[^\s@]+@[^\s@]+\.\w+/g, '[email]'],
+  [/(?:https?:\/\/|www\.|\bt\.me\/|\bwa\.me\/)\S+/gi, '[link]'],
+  [/(?<!\S)[^\s@]+@[^\s@]+\.\w+/g, '[email]'],
+  [/(?<!\S)@[\w.]{3,}/g, '[person]'],
   [/\b\d{2}[a-z]{3}\d{4}\b/gi, '[registration number]'],
-  [/\+?\d(?:[ -]?\d){9,}/g, '[number]'],
+  [/(?<!\d)(?:\+?91[ .-]?)?\(?[6-9](?:[ ().-]{0,2}\d){9}(?!\d)/g, '[number]'],
 ]
 
 export const withoutPersonal = (text: string) =>
@@ -29,14 +28,14 @@ export const withoutPersonal = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-export function threadText({ postedAt, title, body, imageText, comments }: Thread) {
+export function threadText({ forum, postedAt, title, body, imageText, comments }: Thread) {
   const lines = [
-    `Posted ${postedAt.toISOString().slice(0, 7)}: ${withoutPersonal(title)}`,
+    `Forum ${forum}, posted ${postedAt.toISOString().slice(0, 7)}: ${withoutPersonal(title)}`,
     withoutPersonal(body),
     imageText && `Text in the picture: ${withoutPersonal(imageText)}`,
     ...comments.map(
       ({ depth, score, body }) =>
-        `${depth ? 'Reply to a comment' : 'Comment'}, ${score} votes: ${withoutPersonal(body)}`
+        `${'  '.repeat(depth)}${depth ? 'Reply' : 'Comment'}, ${score} votes: ${withoutPersonal(body)}`
     ),
   ]
   return lines.filter(Boolean).join('\n')

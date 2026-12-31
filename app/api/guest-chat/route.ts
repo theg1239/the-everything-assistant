@@ -15,6 +15,7 @@ import { languageModel, openai, providerOptions } from '@/lib/ai'
 import { parseChatRequestPayload } from '@/app/api/chat/lib/request'
 import { toToolSet } from '@/app/api/chat/lib/tool-helpers'
 import { prepareFinalMessages } from '@/app/api/chat/lib/message-prep'
+import { TURN_TIMEOUT_MS } from '@/lib/chat-errors'
 import { toStored } from '@/lib/chat-message'
 import { chatInstructions } from '@/lib/prompts'
 import { createBackgroundTasks } from '@/app/api/chat/lib/background'
@@ -210,6 +211,7 @@ export async function POST(req: Request) {
       instructions: chatInstructions({ guest: true, web: search.allowed }, new Date()),
       messages,
       tools,
+      abortSignal: AbortSignal.timeout(TURN_TIMEOUT_MS),
       maxRetries: 0,
       maxOutputTokens: config.maxOutputTokens,
       stopWhen: isStepCount(5),
@@ -263,7 +265,10 @@ export async function POST(req: Request) {
     const stream = createUIMessageStream({
       async execute({ writer }) {
         try {
-          for await (const part of result.toUIMessageStream({ generateMessageId: generateId })) {
+          for await (const part of result.toUIMessageStream({
+            generateMessageId: generateId,
+            onError: () => 'could not answer',
+          })) {
             if (part.type === 'text-delta' && part.delta.trim()) refundMessage = undefined
             if (part.type === 'error' || (part.type === 'finish' && refundMessage)) {
               throw new Error('Guest answer failed')

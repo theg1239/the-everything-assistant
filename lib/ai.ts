@@ -1,6 +1,6 @@
 import { wrapLanguageModel, type LanguageModelMiddleware } from 'ai'
 import { auth } from './auth'
-import { modelUploadUrl, uploadPath } from './upload-access'
+import { isUpload, modelUploadUrl } from './upload-access'
 import { readSettings } from './settings'
 import { WORD } from './word-type'
 import { wordParts } from './word-upload'
@@ -12,7 +12,7 @@ export const openai = createOpenAI()
 const anthropic = createAnthropic()
 
 const isUploadUrl = (part: { data: { type: string; url?: URL } }) =>
-  part.data.type === 'url' && part.data.url?.pathname === uploadPath
+  part.data.type === 'url' && !!part.data.url && isUpload(part.data.url)
 
 function readUploads(): LanguageModelMiddleware {
   const words = new Map<string, ReturnType<typeof wordParts>>()
@@ -60,8 +60,8 @@ export const modelFrom = ({ provider, modelId }: ModelConfig) => {
   const model = provider === 'anthropic' ? anthropic(modelId) : openai(modelId)
   return wrapLanguageModel({ model, middleware: readUploads() })
 }
-export const languageModel = async (role: LanguageRole) =>
-  modelFrom((await readSettings()).models[role])
+export const activeModel = async (role: LanguageRole) => (await readSettings()).models[role]
+export const languageModel = async (role: LanguageRole) => modelFrom(await activeModel(role))
 
 type Options = {
   openai?: { store: false; reasoningEffort: ModelConfig['effort']; promptCacheKey: string }
@@ -76,7 +76,7 @@ export async function providerOptions(
   role: LanguageRole,
   wanted?: ModelConfig['effort']
 ): Promise<Options> {
-  return optionsFor((await readSettings()).models[role], role, wanted)
+  return optionsFor(await activeModel(role), role, wanted)
 }
 
 export function optionsFor(

@@ -50,6 +50,8 @@ pnpm exec tsx scripts/sync-student-notes.ts --confirm-sync
 
 It reads only threads that are new or have changed, and can be stopped and started again. Set `REDDIT_DATABASE`, `DATABASE_URL2` and `OPENAI_API_KEY`. [ADR 0015](adr/0015-student-notes.md) says what is kept and what is left out.
 
+To take one thread out, delete its row in `student_threads`, which removes its notes, and its row in `reddit_posts`, or the next run reads it again.
+
 When many notes say the same useful thing, write it into `lib/knowledge-base.ts` too, checked against the official rule and worded as what students say.
 
 ## Course lists

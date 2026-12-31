@@ -42,6 +42,24 @@ describe('authentication', () => {
   })
 })
 
+describe('request limits', () => {
+  let p
+  before(async () => {
+    p = await startProxy({ VTOP_RATE_LIMIT: '2', GLOBAL_RATE_LIMIT: '3' })
+  })
+  after(() => p.close())
+
+  it('counts each student apart, and strangers by address', async () => {
+    const ask = username => p.post('/vtop', { command: 'profile', ...creds(), username })
+    const first = [await ask('21BCE0001'), await ask('21bce0001 '), await ask('21BCE0001')]
+    assert.deepEqual(first.map(r => r.status), [200, 200, 429])
+    assert.equal((await ask('21BCE0002')).status, 200)
+    const strangers = []
+    for (let i = 0; i < 4; i++) strangers.push((await p.get('/health', { Authorization: '' })).status)
+    assert.deepEqual(strangers, [200, 200, 200, 429])
+  })
+})
+
 describe('authentication fails closed', () => {
   it('leaves MCP and OAuth unmounted in production with OAuth disabled, even for key holders', async () => {
     const p = await startProxy({ NODE_ENV: 'production', MCP_OAUTH_ENABLED: 'false' })

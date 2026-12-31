@@ -49,12 +49,11 @@ export async function sendEmail(
       subject,
       ...content,
     })
-    return messageId ? 'sent' : 'unavailable'
+    return messageId ? 'sent' : 'uncertain'
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? error.code : null
     console.error('[email] not sent', code ?? (error instanceof Error ? error.name : 'unknown'))
-    return code === 'E_DAILY_LIMIT_EXCEEDED' || code === 'E_RATE_LIMIT_EXCEEDED'
-      ? 'limited'
-      : 'unavailable'
+    if (code === 'E_DAILY_LIMIT_EXCEEDED' || code === 'E_RATE_LIMIT_EXCEEDED') return 'limited'
+    return code ? 'unavailable' : 'uncertain'
   }
 }

@@ -29,6 +29,17 @@ test('a card appears only when its lookup has finished', () => {
   assert.equal(activity([syllabus('BMEE401L')]), undefined)
 })
 
+test('a running VTOP lookup names the record, not the login', () => {
+  const read = (command: string): ToolCall => ({
+    toolCallId: command,
+    toolName: 'queryVTOP',
+    args: { command },
+    state: 'call',
+    result: undefined,
+  })
+  assert.equal(activity([read('da'), read('msg')]), 'checking assignments')
+})
+
 test('a failed lookup stays quiet when the reply explains it', () => {
   const failed: ToolCall = {
     toolCallId: 'a',

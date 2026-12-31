@@ -8,8 +8,15 @@ import { whenFree } from './login'
 import { partErrors, syncCampus } from './sync'
 import { normalizePart, snapshotCommand } from './normalize'
 import { outdated } from './pace'
+import { indiaClock, indiaDay, timeLabel } from './time'
 
 const restMs = 25_000
+const patienceMs = 8_000
+
+function readAt(at: Date) {
+  const clock = indiaClock(at)
+  return `${indiaDay(at)}, ${timeLabel(clock.getUTCHours() * 60 + clock.getUTCMinutes())}`
+}
 
 function readFirst(userId: string, part: CampusPart, signal?: AbortSignal) {
   const visit = new AbortController()
@@ -42,9 +49,11 @@ export async function queryCampus(
   userId: string,
   part: CampusPart,
   force?: boolean,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  patience = patienceMs
 ): Promise<VtopProxyResult> {
   const asked = Date.now()
+  let slow = false
   const read = async (old = false) => {
     const row = await prisma.vTOPSnapshot.findFirst({
       where: {
@@ -60,7 +69,7 @@ export async function queryCampus(
     const minutes = Math.round((asked - +row.fetchedAt) / 60_000)
     const message =
       old && !force && outdated(part, row.fetchedAt, asked)
-        ? 'not refreshed: VTOP did not answer. tell the student when this was read.'
+        ? `not refreshed: ${slow ? 'VTOP is slow right now and is still being read' : 'VTOP did not answer'}. this was read on ${readAt(row.fetchedAt)}. tell the student that.`
         : force && +row.fetchedAt < asked
           ? `not refreshed: VTOP was already checked ${minutes < 1 ? 'less than a minute' : minutes + ' min'} ago and is read at most every 10 minutes. tell the student when this was read.`
           : 'records ready'
@@ -72,10 +81,24 @@ export async function queryCampus(
       meta: { fetchedAt: row.fetchedAt.toISOString() },
     }
   }
-  const code = await whenFree(
+  const visit = whenFree(
     async () => (!force && (await read()) ? 'ok' : readFirst(userId, part, signal)),
     signal
   )
+  if (!force) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<true>(resolve => {
+      timer = setTimeout(() => resolve(true), patience)
+    })
+    slow = (await Promise.race([visit, late])) === true
+    clearTimeout(timer)
+    const stored = slow && (await read(true))
+    if (stored) {
+      lifetime.getStore()?.waitUntil(visit)
+      return stored
+    }
+  }
+  const code = await visit
   if (code === 'ok' || !force) {
     const stored = await read(true)
     if (stored) return stored

@@ -27,6 +27,7 @@ test(
     await link()
     let mode = 'ok'
     let score = '42'
+    let pause = 65
     const calls: string[][] = []
     const proxy = createServer(async (req, res) => {
       assert.equal(req.url, '/sync?stream=1')
@@ -40,7 +41,7 @@ test(
         return void res.end(JSON.stringify({ errorKind: 'vtop_unavailable' }))
       }
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
-      await delay(65)
+      await delay(pause)
       if (['bad', 'account_locked', 'captcha_failed'].includes(mode)) {
         line({
           type: 'entry',
@@ -182,6 +183,26 @@ test(
     await question.finish()
     assert.equal(calls.length, visits)
     assert.equal((await readCampus(userId)).sync.state, 'idle')
+
+    score = '47'
+    pause = 400
+    await wait(25 * 60)
+    const waiting = new RequestLifetime()
+    const older = await lifetime.run(waiting, () =>
+      queryCampus(userId, 'marks', false, undefined, 60)
+    )
+    assert.equal(older.success, true)
+    assert.match(older.message!, /still being read.*read on \d{4}-\d\d-\d\d, \d+:\d\d [ap]m/)
+    assert.match(JSON.stringify(older.structured_data), /46/, 'a slow visit gives the older copy')
+    await waiting.finish()
+    assert.equal((await readCampus(userId)).courses[0]?.marks[0]?.scored, 47, 'and still saves')
+    assert.equal(calls.length, visits + 1)
+    await wait(25 * 60)
+    const fresh = new RequestLifetime()
+    const now = await lifetime.run(fresh, () => queryCampus(userId, 'marks', true, undefined, 60))
+    assert.equal(now.message, 'records ready', 'asking for a fresh read waits for it')
+    await fresh.finish()
+    pause = 65
 
     const { startTask } = await import('../lib/vtop-task')
     for (const failure of ['captcha_failed', 'account_locked']) {

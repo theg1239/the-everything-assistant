@@ -74,7 +74,6 @@ async function* executeTask(
     async start(controller) {
       const progress = (message: string) =>
         controller.enqueue({ taskId: '', revision: 0, command: '', status: 'working', message })
-      progress('opening vtop')
       const ctx = { userId, signal, request, progress }
       const { getTask, changeTask, startTask } = await import('./vtop-task')
       let card: TaskCard | null | undefined

@@ -1,0 +1,66 @@
+diff --git a/features/da.go b/features/da.go
+index 606dbff..c9b15e5 100644
+--- a/features/da.go
++++ b/features/da.go
+@@ -172,7 +172,7 @@ func PrintAllDAs(regNo string, cookies types.Cookies, courseName string, assignm
+ 		uploadedFileURL string
+ 		icsGenerated    bool
+ 	)
+-	if len(allUpcomingDAs) > 0 {
++	if len(allUpcomingDAs) > 0 && !isProxyMode {
+ 		var icsEvents []types.ICSEvent
+ 		for _, singleDA := range allUpcomingDAs {
+ 			event := types.ICSEvent{
+diff --git a/features/exam-schedule.go b/features/exam-schedule.go
+index afa371b..f46cdcd 100644
+--- a/features/exam-schedule.go
++++ b/features/exam-schedule.go
+@@ -356,7 +356,7 @@ func generateICSFile(exams []types.ExamEvent) {
+ 	err = helpers.VenueAdd(icsEvents, icsFilePath, "CLI-TOP Exams")
+ 	if err != nil {
+ 		helpers.Println("Error generating ICS file:", err)
+-	} else {
++	} else if !helpers.ShouldMuteUI() {
+ 		uploadedFileURL, err := helpers.UploadICSFile(icsFilePath, helpers.CalendarServerURL)
+ 		if err != nil {
+ 			helpers.Println("Error uploading ICS file:", err)
+diff --git a/tests/feature_academic_e2e_test.go b/tests/feature_academic_e2e_test.go
+index 99e76c2..ca31bf1 100644
+--- a/tests/feature_academic_e2e_test.go
++++ b/tests/feature_academic_e2e_test.go
+@@ -243,11 +243,8 @@ func exerciseAcademicFeature(
+ 		t.Fatalf("parse calendar upload: %v", transport.uploadParseError)
+ 	}
+ 	if featurePath == academicExamPath {
+-		if transport.uploadRequests != 1 {
+-			t.Fatalf("calendar upload count = %d, want 1", transport.uploadRequests)
+-		}
+-		if !strings.Contains(transport.uploadedICS, "SUMMARY:CAT1: D1 - Compiler Design") {
+-			t.Fatalf("uploaded calendar did not contain the exam event:\n%s", transport.uploadedICS)
++		if transport.uploadRequests != 0 {
++			t.Fatalf("calendar upload count = %d, want 0 in proxy mode", transport.uploadRequests)
+ 		}
+ 	}
+ 	if transport.semesterRequests != 1 {
+diff --git a/tests/feature_download_e2e_test.go b/tests/feature_download_e2e_test.go
+index 6f7a1d9..bf89ffd 100644
+--- a/tests/feature_download_e2e_test.go
++++ b/tests/feature_download_e2e_test.go
+@@ -449,7 +449,7 @@ func TestDownloadFeaturesEndToEnd(t *testing.T) {
+ 						<td>Sl.No.</td><td>Title</td><td>Description</td><td>Start Date</td><td>Due Date</td><td>QP</td><td>Last Updated</td><td>Upload</td><td>Status</td>
+ 					</tr>
+ 					<tr class="tableContent">
+-						<td>1</td><td>Assignment One</td><td>Processes</td><td>01-Dec-2019</td><td>01-Jan-2020</td>
++						<td>1</td><td>Assignment One</td><td>Processes</td><td>01-Dec-2019</td><td>01-Jan-2099</td>
+ 						<td><button data-code="QP-DA" data-classid="CLASS-DA">Download</button></td>
+ 						<td>N/A</td><td><input name="code" value="EDIT-DA"></td><td>Pending</td>
+ 					</tr>
+@@ -489,7 +489,7 @@ func TestDownloadFeaturesEndToEnd(t *testing.T) {
+ 
+ 		icsPath := filepath.Join(home, "Downloads", "CLI-TOP Downloads", "Other Downloads", "ICS File", "All_DA_Deadlines.ics")
+ 		if _, err := os.Stat(icsPath); !os.IsNotExist(err) {
+-			t.Fatalf("past-due DA fixture unexpectedly created %q (stat error: %v)", icsPath, err)
++			t.Fatalf("proxy mode unexpectedly created %q (stat error: %v)", icsPath, err)
+ 		}
+ 	})
+ }

@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ...linkPreview('papers', {
       title: `${code} ${name.toLowerCase()} question papers`,
       description: papers.length
-        ? `${counted(papers.length)} for ${name.toLowerCase()} (${code}) at VIT Vellore${years && `, ${years}`}. ${kinds} question papers, free to open.`
+        ? `${counted(papers.length)} for ${name.toLowerCase()} (${code}) at VIT${years && `, ${years}`}. ${kinds} question papers, free to open.`
         : `CAT and FAT question papers for ${name.toLowerCase()} (${code}) at VIT Vellore.`,
       path: coursePath(fullCode(code)),
     }),
@@ -73,7 +73,7 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
       <h1 className={publicTitle + ' max-w-[20ch]'}>{name.toLowerCase()}</h1>
       <p className="mt-5 max-w-[38rem] text-pretty text-[1.0625rem] leading-relaxed text-muted-foreground">
         {papers.length
-          ? `${counted(papers.length)} for ${code} at VIT Vellore${years && `, ${years}`}${exams.length ? `: ${list.format(exams.map(({ exam, count }) => `${count} ${exam}`))}` : ''}.`
+          ? `${counted(papers.length)} for ${code} at VIT${years && `, ${years}`}${exams.length ? `: ${list.format(exams.map(({ exam, count }) => `${count} ${exam}`))}` : ''}.`
           : partial
             ? `the ${code} papers could not be loaded. try again in a minute.`
             : `no ${code} papers yet.`}

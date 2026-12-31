@@ -96,9 +96,9 @@ export function MessWeekSchedule({
         <h2 className="text-lg font-light tracking-[-0.02em]">today, {formatDayLabel(today)}</h2>
         <DayAcrossHostels mens={weeks.mens[today]} ladies={weeks.ladies[today]} />
       </div>
-      {laterDays.length > 0 && (
+      {laterDays.length > 0 ? (
         <div className="grid gap-6">
-          <h2 className="text-lg font-light tracking-[-0.02em]">rest of the week</h2>
+          <h2 className="text-lg font-light tracking-[-0.02em]">the days ahead</h2>
           {laterDays.map(day => (
             <div key={day} className="grid gap-3">
               <h3 className="text-base font-light text-foreground">{formatDayLabel(day)}</h3>
@@ -106,6 +106,8 @@ export function MessWeekSchedule({
             </div>
           ))}
         </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">the menu after today isn’t out yet</p>
       )}
     </div>
   )

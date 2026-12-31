@@ -438,23 +438,25 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         urls: z.array(z.string().max(500)).min(1).max(4).describe(descriptions.readDocuments.urls),
       }),
       execute: async ({ urls }, { abortSignal }) => {
-        const { readPaper } = await import('./papers/read')
+        const { readPaper, Unreadable } = await import('./papers/read')
         const signal = AbortSignal.any([
           AbortSignal.timeout(60_000),
           ...(abortSignal ? [abortSignal] : []),
         ])
         const papers = await Promise.all(
-          [...new Set(urls)].map(async url => ({
-            url,
-            questions: await readPaper(url, userId, signal).catch(error => {
+          [...new Set(urls)].map(async url => {
+            try {
+              return { url, questions: await readPaper(url, userId, signal) }
+            } catch (error) {
               abortSignal?.throwIfAborted()
+              if (error instanceof Unreadable) return { url, reason: error.message }
               console.error('[readDocuments] failed', error)
-              return null
-            }),
-          }))
+              return { url, reason: 'it did not open in time' }
+            }
+          })
         )
-        const read = papers.filter(paper => paper.questions)
-        const missed = papers.filter(paper => !paper.questions).map(({ url }) => url)
+        const read = papers.filter(paper => 'questions' in paper)
+        const missed = papers.filter(paper => 'reason' in paper)
         return { success: read.length > 0, papers: read, ...(missed.length && { missed }) }
       },
     }),
@@ -782,7 +784,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
 
     getPlacementInfo: tool({
       description:
-        'Count placement offers and distinct students. Always pass the requested year, and the branch when one is asked about, so the numbers are only theirs. Without a branch the numbers cover every branch: never give them as one branch’s average. Offers with an unknown campus may be from any campus, so say that in a few words when it matters. If there is no data for a year, say that first and do not substitute other years. CTC is not take-home pay.',
+        'Count placement offers and distinct students. It does not know how many students a branch has. Always pass the requested year, and the branch when one is asked about, so the numbers are only theirs. Without a branch the numbers cover every branch: never give them as one branch’s average. Offers with an unknown campus may be from any campus, so say that in a few words when it matters. If there is no data for a year, say that first and do not substitute other years. CTC is not take-home pay.',
       inputSchema: z.object({
         year: z
           .string()
@@ -795,7 +797,9 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         campus: z
           .enum(['Vellore', 'Chennai', 'Amaravati', 'Bhopal'])
           .optional()
-          .describe('Only offers with this campus on record.'),
+          .describe(
+            'Leaves out offers known to be from another campus. Most offers do not say, and those stay.'
+          ),
         branch: z
           .string()
           .trim()

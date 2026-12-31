@@ -248,7 +248,7 @@ test(
     assert.equal(visits.length, count + 1)
     await startTask(ctx, { command: 'grades', semester: 'previous' })
     assert.equal(visits.length, count + 3)
-    await startTask(ctx, { command: 'grades', semester: 'previous' })
+    await startTask(ctx, { command: 'grades', semester: 'Winter Semester 2024-25' })
     assert.equal(visits.length, count + 3)
     const start = await startTask(ctx, {
       kind: 'leave',

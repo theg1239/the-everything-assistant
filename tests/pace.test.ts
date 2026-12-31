@@ -21,7 +21,7 @@ test('refresh reads once however often it is pressed', () => {
   assert.equal(shouldRead('marks', { at: ago(9), visited: ago(9), asked: true }, now), false)
   assert.equal(shouldRead('marks', { visited: ago(2), asked: true, failed: true }, now), false)
   assert.equal(shouldRead('marks', { visited: ago(4), asked: true, failed: true }, now), true)
-  assert.equal(shouldRead('marks', { at: ago(900), visited: ago(1), asked: true }, now), false)
+  assert.equal(shouldRead('marks', { at: ago(900), visited: ago(1), asked: true }, now), true)
   assert.equal(shouldRead('marks', { visited: ago(11), asked: true }, now), true)
 })
 

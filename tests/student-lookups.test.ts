@@ -24,7 +24,7 @@ test('company searches include other offers held by the same students', async ()
   assert.equal(honeywell.rows.find(row => row.title === 'distinct students')?.value, '79')
 })
 
-test('TCS campus counts plus unknown match the offer count, separately from students', async () => {
+test('TCS campus counts keep the offers with no campus, and together match the offer count', async () => {
   const companyFilter = 'TCS'
   const all = await placement({ companyFilter })
   const counts = await Promise.all(
@@ -34,11 +34,11 @@ test('TCS campus counts plus unknown match the offer count, separately from stud
     })
   )
   const unknown = Number(all.rows.find(row => row.title === 'unknown campus')?.value)
-  assert.deepEqual(counts, [935, 1008, 523, 346])
+  assert.deepEqual(counts, [1387, 1460, 975, 798])
   assert.equal(unknown, 452)
   assert.equal(
     Number(all.rows.find(row => row.title === 'total offers')?.value),
-    counts.reduce((a, b) => a + b, unknown)
+    counts.reduce((sum, count) => sum + count - unknown, unknown)
   )
   assert.equal(all.rows.find(row => row.title === 'distinct students')?.value, '3263')
 })

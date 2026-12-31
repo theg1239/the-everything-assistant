@@ -43,7 +43,7 @@ function transcript(t: test.TestContext) {
 test('a follow-up uses the saved correction even when the tab only saw PLUM', async t => {
   transcript(t)
   const turn = await beginTurn('owner', 'chat', question)
-  const context = prepareFinalMessages(turn.history)
+  const context = await prepareFinalMessages(turn.history)
   assert.deepEqual(context.at(-3)?.content, [{ type: 'text', text: 'correction: ZEBRA' }])
   assert.deepEqual(context.at(-1)?.content, [{ type: 'text', text: 'what word?' }])
 })

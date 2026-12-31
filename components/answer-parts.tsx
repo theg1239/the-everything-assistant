@@ -235,6 +235,10 @@ export function Quiz({ id, data, quiz: saved }: Props<'Quiz'>) {
   const picked = answers[index] === -1 ? undefined : answers[index]
   const score = data.items.filter((item, i) => answers[i] === item[2]).length
   const last = index + 1 === data.items.length
+  const go = (step: number, from: HTMLElement) => {
+    setIndex(step)
+    from.closest('section')?.querySelector('h3')?.scrollIntoView({ block: 'nearest' })
+  }
   const numbered = (i: number) => (data.items.length > 1 ? `${i + 1}. ` : '')
   return (
     <section className={panel}>
@@ -263,20 +267,20 @@ export function Quiz({ id, data, quiz: saved }: Props<'Quiz'>) {
           </output>
         )}
         {index > 0 && (
-          <button type="button" className={button} onClick={() => setIndex(index - 1)}>
+          <button type="button" className={button} onClick={e => go(index - 1, e.currentTarget)}>
             previous
           </button>
         )}
         <button
           type="button"
           className={button + (picked === undefined ? ' invisible' : '')}
-          onClick={() => {
+          onClick={e => {
             if (last) {
               const answers = { ...quiz.answers }
               for (const [q] of quiz.items) delete answers[q]
               quiz.save(answers)
             }
-            setIndex((index + 1) % data.items.length)
+            go((index + 1) % data.items.length, e.currentTarget)
           }}
         >
           {last ? 'try again' : 'next question'}
@@ -299,7 +303,7 @@ function Question({
 }) {
   return (
     <>
-      <h3 className="text-[1.0625rem] font-semibold leading-snug">
+      <h3 className="scroll-mt-20 text-[1.0625rem] font-semibold leading-snug">
         {number}
         {question}
       </h3>

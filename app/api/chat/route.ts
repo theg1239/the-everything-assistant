@@ -51,7 +51,7 @@ export async function POST(req: Request) {
       !payload ||
       !question ||
       (payload.id && !/^[a-zA-Z0-9_-]{1,160}$/.test(payload.id)) ||
-      !prepareFinalMessages([question]).length
+      !(await prepareFinalMessages([question])).length
     ) {
       return Response.json({ error: 'INVALID_REQUEST' }, { status: 400 })
     }
@@ -99,8 +99,6 @@ export async function POST(req: Request) {
           let mcp: Awaited<ReturnType<typeof fetchMCPTools>> | undefined
           try {
             const [memory, history] = await Promise.all([buildMemoryContext(userId), readable])
-            const messages = prepareFinalMessages(history)
-            messages.splice(messages.length - 1, 0, ...memory.notes, ...quizNote(payload.quizPicks))
             if (payload.mcpConfigs?.length) {
               mcp = await fetchMCPTools(payload.mcpConfigs).catch(() => undefined)
             }
@@ -119,6 +117,8 @@ export async function POST(req: Request) {
               delete tools.saveMemory
               delete tools.forgetMemories
             }
+            const messages = await prepareFinalMessages(history, tools)
+            messages.splice(messages.length - 1, 0, ...memory.notes, ...quizNote(payload.quizPicks))
             const role = payload.thinkHarder && features.thinkHarder ? 'thinkHarder' : 'chat'
             const [model, options, deeper] = await Promise.all([
               languageModel(role),

@@ -17,13 +17,15 @@ const restoreScrollAnchor = ({ container, fromBottom }: ScrollAnchor) => {
   container.scrollTop = container.scrollHeight - fromBottom
 }
 
-const unseen = [...quietTools, 'webSearch', 'web_search', 'webExtract']
+const unseen = [...quietTools, 'webSearch', 'web_search', 'webExtract', 'readDocuments']
 const shownBy = (message: AppUIMessage) =>
   messageTools(message)
     .filter(tool => tool.result && !unseen.includes(tool.toolName))
-    .map(tool => tool.toolName + ' ' + JSON.stringify(tool.result).slice(0, 2500))
+    .map(({ toolName, args, result }) =>
+      [toolName, JSON.stringify(args), JSON.stringify(result).slice(0, 5000)].join(' ')
+    )
     .join('\n')
-    .slice(0, 5000)
+    .slice(0, 10_000)
 
 const awaitsChoice = (message: AppUIMessage) =>
   messageTools(message).some(({ result }) => isRecord(result) && result.status === 'select')

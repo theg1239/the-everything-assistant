@@ -21,6 +21,7 @@ import { createBackgroundTasks } from '@/app/api/chat/lib/background'
 import { readSettings } from '@/lib/settings'
 import type { Settings } from '@/lib/settings/schema'
 import { createVITTools } from '@/lib/tools'
+import { GUEST_TOOLS } from '@/lib/guest-tools'
 import { deeperAfterAsking } from '@/lib/think-first'
 import { saveTokenUsage } from '@/lib/db'
 import { normalizeTokenUsage } from '@/lib/token-usage'
@@ -44,23 +45,6 @@ import {
 } from '@/lib/guest-policy'
 import { verifyTurnstileToken } from '@/lib/guest-turnstile'
 import { quizNote } from '@/lib/quiz-picks'
-
-const GUEST_TOOLS: ReadonlySet<string> = new Set([
-  'knowledgeBase',
-  'getMessMenu',
-  'getCourseInfo',
-  'searchCourseCatalog',
-  'lookupCourseCode',
-  'getFacultyInfo',
-  'getSyllabus',
-  'planTimetable',
-  'getCampusInfo',
-  'findPastPapers',
-  'readDocuments',
-  'thinkFirst',
-  'calculate',
-  'countDays',
-])
 
 const GUEST_MAX_HISTORY_MESSAGES = 12
 const GUEST_MAX_MESSAGE_CHARS = 16_000

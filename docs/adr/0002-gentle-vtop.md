@@ -9,9 +9,9 @@ VTOP is the university's own portal. It locks an account after repeated wrong pa
 **Pace** (`lib/campus/pace.ts`)
 
 - Nothing is read again while it is still likely to be right.
-- Opening the app never starts a second visit within three hours, unless a record was never read at all. Pressing refresh reads at most once every ten minutes, or three when the last visit left a part unread.
+- Opening the app never starts a second visit within three hours, unless a record was never read at all. Pressing refresh reads at most once every ten minutes, or three when the last visit left a part unread. When a student asks the chat for a fresh copy, the ten minutes count from when that record was read, not from the last visit for something else.
 - A question about something never read, or too old to trust, is read at once even if VTOP was just opened for something else. If that same read just failed, it waits three minutes and says so, or shows the older record with its time.
-- The chat is told which saved records are out of date, so it reads those again only when a question is about them. Files for a course the student does not take are refused without a visit. A name counts as theirs if it shares a word or the initials with one of their courses, and the chat may retry a nickname with the real title.
+- The chat is told which saved records are out of date, so it reads those again only when a question is about them. Files for a course the student does not take are refused without a visit. The `matching` model decides whether a name means one of their courses.
 - A question that needs VTOP reads that record first and answers. The same sign in then reads whatever else is due (`lib/campus/query.ts`), so the next question needs no visit. It stops after 25 seconds, because a Worker gets about 30 once the reply ends. What it did not reach is not marked as failed.
 - `visitedAt` counts every visit, whatever came of it. Linking again resets it, so the first sync after linking does not wait.
 - The sync decides what it needs before it claims the login (`lib/campus/sync.ts`). If nothing is needed, nobody signs in.
@@ -40,6 +40,7 @@ VTOP is the university's own portal. It locks an account after repeated wrong pa
 
 **Tasks**
 
+- Grades are kept under the real name of the semester. "Previous" means another one next term, so it is never a name to look up by.
 - Only a real read starts the clock on a result. Using it again does not make it newer (`lib/vtop-task.ts`).
 
 **In the proxy**

@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { isRecord } from './json'
-import type { AppUIMessage } from './chat-message'
+import { messageText, type AppUIMessage } from './chat-message'
 
 export const GUEST_STORAGE_KEY = 'ea.guest-session'
 const HANDOFF_KEY = 'ea.guest-signin-handoff'
@@ -12,6 +12,7 @@ const quotaSchema = z.object({
   resetAt: z.number().nonnegative(),
 })
 export type GuestQuota = z.infer<typeof quotaSchema>
+const importedSchema = z.object({ chatId: z.string().min(1), path: z.string(), title: z.string() })
 type Handoff = { draft: string; pendingQuestion: string | null }
 type GuestSession = Handoff & { chatId: string; messages: AppUIMessage[]; quota: GuestQuota | null }
 
@@ -107,12 +108,12 @@ export async function attemptGuestSessionImport(storage: StorageLike, send: type
   const stored = readStoredGuestSession(storage)
   if (!stored) return
   const { chatId, draft, pendingQuestion } = stored
-  const messages = stored.messages.filter(
-    m =>
-      !m.metadata?.error &&
-      m.parts.some(p => p.type === 'text' && typeof p.text === 'string' && p.text.trim())
-  )
-  let targetChatId: string | undefined
+  const said = stored.messages.filter(m => !m.metadata?.error && messageText(m).trim())
+  const last = said.findLastIndex(m => m.role === 'user')
+  const asksAgain =
+    pendingQuestion && last >= 0 && messageText(said[last]!).trim() === pendingQuestion
+  const messages = asksAgain ? said.slice(0, last) : said
+  let imported: { chatId: string; path: string; title: string } | undefined
   if (messages.length) {
     const response = await send('/api/guest/import', {
       method: 'POST',
@@ -120,11 +121,8 @@ export async function attemptGuestSessionImport(storage: StorageLike, send: type
       body: JSON.stringify({ chatId, messages }),
     })
     if (!response.ok) throw new Error('Guest import failed')
-    const data: unknown = await response.json()
-    if (!isRecord(data) || typeof data.chatId !== 'string' || !data.chatId)
-      throw new Error('Missing chat id')
-    targetChatId = data.chatId
+    imported = importedSchema.parse(await response.json())
   }
   storage.removeItem(GUEST_STORAGE_KEY)
-  return { draft, pendingQuestion, targetChatId }
+  return { draft, pendingQuestion, imported }
 }

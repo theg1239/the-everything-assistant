@@ -137,6 +137,11 @@ categories 1 to 4 count as scholarship categories, category 5 is the full fee, a
 - credits in a normal semester: at least 16, at most 27, usually about 23. in their last registration a student may take fewer than 16. a summer semester has no limit
 - total credits for graduation: 162 (b.tech), including the required number in every category. extra credits in one category do not make up for another
 
+### class timings (monday to friday, winter 2026-27)
+- theory classes last 50 minutes and start on the hour: 8:00 to 8:50 am, then 9, 10, 11 am and 12 pm. lunch is 12:50 to 2:00 pm. afternoon classes start at 2, 3, 4, 5 and 6 pm, and a last one runs from 7:01 to 7:50 pm
+- labs run two or more periods in a row. morning periods: 8:00 to 9:40, 9:51 to 11:30 am, 11:40 am to 1:20 pm. afternoon periods: 2:00 to 3:40, 3:51 to 5:30, 5:40 to 7:20 pm
+- first theory slots of the day: monday A1 at 8 am and A2 at 2 pm, tuesday B1 and B2, wednesday C1 and C2, thursday D1 and D2, friday E1 and E2
+
 ### course registration process (only for b.tech second semester onwards)
 1. wishlist: online course wishlist
 2. ffcs dates and slot announced: login to the FFCS portal

@@ -33,7 +33,11 @@ export function FollowUpSuggestions({
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          assistantMessage: lastAssistantMessage.slice(0, 4000),
+          assistantMessage:
+            lastAssistantMessage.length > 7500
+              ? lastAssistantMessage.slice(0, 7500) +
+                ' [the student saw the whole answer, only this copy is cut]'
+              : lastAssistantMessage,
           shown,
           userMessage: lastUserMessage.slice(0, 4000),
           conversationHistory: conversationHistory?.slice(-6).map(m => ({

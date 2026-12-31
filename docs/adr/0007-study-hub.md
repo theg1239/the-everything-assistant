@@ -20,6 +20,7 @@ The hub should say what matters to one student today. Fixed sections cannot, so 
 - A changing number typed by hand is refused, even if it appears nowhere in the records.
 - A letter is read hours later, so it uses dates, not "in 4 days 2 hr".
 - Code checks only what is exact: names of facts, formulas, links, images and HTML. Whether a claim, note or sentence is right is the reviewing model's decision, never a word list.
+- A run stops at a limit of tokens the model has not seen before. Repeated input comes from the provider's cache, and counting it threw good pages away after one correction. A review does not use up a step.
 - Unclear wording gets one more try and never costs the student the page (`lib/dream/agent.ts`).
 
 **Honest about dates**

@@ -14,7 +14,7 @@ import { vtopOptionSchema, type VtopCommand, type VtopProxyResult } from './vtop
 import { callTaskProxy, type VtopRunRequest } from './vtop-proxy'
 import { AUTH_REJECTED_ERROR_KINDS } from './vtop-errors'
 import { chooseRows, identity } from './vtop-resolve'
-import { formError, formFields, receipt } from './vtop-forms'
+import { facilities, formError, formFields, receipt } from './vtop-forms'
 import { keepFiles } from './vtop-files'
 
 const stored = z.object({
@@ -63,6 +63,7 @@ const failures: Record<string, string> = {
   rate_limited: 'vtop is busy. try again in a few minutes.',
   timeout: 'vtop took too long. try again.',
   not_enrolled: 'that course isn’t on your timetable this semester.',
+  not_listed: 'vtop doesn’t list that course there.',
   not_found: 'nothing has been uploaded here yet.',
   cli_unavailable: 'the portal client is unavailable. try again later.',
   unsupported_command: 'this form is unavailable here. open vtop to complete it.',
@@ -154,7 +155,8 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
   const { input, chosen } = state
   const command = commandOf(input)
   const flags: NonNullable<VtopRunRequest['flags']> = {}
-  if ('semester' in input && input.semester) flags.semester = 'list'
+  if ('semester' in input && input.semester && flagsOf(command).includes('semester'))
+    flags.semester = 'list'
   const courses =
     'kind' in input || ('course' in input && input.course) ? await theirCourses(ctx.userId) : []
   const choices = (state.card.choices ?? []).filter(c => chosen[c.field])
@@ -230,6 +232,12 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
             },
             signal: ctx.signal,
           })
+    if (field === 'course' && 'kind' in input && found?.rows.length === 0)
+      return {
+        ...failure('not_listed'),
+        choices,
+        data: options.map(option => option.label).join('\n'),
+      }
     const picked = found?.sure && (step.multiple || found.rows.length === 1) ? found.rows : []
     if (!picked.length) {
       const index = choices.findIndex(choice => choice.field === field)
@@ -286,12 +294,17 @@ async function draft(state: State, run: Run, event?: StudentAction): Promise<Vie
       fresh: true,
     })
   let fields = card.fields
+  let { data } = card
   if (command === 'facility' && fields && event) {
     fields = fields.map(f => ({ ...f, value: values[f.name]! }))
   } else {
     let result = await discover(values)
     if (!result.success) return failure(result.errorKind)
     fields = formFields(input, result, values)
+    if (command === 'facility')
+      data = facilities(result)
+        .closed.map(o => [o.label, o.description].join(' · '))
+        .join('\n')
     for (let n = 0; command === 'nightslip' && n < 4; n++) {
       const controls = fields.filter(f =>
         ['costCentreId', 'roomTypeId', 'buildingId', 'eventId', 'fromTime'].includes(f.name)
@@ -316,10 +329,10 @@ async function draft(state: State, run: Run, event?: StudentAction): Promise<Vie
     const error = formError(fields)
     const changed = fields.some(f => event.fields[f.name] !== f.value)
     if (!error && !changed)
-      return { status: 'review', message: 'review your ' + title + ' request', fields }
-    return { status: 'form', message: error ?? 'check the updated choices', fields }
+      return { status: 'review', message: 'review your ' + title + ' request', fields, data }
+    return { status: 'form', message: error ?? 'check the updated choices', fields, data }
   }
-  return { status: 'form', message: title + ' request', fields }
+  return { status: 'form', message: title + ' request', fields, data }
 }
 
 async function checkRequest(state: State, run: Run, submit: boolean): Promise<View> {
@@ -417,9 +430,9 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
   const { input, card, attempted } = state
   if (
     'command' in input &&
-    !input.semester &&
-    !input.category &&
-    (!input.course || !flagsOf(input.command).includes('course'))
+    !(['semester', 'category', 'course'] as const).some(
+      name => input[name] && flagsOf(input.command).includes(name)
+    )
   ) {
     const part = campusPart(input.command)
     if (part) {
@@ -464,10 +477,7 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
       view.status === 'completed' &&
       view.data
     ) {
-      const picked = state.chosen.semester?.[0]?.label
-      state.gradeTerms = picked ? [picked.toLowerCase()] : ['current']
-      if (picked && input.semester === 'previous' && event?.action !== 'select')
-        state.gradeTerms.push(input.semester.toLowerCase())
+      state.gradeTerms = [state.chosen.semester?.[0]?.label.toLowerCase() ?? 'current']
     }
     return view
   }

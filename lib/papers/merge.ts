@@ -46,15 +46,22 @@ function combine(searches: Search[]): ToolCall {
   }
 }
 
+const narrows = (search: Search, group: Search[]) =>
+  group.every(({ codes }) => search.codes.length < codes.length) &&
+  search.codes.every(code => group.some(({ codes }) => codes.includes(code)))
+
 export function mergePapers(tools: ToolCall[]): ToolCall[] {
   const groups: Search[][] = []
   for (const search of tools.map(finished)) {
     if (!search) continue
     const group = groups.find(g => g.some(s => s.codes.some(code => search.codes.includes(code))))
-    if (group) group.push(search)
-    else groups.push([search])
+    if (!group) groups.push([search])
+    else if (narrows(search, group)) group.splice(0, group.length, search)
+    else group.push(search)
   }
+  if (!groups.length) return tools
   const cards = new Map(groups.map(group => [group[0]!.tool, combine(group)]))
-  const merged = new Set(groups.flatMap(group => group.slice(1).map(s => s.tool)))
-  return tools.filter(tool => !merged.has(tool)).map(tool => cards.get(tool) ?? tool)
+  return tools.flatMap(tool =>
+    tool.toolName === 'findPastPapers' && tool.state === 'result' ? (cards.get(tool) ?? []) : tool
+  )
 }

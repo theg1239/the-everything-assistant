@@ -50,5 +50,5 @@ export async function POST(req: Request) {
   })
   const tail = computeMessagesToAppend(existing, messages)
   await saveMessagesInOrder(chat.id, tail, existing.length)
-  return Response.json({ chatId: chat.id, path: chat.path })
+  return Response.json({ chatId: chat.id, path: chat.path, title: chat.title })
 }

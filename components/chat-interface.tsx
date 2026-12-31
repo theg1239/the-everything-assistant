@@ -11,6 +11,7 @@ import {
   useMemo,
 } from 'react'
 import { messageText, messageTools, type AppUIMessage } from '@/lib/chat-message'
+import { announceChat } from '@/lib/announce-chat'
 import { isRecord } from '@/lib/json'
 import dynamic from 'next/dynamic'
 import { useStore } from 'zustand'
@@ -460,18 +461,7 @@ function PureChatInterfaceComponent({
                 keepChat(resolvedChatId, own)
                 const title = extractTitleFromContent(pendingQuestion.current)
                 setCurrentChatTitle(title)
-                const now = new Date().toISOString()
-                window.dispatchEvent(
-                  new CustomEvent('newChatCreated', {
-                    detail: {
-                      id: resolvedChatId,
-                      title,
-                      path: chatPath(resolvedChatId),
-                      createdAt: now,
-                      updatedAt: now,
-                    },
-                  })
-                )
+                announceChat({ id: resolvedChatId, title, path: chatPath(resolvedChatId) })
               }
               const sent = sendingDraft.current
               sendingDraft.current = null
@@ -585,6 +575,7 @@ function PureChatInterfaceComponent({
     setShowFullChat(initialMessages.length > 0)
   }, [initialMessages.length, setShowFullChat])
 
+  const submitPending = useRef((question: string) => setInput(question))
   const guest = useGuestSession({
     isGuest,
     shared,
@@ -593,7 +584,7 @@ function PureChatInterfaceComponent({
     inputStore,
     setUiMessages: setMessages,
     setShowFullChat,
-    onSendPendingQuestion: setInput,
+    onSendPendingQuestion: question => void submitPending.current(question),
   })
   useLayoutEffect(() => {
     guestRef.current = guest
@@ -844,6 +835,10 @@ function PureChatInterfaceComponent({
       setLimit,
     ]
   )
+
+  useLayoutEffect(() => {
+    submitPending.current = question => void submitQuestion(question)
+  })
 
   const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()

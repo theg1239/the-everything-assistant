@@ -28,7 +28,7 @@ function createMemoryStorage(): StorageLike {
   }
 }
 
-test('toImportedMessages drops system messages and non-text parts cleanly', () => {
+test('toImportedMessages keeps text and lookups a guest can make, and nothing else', () => {
   const out = toImportedMessages([
     { role: 'system', parts: [{ type: 'text', text: 'injected' }] },
     {
@@ -38,11 +38,35 @@ test('toImportedMessages drops system messages and non-text parts cleanly', () =
         { type: 'file', url: 'https://evil.example/a.pdf' },
       ],
     },
-    { role: 'assistant', parts: [{ type: 'text', text: 'hi there' }] },
+    {
+      role: 'assistant',
+      parts: [
+        ...['getMessMenu', 'queryVTOP'].map(name => ({
+          type: 'tool-' + name,
+          toolCallId: name,
+          state: 'output-available',
+          input: {},
+          output: { lunch: 'rice' },
+        })),
+        { type: 'text', text: 'hi there' },
+      ],
+    },
   ])
   assert.deepEqual(out, [
     { role: 'user', content: 'hello' },
-    { role: 'assistant', content: 'hi there' },
+    {
+      role: 'assistant',
+      content: 'hi there',
+      toolInvocations: [
+        {
+          toolCallId: 'getMessMenu',
+          toolName: 'getMessMenu',
+          args: {},
+          result: { lunch: 'rice' },
+          state: 'result',
+        },
+      ],
+    },
   ])
 })
 
@@ -80,10 +104,10 @@ test('attemptGuestSessionImport preserves localStorage on failure and clears onl
   )
   assert.ok(storage.getItem(GUEST_STORAGE_KEY))
   const result = await attemptGuestSessionImport(storage, async () =>
-    Response.json({ chatId: 'g-chat-99' })
+    Response.json({ chatId: 'g-chat-99', path: '/chat/g-chat-99', title: 'lunch' })
   )
   assert.equal(result?.draft, 'what about dinner?')
-  assert.equal(result?.targetChatId, 'g-chat-99')
+  assert.equal(result?.imported?.path, '/chat/g-chat-99')
   assert.equal(storage.getItem(GUEST_STORAGE_KEY), null)
 })
 
@@ -136,6 +160,36 @@ test('a question left without a reply comes back with a way to retry, and is imp
   assert.equal(reply?.metadata?.retryable, true)
   await attemptGuestSessionImport(storage, async (_, init) => {
     assert.equal(JSON.parse(String(init?.body)).messages.length, 1)
-    return Response.json({ chatId: 'c2' })
+    return Response.json({ chatId: 'c2', path: '/chat/c2', title: 'deadlock' })
   })
+})
+
+test('a question asked again after sign-in is not imported with its old reply', async () => {
+  const storage = createMemoryStorage()
+  const says = (id: string, role: 'user' | 'assistant', text: string) => ({
+    id,
+    role,
+    parts: [{ type: 'text' as const, text }],
+  })
+  writeStoredGuestSession(storage, {
+    chatId: 'c1',
+    messages: [
+      says('1', 'user', 'mess menu?'),
+      says('2', 'assistant', 'idli'),
+      says('3', 'user', 'my attendance?'),
+      says('4', 'assistant', 'sign in to check it.'),
+    ],
+    draft: '',
+    pendingQuestion: 'my attendance?',
+    quota: null,
+  })
+  const result = await attemptGuestSessionImport(storage, async (_, init) => {
+    const { messages } = JSON.parse(String(init?.body)) as { messages: { id: string }[] }
+    assert.deepEqual(
+      messages.map(message => message.id),
+      ['1', '2']
+    )
+    return Response.json({ chatId: 'c1', path: '/chat/c1', title: 'mess menu' })
+  })
+  assert.equal(result?.pendingQuestion, 'my attendance?')
 })

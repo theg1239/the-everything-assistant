@@ -10,7 +10,7 @@
 4. Stream the answer. The model may take up to ten tool steps, and the last step must be words.
 5. Save the text, the tool calls and the token count.
 
-Guests go through `app/api/guest-chat/route.ts`. Their history stays in the browser, they get the public tools only, and nothing they say is saved.
+Guests go through `app/api/guest-chat/route.ts`. Their history stays in the browser, they get the public tools only (`lib/guest-tools.ts`), and nothing they say is saved until they sign in.
 
 ## Messages
 
@@ -50,7 +50,7 @@ Defined in `lib/tools.ts` and the files it uses.
 | `getFacultyInfo`                                           | `public/faculty.json`                              | yes    |
 | `getSyllabus`                                              | `public/syllabi.json`                              | yes    |
 | `findPastPapers`                                           | Our archive and two other sites                    | yes    |
-| `readDocuments`                                            | What is inside papers and syllabi it found         | yes    |
+| `readDocuments`                                            | What is inside papers, syllabi and VTOP files      | yes    |
 | `thinkFirst`                                               | Nothing. The rest of the reply thinks at medium    | yes    |
 | `getMessMenu`                                              | The current menus                                  | yes    |
 | `getPlacementInfo`                                         | `public/placements`                                |        |

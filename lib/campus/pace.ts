@@ -35,11 +35,9 @@ export function shouldRead(
   now: number
 ) {
   const since = (time: Date | null | undefined) => (time ? now - +time : Infinity)
-  const due = outdated(part, read.at, now)
   if (read.asked)
-    return (
-      since(read.at) >= askGap &&
-      since(read.visited) >= (!due ? askGap : read.failed ? retryGap : 0)
-    )
-  return due && ((!read.at && !read.failed) || since(read.visited) >= visitGap)
+    return since(read.at) >= askGap && since(read.visited) >= (read.failed ? retryGap : 0)
+  return (
+    outdated(part, read.at, now) && ((!read.at && !read.failed) || since(read.visited) >= visitGap)
+  )
 }

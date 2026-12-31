@@ -2,7 +2,9 @@ import { z } from 'zod'
 import { vtopFileSchema, vtopOptionSchema } from './vtop-schema'
 
 const words = z.string().trim().min(1).max(200)
-const semester = words.optional().describe('semester name, previous, or list. omit for current')
+const semester = words
+  .optional()
+  .describe('semester by its full name, such as fall semester 2025-26, or list. omit for current')
 export const recordInput = z.object({
   command: z.enum([
     'profile',

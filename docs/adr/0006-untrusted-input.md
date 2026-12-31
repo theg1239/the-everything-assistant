@@ -44,7 +44,7 @@ Answers contain text from models, web pages, VTOP and other students. Chats can 
 
 **Guests**
 
-- Only plain text survives the move into an account (`lib/guest-import.ts`).
+- Text and the results of finished public lookups survive the move into an account (`lib/guest-import.ts`). A lookup outside `GUEST_TOOLS`, an unfinished one or one over 100,000 characters is dropped. Links in it pass the same checks as any other answer when it is drawn.
 - IPv6 guests are counted by network, after the address is written in its one standard form.
 
 **Server actions** (`lib/action.ts`)

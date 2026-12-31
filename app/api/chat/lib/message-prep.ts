@@ -1,111 +1,10 @@
-import { isVtopTool } from '@/lib/sanitize-tools'
-import { taskCard } from '@/lib/vtop-contract'
-import { modelView } from '@/lib/vtop-tool'
+import { convertToModelMessages, type ModelMessage, type ToolSet } from 'ai'
 import { answerText } from '@/lib/answers/parse'
-import type { FilePart, ModelMessage, TextPart } from 'ai'
-
-import type { StoredMessage } from '@/lib/chat-message'
+import { fromStored, type StoredMessage } from '@/lib/chat-message'
 import { WORD } from '@/lib/word-type'
 import { isUpload } from './linked-files'
-import { isRecord, readString, type UnknownRecord } from './tool-helpers'
 
-type ToolInvocationLike = {
-  toolName?: string
-  args?: unknown
-  result?: unknown
-}
-
-const records = (value: unknown): UnknownRecord[] =>
-  Array.isArray(value) ? value.filter(isRecord) : []
-
-const nonEmptyArray = (value: unknown): unknown[] | null =>
-  Array.isArray(value) && value.length > 0 ? value : null
-
-function describeVTOPPayload(payload: UnknownRecord, command: string): string {
-  const card = taskCard.safeParse(payload)
-  if (card.success) return JSON.stringify(modelView(card.data))
-  if (payload.continuation) return 'this old selection expired'
-  const formatted = readString(payload, 'formatted_content')
-  if (formatted) return formatted
-  const summary = readString(payload, 'summary')
-  if (summary) return summary
-
-  const rawData = payload.data || payload.output
-  if (!rawData) return ''
-  if (typeof rawData === 'string') {
-    return rawData.substring(0, 500) + (rawData.length > 500 ? '...' : '')
-  }
-  if (Array.isArray(rawData)) {
-    return `Retrieved ${rawData.length} items for ${command}`
-  }
-  return `Retrieved ${command} data from VTOP`
-}
-
-function buildToolContextFromInvocation(toolCall: ToolInvocationLike): string {
-  const result = isRecord(toolCall.result) ? toolCall.result : null
-  if (!result) return ''
-
-  if (toolCall.toolName === 'knowledgeBase' && result.success && result.chunks) {
-    const knowledgeContext = records(result.chunks)
-      .map(chunk => (typeof chunk.content === 'string' ? chunk.content : '').trim())
-      .filter(Boolean)
-      .join('\n\n')
-      .slice(0, 6000)
-
-    if (knowledgeContext) {
-      return `\n\n[INTERNAL - KNOWLEDGE BASE]:\n${knowledgeContext}\n\nUse this to answer the user. Do not include this block in your response.`
-    }
-    return ''
-  }
-
-  if (isVtopTool(toolCall.toolName) && (result.success || result.taskId)) {
-    const args = isRecord(toolCall.args) ? toolCall.args : null
-    const command = readString(result, 'command') || readString(args, 'command') || 'data'
-    const dataContext = describeVTOPPayload(result, command)
-
-    return dataContext
-      ? `\n\n[INTERNAL - VTOP ${command.toUpperCase()}]:\n${dataContext}\n\nUse this to answer the user. Do not include this block in your response.`
-      : ''
-  }
-
-  const papers = nonEmptyArray(result.papers)
-  if (papers) {
-    return `\n\n[INTERNAL - PAPERS]: ${papers.length} paper links returned. Contents have not been read. Do not include this block in your response.`
-  }
-
-  const faculty = nonEmptyArray(result.faculty)
-  if (faculty) {
-    return `\n\n[INTERNAL - FACULTY]: Found ${faculty.length} faculty members. Do not include this block in your response.`
-  }
-
-  const companies = nonEmptyArray(result.companies)
-  if (companies) {
-    return `\n\n[INTERNAL - COMPANIES]: Found ${companies.length} companies. Do not include this block in your response.`
-  }
-
-  const data = isRecord(result.data) ? result.data : null
-  if (data?.todayMenu) {
-    return `\n\n[INTERNAL - MESS MENU]: Retrieved menu for ${String(data.messType)}. Do not include this block in your response.`
-  }
-
-  const issueUrl = readString(result, 'issueUrl')
-  if (
-    (toolCall.toolName === 'submitFeedback' || toolCall.toolName === 'contributeKnowledge') &&
-    issueUrl
-  ) {
-    return `\n\n[INTERNAL - META]: Feedback logged at ${issueUrl}. Do not include this block in your response.`
-  }
-
-  return ''
-}
-
-export function enhanceMessagesWithToolContext(messages: StoredMessage[]): StoredMessage[] {
-  return messages.map(message => {
-    if (message.role !== 'assistant' || !message.toolInvocations?.length) return message
-    const context = message.toolInvocations.map(buildToolContextFromInvocation).join('')
-    return { ...message, content: message.content + context }
-  })
-}
+const ROOM_FOR_RESULTS = 60_000
 
 const MODEL_MEDIA_TYPES = new Set([
   'application/pdf',
@@ -115,29 +14,55 @@ const MODEL_MEDIA_TYPES = new Set([
   'image/gif',
 ])
 
-export function prepareFinalMessages(history: StoredMessage[]) {
-  const messages: ModelMessage[] = []
-  for (const m of enhanceMessagesWithToolContext(history)) {
-    if (
-      m.role === 'assistant' &&
-      (m.metadata?.retryable || m.toolInvocations?.some(tool => tool.toolName === 'chatTurn'))
+function forModel(message: StoredMessage): StoredMessage | [] {
+  if (message.role === 'user') {
+    const attachments = message.attachments?.filter(
+      ({ url, contentType }) =>
+        MODEL_MEDIA_TYPES.has(contentType) || (contentType === WORD && isUpload(url))
     )
-      continue
-    const text = m.content
-    if (m.role === 'assistant') {
-      const content = answerText(text)
-      if (content.trim()) messages.push({ role: 'assistant', content })
-      continue
-    }
-    if (m.role !== 'user') continue
-    const parts: Array<TextPart | FilePart> = []
-    if (text.trim()) parts.push({ type: 'text', text })
-
-    for (const { url, contentType } of m.attachments ?? [])
-      if (MODEL_MEDIA_TYPES.has(contentType) || (contentType === WORD && isUpload(url)))
-        parts.push({ type: 'file', data: url, mediaType: contentType })
-
-    if (parts.length) messages.push({ role: 'user', content: parts })
+    return message.content.trim() || attachments?.length ? { ...message, attachments } : []
   }
+  const calls = message.toolInvocations ?? []
+  if (
+    message.role !== 'assistant' ||
+    message.metadata?.retryable ||
+    calls.some(call => call.toolName === 'chatTurn')
+  )
+    return []
+  return {
+    ...message,
+    content: answerText(message.content),
+    toolInvocations: calls
+      .filter(call => call.toolName !== 'thinkFirst')
+      .map(call => ({ ...call, args: call.args ?? {} })),
+    attachments: [],
+  }
+}
+
+function keepLatestResults(messages: ModelMessage[]) {
+  let room = ROOM_FOR_RESULTS
   return messages
+    .toReversed()
+    .map(message => {
+      if (message.role !== 'tool') return message
+      const content = message.content.map(part => {
+        if (part.type !== 'tool-result' || !('value' in part.output)) return part
+        const { value } = part.output
+        const text = typeof value === 'string' ? value : JSON.stringify(value)
+        const kept = text.slice(0, room)
+        room -= kept.length
+        if (kept === text) return part
+        const output = { type: 'text' as const, value: `${kept} [cut here to save room]` }
+        return { ...part, output }
+      })
+      return { ...message, content }
+    })
+    .reverse()
+}
+
+export async function prepareFinalMessages(history: StoredMessage[], tools: ToolSet = {}) {
+  const messages = history.flatMap(forModel).map(fromStored)
+  return keepLatestResults(
+    await convertToModelMessages(messages, { tools, ignoreIncompleteToolCalls: true })
+  )
 }

@@ -59,6 +59,13 @@ export function changedFields(fields: Fields, changes: z.infer<typeof requestCha
   )
 }
 
+export function facilities(result: VtopProxyResult) {
+  const { open = [], closed = [] } = Object.groupBy(result.step?.options ?? [], o =>
+    /registered|full|unavailable/i.test(o.description ?? '') ? 'closed' : 'open'
+  )
+  return { open, closed }
+}
+
 export function formFields(
   input: Request,
   result: VtopProxyResult,
@@ -66,12 +73,7 @@ export function formFields(
 ): Fields {
   const options = new Map<string, VtopOption[]>()
   if (input.kind === 'facility') {
-    options.set(
-      'facility',
-      (result.step?.options ?? []).filter(
-        o => !/registered|full|unavailable/i.test(o.description ?? '')
-      )
-    )
+    options.set('facility', facilities(result).open)
   } else {
     for (const [name, id, label] of result.tables?.[0]?.rows ?? []) {
       if (!name || !id || !label || !Object.hasOwn(labels, name)) continue

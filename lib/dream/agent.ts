@@ -117,7 +117,6 @@ export async function writeDream(
   }
   function count(tokens: LanguageModelUsage) {
     const row = normalizeTokenUsage(tokens)
-    usage.steps++
     usage.inputTokens += row.inputTokens
     usage.cachedInputTokens += row.cachedInputTokens
     usage.outputTokens += row.outputTokens
@@ -370,11 +369,12 @@ export async function writeDream(
       !!finished ||
       usage.steps >= (request ? 12 : 14) ||
       usage.outputTokens >= 15000 ||
-      usage.inputTokens >= 115000,
+      usage.inputTokens - usage.cachedInputTokens >= 115000,
     onError: () => {},
     onStepEnd({ usage: tokens, toolCalls, toolResults }) {
       if (finished && (toolCalls.length !== 1 || toolCalls[0]?.toolName !== 'finish'))
         finished = undefined
+      usage.steps++
       count(tokens)
       trace?.({ toolCalls, toolResults, usage: tokens })
     },

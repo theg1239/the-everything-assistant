@@ -26,6 +26,8 @@ type ToolCallDisplayProps = Actions & { toolCalls: ToolCallInput[] }
 
 const internal = new Set([...quietTools, 'musicPlayer', 'searchCourseCatalog', 'lookupCourseCode'])
 
+const unlisted = new Set(['not_enrolled', 'not_listed'])
+
 function commandOf(tool: ToolCallInput) {
   const command = readString(asRecord(tool.result)?.command) || readString(tool.args?.command)
   if (command) return command
@@ -238,8 +240,8 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
   for (const [index, tool] of toolCalls.entries()) {
     const name = tool.toolName || ''
     if (internal.has(name) || name.startsWith('mcp_') || asRecord(tool.result)?.hidden) continue
-    if (name === 'readDocuments' && asRecord(tool.result)?.success) continue
-    if (asRecord(tool.result)?.errorKind === 'not_enrolled') continue
+    if (name === 'readDocuments' && tool.result !== undefined) continue
+    if (unlisted.has(readString(asRecord(tool.result)?.errorKind) ?? '')) continue
     const key = name + ':' + (tool.toolCallId || tool.id || index)
     const current = calls.get(key)
     if (current && (current.result !== undefined || tool.result === undefined)) continue

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { announceChat } from '@/lib/announce-chat'
 import type { AppUIMessage } from '@/lib/chat-message'
 import type { ChatInputStore } from '@/lib/stores/chat-input-store'
 import { parseChatErrorBody } from '@/lib/chat-errors'
@@ -127,9 +128,12 @@ export function useGuestSession({
     setImportFailed(false)
     try {
       const result = await attemptGuestSessionImport(localStorage)
-      if (result?.targetChatId) {
-        savePostSignInHandoff(sessionStorage, { ...result, targetChatId: result.targetChatId })
-        router.push('/chat/' + encodeURIComponent(result.targetChatId))
+      if (result?.imported) {
+        const { chatId, path, title } = result.imported
+        const { draft, pendingQuestion } = result
+        savePostSignInHandoff(sessionStorage, { draft, pendingQuestion, targetChatId: chatId })
+        announceChat({ id: chatId, path, title })
+        router.push(path)
       } else if (result) applyHandoff(result)
     } catch {
       setImportFailed(true)

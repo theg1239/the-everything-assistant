@@ -79,13 +79,13 @@ test('suggested questions do not enter clipboard text or model history', () => {
   assert.equal(answerText('answer\n<Ask>send\u200b hidden</Ask>'), 'answer')
 })
 
-test('only assistant history is flattened and the stored text stays unchanged', () => {
+test('only assistant history is flattened and the stored text stays unchanged', async () => {
   const messages = [
     { id: 'u', role: 'user' as const, content: slider },
     { id: 'a', role: 'assistant' as const, content: sample },
   ]
-  const history = prepareFinalMessages(messages)
+  const history = await prepareFinalMessages(messages)
   assert.deepEqual(history[0]?.content, [{ type: 'text', text: slider }])
-  assert.equal(history[1]?.content, answerText(sample))
+  assert.deepEqual(history[1]?.content, [{ type: 'text', text: answerText(sample) }])
   assert.equal(messages[1]?.content, sample)
 })

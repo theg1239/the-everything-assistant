@@ -119,7 +119,7 @@ export async function scrapePlacementInfo({
     const matches = all.filter(
       offer =>
         offer.Company.toLowerCase().includes(filter) &&
-        (!campus || offer.Campus?.endsWith(' - ' + campus)) &&
+        (!campus || !offer.Campus || offer.Campus.endsWith(' - ' + campus)) &&
         (!branch || offer.Branch === branch) &&
         (!aboveLpa || parseFloat(offer.CTC) > aboveLpa)
     )

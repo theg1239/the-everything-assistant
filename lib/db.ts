@@ -535,7 +535,11 @@ export async function saveMessage(
 
 export async function saveMessagesInOrder(
   chatId: string,
-  messages: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }>,
+  messages: ReadonlyArray<{
+    role: 'user' | 'assistant'
+    content: string
+    toolInvocations?: unknown[]
+  }>,
   offset: number
 ): Promise<void> {
   if (messages.length === 0) return
@@ -547,6 +551,7 @@ export async function saveMessagesInOrder(
       chatId,
       role: message.role,
       content: message.content,
+      tool_invocations: toToolInvocationsJson(message.toolInvocations),
       created_at: new Date(firstAt + index),
     })),
   })

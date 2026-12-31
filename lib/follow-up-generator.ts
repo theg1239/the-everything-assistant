@@ -1,6 +1,7 @@
 import { generateText, Output } from 'ai'
 import { z } from 'zod'
 import { answerText } from '@/lib/answers/parse'
+import { readCampus } from '@/lib/campus/store'
 import { indiaDay } from '@/lib/campus/time'
 import { termNow } from '@/lib/data/academic-calendar'
 import { taskPrompt } from '@/lib/prompts'
@@ -28,6 +29,7 @@ export async function generateFollowUpSuggestions(
 ): Promise<string[]> {
   try {
     await enforceUserRateLimit(userId)
+    const { courses, linked } = await readCampus(userId)
     const result = await generateText({
       model: await languageModel('followUps'),
       ...taskPrompt('followUp', {
@@ -38,6 +40,10 @@ export async function generateFollowUpSuggestions(
         student: userMessage,
         answer: answerText(assistantMessage),
         cards: shown || undefined,
+        records: linked
+          ? undefined
+          : 'VTOP is not linked, so none of their own records can be opened',
+        courses: courses.map(({ code, title, faculty }) => [code, title, faculty].join(' · ')),
         calendar: termNow(indiaDay(new Date())),
       }),
       output: Output.object({ schema: ideas }),

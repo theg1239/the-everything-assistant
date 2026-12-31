@@ -42,6 +42,20 @@ test('searches for one course become one card that opens on the exam asked for',
   assert.equal(card.total, 2)
 })
 
+test('a search narrowed to fewer courses replaces the wide one', () => {
+  const wide = search('a', {}, [paper('1', 'FAT'), paper('2', 'FAT')])
+  Object.assign(wide.result as object, { courses: [{ code: 'BMAT202L' }, { code: 'PMAT501L' }] })
+  const cards = mergePapers([
+    wide,
+    search('b', {}, [paper('3', 'FAT')], 'PMAT501L'),
+    search('c', { examType: 'CAT-1' }, []),
+  ])
+  assert.deepEqual(
+    cards.map(card => [card.toolCallId, papers.parse(card.result).total]),
+    [['b', 1]]
+  )
+})
+
 test('two exams asked for, or an exam with no papers, open on all of them', () => {
   const both = mergePapers([
     search('a', { examType: 'CAT-1' }, [paper('1', 'CAT-1')]),

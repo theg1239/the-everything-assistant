@@ -1,11 +1,25 @@
 import * as z from 'zod'
+import type { ToolCall } from './chat-message'
+import { GUEST_TOOLS } from './guest-tools'
 
 export const MAX_IMPORTED_MESSAGES = 50
 export const MAX_IMPORTED_MESSAGE_CHARS = 32_000
 
-export type ImportedMessage = { role: 'user' | 'assistant'; content: string }
+export type ImportedMessage = {
+  role: 'user' | 'assistant'
+  content: string
+  toolInvocations?: ToolCall[]
+}
 
+const MAX_RESULT_CHARS = 100_000
 const textPartSchema = z.object({ type: z.literal('text'), text: z.string() })
+const lookupPartSchema = z.object({
+  type: z.templateLiteral(['tool-', z.string()]).refine(type => GUEST_TOOLS.has(type.slice(5))),
+  toolCallId: z.string().min(1).max(200),
+  state: z.literal('output-available'),
+  input: z.record(z.string(), z.unknown()).optional(),
+  output: z.unknown().refine(output => (JSON.stringify(output) ?? '').length <= MAX_RESULT_CHARS),
+})
 
 const importMessageSchema = z.object({
   role: z.enum(['user', 'assistant', 'system']),
@@ -33,7 +47,18 @@ export function toImportedMessages(raw: unknown[]): ImportedMessage[] {
         })
         .join('')
         .slice(0, MAX_IMPORTED_MESSAGE_CHARS)
-      return content.trim() ? [{ role: parsed.data.role, content }] : []
+      if (!content.trim()) return []
+      const { role } = parsed.data
+      const toolInvocations =
+        role === 'user'
+          ? []
+          : parsed.data.parts.flatMap((part): ToolCall[] => {
+              const { data } = lookupPartSchema.safeParse(part)
+              if (!data) return []
+              const { type, toolCallId, input: args, output: result } = data
+              return [{ toolCallId, toolName: type.slice(5), args, result, state: 'result' }]
+            })
+      return [{ role, content, ...(toolInvocations.length && { toolInvocations }) }]
     })
     .slice(-MAX_IMPORTED_MESSAGES)
 }

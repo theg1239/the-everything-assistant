@@ -9,9 +9,9 @@ const messageSchema = z.object({
 })
 
 const suggestionRequestSchema = z.object({
-  assistantMessage: z.string().min(1).max(4000),
+  assistantMessage: z.string().min(1).max(8000),
   userMessage: z.string().max(4000).optional(),
-  shown: z.string().max(5000).optional(),
+  shown: z.string().max(10_000).optional(),
   conversationHistory: z.array(messageSchema).max(6).optional(),
 })
 

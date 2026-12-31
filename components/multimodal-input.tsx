@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { warmChatMarkdown } from './chat-markdown'
 import { FileTile } from '@/components/file-tile'
+import { answerText } from '@/lib/answers/parse'
 import { useFileDrop } from '@/hooks/use-file-drop'
 import { isOldWord, isWord } from '@/lib/word-type'
 import type { DraftFile } from '@/hooks/use-uploads'
@@ -338,7 +339,10 @@ const PureMultimodalInput = ({
     const timer = setTimeout(async () => {
       const recentMessages = (getRecentMessages?.() ?? []).slice(-6).map(({ role, content }) => ({
         role,
-        content: content.replace(/\s+/g, ' ').trim().slice(0, 240),
+        content: (role === 'assistant' ? answerText(content) : content)
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 240),
       }))
       try {
         const response = await fetch('/autocomplete', {

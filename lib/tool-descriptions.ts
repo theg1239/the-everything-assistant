@@ -66,7 +66,7 @@ export const descriptions = {
   },
   readDocuments: {
     description:
-      'Read inside papers from findPastPapers or a syllabus from getSyllabus: type out or solve questions, compare topics, quiz, or see what a module covers. `missed` lists files that could not be opened.',
+      'Read inside papers from findPastPapers, a syllabus from getSyllabus or PDF files from getVTOPFiles: summarize or type out or solve questions, compare topics, quiz, or see what a module covers. `missed` lists files that could not be opened and why. Tell them the reason. Papers already typed out earlier in the chat need no second look.',
     urls: 'Links exactly as those tools returned them.',
   },
   calculate: {
@@ -145,7 +145,7 @@ export const descriptions = {
   },
   queryVTOP: {
     description:
-      'Open VTOP for a record the saved ones do not have, an earlier semester, or a refresh the student asked for. da is assignment deadlines, msg is class messages, cgpa also has credits, and course-allocation lists who teaches a course with slots and rooms.',
+      'Open VTOP for a record the saved ones do not have, an earlier semester, or a refresh the student asked for. da is assignment deadlines, msg is class messages, cgpa also has the credits of all semesters together, facility lists the gym, pool and courts, and course-allocation lists who teaches the courses on offer with slots and rooms, never what the student is registered for.',
   },
   getVTOPFiles: {
     description:
@@ -153,7 +153,7 @@ export const descriptions = {
   },
   requestVTOP: {
     description:
-      'Draft a leave, night slip or facility request when they want to apply. The student reviews and sends it from the card. To see the status of one, use queryVTOP.',
+      'Draft a leave, night slip or facility request when they want to apply. A facility is the gym, swimming pool, a court or anything else booked on VTOP. `choices` is what is open and `data` what is not, so say when the one they want is full. The student reviews and sends it from the card. To see the status of one, use queryVTOP.',
   },
   continueVTOP: {
     description:

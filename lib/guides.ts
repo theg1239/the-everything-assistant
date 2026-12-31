@@ -1089,15 +1089,15 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'list',
             items: [
-              'group A: bioengineering, biotechnology, chemical and civil.',
-              'group B: all CSE branches, IT, ECE, EEE, EIE, mechanical, mechatronics, aerospace and similar.',
+              'group A: biotechnology, chemical and civil.',
+              'group B: all CSE branches, IT, ECE, EEE, EIE, mechanical and every other branch.',
               'group C: civil with L&T.',
             ],
           },
           {
             type: 'paragraph',
             content:
-              'a refundable caution deposit of ₹5,000 is added in the first year. students who joined earlier pay the fee set for their own year.',
+              'a refundable caution deposit of ₹5,000 is added in the first year. this is for students who joined in 2026-27; earlier batches can see their own fee on VTOP.',
           },
         ],
       },

@@ -4,11 +4,11 @@ export const VIT_COMPREHENSIVE_KNOWLEDGE = `
 ## UNIVERSITY OVERVIEW
 from the university's own 2026-27 disclosures, https://vit.ac.in/files/AICTE-Mandatory-Disclosure-2026-27-VIT-Vellore.pdf and https://vit.ac.in/files/VIT-UGC-Mandatory-Disclosure-2026-27.pdf.
 - vellore campus: 372 acres, 3,281 regular teachers and 160 adjunct teachers
-- the other campuses in india are chennai, amaravati (vit-ap) and bhopal, each with its own fees and hostels. everything here is about vellore unless it says otherwise
+- the other campuses are chennai, amaravati (vit-ap) and bhopal, each with its own programmes, fees and hostels. a few programmes run at vit bangalore and vit mauritius. everything here is about vellore unless it says otherwise
 
 ### schools at vellore
 - scope, school of computer science and engineering
-- score, school of computer science engineering and information systems: it, software engineering, bca, mca. it used to be called site
+- score, school of computer science engineering and information systems: it, some cse specialisations, integrated m.tech software engineering, bca, b.sc computer science, mca. it used to be called site
 - sense, school of electronics engineering: ece, vlsi, electronics and computer engineering, embedded systems
 - select, school of electrical engineering: eee, electronics and instrumentation, control
 - smec, school of mechanical engineering
@@ -39,10 +39,11 @@ from the official site, https://viteee.vit.ac.in, read on 31 december 2026. date
 - marking: +4 for a right answer, -1 for a wrong one, 0 if left blank
 
 ### b.tech eligibility for 2027
-- born on or after 1 july 2004
+- class 12 passed in 2025 or 2026, or taken in 2027. passed in 2024 or earlier is not eligible
+- age: the official page says two things. its age limit section asks for a birth date on or after 1 july 2004, and its questions section says there is no age limit. someone born before that should ask the admissions office first
 - 60% overall in physics, chemistry and mathematics or biology in class 12, and at least 50% in mathematics or biology itself
 - 50% overall for sc/st applicants and for applicants from jammu and kashmir, ladakh and the northeastern states
-- mathematics applicants can take every b.tech programme. biology applicants can take only biology-related ones, such as biotechnology and bioinformatics
+- mathematics applicants can take every b.tech programme. biology applicants can take only biology-related ones, at vellore biotechnology, cse (bioinformatics) and health sciences and technology
 - no management quota and no lateral entry
 
 ### viteee rank, cutoffs and categories
@@ -65,10 +66,10 @@ separate applications, also until 31 may 2027:
 
 ### b.tech tuition fee 2026-27, vellore campus
 per year, from https://vit.ac.in/admission/ug/fee-structure. a refundable caution deposit of ₹5,000 is added in the first year.
-- group a (bioengineering, biotechnology, chemical, civil): category 1 ₹1,73,000, category 2 ₹2,32,000, category 3 ₹3,40,000, category 4 ₹3,65,000, category 5 ₹3,95,000
-- group b (all cse, it, ece, eee, eie, mechanical, mechatronics, aerospace and similar branches): category 1 ₹1,95,000, category 2 ₹3,04,000, category 3 ₹4,02,000, category 4 ₹4,45,000, category 5 ₹4,90,000
+- group a (biotechnology, chemical, civil): category 1 ₹1,73,000, category 2 ₹2,32,000, category 3 ₹3,40,000, category 4 ₹3,65,000, category 5 ₹3,95,000
+- group b (all cse branches, it, ece, eee, eie, mechanical and every other branch): category 1 ₹1,95,000, category 2 ₹3,04,000, category 3 ₹4,02,000, category 4 ₹4,45,000, category 5 ₹4,90,000
 - group c (civil with l&t): category 1 ₹2,07,000, category 2 ₹2,66,000, category 3 ₹3,74,000, category 4 ₹3,99,000, category 5 ₹4,29,000
-categories 1 to 4 count as scholarship categories, category 5 is the full fee, and category 0 pays no tuition. students who joined earlier pay the fee set for their own year.
+categories 1 to 4 count as scholarship categories, category 5 is the full fee, and category 0 pays no tuition. this is for students who joined in 2026-27. earlier batches can see their own fee on VTOP.
 
 ## FFCS (FULLY FLEXIBLE CREDIT SYSTEM) - DETAILED
 
@@ -313,12 +314,10 @@ counts from https://vit.ac.in/campuslife/sports, read on 31 december 2026.
 - 400 m track, 3 football fields, 2 cricket grounds, 2 hockey fields, 8 handball courts, 2 throwball courts
 - 4 tennis courts, 6 basketball courts, 5 volleyball courts, 3 squash courts
 - 29 badminton courts, 24 outdoor and 5 indoor
-- 24 table tennis boards, 3 snooker tables, chess areas
+- 24 table tennis boards, 3 snooker tables
 - swimming: men's pool 50 m by 25 m, women's pool 25 m by 12.5 m
-- gyms: fitty and stag fitty, indoor gym, trendset, and fitness rooms in several hostels
-    fitty is at chillout plaza near q block and good for freshers
-    the indoor gym is near the hostel office
-    trendset and a snooker hall are in the all mart building near gdn, just outside campus
+- gyms, all air-conditioned: trendset, fitty, stag fitty, the indoor gym for men, and fitness centres for women in a and b, c and d, g and j blocks. there are also 2 multi gyms for men and 3 for women
+- the physical education department, a gym and the snooker hall are in the vit shopping complex
 
 ### medical facilities
 from https://vit.ac.in/campuslife/healthservices, read on 31 december 2026. the health centre is in the dr. a. l. mudaliar (alm) block. help line and ambulance 0416 220 2000 or 0416 220 2217.
@@ -334,9 +333,9 @@ the university does not publish the shuttle's price or timing. this is what stud
 - costs 10 rupees per trip
 
 other transport:
-- railway station: katpadi junction, about 3 km from the campus. share autos and buses run between them, so agree the fare before getting in. the 10 rupee shuttle stays inside the campus
-- airports: chennai, about 140 km, and bengaluru, about 200 km
-- autos and taxis wait outside the gates. agree the fare first. long distance buses leave from the vellore new bus stand
+- railway station: katpadi junction, about 3 km from the campus. share autos and buses run between them, so agree the fare before getting in. the campus shuttle does not go there
+- airports: chennai, about 130 km or 2 and a half hours by road, and bengaluru, about 4 hours by road
+- long distance buses leave from the vellore new bus stand
 
 ## CLUBS AND CHAPTERS
 from the official club pages (https://vit.ac.in/campus-category/clubs) and chapter pages (https://vit.ac.in/campus-category/chapters), read on 31 december 2026. most of the lists were last edited in september 2024, so a club may have a new name, may have stopped, or may be too new to be listed. the university counts 164 clubs and chapters in 2026-27. it publishes no member counts and no ranking, so no club is officially the best or the biggest.
@@ -421,7 +420,7 @@ from the career development centre charts on https://vit.ac.in/cdc-tracker and h
 
 ### international rankings
 - qs world university rankings 2027: joint 597th. it was joint 691st in 2026
-- qs asia rankings 2027: 156th, as reported by the university
+- qs asia rankings 2026, the latest the university shows a certificate for: joint 156th
 - qs by subject 2026: engineering and technology 119th, computer science 86th, electrical and electronic engineering 87th, mathematics 104th, materials science 137th, mechanical engineering 148th, data science and ai 101-200, chemical engineering 201-250, civil engineering 201-275, art and design 201-300
 - times higher education world rankings 2026: 601-800 band
 - shanghai ranking (arwu) 2026: 601-700 band, as stated by the university
@@ -430,6 +429,6 @@ from the career development centre charts on https://vit.ac.in/cdc-tracker and h
 from the 2026-27 disclosures.
 - naac: a++ grade, 3.66 out of 4, fourth cycle
 - nba until 2031: chemical, electrical and electronics, electronics and instrumentation, and mechanical engineering
-- mba: aacsb and acbsp. b.sc (hons.) agriculture: icar, 2024 to 2029
+- vit business school: aacsb for all its programmes, and acbsp for the mba. b.sc (hons.) agriculture: icar, 2024 to 2029
 - the disclosures also mention abet without naming the programmes, so check https://www.abet.org for a branch
 `

@@ -135,3 +135,25 @@ test('a code typed beside a course name finds that course', () => {
   assert.match(searchCourseCatalog('data structres').results[0]!.name, /^data structures/i)
   assert.equal(searchCourseCatalog('zzzznonexistent').total, 0)
 })
+
+test('model papers are not counted as past papers of that exam', async t => {
+  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [] }))
+  const exam = (exam: string) => ({
+    subject: 'Complex Variables [BMAT201L]',
+    file_url: 'https://example.test/' + encodeURIComponent(exam),
+    exam,
+  })
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.startsWith('https://shared.test/')
+      ? shared(exam('FAT'), exam('MODEL FAT'))
+      : examCooker(
+          { title: 'Model FAT Complex Variables BMAT201L', url: 'https://example.test/model' },
+          { title: 'FAT Complex Variables BMAT201L', url: 'https://example.test/past' },
+          { title: 'Complex Variables BMAT201L', url: 'https://example.test/unlabelled' }
+        )
+  )
+  const names = async (exam?: string) =>
+    (await searchPapers('BMAT201L', exam)).papers.map(paper => paper.examType)
+  assert.deepEqual(await names('fat'), ['FAT', 'FAT'])
+  assert.deepEqual(await names(), ['FAT', 'MODEL FAT', 'MODEL FAT', 'FAT', ''])
+})

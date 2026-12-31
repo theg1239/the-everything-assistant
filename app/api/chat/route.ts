@@ -126,7 +126,10 @@ export async function POST(req: Request) {
             for (const [name, tool] of Object.entries(mcp?.tools ?? {})) {
               if (!(name in tools) && name !== 'chatTurn') tools[name] = tool
             }
-            if (!memory.memoryEnabled) delete tools.saveMemory
+            if (!memory.memoryEnabled) {
+              delete tools.saveMemory
+              delete tools.forgetMemories
+            }
             const role = payload.thinkHarder && features.thinkHarder ? 'thinkHarder' : 'chat'
             const [model, options] = await Promise.all([languageModel(role), providerOptions(role)])
             const start = () =>

@@ -40,7 +40,10 @@ Most students use a phone on a shared network. Two things make the site feel slo
 
 - The back button closes the top layer first (`useLayerHistory`). React rehearses effects in development, so the first history entry waits for the second run.
 - On a phone the sidebar is a drawer and starts closed. Narrowing a window puts it away and widening brings it back.
-- iOS keeps the page's height while the keyboard is open, so `components/mobile-viewport-fix.tsx` follows the visible height. Long pages keep their place.
+- iOS keeps the page's height while the keyboard is open, so `components/mobile-viewport-fix.tsx` follows the visible height and how far Safari pushed it down. It measures again a moment later, because Safari settles late. Long pages keep their place.
+- While a sent question is edited on a phone, the normal composer is away. While songs are searched, the artwork and controls are.
+- A swipe from the edge opens the sidebar only when no layer is open.
+- The end of a suggested sentence that does not fit in the field is cut, so it never lies over the buttons.
 - A layer grows from the click that opened it. Keyboard clicks have no place, so theirs open still.
 
 **Small platform facts**

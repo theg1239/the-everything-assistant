@@ -52,8 +52,7 @@ export async function getAutocompleteSuggestion(
       maxOutputTokens: 20,
     })
 
-    const suggestion = result.text.replace(/\s+/g, ' ').trim()
-    return suggestion
+    return result.text.replace(/\s+/g, ' ').trimEnd()
   } catch (error) {
     if (!signal.aborted) console.error('[autocomplete] failed to generate suggestion', error)
     return ''

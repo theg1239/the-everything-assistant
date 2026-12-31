@@ -12,5 +12,8 @@ const titled = [
 export const examsIn = (title: string) =>
   titled.flatMap(([pattern, name]) => (pattern.test(title) ? name : []))
 
+const practice = /\b(?:model|mock|sample)[\s_-]*(?:question\s*)?(?:cat|fat|paper|qp)/i
+export const isPractice = (...labels: string[]) => labels.some(label => practice.test(label))
+
 export const labelHasExamType = (label: string | undefined, examType: string): boolean =>
-  Boolean(label) && compact(label ?? '').includes(compact(examType))
+  compact(label ?? '').includes(compact(examType)) && !isPractice(label ?? '')

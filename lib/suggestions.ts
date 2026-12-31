@@ -23,10 +23,15 @@ export function openQuestions(now: Date) {
 
 const wordsOf = (text: string) =>
   (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(word => word.replace(/s$/, ''))
-const filler = new Set(wordsOf('a an the for of in on to me my some any all more and with from'))
+const filler = new Set([
+  '',
+  ...wordsOf('a an the for of in on to me my some any all more and with from i is are do does did'),
+])
+
+const lookup = /^(?:find|get|show|give|open|search|list|check|when|where|who|which)\b(.+)/i
 
 function repeats(line: string, seen: string[]) {
-  const ask = /^(?:find|get|show|give|open|search|list|check)\s+(.+)/i.exec(line)?.[1]
+  const ask = lookup.exec(line)?.[1]
   if (!ask) return false
   const wanted = wordsOf(ask).filter(word => !filler.has(word))
   return seen.some(text => {

@@ -46,7 +46,8 @@ function Field({
       className="sticky top-0 z-10 flex items-center rounded-xl bg-well pl-3 shadow-press"
       onSubmit={event => {
         event.preventDefault()
-        void submit()
+        if (link) void submit()
+        else if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       }}
     >
       <input
@@ -174,6 +175,10 @@ export function Songs() {
     const track = player.tracks.find(item => item.id === id)
     return track && track.id !== currentId && (isLink(text) || matches(track, text)) ? [track] : []
   })
+  const play = (id: string) => {
+    player.playTrack(id)
+    setText('')
+  }
   const queuedIds = new Set(queued.map(track => track.id))
   const shown = songList(player).filter(
     track => !queuedIds.has(track.id) && (isLink(text) || matches(track, text))
@@ -217,7 +222,7 @@ export function Songs() {
           <h3 className="px-2 pb-1 text-[.8125rem] font-normal text-muted-foreground">up next</h3>
           <ul>
             {queued.map(track => (
-              <Row key={track.id} song={track} onClick={() => player.playTrack(track.id)}>
+              <Row key={track.id} song={track} onClick={() => play(track.id)}>
                 <More track={track} />
               </Row>
             ))}
@@ -231,7 +236,7 @@ export function Songs() {
               key={track.id}
               song={track}
               on={track.id === currentId}
-              onClick={() => player.playTrack(track.id)}
+              onClick={() => play(track.id)}
             >
               <More track={track} />
             </Row>

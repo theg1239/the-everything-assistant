@@ -6,6 +6,7 @@ import { getPreferences, mergePreferences } from '../preferences'
 import { readCampus } from '../campus/store'
 import { context, reader } from './context'
 import { writeDream } from './agent'
+import { renameTicks } from './marks'
 
 const answer = z.string().max(500)
 const tick = z.boolean()
@@ -69,21 +70,18 @@ export async function rewrite(
   })
   if (!result.ok || !result.pages[0]) return null
   signal.throwIfAborted()
-  const draft = result.pages[0]
+  const { renamed, ...draft } = result.pages[0]
   const row = await prisma.$transaction(async tx => {
     const current = await latest(tx, userId, key)
     if (current?.id !== original?.id) return null
+    const marks = renameTicks(savedMarks.parse(current?.marks), renamed)
     return tx.hubPage.create({
-      data: { ...draft, userId, wish, writtenBy: 'student', marks: pageViewMarks(current) },
+      data: { ...draft, userId, wish, writtenBy: 'student', marks },
     })
   })
   if (!row) return null
   if (result.wish) await mergePreferences(userId, { dailyBriefing: { wish: result.wish } })
   return pageView(row)
-}
-
-function pageViewMarks(row: Row | null) {
-  return row ? pageView(row).marks : { ticks: {}, inputs: {}, answers: {} }
 }
 
 export async function undoMemory(userId: string, id: string) {

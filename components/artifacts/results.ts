@@ -29,6 +29,7 @@ const menuDay = (day: unknown) =>
         .replace(',', '')
         .toLowerCase()
     : ''
+const meals = (r: unknown) => fields(r, mealNames).map(row => ({ ...row, stacked: true }))
 const menu = (r: UnknownRecord) => {
   if (Array.isArray(r.matches)) {
     const rows = readRecords(r.matches).map(match => ({
@@ -43,10 +44,10 @@ const menu = (r: UnknownRecord) => {
     return records(
       readRecords(data.days).flatMap(day => [
         { title: menuDay(day.date), detail: place },
-        ...fields(day, mealNames),
+        ...meals(day),
       ])
     )
-  const rows = fields(data.todayMenu, mealNames)
+  const rows: RecordRow[] = meals(data.todayMenu)
   const title = menuDay(data.actualDate || data.requestedDate) || place
   if (title)
     rows.unshift({

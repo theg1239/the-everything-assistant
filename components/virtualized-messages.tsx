@@ -3,6 +3,7 @@ import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronUp } from '@/components/icons'
 import { MessageBubble, type MaximizedItem } from '@/components/message-bubble'
 import { messageTools, type AppUIMessage } from '@/lib/chat-message'
+import { quietTools } from '@/lib/quiet-tools'
 import { FollowUpSuggestions } from '@/components/follow-up-suggestions'
 import { Button } from '@/components/ui/button'
 
@@ -22,7 +23,7 @@ const restoreScrollAnchor = ({ container, fromBottom }: ScrollAnchor) => {
   container.scrollTop = container.scrollHeight - fromBottom
 }
 
-const unseen = ['knowledgeBase', 'saveMemory', 'webSearch', 'web_search', 'webExtract']
+const unseen = [...quietTools, 'webSearch', 'web_search', 'webExtract']
 const shownBy = (message: AppUIMessage) =>
   messageTools(message)
     .filter(tool => tool.result && !unseen.includes(tool.toolName))

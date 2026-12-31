@@ -46,7 +46,12 @@ export type Lookup =
   | { kind: 'menu'; hostel: 'mens' | 'ladies'; mess: 'special' | 'veg' | 'nonveg' }
   | { kind: 'papers' | 'syllabus' | 'web' | 'knowledge'; code: string; name: string }
 export type Reader = (query: Lookup, signal: AbortSignal) => Promise<unknown>
-export type Draft = { key: string; title: string; body: string }
+export type Draft = {
+  key: string
+  title: string
+  body: string
+  renamed?: { from: string; to: string }[]
+}
 type Request = { key: string; wish: string; show: (body: string) => void }
 const key = z.string().min(1).max(128)
 const review = z.object({
@@ -246,8 +251,15 @@ export async function writeDream(
         title: z.string().trim().min(1).max(80),
         body: z.string().trim().min(1).max(32000),
         lasting: z.boolean(),
+        renamed: z
+          .array(z.strictObject({ from: z.string().max(500), to: z.string().max(500) }))
+          .max(64)
+          .optional()
+          .describe(
+            'every Checklist task on this page whose wording you changed while it stays the same task, copied exactly. the student’s tick follows it. leave out tasks that are new or different.'
+          ),
       }),
-      execute: async ({ key, title, body, lasting: standing }) => {
+      execute: async ({ key, title, body, lasting: standing, renamed }) => {
         const errors = checkDraft(title + '\n' + body, facts)
         if (key !== target && (request || !evidence.pages.some(p => p.key === key)))
           errors.push('unknown page key')
@@ -259,7 +271,7 @@ export async function writeDream(
           usage.invented += errors.filter(e => e.includes('there is no fact')).length
           pages.delete(key)
         } else {
-          pages.set(key, { key, title, body })
+          pages.set(key, { key, title, body, ...(renamed?.length && { renamed }) })
           lasting = standing
           request?.show(body)
         }

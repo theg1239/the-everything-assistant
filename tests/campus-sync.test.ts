@@ -230,6 +230,19 @@ test(
     })
     const initial = await readCampus(userId)
     assert.deepEqual(initial.learned.map(m => m.text).sort(), ['new memory', 'retired'])
+    const { createMemoryTool } = await import('../lib/memory/memory-tools')
+    const { getToolExecutor } = await import('../app/api/chat/lib/tool-helpers')
+    const { id: noteId } = await prisma.memory.create({ data: { userId, content: 'likes tennis' } })
+    const { id: other } = await prisma.user.create({ data: {} })
+    const forget = (who: string, memoryIds: string[]) =>
+      getToolExecutor(createMemoryTool(who), 'forgetMemories')!({ memoryIds }) as Promise<{
+        success: boolean
+      }>
+    assert.equal((await forget(other, [noteId])).success, false)
+    assert.equal(await prisma.memory.count({ where: { id: noteId } }), 1)
+    assert.deepEqual(await forget(userId, [noteId]), { success: true, forgotten: 1 })
+    assert.equal(await prisma.memory.count({ where: { userId, content: 'likes tennis' } }), 0)
+    assert.equal((await forget(userId, [noteId])).success, false)
     assert.deepEqual(
       initial.pages.map(p => p.body),
       ['new']

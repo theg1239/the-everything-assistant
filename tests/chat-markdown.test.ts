@@ -3,6 +3,7 @@ import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { normalizeMath } from '../lib/markdown-math'
+import { mendTables } from '../lib/markdown-table'
 
 test('math in prose, tables and display equations renders with KaTeX', async () => {
   const source = String.raw`time \(\Theta(\log n)\)
@@ -68,4 +69,19 @@ test('an equation inside a quote keeps its lines and gains no quote marks', () =
 > $$
 > and $x + y$ end`
   )
+})
+
+test('a table whose rule row has too few or too many cells is still a table', async () => {
+  const table = (rule: string) => `| a | b \\| c | d |\n${rule}\n| 1 | 2 | 3 |`
+  const { Streamdown } = await import('streamdown')
+  for (const rule of ['|---|---:|', '|---|---|---|---|---|', '|---|---:|---|']) {
+    const html = renderToStaticMarkup(
+      createElement(Streamdown, { mode: 'static' }, mendTables(table(rule)))
+    )
+    assert.equal(html.match(/<td/g)?.length, 3, rule)
+  }
+  const code = '```\n' + table('|---|---|') + '\n```'
+  assert.equal(mendTables(code), code)
+  const whole = table('|---|---:|---|')
+  assert.equal(mendTables(whole), whole)
 })

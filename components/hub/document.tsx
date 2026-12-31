@@ -9,6 +9,7 @@ import type { PageMarks } from '@/lib/campus/types'
 import { webUrl } from '@/lib/output-url'
 import { FileLink } from '../file-link'
 import { PartBoundary } from '../part-boundary'
+import { Thinking } from '../ui/pending'
 import './document.css'
 
 const Sketch = lazy(() => import('./sketch'))
@@ -20,6 +21,7 @@ type Props = {
   ask: (wish: string) => void
   inspect: (name: string) => void
   streaming: boolean
+  reading: boolean
 }
 
 const Live = createContext<Pick<Props, 'facts' | 'inspect'> | null>(null)
@@ -87,7 +89,8 @@ const components: Components = {
   img: ({ alt }) => <>{alt}</>,
 }
 
-export function StudyDocument({ body, facts, marks, change, ask, inspect, streaming }: Props) {
+export function StudyDocument(props: Props) {
+  const { body, facts, marks, change, ask, inspect, streaming, reading } = props
   const source = useMemo(() => parseAnswer(body), [body])
   const page = useMemo(() => parsePage(body, facts), [body, facts])
   const partial = useMemo(
@@ -147,6 +150,7 @@ export function StudyDocument({ body, facts, marks, change, ask, inspect, stream
         {block.render({
           id: block.key,
           inputs,
+          reading,
           ask,
           change: (name, value) => change({ ...marks, inputs: { ...marks.inputs, [name]: value } }),
           picked: 'name' in block.data ? Object.hasOwn(marks.inputs, block.data.name) : undefined,
@@ -180,7 +184,11 @@ export function StudyDocument({ body, facts, marks, change, ask, inspect, stream
       <article className="study-document" aria-busy={streaming}>
         {partial && (
           <button type="button" className="study-partial" onClick={() => inspect('')}>
-            part of this page needs a record that has not been read
+            {reading ? (
+              <Thinking>reading your records from VTOP</Thinking>
+            ) : (
+              'part of this page needs a record that has not been read'
+            )}
           </button>
         )}
         {groups.map(({ start, blocks, card }) => {

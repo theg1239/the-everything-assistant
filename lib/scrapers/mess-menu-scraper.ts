@@ -105,6 +105,11 @@ async function loadMenuData(endpoint: string, signal?: AbortSignal): Promise<Mes
   return data
 }
 
+const shortDay = (day: string) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+    .format(Date.parse(day))
+    .toLowerCase()
+
 export async function getMessMenu(
   hostelType?: 'mens' | 'ladies',
   messType?: 'special' | 'veg' | 'nonveg',
@@ -133,11 +138,16 @@ export async function getMessMenu(
     const start = days[0]?.date
     const end = days.at(-1)?.date
     const availableDateRange = start && end ? { start, end } : undefined
-    const range = availableDateRange ? `menu runs from ${start} to ${end}` : 'no menu published yet'
+    const range =
+      start && end
+        ? `menu runs from ${shortDay(start)} to ${shortDay(end)}`
+        : 'no menu published yet'
     if (dish) {
       const needle = dish.toLowerCase()
+      const left = days.filter(day => day.date >= today).length
+      const from = requestedDate || left >= 7 || !start ? today : start
       const matches = days.flatMap(day => {
-        if (day.date < today) return []
+        if (day.date < from) return []
         return Object.entries(organizeMenuByMealType(day.menu)).flatMap(([meal, foods]) => {
           if (mealType && meal !== mealType) return []
           const items = foods.filter(food => food.toLowerCase().includes(needle))
@@ -149,9 +159,9 @@ export async function getMessMenu(
         matches,
         availableDateRange,
         message:
-          matches.length || !end || today > end
+          matches.length || !end || from > end
             ? range
-            : `no ${needle} listed from ${today} through ${end}`,
+            : `no ${needle} listed from ${shortDay(from)} to ${shortDay(end)}`,
       }
     }
     const todayMenu = days.find(day => day.date === today)

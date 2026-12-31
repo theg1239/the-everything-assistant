@@ -10,9 +10,10 @@
 **Past papers** (`lib/papers`)
 
 - A title is looked up by the codes it matches as well as its words. The collections spell titles differently, so words alone missed most papers for some courses.
-- One file can hold several exams. It is listed under each of them.
+- One file can hold several exams. It is listed under each of them. A model paper is never counted as a past paper of that exam (`lib/scrapers/exam-type.ts`), and a paper whose exam nobody recorded is not given the one asked for.
 - A collection may file a paper under a whole academic year. A search for 2025 finds the winter of 2024-25 and not its fall (`lib/papers/held-in.ts`). When the term is unknown, either year finds it. The year menu on a card follows the same rule.
 - The model often searches twice, once for an exam and once without. Results for the same course become one card that opens on the exam or year asked for (`lib/papers/merge.ts`).
+- A search for a year, term or exam never answers with others. When nothing matches, the result lists what does exist, and the student chooses (`paperKinds` in `lib/papers/held-in.ts`).
 - All sources are searched at once. One that fails is named and the others still answer.
 - People often leave out the last letter of a code, so `BCSE302` finds `BCSE302L`.
 - Our own uploads are stored as `CAT-1`, callers send `cat1`. Labels are compared by letters and digits.
@@ -22,11 +23,13 @@
 
 **Calendar** (`lib/data/academic-calendar.ts`)
 
-- Terms start on the dates in the circulars. The list ends where the next date is only tentative.
+- Terms start on the dates in the circulars. The list ends where the next date is only tentative. The tentative dates are given to the chat apart, with that word.
+- Days left are counted in code (`countDays`). The model counted the same range four ways.
 
 **Menus** (`lib/scrapers/mess-menu-scraper.ts`)
 
 - Menus change at most daily and are kept for an hour. A mess that cannot be reached is left out.
+- With less than a week of menus left, a dish is looked for in everything that is out, so the end of a month does not hide it.
 
 **Placements** (`lib/scrapers/placement-scraper.ts`)
 

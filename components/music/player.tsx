@@ -294,29 +294,31 @@ export default function Player() {
               : 'flex min-h-0 flex-1 flex-col'
           }
         >
-          <Screen />
-          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 pb-2 pt-3">
-            <div className="min-h-[2.875rem] px-1">
-              <p className="truncate font-medium leading-snug" title={song?.title}>
-                {song?.title ?? (together ? 'the queue is empty' : 'nothing playing')}
-              </p>
-              <p className="truncate text-sm text-muted-foreground">{song?.artist}</p>
-            </div>
-            <Timeline />
-            <Controls />
-            <RoomStrip />
-            <div role="group" aria-label="show" className="flex gap-4 px-1">
-              {(['songs', 'lyrics'] as const).map(name => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={tab === name}
-                  onClick={() => setTab(name)}
-                  className="min-h-10 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-150 aria-pressed:border-primary aria-pressed:text-foreground max-md:min-h-11"
-                >
-                  {name === 'songs' && together ? 'queue' : name}
-                </button>
-              ))}
+          <div className="music-now shrink-0">
+            <Screen />
+            <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 pb-2 pt-3">
+              <div className="min-h-[2.875rem] px-1">
+                <p className="truncate font-medium leading-snug" title={song?.title}>
+                  {song?.title ?? (together ? 'the queue is empty' : 'nothing playing')}
+                </p>
+                <p className="truncate text-sm text-muted-foreground">{song?.artist}</p>
+              </div>
+              <Timeline />
+              <Controls />
+              <RoomStrip />
+              <div role="group" aria-label="show" className="flex gap-4 px-1">
+                {(['songs', 'lyrics'] as const).map(name => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={tab === name}
+                    onClick={() => setTab(name)}
+                    className="min-h-10 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-150 aria-pressed:border-primary aria-pressed:text-foreground max-md:min-h-11"
+                  >
+                    {name === 'songs' && together ? 'queue' : name}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
           <div

@@ -9,10 +9,10 @@ The hub should say what matters to one student today. Fixed sections cannot, so 
 **A page is a document** (`lib/campus/types.ts`, `lib/pages/page.ts`)
 
 - Markdown, answer parts, facts and sketches. Nothing around it decides what it may talk about.
-- When a record behind a page is gone, the sentences and rows that use it are left out, and one line offers to read it (`knownText` in `lib/pages/page.ts`).
+- When a record behind a page is gone, the sentences and rows that use it are left out, and one line offers to read it (`knownText` in `lib/pages/page.ts`). While the first records are being read, it says so instead.
 - Numbers that change are written as `{os_percent}` and filled in when the page is shown. Formulas use the same names. Values are data and never act as markup.
 - Rewriting adds a version, so any version can come back. `today` is the daily page. Pages a student keeps have a stable id.
-- What a student ticked or set is stored apart from the text. If they answered while the page was being rewritten, the answers stay.
+- What a student ticked or set is stored apart from the text. If they answered while the page was being rewritten, the answers stay. A tick belongs to the words of its task, so the writer lists the tasks it only reworded and their ticks move along (`renameTicks` in `lib/dream/marks.ts`). A task that means something else starts empty.
 
 **What is checked** (`lib/dream/check.ts`)
 

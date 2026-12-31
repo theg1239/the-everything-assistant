@@ -3,7 +3,7 @@ import { FileLink } from '@/components/file-link'
 import type { Records, RecordRow, Table } from './records'
 
 function Row({ row }: { row: RecordRow }) {
-  const { title, detail, value, href, email, notes } = row
+  const { title, detail, value, stacked, href, email, notes } = row
   return (
     <div className="py-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -21,7 +21,7 @@ function Row({ row }: { row: RecordRow }) {
           )}
           {detail && <p className="text-[.8125rem] text-muted-foreground">{detail}</p>}
         </div>
-        {value && <span className="text-sm">{value}</span>}
+        {value && <span className={stacked ? 'basis-full text-sm' : 'text-sm'}>{value}</span>}
       </div>
       {email && (
         <a className="flex min-h-11 items-center text-sm text-primary" href={'mailto:' + email}>

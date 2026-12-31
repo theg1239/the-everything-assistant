@@ -31,7 +31,6 @@ export default function PlannedWeek({ plan }: { plan: Plan | null }) {
           titles={new Map(plan.timetable.map(course => [course.code, course.title]))}
           preview={[]}
           tints={new Map(plan.timetable.map((course, i) => [course.code, i % 8]))}
-          onPick={() => window.location.assign(plan.planner)}
         />
       )}
       {open(

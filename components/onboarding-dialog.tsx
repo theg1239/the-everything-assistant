@@ -111,7 +111,7 @@ function Tour({ close }: { close: () => void }) {
                   aria-label={`step ${i + 1}, ${item.title}`}
                   aria-current={i === at ? 'step' : undefined}
                   onClick={() => go(i)}
-                  className="tour-dot grid h-11 w-6 place-items-center"
+                  className="tour-dot grid h-11 w-11 place-items-center sm:w-6"
                 >
                   <span />
                 </button>

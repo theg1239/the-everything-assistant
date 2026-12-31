@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { toast } from 'sonner'
-import { useRef, useEffect, useCallback, memo, useState } from 'react'
+import { useRef, useEffect, useLayoutEffect, useCallback, memo, useState } from 'react'
 import { ArrowUp, Bulb, Paperclip, Stop, X } from '@/components/icons'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -80,6 +80,7 @@ const PureMultimodalInput = ({
   const [historyIndex, setHistoryIndex] = useState<number>(-1)
   const [ghostSuggestion, setGhostSuggestion] = useState('')
   const autocomplete = useRef<AbortController | null>(null)
+  const ghostRef = useRef<HTMLButtonElement>(null)
 
   const safeInput = input ?? ''
   const inputDisabled = disabled || isLoading
@@ -152,6 +153,13 @@ const PureMultimodalInput = ({
     },
     [setInput, adjustHeight, maxLength, inputDisabled, onInteract]
   )
+
+  useLayoutEffect(() => {
+    const ghost = ghostRef.current
+    const room = ghost?.offsetParent?.clientHeight
+    if (!ghost || !room || ghost.offsetTop + ghost.offsetHeight <= room) return
+    setGhostSuggestion(text => text.replace(/\s*\S+$/, ''))
+  }, [ghostSuggestion])
 
   const acceptSuggestion = useCallback(() => {
     if (!ghostSuggestion) return
@@ -341,7 +349,8 @@ const PureMultimodalInput = ({
           signal,
         })
         const suggestion = response.ok ? await response.text() : ''
-        if (!signal.aborted) setGhostSuggestion(suggestion)
+        if (!signal.aborted)
+          setGhostSuggestion(/\s$/.test(safeInput) ? suggestion.trimStart() : suggestion)
       } catch {}
     }, 400)
     signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
@@ -386,12 +395,13 @@ const PureMultimodalInput = ({
             {ghostSuggestion && isFocused && !isLoading && (
               <div
                 aria-hidden
-                className="absolute inset-0 px-2 py-2.5 text-base whitespace-pre-wrap break-words text-muted-foreground/55 pointer-events-none"
+                className="absolute inset-0 overflow-hidden px-2 py-2.5 text-base leading-6 whitespace-pre-wrap break-words text-muted-foreground/55 pointer-events-none"
               >
                 <span className="invisible">{safeInput || ' '}</span>
                 <button
+                  ref={ghostRef}
                   type="button"
-                  className="pointer-events-auto inline-block px-2 py-1 -mx-1 -my-1 border-0 bg-transparent text-left align-baseline rounded-sm"
+                  className="pointer-events-auto inline border-0 bg-transparent p-0 text-left align-baseline whitespace-pre-wrap"
                   onMouseDown={e => e.preventDefault()}
                   onClick={acceptSuggestion}
                 >
@@ -468,7 +478,7 @@ const PureMultimodalInput = ({
                 aria-pressed={thinkHarder}
               >
                 <Bulb size={18} />
-                {inChat ? 'think harder' : <span className="sr-only">think harder</span>}
+                think harder
               </button>
             )}
             <div className="ml-auto flex items-center gap-2">

@@ -102,7 +102,7 @@ export function Entry({
         row +
         ' transition-colors disabled:opacity-60 ' +
         (danger
-          ? 'text-destructive hover:text-destructive/75'
+          ? 'text-destructive hover:underline underline-offset-4'
           : 'hover:text-primary active:text-primary')
       }
       onClick={onClick}

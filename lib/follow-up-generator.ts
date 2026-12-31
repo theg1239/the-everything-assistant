@@ -1,4 +1,6 @@
 import { answerText } from '@/lib/answers/parse'
+import { indiaDay } from '@/lib/campus/time'
+import { termNow } from '@/lib/data/academic-calendar'
 import { taskPrompt } from '@/lib/prompts'
 import { generateText } from 'ai'
 import { languageModel, providerOptions } from '@/lib/ai'
@@ -32,6 +34,7 @@ export async function generateFollowUpSuggestions(
         student: userMessage,
         answer: answerText(assistantMessage),
         cards: shown || undefined,
+        calendar: termNow(indiaDay(new Date())),
       }),
       maxOutputTokens: 250,
       providerOptions: await providerOptions('followUps'),
@@ -44,7 +47,12 @@ export async function generateFollowUpSuggestions(
       meta: { type: 'suggestions' },
     })
     const asked = conversationHistory?.filter(m => m.role === 'user').map(m => m.content) ?? []
-    return followUpLines(result.text, [...asked, userMessage ?? '', shown ?? ''])
+    return followUpLines(result.text, [
+      ...asked,
+      userMessage ?? '',
+      shown ?? '',
+      answerText(assistantMessage),
+    ])
   } catch (error) {
     console.error('Error generating follow-up suggestions:', error)
     return []

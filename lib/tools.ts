@@ -4,6 +4,8 @@ import { tool, type Tool, type ToolExecutionOptions } from 'ai'
 import { searchTool, extractTool } from '@parallel-web/ai-sdk-tools'
 import * as z from 'zod'
 import { searchPapers } from './papers/search'
+import { heldWithin, paperKinds } from './papers/held-in'
+import { breakNames, countDays } from './data/academic-calendar'
 import { EXAM_TYPES } from './scrapers/exam-type'
 import { parsePlacementData, scrapePlacementInfo } from './scrapers/placement-scraper'
 import { getMessMenu, formatMenuItems, organizeMenuByMealType } from './scrapers/mess-menu-scraper'
@@ -213,6 +215,8 @@ function limitedLookup<I, O>(lookup: Tool<I, O>) {
   }
 }
 
+const dayRange = z.object({ from: z.iso.date(), to: z.iso.date() })
+
 export function createVITTools(userId: string, options: VITToolsOptions = {}) {
   const sessionUser = options.sessionUser
 
@@ -280,6 +284,15 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       .regex(/^\d{4}$/, 'year must be four digits, e.g. 2023')
       .optional()
       .describe(descriptions.findPastPapers.year),
+    lastYear: z
+      .string()
+      .regex(/^\d{4}$/)
+      .optional()
+      .describe(descriptions.findPastPapers.lastYear),
+    term: z
+      .enum(['fall', 'winter', 'summer'])
+      .optional()
+      .describe(descriptions.findPastPapers.term),
   })
 
   const sendIssue = async (input: unknown, message: string, signal?: AbortSignal) => {
@@ -342,14 +355,22 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     findPastPapers: tool({
       description: descriptions.findPastPapers.description,
       inputSchema: findPastPapersInputSchema,
-      execute: async ({ course, examType, year }, { abortSignal }) => {
+      execute: async ({ course, examType, year, lastYear, term }, { abortSignal }) => {
         try {
-          const { codes, papers, unavailable } = await searchPapers(
-            course,
-            examType,
-            year,
-            abortSignal
-          )
+          const {
+            codes,
+            papers: found,
+            unavailable,
+          } = await searchPapers(course, examType, undefined, abortSignal)
+          const papers = found.filter(paper => heldWithin(paper, { year, lastYear, term }))
+          const instead =
+            papers.length || !codes.length || !(examType || year || term)
+              ? undefined
+              : paperKinds(
+                  found.length
+                    ? found
+                    : (await searchPapers(course, undefined, undefined, abortSignal)).papers
+                )
           const byCourse = Map.groupBy(papers, paper => paper.courseCode)
           const shown = codes.filter(code => byCourse.has(code))
           const courses = shown
@@ -359,7 +380,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
               total: byCourse.get(code)!.length,
             }))
             .sort((a, b) => b.total - a.total)
-          const filters = [examType?.toUpperCase(), year].filter(Boolean).join(' ')
+          const years = year && lastYear && lastYear !== year ? `${year} to ${lastYear}` : year
+          const filters = [examType?.toUpperCase(), term, years].filter(Boolean).join(' ')
           return {
             success: true,
             ...(!courses.length && { found: false }),
@@ -369,6 +391,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             ),
             totalFound: papers.length,
             unavailable,
+            ...(instead?.length && { instead }),
             message: courses.length
               ? `Found ${papers.length} papers.`
               : codes.length
@@ -410,6 +433,19 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           return { sum, value: value === undefined ? 'not a valid sum' : +value.toPrecision(12) }
         }),
       }),
+    }),
+    countDays: tool({
+      description: descriptions.countDays.description,
+      inputSchema: dayRange.extend({
+        from: dayRange.shape.from.describe(descriptions.countDays.from),
+        to: dayRange.shape.to.describe(descriptions.countDays.to),
+        without: z.array(z.enum(breakNames)).optional().describe(descriptions.countDays.without),
+        otherDays: z.array(dayRange).max(20).optional().describe(descriptions.countDays.otherDays),
+      }),
+      execute: async range =>
+        range.to < range.from || Date.parse(range.to) - Date.parse(range.from) > 800 * 86_400_000
+          ? { error: 'Give a range of at most two years, first day first.' }
+          : countDays(range),
     }),
     searchCourseCatalog: tool({
       description: descriptions.searchCourseCatalog.description,
@@ -893,109 +929,99 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           sjt: {
             name: 'SJT (Silver Jubilee Tower)',
             description:
-              "13-storey landmark built for VIT's silver jubilee, filled with high-end computing labs and project spaces.",
+              'Built for the 25th anniversary, with rooms from the ground to the eighth floor.',
             usage:
-              'Senior-year Computer Science (SCSE/SITE) lectures, research labs, Exam Cell and the busy SJT food court.',
-            location:
-              'Along Jimmy Carter Road, just east of Technology Tower, near to the SJT Foodys and a little food court, also has Dominos',
-            note: 'Top floors give an unbeatable panoramic view of the campus.',
+              'Computer science classrooms and labs (SCOPE and SCORE), project labs, the exam and academic offices, and a canteen.',
+            location: 'Beside the ladies hostels, next to PRP.',
+            note: 'Foodys and a small food court are next to it.',
             mapsUrl: maps('SJT'),
           },
 
           tt: {
             name: 'TT (Technology Tower)',
             description:
-              'Seven-floor tower with smart lecture theatres and roof terrace viewing deck.',
+              'Rooms run from the ground to the seventh floor, with auditoriums and conference halls.',
             usage:
-              'Base for the School of Electrical Engineering (SELECT) and the new Computer Science + Electrical Eng. major; power-systems, nanotech and photonics labs.',
-            location:
-              'West of SJT on Jimmy Carter Road, overlooking VIT Lake (upper floors offer the best skyline shots).',
-            note: 'Popular sunset spot; ground floor café opens till late.',
+              'Electrical and electronics (SELECT and SENSE), sciences, languages, the business incubator, and nanotech, power and photonics labs.',
+            location: 'In the middle of campus, near the food court and the ladies hostels.',
+            note: 'The room number starts with its floor.',
             mapsUrl: maps('Technology Tower'),
           },
 
           prp: {
             name: 'PRP (Pearl Research Park)',
-            description: 'G+7 research & teaching complex geared towards industry collaboration.',
-            usage:
-              'First-year CSE classrooms, start-up incubator suites and multidisciplinary R-&-D centres.',
-            location: 'South-east of SJT, between Jimmy Carter Road and Gandhi Block.',
-            note: 'Most CSE freshers have their initial semesters here before moving to SJT.',
+            description: 'Seven floors above the ground floor, and a lower ground floor.',
+            usage: 'Classrooms, galleries, labs and research centres.',
+            location: 'Between SJT and Gandhi Block.',
+            note: "Students' Welfare is in the PRP annexe, room 204.",
             mapsUrl: maps('Pearl Research Park'),
           },
 
           gdn: {
             name: 'GDN (G. D. Naidu Block)',
-            description: 'Oldest block on campus, packed with heavy engineering workshops.',
+            description: 'Two floors of classrooms, workshops and labs.',
             usage:
-              'Mechanical & Manufacturing Engg. labs (machine, welding, foundry, metrology) plus core first-year workshops.',
-            location:
-              'Right beside the All Mart shopping complex; Main Canteen faces its front; a short walk south of Main Building.',
-            note: 'Expect the buzz of lathes and the smell of cutting oil all day.',
+              'Mechanical and manufacturing labs, such as welding, metrology and the machine shop.',
+            location: 'Opposite the GDN canteen.',
+            note: 'The commemorative stone pillar stands near it.',
             mapsUrl: maps('G D Naidu Block'),
           },
 
           smv: {
             name: 'SMV (Sir M. Visvesvaraya Block)',
-            description: 'Iconic hexagon (“Hexagon”) building with airy corridors and wet-labs.',
+            description: 'A hexagonal building with rooms from G to the 300s.',
             usage:
-              'Chemical, Biotechnology & Food-Tech classrooms and labs, along with a few postgraduate offices.',
-            location: "Opposite the Woody's entrance and a minute's walk from Foodys junction.",
-            note: 'every side looks the same.',
+              'Chemical engineering, biotechnology and food science labs, classrooms and hotel management kitchens.',
+            location: "Near Woody's and Greeno Junction.",
+            note: 'Every side looks the same, so go by the room number.',
             mapsUrl: maps('SMV Block'),
           },
 
           cdmm: {
-            name: 'CDMM (Centre for Disaster Mitigation & Management)',
-            description:
-              'Specialised research block for geo-hazard modelling and structural resilience. Disaster and Waste Management course occurs here',
-            usage: 'Structural, geotechnical, remote-sensing & GIS labs plus consultancy offices.',
-            location: 'Adjacent to Main Building and sharing the northern driveway with GDN.',
-            note: 'Houses the campus shake-table used for earthquake simulations.',
+            name: 'CDMM (Centre for Disaster Mitigation and Management)',
+            description: 'Five floors for work on disasters, their prevention and training.',
+            usage: 'Classrooms, faculty cabins, research labs and a GIS lab.',
+            location: 'Near the Main Building and GDN.',
+            note: 'Open the map for the exact place.',
             mapsUrl: maps('CDMM'),
           },
 
           cbmr: {
-            name: 'CBMR (Centre for Biomaterials & Biomedical Research)',
-            description:
-              'Life-sciences block featuring GMP-grade tissue-culture and 3-D bioprinting suites. Some faculties have their offices here.',
-            usage: 'Biomedical & molecular research labs and SBST conference spaces.',
-            location: 'In the bio-cluster lane at the rear of SMV.',
-            note: 'Favoured by biotech start-ups for joint prototype work.',
+            name: 'CBMR (Centre for Bio-Medical Research)',
+            description: 'Labs and classrooms from the ground to the fourth floor.',
+            usage: 'Cell biology and tissue culture labs, classrooms and conference halls.',
+            location: 'Near SMV.',
+            note: 'Open the map for the exact place.',
             mapsUrl: maps('CBMR'),
           },
 
           mb: {
             name: 'MB (Main Building / Dr. M. G. R Block)',
-            description:
-              '3-storey administrative hub with administrative offices, a basement, the Channa Reddy auditorium. ',
+            description: 'The administrative building, with a basement and floors up to the third.',
             usage:
-              'Chancellor, Registrar, Admissions, Finance and first year mechanical engineering classes.',
-            location: 'Immediately through the main gate, facing the fountain round-about.',
-            note: 'bring your ID for paperwork.',
+              "The Chancellor's, Registrar's, admissions and finance offices, classrooms, labs, Channa Reddy Auditorium and Rajaji Hall.",
+            location: 'By the main gate, at the MGR fountain.',
+            note: "Men's hostel M is a different building.",
             mapsUrl: maps('Main Building VIT'),
           },
 
           gandhi: {
             name: 'Gandhi Block',
             description:
-              'Energy-efficient studio complex with deep balconies, open classrooms and radiant cooling.',
-            usage:
-              'Home of V-SPARC (Architecture) and VSIGN (Design); architecture studios, model workshops and a 450-seat auditorium.',
-            location:
-              "It's the farthest block, right next to PRP, at the south-west corner of campus.",
-            note: 'It is a very pretty block honestly, but it is the farthest in the campus from the main gate.',
+              'Five floors around courtyards, with studios, seminar halls, an amphitheatre and radiant cooling.',
+            usage: 'Architecture (V-SPARC) and design (V-SIGN), and an auditorium.',
+            location: 'Past PRP, at the far end of campus from the main gate.',
+            note: 'The food court is on the lower ground floor.',
             mapsUrl: maps('Gandhi Block'),
           },
 
           alm: {
             name: 'ALM (A. L. Mudaliar Block)',
-            description:
-              'Science & health-services block that doubles as the campus Health Centre.',
+            description: 'The health centre, with offices upstairs.',
             usage:
-              'Physics, Chemistry, Microbiology labs and the 24*7 outpatient clinic & pharmacy.',
-            location: 'South-west of MB, near the visitor parking and athletics ground.',
-            note: 'Emergency ambulance bay operates round-the-clock.',
+              '24-hour emergency care and pharmacy and outpatient rooms on the ground floor. Wards, physiotherapy, lab and x-ray on the first.',
+            location: 'Near the main entrance and the Main Building.',
+            note: 'Faculty and placement offices are on the upper floors.',
             mapsUrl: maps('ALM Block'),
           },
         } as const

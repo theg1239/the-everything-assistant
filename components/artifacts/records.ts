@@ -7,6 +7,7 @@ export type RecordRow = {
   title: string
   detail?: string
   value?: string
+  stacked?: boolean
   href?: string
   email?: string
   notes?: string[]

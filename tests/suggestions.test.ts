@@ -112,4 +112,10 @@ test('a suggestion to look up what was already asked for or shown is dropped', (
     ['show my attendance in physics', 'how do i solve deadlock questions']
   )
   assert.equal(followUpLines(lines).length, 3)
+  assert.deepEqual(
+    followUpLines('when’s the next machine drawing lab?\nwhat if i miss that lab?', [
+      'your next machine drawing lab is on monday, 4 january, from 2:00 to 3:40 pm.',
+    ]),
+    ['what if i miss that lab?']
+  )
 })

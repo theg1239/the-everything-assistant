@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { Paper, PaperQuery } from '../papers/search'
 import { heldIn } from '../papers/held-in'
-import { examsIn, labelHasExamType } from './exam-type'
+import { examsIn, isPractice, labelHasExamType } from './exam-type'
 
 const SOURCE = 'ExamCooker'
 const API_ENDPOINT = 'https://examcooker.acmvit.in/api/papers'
@@ -57,7 +57,7 @@ export async function searchExamCooker(
 ): Promise<Paper[]> {
   const apiKey = process.env.EXAMCOOKER_API_KEY?.trim()
   if (!apiKey) throw new Error('EXAMCOOKER_API_KEY is not configured')
-  const pages = await Promise.all(terms.map(term => queryExamCooker(term, apiKey, signal, examType)))
+  const pages = await Promise.all(terms.map(term => queryExamCooker(term, apiKey, signal)))
   const [onlyCode] = codes
   const papers = pages.flat().flatMap(paper => {
     const courseCode = paper.courseCode || (codes.length === 1 ? onlyCode : undefined)
@@ -234,8 +234,7 @@ function buildMetadataParts(parts: Array<string | undefined | null>): string[] {
 async function queryExamCooker(
   subject: string,
   apiKey: string,
-  signal: AbortSignal,
-  examType?: string
+  signal: AbortSignal
 ) {
   const params = new URLSearchParams({ subject, limit: String(DEFAULT_LIMIT), page: '1' })
   const response = await fetch(`${API_ENDPOINT}?${params}`, {
@@ -250,13 +249,13 @@ async function queryExamCooker(
   const { papers: rows } = apiResponseSchema.parse(await response.json())
   const papers = rows.flatMap(row => {
     const paper = apiPaperSchema.safeParse(row).data
-    return (paper && mapPaper(paper, examType)) ?? []
+    return (paper && mapPaper(paper)) ?? []
   })
   if (rows.length && !papers.length) throw new Error('ExamCooker changed its paper format')
   return papers
 }
 
-function mapPaper(paper: ApiPaper, examType?: string): Paper | null {
+function mapPaper(paper: ApiPaper): Paper | null {
   const rawTitle =
     paper.title ||
     paper.paperName ||
@@ -285,7 +284,7 @@ function mapPaper(paper: ApiPaper, examType?: string): Paper | null {
   const normalizedExam =
     (several.length > 1 && several.join(' + ')) ||
     normalizeExamType(
-      paper.examType || paper.exam || paper.paperType || parsed.examType || examType,
+      paper.examType || paper.exam || paper.paperType || parsed.examType,
       rawTitle
     ) || 'unknown'
 
@@ -314,7 +313,7 @@ function mapPaper(paper: ApiPaper, examType?: string): Paper | null {
     url,
     source: SOURCE,
     metadata: metadataParts.join(' · '),
-    examType: normalizedExam,
+    examType: isPractice(rawTitle) ? `MODEL ${normalizedExam}` : normalizedExam,
     year: resolvedYear,
   }
 }
@@ -375,7 +374,7 @@ function filterByRequestedParams(papers: Paper[], examType?: string, year?: stri
 
   if (examType) {
     filtered = filtered.filter(paper =>
-      [paper.examType, paper.metadata, paper.title].some(field => labelHasExamType(field, examType))
+      !isPractice(paper.examType) && [paper.examType, paper.metadata, paper.title].some(field => labelHasExamType(field, examType))
     )
   }
 

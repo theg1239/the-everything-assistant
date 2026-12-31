@@ -100,7 +100,7 @@ const isTranscriptMessage = (message: AppUIMessage): boolean => {
     return lookups.some(
       ({ state, result }) => state === 'result' && isRecord(result) && Boolean(result.chunks)
     )
-  return !tools.length || tools.some(tool => tool.toolName !== 'saveMemory')
+  return !tools.length || tools.some(tool => !/Memor/.test(tool.toolName))
 }
 
 interface ChatInterfaceProps {

@@ -197,6 +197,8 @@ select.plan-field, .plan-hours select {
 [data-tint='6'] {--tint-h: 10}
 [data-tint='7'] {--tint-h: 225}
 
+.week-picked {min-height: 2.5rem; margin-bottom: .5rem; color: hsl(var(--muted-foreground)); font-size: .875rem; line-height: 1.25rem}
+@media (width >= 64rem) {.week-picked {display: none}}
 .week-grid {
   --hour: clamp(3.5rem, calc((var(--app-height, 100dvh) - 10.5rem) / var(--hours)), 5rem);
   display: grid;
@@ -267,3 +269,4 @@ button.week-day:hover {color: hsl(var(--foreground)); background-color: hsl(var(
   .planner[data-side] :is(.plan-week,.plan-courses) {display: grid; grid-row: 2; overflow: hidden auto; padding: .25rem .25rem 2rem}
   .planner[data-side] .plan-week {display: flex}
 }
+@media (pointer: coarse) {.plan-faculty, .plan-chip, .week-day {min-height: 2.75rem}}

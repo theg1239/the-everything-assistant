@@ -14,6 +14,11 @@ const terms = [
   { name: 'Winter 2026-27', from: winterStart, to: '2027-05-09', ended: '' },
 ]
 
+const tentative = [
+  { name: 'summer term 2026-27', from: summerBoundary, to: summerBoundary },
+  { name: 'fall semester 2027-28', from: '2027-07-05', to: '2027-07-05' },
+]
+
 export const keyDates = [
   { name: 'winter vacation', from: '2026-12-20', to: '2027-01-03' },
   { name: 'pongal holidays', from: '2027-01-15', to: '2027-01-17' },
@@ -33,6 +38,41 @@ export const daysOff = [
   { name: 'tamil new year', from: '2027-04-14', to: '2027-04-14' },
 ]
 
+const breaks = [...keyDates, ...daysOff].filter(({ name }) => !/withdrawal|theory/.test(name))
+export const breakNames = breaks.map(({ name }) => name)
+
+const DAY = 86_400_000
+const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+type Range = { from: string; to: string }
+
+export function countDays({
+  from,
+  to,
+  without = [],
+  otherDays = [],
+}: Range & { without?: string[]; otherDays?: Range[] }) {
+  const named = breaks.filter(({ name }) => without.includes(name))
+  const out = [...named, ...otherDays]
+  const byMonth: Record<string, { days: number; weekdays: number }> = {}
+  const byDay: Record<string, number> = {}
+  let days = 0
+  let weekdays = 0
+  for (let at = Date.parse(from); at <= Date.parse(to); at += DAY) {
+    const date = new Date(at).toISOString().slice(0, 10)
+    if (out.some(range => range.from <= date && date <= range.to)) continue
+    const name = dayNames[new Date(at).getUTCDay()]!
+    const weekday = !name.startsWith('s')
+    const month = (byMonth[date.slice(0, 7)] ??= { days: 0, weekdays: 0 })
+    days++
+    month.days++
+    byDay[name] = (byDay[name] ?? 0) + 1
+    if (!weekday) continue
+    weekdays++
+    month.weekdays++
+  }
+  return { from, to, days, weekdays, byMonth, byDay, leftOut: named.map(span) }
+}
+
 export function semesterStart(day: string) {
   if (day < fallStart || day >= summerBoundary) return null
   return day < winterStart ? fallStart : winterStart
@@ -45,7 +85,7 @@ const longDay = (day: string) =>
     month: 'long',
     year: 'numeric',
   }).format(Date.parse(day))
-const dayAfter = (day: string) => new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10)
+const dayAfter = (day: string) => new Date(Date.parse(day) + DAY).toISOString().slice(0, 10)
 const span = ({ name, from, to }: { name: string; from: string; to: string }) =>
   `${name} ${from === to ? longDay(from) : `${longDay(from)} to ${longDay(to)}`}`
 
@@ -66,6 +106,7 @@ export function termNow(today: string) {
     resting &&
       `no timetable classes meet until ${longDay(dayAfter(resting.to))}, so days before then are free.`,
     next.length && `coming up: ${next.map(span).join(', ')}.`,
+    `after this semester, tentative in the official calendar: ${tentative.map(span).join(', ')}.`,
   ]
     .filter(Boolean)
     .join(' ')

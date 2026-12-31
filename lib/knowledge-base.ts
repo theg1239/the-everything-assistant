@@ -3,16 +3,14 @@ export const VIT_COMPREHENSIVE_KNOWLEDGE = `
 
 ## UNIVERSITY OVERVIEW & RANKINGS
 vit vellore (vellore institute of technology) established 1984, deemed university status 2001
-- nirf ranking 2024: 11th among engineering institutions
-- qs world university ranking: 1001-1200 band
-- times higher education ranking: 601-800 band
+- rankings: see rankings and accreditations below
 - total students: 50,000+ across all campuses
 - international students: 3,000+ from 75+ countries
 - faculty strength: 2,500+ with 85% phd holders
 
 ## CAMPUSES & INFRASTRUCTURE
 ### vellore campus (main)
-- area: 350 acres
+- area: 372 acres
 - established: 1984
 - students: 25,000+
 - schools: 16 specialized schools
@@ -44,8 +42,9 @@ faculty: 200+ members
 research areas: ai/ml, cybersecurity, blockchain, quantum computing, hci
 labs: 25+ specialized labs including ai lab, cybersecurity lab, blockchain lab
 
-### school of electronics engineering (select)
-programs: b.tech ece, eee, eie, biomedical engineering
+### electrical and electronics schools
+school of electrical engineering (select): b.tech eee, electronics and instrumentation, electrical and computer science
+school of electronics engineering (sense): b.tech ece and related programmes
 specializations: vlsi design, embedded systems, communication systems, signal processing
 faculty: 150+ members
 research areas: vlsi, embedded systems, communication, signal processing, renewable energy
@@ -79,7 +78,7 @@ faculty: 100+ members
 research areas: materials science, nanotechnology, computational sciences, applied mathematics
 labs: 15+ research labs
 
-### school of business (vsb)
+### vit business school (vit bs)
 programs: mba, integrated mba, bba
 specializations: finance, marketing, hr, operations, international business, entrepreneurship
 faculty: 60+ members
@@ -105,6 +104,21 @@ from the official site, https://viteee.vit.ac.in, read on 31 december 2026. date
 
 ### viteee rank, cutoffs and categories
 counselling goes strictly by viteee rank. a student picks campus, programme and fee category from what is still open at their turn. the rank needed differs every year by branch, campus and category, and no official cutoff or rank range is published. nobody can promise a branch or category for a rank before counselling. the category changes only the fee. once allotted, branch, campus and category cannot be changed.
+
+### undergraduate admission without viteee, 2027-28, vellore campus
+from https://vit.ac.in/ug-science-and-humanities and the 2027-28 prospectus, read on 31 december 2026.
+- bca, b.sc computer science, bba, b.com, multimedia and animation, visual communication, hospitality and hotel administration: no entrance exam. apply online through ug science and humanities, from 10 december 2026 to about 31 may 2027. the fee is ₹600, not refundable. seats go by class 12 marks in online counselling. result and allotment dates are not out
+- class 12 must be passed in 2025 or 2026 or taken in 2027, full time, with english and all needed subjects from one board in one year. sc/st applicants and those from jammu and kashmir, ladakh or the northeastern states get 10% relaxation
+- bca and b.sc computer science (school score): 70% overall, with mathematics, applied mathematics, business mathematics and statistics or basic mathematics
+- bba and bba logistics (vit bs): 60% in class 10 and 70% in class 12, with a commerce subject, economics or mathematics
+- bba financial analytics (vit bs): 60% in class 10 and 80% in class 12 with mathematics. a 2+2 transfer to binghamton university needs 8/10 over the first two years
+- b.com and its variants (school ssl): 70% overall with commerce, accountancy or mathematics
+- b.sc multimedia and animation, b.sc visual communication (school v-smart): 70% in any stream or a 10+3 diploma, and an interview
+- b.sc hospitality and hotel administration (school hot): 50% in any stream or a 10+3 diploma
+separate applications, also until 31 may 2027:
+- b.sc (hons.) agriculture (vaial), 4 years: 60% overall and 60% in physics, chemistry and biology together. by class 12 marks
+- b.arch (v-sparc), 5 years: 60% overall with physics, chemistry and mathematics, and a valid nata score
+- b.des (v-sign), 4 years: 60% overall in any stream, by a qualified uceed score or the vit-dat test. the official page gives two different answers on the vit-dat date, so check the portal
 
 ### b.tech tuition fee 2026-27, vellore campus
 per year, from https://vit.ac.in/admission/ug/fee-structure. a refundable caution deposit of ₹5,000 is added in the first year.
@@ -165,6 +179,7 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 - registering again in a later fall, winter, summer or weekend semester, with a re-registration fee. before the final semester this is the only way under version 4.0. with an n, parts already cleared need not be repeated. with an f, the whole course is repeated
 - an arrear exam after the final semester, for f, n1 and n3. under version 4.0 it covers every f and n
 - an f or n in one course does not stop a student from taking the next level course. grade improvement: once per course, one course a semester, whole course again, and the fee applies
+- the amounts of the re-registration, arrear exam and grade improvement fees are not published. they are in the registration notice or the payment page on VTOP
 
 ### withdrawing, dropping and auditing
 - add/drop: the first three instructional days. a dropped course leaves no trace. attendance for an added course counts from the day it was added
@@ -257,7 +272,7 @@ cat 2:
 - scopus publications: 12,000+ (last 5 years)
 - h-index: 89 (university level)
 - citations: 1,50,000+
-- top 2% scientists: 15 faculty members
+- top 2% scientists: 90 faculty members on the 2025 list
 
 ### research centers
 1. center for innovation and entrepreneurship
@@ -313,21 +328,40 @@ asia-pacific (100+):
 ## CAMPUS FACILITIES (COMPREHENSIVE)
 
 ### hostels & accommodation
-total hostels: 32 blocks
-capacity: 28,000 students
-facilities per hostel:
-- wi-fi connectivity (100 mbps)
-- common rooms with tv
-- study halls
-- laundry facilities
-- 24/7 security
-- housekeeping services
-- recreational facilities
+from https://vit.ac.in/campuslife/hostels, read on 31 december 2026.
+- 32 blocks, 21 for men and 11 for women, over 30,000 residents a year
+- every block has wi-fi, study spaces, laundry and round-the-clock security. a room has a cot, chair, study table, lamp, bookshelf and cupboard
+- men's hostel blocks: a, b, b annex, c, d, d annex, e, f, g, h, j, k, l, m, m annex, n, n annex, p, q, r, s, t. in 2026-27 indian first years were offered n and p (regular, ac or non-ac) and q (deluxe, ac)
+- ladies hostel blocks: a, b, c, d, e, f, g, h, j, rgt h and gh annex. the 2026-27 fee sheet also has s block for postgraduates
+- the men's and the ladies hostels both use letters, so men's b block and ladies b block are different buildings
+- room types of the other blocks are not published. ask the hostel office
+- which mess belongs to which block is not published either. mess type is chosen with the room
+
+where is m block: m block is men's hostel m (quaid-e-millat muhammed ismail), on the men's hostel side of the railway line. desk 0416 220 2544. m annex (mx) is separate, 0416 220 2545. mb is the main building, not a hostel
+
+### joining the hostel
+from the 2026-27 freshers' hostel sheet.
+- ug and pg students live on campus. only those living within 65 km may be day scholars
+- pay tuition first, then choose room and mess online, first come first served, and pay the hostel fee the same day
+- report one day before orientation, between 9 am and 6 pm
+- bring a mattress, pillow, bed sheets, bucket, mug, a cupboard lock and a room lock with a key for each roommate. shops nearby sell these
+- hand in the hostel joint affidavit from the hostels page: typed on ₹200 non-judicial stamp paper, signed by student and parent, with the witness and attestation fields filled. men give it to the ug admission office, women to their block supervisor
+
+### hostel rules
+from the men's and ladies hostel forms on the hostels page. a block notice can be newer, so check it if times differ.
+- main gate closes to hostel students at 7 pm, the hostel gate at 8:30 pm
+- biometric attendance every day in your own block: men 9 to 10:15 pm, women 8:30 to 9:45 pm
+- first years: shopping and outings only three months after joining and once the joint affidavit is in. for leave in those months ask the warden first
+- outings: one a day. up to 2 hours outside class time on class days, up to 4 hours on weekends and holidays, and never past the gate time
+- leave to go home or to a local guardian: at most twice a month, with parent approval, and permission before any night away
+- quiet from 9 pm to 6 am. no day scholars, former students or visitors inside
+- not allowed: cooking, kettles, induction stoves, irons, air coolers, speakers, musical instruments, motor vehicles, pets. they can be taken away. bicycles are fine in their areas
+- never: smoking, alcohol, drugs, ragging, fighting, gambling, trading or lending. the forms advise against keeping much cash or costly things in the room
 
 ### men's hostel and mess fee 2026-27, first year
 from https://vit.ac.in/wp-content/uploads/2026/06/MH-First-Year-FEE-structure-Indian-NRI-FOREIGN-Category-2026-27.pdf, indian category. these are room and mess for the whole year. everyone also pays ₹15,000 admission fee (not refundable) and ₹15,000 caution deposit (refundable). laundry is included, up to 44 washes. mess type can change monthly. moving to a costlier mess costs the full difference in the fall semester and half of it in the winter semester. moving down gives no refund. fees rise a little every year. later years and nri fees differ, so check VTOP or the hostel office for those.
 
-regular blocks n and p:
+men's hostel regular blocks n and p, with both ac and non-ac rooms:
 - 6 bed non-ac: veg ₹1,20,700, non-veg ₹1,30,900, special ₹1,43,600
 - 6 bed ac: veg ₹1,47,100, non-veg ₹1,57,300, special ₹1,70,000
 - 4 bed non-ac: veg ₹1,26,200, non-veg ₹1,36,400, special ₹1,49,100
@@ -337,7 +371,7 @@ regular blocks n and p:
 - 2 bed non-ac: veg ₹1,40,900, non-veg ₹1,51,100, special ₹1,63,800
 - 2 bed ac: veg ₹1,77,500, non-veg ₹1,87,700, special ₹2,00,400
 
-deluxe block q, all ac:
+men's hostel deluxe block q, all ac:
 - 8 bed: veg ₹1,57,800, non-veg ₹1,68,000, special ₹1,80,700
 - 6 bed: veg ₹1,68,300, non-veg ₹1,78,500, special ₹1,91,200
 - 4 bed: veg ₹1,80,000, non-veg ₹1,90,200, special ₹2,02,900
@@ -347,7 +381,7 @@ deluxe block q, all ac:
 ### ladies hostel and mess fee 2026-27, first year
 from https://vit.ac.in/wp-content/uploads/2026/05/First-year-2026-27.pdf, indian category. these are room and mess for the whole year. everyone also pays ₹15,000 admission fee (not refundable) and ₹15,000 caution deposit (refundable). laundry is included, up to 44 washes. mess type can change monthly. moving to a costlier mess costs the full difference in the fall semester and half of it in the winter semester. moving down gives no refund. fees rise a little every year. later years and nri fees differ, so check VTOP or the hostel office for those.
 
-undergraduate:
+ladies hostel, undergraduate:
 - b block 4 bed non-ac: veg ₹1,26,200, non-veg ₹1,36,400, special ₹1,49,100
 - f block 6 bed ac, bunk beds: veg ₹1,47,100, non-veg ₹1,57,300, special ₹1,70,000
 - f block 4 bed ac, bunk beds: veg ₹1,56,300, non-veg ₹1,66,500, special ₹1,79,200
@@ -357,7 +391,7 @@ undergraduate:
 - g block 4 bed apartment: veg ₹2,15,200, non-veg ₹2,25,400, special ₹2,38,100
 - g block 3 bed apartment: veg ₹2,26,500, non-veg ₹2,36,700, special ₹2,49,400
 
-postgraduate:
+ladies hostel, postgraduate:
 - b block 4 bed non-ac: veg ₹1,26,200, non-veg ₹1,36,400, special ₹1,49,100
 - b block 2 bed non-ac: veg ₹1,40,900, non-veg ₹1,51,100, special ₹1,63,800
 - b block 1 bed non-ac: veg ₹1,60,400, non-veg ₹1,70,600, special ₹1,83,300
@@ -374,14 +408,11 @@ a lot of restaurants and food outlets in the vicinity
 types of mess services: special, veg, non-veg, paid mess (pre paid credit based mess system)
 
 ### library facilities
-periyar central library:
-- area: 1,00,000 sq ft
-- books: 2,50,000+ physical books
-- e-books: 5,00,000+ titles
-- journals: 15,000+ (print + electronic)
-- databases: 50+ international databases
-- seating capacity: 2,000 students
-- operating hours: 24/7 during exams
+periyar evr central library, counts of 8 october 2026:
+- area: 7,770 sq m
+- books: 2,55,853. e-books: 3,75,431
+- 412 print journals and magazines, 17,252 online databases and e-journals
+- hours are on the display boards in the library
 - special collections: rare books, thesis collection
 
 digital resources:
@@ -394,36 +425,23 @@ digital resources:
 - science journals
 
 ### sports & recreation
-outdoor facilities:
-- outdoor stadium with running track
-- athletics track (400m synthetic)
-- tennis courts: 4 courts
-- basketball courts: 4
-- volleyball courts: 5-6 courts
-- badminton courts: many, with indoor and outdoor options including ones in hostels
-- outdoor gymnasium
-
-indoor facilities:
-- swimming pool (olympic size)
-- multiple gyms (FITTY, indoor gym, Trendset)
-    locations: FITTY (good for freshers, at chillout plaza which is near Q block)
-               INDOOR GYM (near the hostel office)
-               Trendset (near GDN, just outside the campus in the All Mart building, good for freshers in the first semester if you want an excuse to go outside campus)
-- table tennis: many locations, like chillout plaza
-- chess areas
-- snooker tables (near Trendset Gym in the same All Mart building)
-- martial arts hall
+counts from https://vit.ac.in/campuslife/sports, read on 31 december 2026.
+- 400 m track, 3 football fields, 2 cricket grounds, 2 hockey fields, 8 handball courts, 2 throwball courts
+- 4 tennis courts, 6 basketball courts, 5 volleyball courts, 3 squash courts
+- 29 badminton courts, 24 outdoor and 5 indoor
+- 24 table tennis boards, 3 snooker tables, chess areas
+- swimming: men's pool 50 m by 25 m, women's pool 25 m by 12.5 m
+- gyms: fitty and stag fitty, indoor gym, trendset, and fitness rooms in several hostels
+    fitty is at chillout plaza near q block and good for freshers
+    the indoor gym is near the hostel office
+    trendset and a snooker hall are in the all mart building near gdn, just outside campus
 
 ### medical facilities
-vit medical center:
-- 50-bed hospital
-- 24/7 emergency services
-- specialist doctors: 15+
-- ambulance services: 3 vehicles
-- pharmacy
-- diagnostic center
-- dental clinic
-- eye care center
+health centre, in alm block:
+- open 24 hours, with emergency room (3 beds) and a 24-hour pharmacy
+- 20 inpatient beds, outpatient care, physiotherapy, lab and x-ray
+- 3 ambulances, one at the health centre and one at each hostel complex
+- round-the-clock first aid in men's g block and ladies e block
 
 ### transportation
 - shuttles around the campus every 15 minutes
@@ -499,9 +517,9 @@ The AI & ML Club, Astronomy Club, Zero Waste Mangement, Linux User's Group
 ### cultural clubs (30+)
 
 music club:
-- members: ~300
-- activities: concerts, music festivals, competitions, fests
-- facilities: music rooms, equipment, instruments etc
+- for singers and instrumentalists of every genre. there is no separate singing club
+- activities: monday music on the greenos stage, solos, duets and bands, theory and practice, event sound
+- other places to sing or perform: beat boxing club (vocal percussion, jams and battles) and spic macay (indian classical and folk music)
 
 dance club:
 - members: 800+
@@ -571,27 +589,22 @@ there are literary clubs for many languages, like the English Literary Associati
 cricket club:
 - members: 400+
 - achievements: inter-university champions
-- facilities: international standard ground
 
 football club:
 - members: 300+
 - achievements: south zone champions
-- facilities: fifa standard ground
 
 basketball club:
 - members: 250+
 - achievements: state level champions
-- facilities: 12 courts
 
 tennis club:
 - members: 100+
 - achievements: national level players
-- facilities: 8 professional courts
 
 badminton club:
 - members: 500+
 - achievements: inter-university champions
-- facilities: 20 courts
 
 cycling club: 
 - members: 200+
@@ -633,22 +646,22 @@ gravitas (technical fest):
 
 ## RANKINGS & ACCREDITATIONS
 
-### national rankings (nirf 2024)
-- overall: 19th position
-- engineering: 11th position
-- innovation: 11-50th position
-- research: 13th position
-- university: 10th position
+### national rankings (nirf 2025, the latest out by 31 december 2026)
+- university: 14th
+- research: 14th
+- engineering: 16th
+- overall: 21st
+- innovation: 11-50 band
 
 ### international rankings
-- qs world university rankings: 791-800 band for 2025
-- times higher education: 601-800 band
-- qs asia rankings: 251-300 band
-- qs emerging economies: 101-110 band
+- qs world university rankings 2027: joint 597th. it was joint 691st in 2026
+- qs asia rankings 2027: 156th, as reported by the university
+- qs by subject 2026: engineering and technology 119th, computer science 86th, electrical and electronic engineering 87th, mathematics 104th, materials science 137th, mechanical engineering 148th, data science and ai 101-200, chemical engineering 201-250, civil engineering 201-275, art and design 201-300
+- times higher education world rankings 2025: 601-800 band
 
 ### accreditations
-- naac: a++ grade (3.71/4.0)
-- nba: all eligible programs accredited
+- naac: a++ grade (3.66/4), fourth cycle
+- nba until 30 june 2031: chemical, electrical and electronics, electronics and instrumentation, and mechanical engineering
 - ACBSP & ACCA: VIT Business School and BBA program respectively accredited
 - washington accord: signatory through ABET coverage
 - iso 9001:2015: quality management certification

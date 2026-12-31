@@ -10,6 +10,7 @@ export type Runtime = {
   inputs: ReadonlyMap<string, number>
   change: (name: string, value: number) => void
   ask?: (question: string) => void
+  reading?: boolean
   picked?: boolean
   quiz?: {
     items: Attributes<'Quiz'>['items']
@@ -86,7 +87,7 @@ export function Choice({ id, data, inputs, change, picked }: Props<'Choice'>) {
   )
 }
 
-export function Value({ data, inputs }: Props<'Value'>) {
+export function Value({ data, inputs, reading }: Props<'Value'>) {
   const value = data.value ?? evaluate(data.formula!, inputs)
   const warning =
     typeof value === 'number' && data.warn && evaluate('v' + data.warn, new Map([['v', value]]))
@@ -102,7 +103,13 @@ export function Value({ data, inputs }: Props<'Value'>) {
             <span className="sr-only">warning </span>!{' '}
           </span>
         ) : null}
-        {figure(value, data.unit)}
+        {value === undefined ? (
+          <span className={'text-xl font-normal' + (reading ? ' shimmer' : '')}>
+            {reading ? 'reading' : figure(value)}
+          </span>
+        ) : (
+          figure(value, data.unit)
+        )}
       </output>
     </div>
   )

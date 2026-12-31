@@ -253,7 +253,8 @@ export function Sidebar({ isOpen }: SidebarProps) {
     if (isOpen || !phone) return
     let start: Touch | undefined
     const down = (e: TouchEvent) => {
-      start = e.touches[0]
+      const layer = document.querySelector('[role=dialog]:not([inert])')
+      start = layer ? undefined : e.touches[0]
     }
     const up = (e: TouchEvent) => {
       const end = e.changedTouches[0]

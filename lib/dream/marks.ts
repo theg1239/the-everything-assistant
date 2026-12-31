@@ -35,6 +35,13 @@ export function combineChanges(older: MarkChanges | undefined, newer: MarkChange
   }
 }
 
+export function renameTicks(marks: PageMarks, renamed: { from: string; to: string }[] = []) {
+  const ticks = { ...marks.ticks }
+  for (const { from } of renamed) delete ticks[from]
+  for (const { from, to } of renamed) if (from in marks.ticks) ticks[to] = marks.ticks[from]!
+  return { ...marks, ticks }
+}
+
 export function applyMarks(saved: PageMarks, patch: MarkChanges): PageMarks {
   function apply<T>(values: Record<string, T>, edits: Record<string, T | null>) {
     const merged = { ...values }

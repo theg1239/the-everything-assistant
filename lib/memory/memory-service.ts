@@ -152,9 +152,9 @@ export class MemoryService {
     return updated ? toMemory(updated) : null
   }
 
-  async deleteOwnedMemory(userId: string, memoryId: string): Promise<boolean> {
-    const { count } = await prisma.memory.deleteMany({ where: { id: memoryId, userId } })
-    return count > 0
+  async deleteOwnedMemories(userId: string, memoryIds: string[]): Promise<number> {
+    const { count } = await prisma.memory.deleteMany({ where: { id: { in: memoryIds }, userId } })
+    return count
   }
 
   async findMemoryWithContent(userId: string, content: string): Promise<Memory | null> {

@@ -406,3 +406,30 @@ test('a named course they do not take is spotted, and a short or partial name is
     assert.equal(couldBeTheirs(courses, name), false, name)
   assert.equal(couldBeTheirs([], 'biochemistry'), true)
 })
+
+test('an empty card gives way to a second try, and web lookups share one line', async () => {
+  const call = (id: string, toolName: string, result: object) => ({
+    toolCallId: id,
+    toolName,
+    state: 'result',
+    result,
+  })
+  const offers = (id: string, total: number) =>
+    call(id, 'getPlacementInfo', { success: true, statistics: { 'Total Offers': total } })
+  const render = async (toolCalls: object[]) => {
+    const stream = await renderToReadableStream(createElement(ToolCallDisplay, { toolCalls }))
+    await stream.allReady
+    return new Response(stream).text()
+  }
+  const [once, twice] = await Promise.all([
+    render([offers('b', 12)]),
+    render([offers('a', 0), offers('b', 12)]),
+  ])
+  assert.equal(twice, once)
+  const web = await render([
+    call('c', 'webSearch', { results: [] }),
+    call('d', 'webSearch', { results: [] }),
+    call('e', 'webExtract', { results: [] }),
+  ])
+  assert.equal(web.match(/searched the web/g)?.length, 1)
+})

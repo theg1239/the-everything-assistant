@@ -3,6 +3,7 @@
 import { memo, useMemo } from 'react'
 import { Checklist } from '@/components/icons'
 import { isVtopTool } from '@/lib/sanitize-tools'
+import { quietTools } from '@/lib/quiet-tools'
 import { asRecord, readString } from './narrow'
 import { Thinking } from './ui/pending'
 import { SourceUrlPart } from './message-parts/source-url-part'
@@ -23,15 +24,7 @@ export type ToolCallInput = {
 type Actions = Omit<ArtifactDisplayProps, 'result'>
 type ToolCallDisplayProps = Actions & { toolCalls: ToolCallInput[] }
 
-const internal = new Set([
-  'knowledgeBase',
-  'saveMemory',
-  'musicPlayer',
-  'askToSignIn',
-  'calculate',
-  'searchCourseCatalog',
-  'lookupCourseCode',
-])
+const internal = new Set([...quietTools, 'musicPlayer', 'searchCourseCatalog', 'lookupCourseCode'])
 
 function commandOf(tool: ToolCallInput) {
   const command = readString(asRecord(tool.result)?.command) || readString(tool.args?.command)
@@ -191,6 +184,46 @@ function readQuietly(tool: ToolCallInput) {
   return foundNothing(tool)
 }
 
+const lookedAt = ['webSearch', 'web_search', 'webExtract']
+const settled = (tool: ToolCallInput) =>
+  lookedAt.includes(tool.toolName ?? '') &&
+  !!tool.result &&
+  tool.state !== 'error' &&
+  tool.state !== 'output-error' &&
+  asRecord(tool.result)?.success !== false
+
+function WebTrace({ tools }: { tools: ToolCallInput[] }) {
+  const pages = new Map(
+    tools.flatMap(({ toolName = '', toolCallId, result }) => {
+      const found = getArtifactConfig(result, toolName, toolCallId, '')
+      const rows = found?.type === 'general' ? found.data.rows : []
+      return rows.flatMap(({ href, title }) => (href ? [[href, title] as const] : []))
+    })
+  )
+  return (
+    <details className="text-sm text-muted-foreground">
+      <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <Checklist size={17} className="shrink-0" aria-hidden />
+        <span role="status">searched the web</span>
+      </summary>
+      <div className="pb-2 pl-5">
+        {[...pages].map(([url, title]) => (
+          <SourceUrlPart key={url} url={url} title={title} />
+        ))}
+      </div>
+    </details>
+  )
+}
+
+function superseded(tool: ToolCallInput) {
+  const result = asRecord(tool.result)
+  const statistics = asRecord((asRecord(result?.data) ?? result)?.statistics)
+  return (
+    result?.errorKind === 'not_enrolled' ||
+    (tool.toolName === 'getPlacementInfo' && String(statistics?.['Total Offers']) === '0')
+  )
+}
+
 export const ToolCallDisplay = memo(function ToolCallDisplay({
   toolCalls,
   ...actions
@@ -211,11 +244,13 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
   const names = [...calls]
   for (const [index, [key, tool]] of names.entries())
     if (
-      asRecord(tool.result)?.errorKind === 'not_enrolled' &&
+      superseded(tool) &&
       names.slice(index + 1).some(([, later]) => later.toolName === tool.toolName)
     )
       calls.delete(key)
   if (!calls.size) return null
+  const web = [...calls.values()].filter(settled)
+  if (web.length > 1) for (const [key, tool] of calls) if (web.includes(tool)) calls.delete(key)
   const quiet = [...calls.values()].filter(readQuietly)
   const labelOf = (tool: ToolCallInput) => lookupLabel(tool.toolName ?? '', commandOf(tool))
   const read = new Set(
@@ -236,6 +271,7 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
           checked {[...read].join(', ')}
         </p>
       )}
+      {web.length > 1 && <WebTrace tools={web} />}
       {Array.from(
         calls,
         ([key, tool]) => !quiet.includes(tool) && <Lookup key={key} tool={tool} {...actions} />

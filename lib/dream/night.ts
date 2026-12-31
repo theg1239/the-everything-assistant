@@ -10,7 +10,8 @@ import { writeDream, type Reader } from './agent'
 import { atTime, context, indiaDay, reader } from './context'
 import { checkLetter, letter } from './check'
 import { renderMail } from './mail'
-import { latest } from './pages'
+import { renameTicks } from './marks'
+import { latest, savedMarks } from './pages'
 import { eligible, instanceId, reserve, type Night } from './schedule'
 
 export type Steps = {
@@ -66,7 +67,7 @@ async function write(night: Night, services: Services) {
       },
     })
     if (!claim.count) return false
-    for (const draft of result.pages) {
+    for (const { renamed, ...draft } of result.pages) {
       const original = state.pages.find(p => p.key === draft.key)
       const page = await latest(tx, userId, draft.key)
       if (page?.id !== original?.id) throw new Error('page changed')
@@ -77,7 +78,8 @@ async function write(night: Night, services: Services) {
           userId,
           dreamId: id,
           writtenBy: 'dream',
-          ...(draft.key !== 'today' && page?.marks && { marks: page.marks }),
+          ...(draft.key !== 'today' &&
+            page?.marks && { marks: renameTicks(savedMarks.parse(page.marks), renamed) }),
         },
       })
     }

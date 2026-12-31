@@ -45,7 +45,7 @@ export async function editMemory(input: z.input<typeof edit>) {
 
 export async function deleteMemory(input: string): Promise<Result<null>> {
   return runAction({ role: 'user', schema: id, limit: null }, input, async (actor, memoryId) =>
-    (await memoryService.deleteOwnedMemory(actor.id, memoryId))
+    (await memoryService.deleteOwnedMemories(actor.id, [memoryId])) > 0
       ? { ok: true, data: null }
       : { ok: false, code: 'not_found' }
   )

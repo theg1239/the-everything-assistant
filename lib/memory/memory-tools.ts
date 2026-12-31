@@ -12,6 +12,27 @@ export function createMemoryTool(userId: string) {
   })
 
   return {
+    forgetMemories: tool({
+      description: descriptions.forgetMemories.description,
+      inputSchema: z.object({
+        memoryIds: z
+          .array(z.string().min(1).max(128))
+          .min(1)
+          .max(50)
+          .describe(descriptions.forgetMemories.memoryIds),
+      }),
+      execute: async ({ memoryIds }, { abortSignal }) => {
+        abortSignal?.throwIfAborted()
+        try {
+          const forgotten = await memoryService.deleteOwnedMemories(userId, memoryIds)
+          return forgotten === new Set(memoryIds).size
+            ? { success: true, forgotten }
+            : { success: false, forgotten, error: 'Not every note with these ids exists.' }
+        } catch {
+          return { success: false, error: 'Nothing was removed.' }
+        }
+      },
+    }),
     saveMemory: tool({
       description: descriptions.saveMemory.description,
       inputSchema: saveMemoryInputSchema,

@@ -25,7 +25,8 @@ export async function searchArchive({ codes, examType, year }: PaperQuery): Prom
        FROM papers
       WHERE upper(replace(course_code, ' ', '')) = ANY($1)
         AND ($2::text IS NULL OR
-             strpos(translate(lower(exam_type), '- ', ''), translate(lower($2), '- ', '')) > 0)
+             (strpos(translate(lower(exam_type), '- ', ''), translate(lower($2), '- ', '')) > 0
+              AND exam_type !~* '^(model|mock|sample)'))
         AND ($3::integer IS NULL OR year = $3)
       ORDER BY created_at DESC, id DESC
       LIMIT 100`,

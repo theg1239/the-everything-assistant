@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { termNow } from '../lib/data/academic-calendar'
+import { breakNames, countDays, termNow } from '../lib/data/academic-calendar'
 
 test('the semester and what comes next follow the day', () => {
   const fall = termNow('2026-11-20')
@@ -13,5 +13,24 @@ test('the semester and what comes next follow the day', () => {
   assert.doesNotMatch(fall, /no timetable classes/)
   assert.match(vacation, /coming up: pongal .*theory FAT begins 19 April 2027/)
   assert.doesNotMatch(termNow('2027-01-28'), /coming up:.*CAT 1/)
+  assert.match(vacation, /tentative .*10 May 2027, fall semester 2027-28 5 July 2027/)
   assert.equal(termNow('2027-06-01'), '')
+})
+
+test('days left are counted once each, whatever is left out', () => {
+  const range = { from: '2027-01-01', to: '2027-04-16' }
+  assert.equal(countDays(range).days, 106)
+  const { days, weekdays, byMonth, byDay } = countDays({ ...range, without: breakNames })
+  assert.deepEqual([days, weekdays], [76, 58])
+  assert.equal(
+    Object.values(byMonth).reduce((sum, month) => sum + month.weekdays, 0),
+    58
+  )
+  assert.equal(byMonth['2027-04']?.weekdays, 10)
+  assert.equal(
+    Object.values(byDay).reduce((sum, count) => sum + count, 0),
+    76
+  )
+  const trip = { from: '2027-01-04', to: '2027-01-05' }
+  assert.equal(countDays({ ...trip, otherDays: [trip, trip] }).days, 0)
 })

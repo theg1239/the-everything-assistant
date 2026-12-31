@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUp, X } from '@/components/icons'
 
 export function QuestionEditor({
@@ -11,6 +11,16 @@ export function QuestionEditor({
   onClose: () => void
 }) {
   const [draft, setDraft] = useState(text)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const show = () => box.current?.scrollIntoView({ block: 'nearest' })
+    show()
+    const root = document.querySelector('.chat-scroll')
+    if (!root) return
+    const resized = new ResizeObserver(show)
+    resized.observe(root)
+    return () => resized.disconnect()
+  }, [draft])
   function send(event?: FormEvent) {
     event?.preventDefault()
     const next = draft.trim()
@@ -23,7 +33,7 @@ export function QuestionEditor({
       <button type="button" className="chat-icon" aria-label="cancel edit" onClick={onClose}>
         <X size={16} />
       </button>
-      <div className="question-draft">
+      <div ref={box} className="question-draft">
         <span aria-hidden>{draft + ' '}</span>
         <textarea
           rows={1}

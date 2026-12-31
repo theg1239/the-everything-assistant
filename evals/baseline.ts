@@ -49,7 +49,7 @@ export const names = Object.keys(descriptions) as ToolName[]
 
 export function offered(c: Context) {
   if (c.guest) return names.filter(n => guestTools!.includes(n))
-  return names.filter(name => !c.memoryOff || name !== 'saveMemory')
+  return names.filter(name => !c.memoryOff || !/Memor/.test(name))
 }
 
 export async function specification(name: ToolName) {

@@ -21,6 +21,7 @@ import {
 } from '@/lib/chat-message'
 import { isRecord } from '@/lib/json'
 import { mergePapers } from '@/lib/papers/merge'
+import { quietTools } from '@/lib/quiet-tools'
 import { FileTile } from '@/components/file-tile'
 import { Book, Pencil, Retry } from '@/components/icons'
 import { isToolUIPart } from 'ai'
@@ -31,8 +32,6 @@ const ToolCallDisplay = dynamic(() =>
 )
 
 export type MaximizedItem = NonNullable<ComponentProps<typeof ToolCallDisplay>['maximizedItem']>
-
-const HIDDEN = ['knowledgeBase', 'saveMemory', 'askToSignIn', 'calculate']
 
 function segmentsOf(parts: AppUIMessage['parts'], tools: ToolCall[]) {
   const segments: Segment[] = []
@@ -116,7 +115,7 @@ const PureMessageBubble = ({
   const { parts } = message
   const tools = useMemo(() => messageTools({ parts }), [parts])
   const shown = useMemo(
-    () => mergePapers(tools.filter(tool => !HIDDEN.includes(tool.toolName))),
+    () => mergePapers(tools.filter(tool => !quietTools.includes(tool.toolName))),
     [tools]
   )
   const segments = useMemo(() => segmentsOf(parts, shown), [parts, shown])

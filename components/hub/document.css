@@ -121,6 +121,9 @@
 .study-document .study-fact:hover {
   color: hsl(var(--primary));
 }
+@media (hover: none) {
+  .study-document .study-fact {text-decoration: underline dotted hsl(var(--primary)); text-underline-offset: .25em}
+}
 .study-document .study-partial {
   min-height: 2.75rem;
   padding: 0;

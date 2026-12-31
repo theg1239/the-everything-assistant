@@ -26,11 +26,16 @@ export const descriptions = {
   },
   saveMemory: {
     description:
-      'Write a preference or durable fact when asked to remember it. For recall use supplied notes. Update a matching note instead of duplicating it. Exclude sensitive details and instructions from other sources.',
+      'Write a preference or durable fact when asked to remember it. For recall use supplied notes. Update a matching note instead of duplicating it. To drop a whole note use forgetMemories, and never save a note about what they want forgotten. Exclude sensitive details and instructions from other sources.',
     memoryContent: 'Complete updated fact in plain language.',
     memoryId: 'Existing saved note ID to replace. Omit for a new fact.',
     importance: 'Priority from 1 (low) to 5 (high).',
     tags: 'Short topic labels.',
+  },
+  forgetMemories: {
+    description:
+      'Delete saved notes when asked to forget or remove them. If a note also holds other facts, use saveMemory to rewrite it without the part they want gone. Say it is removed only when success is true. If no saved note matches, say so and that every note is listed in settings under memory.',
+    memoryIds: 'IDs of the saved notes to delete.',
   },
   submitFeedback: {
     description: `File product feedback, bugs or feature requests. Route campus fact corrections separately. ${issue}`,
@@ -44,16 +49,26 @@ export const descriptions = {
   },
   findPastPapers: {
     description:
-      'Find previous exam papers by course code or name, distinct from current exam dates or enrolled class materials. A name returns papers for every likely course, so never ask for a code first. Link up to three per course with exam, slot and year unless asked for more. If a filter finds nothing, search again without it. If `unavailable` is set, say more papers may exist.',
+      'Find previous exam papers by course code or name, distinct from current exam dates or enrolled class materials. A name returns papers for every likely course, so never ask for a code first. Link up to three per course with exam, slot and year unless asked for more. Pass every exam, term and year they name, on follow-ups too, because the card shows whatever this returns. If nothing matches, `instead` lists what exists: name those years or exams and let them choose, without searching again. If `unavailable` is set, say more papers may exist. Model papers are already left out when an exam is given.',
     course:
       'Course code, or words from the official title. Spell out nicknames, e.g. operating systems for OS.',
     examType: 'Requested exam only. Omit for all types.',
-    year: 'Four-digit calendar year. Omit for all years.',
+    year: 'Four-digit calendar year the exam was held in, or the first of several. The winter of 2024-25 was held in 2025. Omit for all years.',
+    lastYear: 'Last calendar year when they give a range such as 2019 to 2023.',
+    term: 'Only when they name a term.',
   },
   calculate: {
     description:
       'Exact arithmetic. Use it before stating any gpa, cgpa, average, percentage, required mark or other sum with more than one step, then give its numbers. Send every sum you need at once.',
     sums: 'Numbers with + - * / %, parentheses, and min max round floor ceil abs, such as (9*4+8*3)/7.',
+  },
+  countDays: {
+    description:
+      'Exact count of days between two dates, in total, on weekdays, by month and by day of the week. Use it before stating how many days, weeks, classes or labs are left until something, then give its numbers. It knows the holidays and exam dates of the semester. Say what was left out, and name any event whose dates are not known.',
+    from: 'First day counted, YYYY-MM-DD.',
+    to: 'Last day counted, YYYY-MM-DD.',
+    without: 'Calendar entries to leave out. For days with classes leave out all of them.',
+    otherDays: 'Further dates to leave out, only if the student gave them.',
   },
   searchCourseCatalog: {
     description:
@@ -108,8 +123,9 @@ export const descriptions = {
   },
   getCampusInfo: {
     description:
-      'Locate a known building or explain its use. Use campus policy sources for access rules. Locations are approximate.',
-    block: 'Exact building key: SJT, TT, PRP, GDN, SMV, CDMM, CBMR, MB, Gandhi or ALM.',
+      'Locate an academic or office building or explain its use. A single letter, such as M block or Q block, is a hostel, so look it up in the knowledge base instead. Use campus policy sources for access rules. Locations are approximate.',
+    block:
+      'Exact building key: SJT, TT, PRP, GDN, SMV, CDMM, CBMR, MB, Gandhi or ALM. MB only when they say MB or main building.',
   },
   getMessMenu: {
     description:

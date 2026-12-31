@@ -112,6 +112,19 @@ test('paper filters include older papers and distinguish files before pagination
     older.map(p => p.archive.toLowerCase()),
     ['fall', 'winter · file 1', 'winter · file 2']
   )
+  const count = async (filters: object) => {
+    const found = await card('findPastPapers', { course: 'BCSE202L', ...filters })
+    return found.type === 'papers' ? found.data.items.length : 0
+  }
+  assert.equal(await count({ year: '2024' }), 2)
+  assert.equal(await count({ year: '2023', lastYear: '2024' }), 3)
+  assert.equal(await count({ year: '2025', term: 'winter' }), 20)
+  assert.equal(await count({ year: '2025', term: 'fall' }), 0)
+  const missed = await lookup('findPastPapers')({ course: 'BCSE202L', year: '2019' })
+  assert.partialDeepStrictEqual(missed, {
+    papers: [],
+    instead: ['2025 FAT: 20', '2024 CAT-1: 2', '2023 CAT-1: 1'],
+  })
 })
 
 test('one dish lookup searches beyond a week and stops at the last published day', async t => {
@@ -129,7 +142,7 @@ test('one dish lookup searches beyond a week and stops at the last published day
   const missing = await card('getMessMenu', { ...args, dish: 'pizza' })
   assert.equal(missing.type, 'records')
   assert.equal(missing.data.rows.length, 1)
-  assert.match(missing.data.rows[0]!.title, /2026-12-31/)
+  assert.match(missing.data.rows[0]!.title, /31 dec$/)
   const day = await card('getMessMenu', args)
   assert.equal(day.type, 'records')
   assert.deepEqual(day.data.rows[0], {
@@ -143,6 +156,21 @@ test('one dish lookup searches beyond a week and stops at the last published day
     ['sunday 20 december', 'lunch']
   )
   assert.equal(fetch.mock.callCount(), 1)
+})
+
+test('at the end of a month a dish is looked for in the whole menu that is out', async t => {
+  const menu = [
+    { date: '2026-11-03', menu: [{ type: 2, menu: 'Paneer Tikka' }] },
+    { date: '2026-11-30', menu: [{ type: 2, menu: 'Rice' }] },
+  ]
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ mess: 1, hostel: 2, menu }))
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-30T06:00:00Z') })
+  const found = await card('getMessMenu', {
+    hostelType: 'ladies',
+    messType: 'special',
+    dish: 'paneer',
+  })
+  assert.match(JSON.stringify(found), /3 november/i)
 })
 
 test(

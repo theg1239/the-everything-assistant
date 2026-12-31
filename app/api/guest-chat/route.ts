@@ -56,6 +56,7 @@ const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'getCampusInfo',
   'findPastPapers',
   'calculate',
+  'countDays',
 ])
 
 const GUEST_MAX_HISTORY_MESSAGES = 12

@@ -330,7 +330,10 @@ export function StudyHub({ initial }: { initial: Initial }) {
       </PageBar>
       {book.body ? (
         <>
-          <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div
+            ref={scroll}
+            className="study-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          >
             <div className={width + ' pb-16 pt-8 md:pt-14'}>
               <div inert={writing} key={page?.key ?? 'first'} className={book.draft ? '' : 'rise'}>
                 <StudyDocument
@@ -341,6 +344,11 @@ export function StudyHub({ initial }: { initial: Initial }) {
                   ask={ask}
                   inspect={fact => setLayer(facts.has(fact) ? { fact } : 'sync')}
                   streaming={!!book.draft}
+                  reading={
+                    busy ||
+                    state.sync.state === 'syncing' ||
+                    (state.linked && !paused && !ready && !error)
+                  }
                 />
               </div>
               {page &&

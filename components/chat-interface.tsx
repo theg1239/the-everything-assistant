@@ -1171,16 +1171,14 @@ function PureChatInterfaceComponent({
                 ) : (
                   <Greeting name={session?.user?.name} />
                 )}
-                <div className="w-full max-w-3xl">{composer}</div>
+                <div className="home-ask w-full max-w-3xl">{composer}</div>
 
                 {!(isGuest && (guestLimitReached || isLoading)) && (
                   <HomeSuggestions questions={homeQuestions} onPick={submitQuestion} />
                 )}
-                {isGuest && (
-                  <div className="campus-foot">
-                    <CampusTower />
-                  </div>
-                )}
+                <div className="campus-foot">
+                  <CampusTower />
+                </div>
               </div>
             </>
           ) : (

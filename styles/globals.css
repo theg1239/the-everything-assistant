@@ -471,7 +471,7 @@
   max-width: none;
   height: min(100%, 38dvh, max(24vw, 32dvh));
 }
-@media (max-width: 767px) {.campus-foot > svg {height: min(100%, 22dvh)}}
+@media (min-width: 768px) {.home-stage:not([data-guest]) > .campus-foot {display: none}}
 @container (max-height: 7rem) {.campus-foot > svg {display: none}}
 @media (max-height: 500px) {
   .home-stage, .home-stage[data-guest] {justify-content: safe flex-start; gap: .75rem; padding: .25rem .5rem 1rem}
@@ -613,7 +613,41 @@
   .suggestions button:hover {color: hsl(var(--foreground)); background-color: hsl(var(--secondary))}
 }
 .home-suggestions {width: 100%; max-width: 42rem; min-height: 6rem; padding-inline: 1rem}
-@media (max-width: 760px) {.home-suggestions {min-height: 12.5rem}}
+@media (max-width: 767px) {
+  .home-stage, .home-stage[data-guest] {
+    container: home / size;
+    display: grid;
+    grid-template: auto auto 1fr auto / minmax(0, 1fr);
+    justify-content: stretch;
+    align-items: start;
+    gap: 0;
+    padding: max(.25rem, calc(var(--app-height, 100dvh) * .18 - 6.5rem)) .25rem max(.75rem, env(safe-area-inset-bottom));
+  }
+  .home-stage > * {grid-column: 1}
+  .home-stage > h1 {padding: 0 1rem 1rem; text-align: left}
+  .home-suggestions {grid-row: 2; min-height: 12.6875rem}
+  .home-suggestions .suggestions {flex-flow: column; align-items: stretch; gap: 0}
+  .home-suggestions .suggestions button {
+    min-height: 3.125rem;
+    padding: .75rem 0;
+    border-radius: 0;
+    color: hsl(var(--foreground) / .8);
+    background: none;
+    font-size: 1.0625rem;
+    line-height: 1.4;
+  }
+  .home-suggestions .suggestions button + button {border-top: 1px solid hsl(var(--border) / .7)}
+  .home-suggestions .suggestions button:active {color: hsl(var(--primary))}
+  .home-ask {position: sticky; z-index: 1; bottom: 0; grid-row: 4}
+  .campus-foot {
+    grid-row: 3 / 5;
+    align-self: stretch;
+    margin: 1.5rem -.25rem calc(-1 * max(.75rem, env(safe-area-inset-bottom)));
+  }
+  .campus-foot > svg {height: min(100%, 42dvh)}
+  @container (max-height: 15rem) {.campus-foot > svg {display: none}}
+  @container home (max-height: 25rem) {.home-stage > h1 {display: none}}
+}
 .follow-ups {flex-direction: column; align-items: flex-end; gap: .375rem; margin-top: 1rem}
 .follow-ups button {max-width: 86%; border-bottom-right-radius: 6px}
 .chat-compose {position: relative; flex: none; padding: .5rem 0 max(.75rem,env(safe-area-inset-bottom))}

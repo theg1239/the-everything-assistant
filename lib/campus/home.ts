@@ -42,7 +42,7 @@ export async function questionsFor(userId: string | undefined) {
   const records = state?.linked ? campusBrief(state, now) : null
   const key = new URL('/_home', process.env.NEXT_PUBLIC_BASE_URL)
   key.searchParams.set(
-    'v1',
+    'v2',
     JSON.stringify([indiaDay(now), ...(records ? [userId, records.readAt] : [])])
   )
   return kept('home-questions', key.href, async () => ({

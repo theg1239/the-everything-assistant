@@ -67,7 +67,8 @@ export interface Guide {
   related: readonly string[]
 }
 
-const REGULATIONS_V5_URL = 'https://chennai.vit.ac.in/files/Academic-Regulations-5.0.pdf'
+const REGULATIONS_V5_URL =
+  'https://vit.ac.in/sites/default/files/academic/FFCS-Academic-Regulations-5.0.pdf'
 const REGULATIONS_V4_URL = 'https://vit.ac.in/sites/default/files/academic/Academic-Regulations.pdf'
 const HOSTELS_URL = 'https://vit.ac.in/campuslife/hostels'
 
@@ -133,7 +134,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'terms',
             items: [
-              ['F', '0 points. fail, below the pass range'],
+              ['F', '0 points. failed, without the marks needed to pass'],
               ['N', '0 points. incomplete, must be cleared'],
               ['W', 'withdrawn, no points'],
               ['U', 'completed audit, no points'],
@@ -187,7 +188,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'if nobody reaches S by the formula, the top 5% of the class or 3 students get S; under version 5.0 they also need 80 or more. a grade cannot be promised from marks alone without the class mean and spread.',
+              'if nobody reaches S by the formula, the top 5% of the class or 3 students, whichever is more, get S; under version 5.0 they also need 80 or more. a grade cannot be promised from marks alone without the class mean and spread.',
           },
           {
             type: 'paragraph',
@@ -271,15 +272,19 @@ export const GUIDES: readonly Guide[] = [
             items: [
               [
                 'registering again',
-                'take the course in a later fall, winter, summer or weekend semester. before the final semester, this is the only option under version 4.0.',
+                'take the course in a later fall, winter, summer or weekend semester. before the final semester, this or changing the elective is the only option under version 4.0.',
               ],
               [
                 'make-up exam (version 5.0 only, joined 2025-26 or later)',
-                'held after results for F and N1 grades. you get one chance, and the best grade it can give is E.',
+                'held after results for F and N1 grades in theory courses, with or without a lab. you get one chance, and the best grade it can give is E.',
               ],
               [
                 'arrear exam after the final semester',
-                'covers F, N1 and N3 under version 5.0, and every F and N grade under version 4.0.',
+                'every part of the course has to be registered. version 5.0 allows it for F, N1 and N3; version 4.0 names no limit.',
+              ],
+              [
+                'changing the elective',
+                'an F in an elective can be cleared with another elective the regulations allow. you pay for the new course, and your school can say which ones count.',
               ],
               [
                 'taking the next-level course',
@@ -308,7 +313,7 @@ export const GUIDES: readonly Guide[] = [
             type: 'list',
             items: [
               'weekend intra semester (WEI): runs during the fall and winter semesters for backlog courses. which grades qualify is set each time; fall WEI 2026-27 took N grades only. students attend classes and write a mid-term exam and FAT.',
-              'summer semester: runs during the summer vacation for F and N backlogs, with no semester credit limit. students attend classes and write a mid-term exam and FAT.',
+              'summer semester: runs during the summer vacation for F and N backlogs, with no credit limit. the notice for each summer says who can register, how many courses you can take and which exams there are.',
             ],
           },
           {
@@ -523,7 +528,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'a missed CAT loses its marks. a re-CAT is given for hospital stays, internships and placement if attendance is enough. a re-FAT is given only for more than a week in hospital or a death in the family; apply with proof within 14 days after FAT ends.',
+              'a missed CAT loses its marks. a re-CAT is given for illness, especially a hospital stay, and for placement if attendance is enough. for internships, version 5.0 allows it for any CAT, and version 4.0 only for CAT 1 when the school dean approved an internship at a university abroad. a re-FAT is given only for more than a week in hospital or a death in the family; apply with proof within 14 days after FAT ends.',
           },
         ],
       },
@@ -580,7 +585,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'in a normal fall or winter semester you take at least 16 and at most 27 credits, usually about 23. in your last registration you may take fewer than 16, and a summer semester has no credit limit. the total for your degree is in the curriculum page on VTOP. for CSE from 2025-26 it is 160 graded credits plus a few ungraded ones.',
+              'in a normal fall or winter semester you take at least 16 and at most 27 credits, usually about 23. in your last registration you may take fewer than 16, and a summer semester has no credit limit, though its notice says how many courses you can take. the total for your degree is in the curriculum page on VTOP. for CSE from 2025-26 it is 160 graded credits plus a few ungraded ones.',
           },
           {
             type: 'terms',
@@ -639,11 +644,11 @@ export const GUIDES: readonly Guide[] = [
               ],
               [
                 'withdrawal',
-                'three instructional days announced after CAT 1 marks. it shows as W with no GPA effect and is not a backlog. it cannot usually take you below 16 credits, except in the final year, and backlog courses cannot be withdrawn. you pay the re-registration charge while withdrawing, and it only counts if that is paid in time.',
+                'three instructional days announced after CAT 1 marks. it shows as W with no GPA effect and is not a backlog. it cannot usually take you below 16 credits, except in the final year, and backlog courses cannot be withdrawn until they are cleared. you pay the re-registration charge while withdrawing, and it only counts if that is paid in time.',
               ],
               [
                 'audit',
-                'needs a CGPA of 8.0 or more, at most one a semester and two in the whole b.tech. attendance and exams still apply, and a completed audit shows as U with no GPA effect.',
+                'needs a CGPA of 8.0 or more. one a semester, more in the graduating year, and two in the whole b.tech. attendance and exams still apply, and a completed audit shows as U with no GPA effect.',
               ],
             ],
           },
@@ -671,9 +676,9 @@ export const GUIDES: readonly Guide[] = [
     card: 'extra credits and the grades needed',
     about: 'minors and honours',
     facts: [
-      ['20', 'extra credits for a minor'],
+      ['18 to 20', 'extra credits for a minor'],
       ['40', 'extra credits for a second major'],
-      ['7.5', 'average needed in those courses'],
+      ['7.5', 'average needed in a minor'],
       ['27', 'credit limit, still the same'],
     ],
     questions: ['is a minor worth it', 'what minors can i take'],
@@ -690,7 +695,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'under regulation version 5.0 (joined 2025-26 or later), a minor needs 20 extra credits with an average of 7.5 in those courses. under version 4.0 (from 2021-22), it needs 18 extra credits with the same 7.5 average.',
+              'the regulations ask for at least 18 extra credits, with an average of 7.5 in those courses. your curriculum on VTOP has the exact number: for CSE from 2025-26 it is 20.',
           },
         ],
       },
@@ -707,8 +712,12 @@ export const GUIDES: readonly Guide[] = [
             type: 'table',
             headers: ['option', 'version 5.0', 'version 4.0'],
             rows: [
-              ['minor', '20 extra credits, 7.5 average', '18 extra credits, 7.5 average'],
-              ['honours', '18 or more extra credits', '18 extra credits, 7.5 average'],
+              [
+                'minor',
+                '18 or more extra credits, 7.5 average',
+                '18 or more extra credits, 7.5 average',
+              ],
+              ['honours', '18 or more extra credits', '18 or more extra credits, 7.5 average'],
               ['second major', '40 extra credits', 'not listed'],
             ],
           },

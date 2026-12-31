@@ -140,8 +140,9 @@ export function RelativeGradingPlanner() {
         })}
       </ul>
       <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
-        passing still needs at least 40/100 in theory FAT, and 50 overall if the course has a lab or
-        project. nobody can promise a grade without the class mean and standard deviation.
+        passing still needs at least 40/100 in theory FAT. a course with a lab or project also needs
+        50% in that part and 50 overall. nobody can promise a grade without the class mean and
+        standard deviation.
       </p>
     </>
   )

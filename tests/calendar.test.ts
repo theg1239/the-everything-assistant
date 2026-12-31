@@ -45,6 +45,7 @@ test('the public calendar answers follow the dates that are left', () => {
       .join('\n')
   const newYear = answers('2026-12-31')
   assert.match(newYear, /CAT 1 is sunday,? 24 january to sunday,? 31 january 2027/)
+  assert.match(newYear, /that is 12 days from today/)
   assert.match(newYear, /good friday, friday,? 26 march 2027/)
   assert.match(newYear, /winter vacation, sunday,? 20 december 2026 to sunday,? 3 january 2027/)
   const april = answers('2027-04-15')

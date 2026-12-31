@@ -74,7 +74,7 @@ categories 1 to 4 count as scholarship categories, category 5 is the full fee, a
 
 ### credit structure
 - one credit is one 50 minute theory class or tutorial a week, or at least 100 minutes of lab a week. so a 3-0-2-4 course has three theory classes and one 100 minute lab a week, and gives 4 credits
-- credits in a normal semester: at least 16, at most 27, usually about 23. in their last registration a student may take fewer than 16. a summer semester has no limit
+- credits in a normal semester: at least 16, at most 27, usually about 23. in their last registration a student may take fewer than 16. version 4.0 advises a student whose cgpa is below 4 to take at most 16. a summer semester has no credit limit, but the notice for each summer sets how many courses a student can take
 - total credits for the degree: set by the curriculum of each programme and joining year, not by the regulations. the 2025-26 curricula for cse and for electrical and computer science ask for 160 graded credits, plus a few ungraded ones. a student sees their own number in the curriculum page on VTOP. every category has its own required credits, and extra credits in one do not make up for another
 
 ### class timings (monday to friday, winter 2026-27)
@@ -91,11 +91,11 @@ first semester courses are registered by the school. from the second semester st
 the proctor and the hod can suggest courses. dates are in the academic calendar
 
 ### where the academic rules come from
-the FFCS Academic Regulations. version 5.0 is the current one: https://chennai.vit.ac.in/files/Academic-Regulations-5.0.pdf. it is written for students who joined in 2025-26 or later and says it replaces the earlier versions. version 4.0 was written for students who joined from 2021-22: https://vit.ac.in/sites/default/files/academic/Academic-Regulations.pdf. the rules below are the same in both unless they say otherwise, and a student who joined before 2025-26 should confirm those few with the proctor. neither has a separate minimum cgpa for the degree, all courses and credits must be passed.
+the FFCS Academic Regulations. version 5.0 is the current one: https://vit.ac.in/sites/default/files/academic/FFCS-Academic-Regulations-5.0.pdf. it is written for students who joined in 2025-26 or later and says it replaces the earlier versions. version 4.0 was written for students who joined from 2021-22: https://vit.ac.in/sites/default/files/academic/Academic-Regulations.pdf. the rules below are the same in both unless they say otherwise, and a student who joined before 2025-26 should confirm those few with the proctor. neither has a separate minimum cgpa for the degree, all courses and credits must be passed.
 
 ### grades and grade points
 s 10, a 9, b 8, c 7, d 6, e 5. all of these are passes.
-- f: 0 points. failed because the total was below the pass range. a backlog
+- f: 0 points. failed by not getting the marks needed to pass, in the theory FAT or in the total. a backlog
 - n: 0 points. the course is incomplete. it is not an audit and must be cleared. n1 is a theory or lab part not cleared, n2 is debarred from FAT for attendance, n3 is absent in FAT, n4 is malpractice or indiscipline
 - w: withdrawn. no effect on gpa and not a backlog
 - u: an audit course that was completed. no effect on gpa
@@ -109,7 +109,7 @@ s 10, a 9, b 8, c 7, d 6, e 5. all of these are passes.
 
 ### how marks become grades
 theory courses with more than 10 students in the class use relative grading. a class is one course, slot and teacher. with the class mean m and standard deviation sd of the total out of 100:
-- s: m + 1.5 sd or more, and at least 90. if nobody can get s that way, the top 5% of the class or 3 students get it, and under version 5.0 they need 80 or more
+- s: m + 1.5 sd or more, and at least 90. if nobody can get s that way, the top 5% of the class or 3 students get it, whichever is more, and under version 5.0 they need 80 or more
 - a: m + 0.5 sd up to m + 1.5 sd
 - b: m - 0.5 sd up to m + 0.5 sd
 - c: m - 1 sd up to m - 0.5 sd
@@ -119,9 +119,10 @@ so a grade cannot be promised from marks alone without the class mean and spread
 labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 80, b 70, c 60, d 55, e 50, below 50 is f.
 
 ### clearing an f or n grade
-- make-up exam after results, only under version 5.0 (joined 2025-26 or later): for f and n1. one chance, and the best grade it can give is e
-- registering again in a later fall, winter, summer or weekend semester, with a re-registration fee. before the final semester this is the only way under version 4.0. with an n, parts already cleared need not be repeated. with an f, the whole course is repeated
-- an arrear exam after the final semester, for f, n1 and n3. under version 4.0 it covers every f and n
+- make-up exam after results, only under version 5.0 (joined 2025-26 or later): for f and n1, in theory courses and theory courses with a lab. one chance, and the best grade it can give is e
+- registering again in a later fall, winter, summer or weekend semester, with a re-registration fee. before the final semester this, or changing the elective, is the only way under version 4.0. with an n, parts already cleared need not be repeated. with an f, the whole course is repeated
+- an f in an elective can also be cleared by taking another elective from the options the regulations allow, and paying for it. ask the school which ones count
+- an arrear exam after the final semester, with every part of the course registered. version 5.0 allows it for f, n1 and n3. version 4.0 names no limit
 - taking the next level course: allowed with an f in the earlier course. with an n, allowed only if the theory part is cleared
 - grade improvement: for a course already passed. no minimum or maximum grade is listed. once per course, one course a semester, more in the final year. the whole course is taken again, counts in the credit limit of that semester and needs the course fee. not for swayam nptel courses, and under version 5.0 it ends eligibility for a university rank. the regulations do not say which grade counts if the new one is lower, so ask the school before registering
 - the amounts of the re-registration, arrear exam and grade improvement fees are not published. they are in the registration notice or the payment page on VTOP
@@ -130,8 +131,8 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 - add/drop: the first three instructional days. a dropped course leaves no trace. attendance for an added course counts from the day it was added
 - withdrawal: three instructional days announced after CAT 1 marks. it shows as w
 - withdrawing costs a fee: the re-registration charge has to be paid while withdrawing, in both versions, and the withdrawal only counts if it is paid in time. the amount is not published, it is in the withdrawal notice or on VTOP. a fee already paid for an additional course is not refunded
-- withdrawing cannot usually take a student below 16 credits, except in the final year. re-registered backlog courses cannot be withdrawn, and a withdrawn course cannot be taken back that semester. under version 5.0 a withdrawal ends eligibility for a university rank
-- audit: needs a cgpa of 8.0, one a semester, two in the whole b.tech. attendance and exams still apply
+- withdrawing cannot usually take a student below 16 credits, except in the final year. backlog courses cannot be withdrawn until they are cleared, and a withdrawn course cannot be taken back that semester. under version 5.0 a withdrawal ends eligibility for a university rank
+- audit: needs a cgpa of 8.0, one a semester (more in the graduating year), two in the whole b.tech or five-year integrated programme and one in other programmes. attendance and exams still apply
 
 ### attendance
 - 75% in each course, counted from the day of registration, checked before CAT 1, before CAT 2 and at the last instructional day for FAT
@@ -144,7 +145,7 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 - for an illness that keeps someone away much longer there is a break of study, asked through the proctor
 
 ### missing an exam
-- a missed CAT loses its marks. a re-CAT is given for hospital stays, internships and placement, if attendance is enough
+- a missed CAT loses its marks. a re-CAT is given for illness, especially a hospital stay, and for placement if attendance is enough. for internships, version 5.0 allows it for any CAT with enough attendance, and version 4.0 only for CAT 1, for an internship at a university abroad that the school dean approved before
 - re-FAT: only for more than a week in hospital or a death in the family. apply with proof within 14 days after FAT ends
 
 ### malpractice in an exam
@@ -152,7 +153,7 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 - in FAT: an n grade in every course of that semester, to be registered again
 
 ### minor, honours, second major and the honours club
-- minor: extra credits from one basket of another discipline, at least 20 under version 5.0 and 18 under version 4.0, with an average of 7.5 in them
+- minor: extra credits from one basket of another discipline, at least 18 in both versions, with an average of 7.5 in them. the 2025-26 curricula for cse and for electrical and computer science ask for 20, so go by the curriculum on VTOP
 - honours: extra credits in the own discipline, at least 18 in the regulations. the 2025-26 curricula for cse and for electrical and computer science ask for 20. version 4.0 also needs an average of 7.5 in them
 - second major, version 5.0: 40 extra credits from the core courses of another programme
 - none of these change the gpa or cgpa, and none raise the limit of 27 credits a semester
@@ -162,7 +163,7 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 
 - VIT has two main semesters, Fall Semester and Winter Semester, with the Fall Semester starting in July and its final exams ending by early December, and the Winter Semester starting in December and ending in late April or May. Exact dates are in the academic calendar.
 - There is also a Weekend Intra semester (WEI) that runs during these semesters where students can register courses that they have a backlog in. Which grades qualify is set each time: Fall WEI 2026-27 took N grades only. They clear these backlogs by attending classes and writing the Mid Term exam and the FAT exam.
-- Apart from that, there is also a Summer Semester that runs during the summer vacation, where students can register courses that they have a backlog (F/N grade) in, and they can clear these backlogs by attending classes and writing the Mid Term exam and the FAT exam.
+- Apart from that, there is also a Summer Semester that runs during the summer vacation, where students can register courses that they have a backlog (F/N grade) in, and they can clear these backlogs by attending classes and writing the exams. The notice for each summer says who can register, how many courses and which exams.
 
 ### gpa calculation
 - gpa = sum of (grade points x credits) / credits registered that semester. cgpa is the same over all semesters. both are rounded up to two decimals

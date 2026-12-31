@@ -18,7 +18,7 @@ const answers: readonly Answer[] = [
   ],
   [
     'when does an S grade drop below 90 or use fixed marks?',
-    'if nobody reaches mean + 1.5 sd and 90, the top 5% of the class or 3 students get an S grade, and under version 5.0 they need 80 or more. labs, soft skills, projects and classes of 10 or fewer use fixed marks instead: S 90, A 80, B 70, C 60, D 55, E 50, and below 50 is F.',
+    'if nobody reaches mean + 1.5 sd and 90, the top 5% of the class or 3 students, whichever is more, get an S grade, and under version 5.0 they need 80 or more. labs, soft skills, projects and classes of 10 or fewer use fixed marks instead: S 90, A 80, B 70, C 60, D 55, E 50, and below 50 is F.',
   ],
   [
     'what marks do i need to pass a course?',

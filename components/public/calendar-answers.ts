@@ -18,8 +18,12 @@ export function inWords({ from, to }: Range) {
   return `${words(from, from.slice(0, 4) === to.slice(0, 4) ? day : year)} to ${words(to, year)}`
 }
 
-const daysOff = (dates: CampusDate[]) =>
-  dates.reduce((sum, { from, to }) => sum + (Date.parse(to) - Date.parse(from)) / dayMs + 1, 0)
+const daysOff = (dates: CampusDate[], today: string) =>
+  dates.reduce(
+    (sum, { from, to }) =>
+      sum + (Date.parse(to) - Date.parse(from > today ? from : today)) / dayMs + 1,
+    0
+  )
 
 export function calendarTerm(now: Date) {
   const name = termOn(indiaDay(now)).name.toLowerCase()
@@ -39,7 +43,7 @@ export function calendarAnswers(now: Date): Answer[] {
     ],
     off.length > 0 && [
       `what holidays are left at VIT Vellore in ${name}?`,
-      `${list.format(off.map(day => `${day.name}, ${inWords(day)}`))}. that is ${daysOff(off)} days, weekends inside them included.`,
+      `${list.format(off.map(day => `${day.name}, ${inWords(day)}`))}. that is ${daysOff(off, today)} days from today, weekends inside them included.`,
     ],
     workingSaturdays.metadata?.winterSemester === year && [
       `are there working saturdays in ${name}?`,

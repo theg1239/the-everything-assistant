@@ -194,10 +194,11 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 
 ### attendance
 - 75% in each course, counted from the day of registration, checked before CAT 1, before CAT 2 and at the last instructional day for FAT
-- the other 25% covers everything: illness, medical leave, family, events, od, clubs and competitions. a medical certificate or od does not add attendance on top of it
+- od and medical leave do give attendance. a class missed for either shows as absent at first, and counts as attended once the od or medical leave is processed, which can be some time later. the regulations read as if both come out of the 25%, but this is how it works on campus
+- any other absence, such as family or travel, comes out of the 25%
 - below 75% means debarred from that exam. debarred from FAT gives n2
 - a student with a cgpa of 9.00 or more and no current backlog is exempt from the 75% rule. the list is made again before each exam, so falling below 9 ends it. it does not apply in summer or weekend semesters. the 2026-27 circulars only repeat the 75% rule, so confirm with the proctor before relying on it
-- after a long illness the way out is a break of study, asked through the proctor
+- for an illness that keeps someone away much longer there is a break of study, asked through the proctor
 
 ### missing an exam
 - a missed CAT loses its marks. a re-CAT is given for hospital stays, internships and placement, if attendance is enough

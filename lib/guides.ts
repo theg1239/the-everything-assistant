@@ -381,17 +381,17 @@ export const GUIDES: readonly Guide[] = [
       },
       {
         id: 'od-and-medical',
-        heading: 'do OD and medical leave add attendance?',
+        heading: 'do OD and medical leave count as attendance?',
         blocks: [
           {
             type: 'paragraph',
             content:
-              'no. the other 25% covers everything: illness, medical leave, family, events, OD, clubs and competitions. a medical certificate or OD does not add attendance on top of that 25%.',
+              'yes. when your OD or medical leave is processed, you get attendance for the classes you missed. until then they show as absent, so your percentage can go up later.',
           },
           {
             type: 'paragraph',
             content:
-              'after a long illness, the option under the regulations is a break of study requested through your proctor.',
+              'for an illness that keeps you away much longer, the regulations offer a break of study, requested through your proctor.',
           },
         ],
       },

@@ -28,8 +28,8 @@ const answers: readonly Answer[] = [
     'a student with a CGPA of 9.00 or more and no current backlog is exempt from the 75% rule, except in summer or weekend semesters. the list is made again before each exam, and because 2026-27 circulars only repeat the 75% rule, confirm with your proctor before relying on it.',
   ],
   [
-    'do od or medical leave add to attendance?',
-    'no, the remaining 25% covers illness, medical leave, family, events, od, clubs and competitions, and a medical certificate or od does not add attendance on top. after a long illness, the way out is a break of study asked through the proctor.',
+    'do OD and medical leave count as attendance?',
+    'yes. when your OD or medical leave is processed, you get attendance for the classes you missed. until then they show as absent, so your percentage can go up later.',
   ],
 ]
 

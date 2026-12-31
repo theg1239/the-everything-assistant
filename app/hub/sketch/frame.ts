@@ -4,7 +4,7 @@ export const frame = `<!doctype html><html><head><meta charset="utf-8">
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{font:1rem/1.6 system-ui,sans-serif;color:var(--fg);accent-color:var(--accent);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-main{display:flow-root;padding:3px}
+main{overflow-x:auto;padding:3px}
 button,input,select,textarea{font:inherit;font-size:.9375rem;max-width:100%;color:inherit;min-height:44px}
 button,select{border:0;border-radius:99px;padding:.5em 1.25em;background:var(--soft)}
 input:not([type=range],[type=checkbox],[type=radio]),textarea{border:0;border-radius:12px;padding:.5em .9em;background:var(--soft)}
@@ -14,7 +14,7 @@ button{cursor:pointer;transition:background .15s,color .15s}
 button:is(.main,[aria-pressed=true],[aria-selected=true]){background:var(--accent);color:var(--on)}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-table{width:100%;border-collapse:collapse;text-align:left}
+table{width:100%;border-collapse:collapse;text-align:left;overflow-wrap:break-word}
 th,td{padding:.7em .5em .7em 0}
 th{font-weight:400;font-size:.875rem;color:var(--dim)}
 td{border-top:1px solid var(--line)}

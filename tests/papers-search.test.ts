@@ -17,14 +17,28 @@ const archived = {
   url: 'https://example.test/paper.pdf',
 }
 const shared = (...papers: object[]) => Response.json({ status: 'success', data: { papers } })
-const examCooker = (...papers: object[]) => Response.json({ success: true, papers })
+const examCooker = (...papers: object[]) =>
+  Response.json({
+    papers: papers.map(paper => ({
+      title: '',
+      examLabel: null,
+      year: null,
+      semester: null,
+      campus: 'VELLORE',
+      slot: null,
+      hasAnswerKey: false,
+      questionPaper: null,
+      ...paper,
+    })),
+  })
+const course = (code: string) => ({ code, title: '' })
 
 test('every source is searched and a duplicate link keeps the archive record', async t => {
   t.mock.method(Pool.prototype, 'query', async () => ({ rows: [archived] }))
   t.mock.method(globalThis, 'fetch', async (url: string) =>
     url.startsWith('https://shared.test/')
       ? shared({ subject: 'Database Systems [BCSE302L]', file_url: archived.url, exam: 'FAT' })
-      : examCooker({ title: 'Database Systems BCSE302L', url: archived.url })
+      : examCooker({ course: course('BCSE302L'), fileUrl: archived.url })
   )
   const result = await searchPapers('bcse 302l')
   assert.deepEqual(result.papers, [{ ...archived, source: 'Archive' }])
@@ -54,16 +68,25 @@ test('a course name finds papers for each matching course and drops other course
 test('a course name also finds papers the collections file under another spelling', async t => {
   t.mock.method(Pool.prototype, 'query', async () => ({ rows: [] }))
   t.mock.method(globalThis, 'fetch', async (url: string) => {
-    const byCode = new URL(url).searchParams.get('subject') === 'BECE102L'
+    const { searchParams } = new URL(url)
+    const byCode = (searchParams.get('subject') ?? searchParams.get('q')) === 'BECE102L'
     if (!byCode) return url.startsWith('https://shared.test/') ? shared() : examCooker()
     return url.startsWith('https://shared.test/')
       ? shared({ subject: 'Digital Systems Design [BECE102L]', file_url: 'https://example.test/1', exam: 'CAT-2' })
-      : examCooker({ title: 'CAT1+CAT2+FAT Digital Systems BECE102L', url: 'https://example.test/2' })
+      : examCooker({
+          course: course('BECE102L'),
+          fileUrl: 'https://example.test/2',
+          examLabel: 'CAT-2',
+          hasAnswerKey: true,
+        })
   })
   const { papers } = await searchPapers('digital system design', 'cat2')
   assert.deepEqual(
-    papers.map(paper => paper.examType),
-    ['CAT-2', 'CAT-1 + CAT-2 + FAT']
+    papers.map(paper => [paper.examType, paper.note]),
+    [
+      ['CAT-2', undefined],
+      ['CAT-2', 'with answers'],
+    ]
   )
 })
 
@@ -147,13 +170,13 @@ test('model papers are not counted as past papers of that exam', async t => {
     url.startsWith('https://shared.test/')
       ? shared(exam('FAT'), exam('MODEL FAT'))
       : examCooker(
-          { title: 'Model FAT Complex Variables BMAT201L', url: 'https://example.test/model' },
-          { title: 'FAT Complex Variables BMAT201L', url: 'https://example.test/past' },
-          { title: 'Complex Variables BMAT201L', url: 'https://example.test/unlabelled' }
+          { course: course('BMAT201L'), examLabel: 'Model FAT', fileUrl: 'https://example.test/model' },
+          { course: course('BMAT201L'), examLabel: 'FAT', fileUrl: 'https://example.test/past' },
+          { course: course('BMAT201L'), fileUrl: 'https://example.test/unlabelled' }
         )
   )
   const names = async (exam?: string) =>
     (await searchPapers('BMAT201L', exam)).papers.map(paper => paper.examType)
   assert.deepEqual(await names('fat'), ['FAT', 'FAT'])
-  assert.deepEqual(await names(), ['FAT', 'MODEL FAT', 'MODEL FAT', 'FAT', ''])
+  assert.deepEqual(await names(), ['FAT', 'MODEL FAT', 'Model FAT', 'FAT', ''])
 })

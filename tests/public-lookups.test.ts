@@ -138,7 +138,22 @@ test('cache failures do not hide partial results', async t => {
   })
   t.mock.method(globalThis, 'fetch', (url: string) =>
     url.includes('examcooker')
-      ? Response.json({ success: true, papers: [{ title: 'test', url: 'https://example.test/1' }] })
+      ? Response.json({
+          papers: [
+            {
+              title: 'test',
+              fileUrl: 'https://example.test/1',
+              course: { code: 'BCSE302L' },
+              examLabel: null,
+              year: null,
+              semester: null,
+              campus: 'VELLORE',
+              slot: null,
+              hasAnswerKey: false,
+              questionPaper: null,
+            },
+          ],
+        })
       : emptySources(url)
   )
   const result = await (await get('q=BCSE302L')).json()

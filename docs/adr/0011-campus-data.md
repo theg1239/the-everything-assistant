@@ -10,10 +10,11 @@
 **Past papers** (`lib/papers`)
 
 - A title is looked up by the codes it matches as well as its words. The collections spell titles differently, so words alone missed most papers for some courses.
-- One file can hold several exams. It is listed under each of them. A model paper is never counted as a past paper (`lib/scrapers/exam-type.ts`). Chat finds one only when the student asks for model papers, and the public page lists them in a group of their own, and a paper whose exam nobody recorded is not given the one asked for.
+- ExamCooker says the course, exam, year, term, slot and campus of each paper itself, so its titles are read only when it left the course out, or for the academic year, since a winter paper is often filed under the year its session began (`lib/scrapers/examcooker.ts`). A paper that comes with answers says so on its card.
+- A model paper is never counted as a past paper (`lib/scrapers/exam-type.ts`). Chat finds one only when the student asks for model papers, and the public page lists them in a group of their own, and a paper whose exam nobody recorded is not given the one asked for.
 - A collection may file a paper under a whole academic year. A search for 2025 finds the winter of 2024-25 and not its fall (`lib/papers/held-in.ts`). When the term is unknown, either year finds it. A year that has not come yet, or a number inside a course code, is not a year. The year menu on a card follows the same rule.
 - The model often searches twice, once for an exam and once without. Results for the same course become one card that opens on the exam or year asked for (`lib/papers/merge.ts`).
-- `readDocuments` types out up to four papers or syllabi with the chat model, so students can ask about what is inside (`lib/papers/read.ts`). It opens only our own papers and two known file hosts, and refuses anything that is not a PDF or is over 12 MB. The text is kept with the answer, so later questions do not read the file again.
+- `readDocuments` types out up to four papers or syllabi with the chat model, so students can ask about what is inside (`lib/papers/read.ts`). It opens only our own papers and three known file hosts, and refuses anything that is not a PDF or is over 12 MB. The text is kept with the answer, so later questions do not read the file again.
 - A search for a year, term or exam never answers with others. When nothing matches, the result lists what does exist, and the student chooses (`paperKinds` in `lib/papers/held-in.ts`).
 - All sources are searched at once. One that fails is named and the others still answer.
 - People often leave out the last letter of a code, so `BCSE302` finds `BCSE302L`.

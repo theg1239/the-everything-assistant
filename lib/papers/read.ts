@@ -12,6 +12,7 @@ const MAX_BYTES = 12 * 1024 * 1024
 const paperHosts = [
   'https://res.cloudinary.com/dlgokzeg9/raw/upload/',
   'https://storage.googleapis.com/examcooker/',
+  'https://examcookerprodsi.blob.core.windows.net/exam-assets/',
 ]
 
 async function openAny(url: string, signal: AbortSignal) {

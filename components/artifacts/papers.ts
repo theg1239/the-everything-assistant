@@ -15,6 +15,7 @@ const paper = z
     year: field,
     academicYear: field,
     source: field,
+    note: field,
     courseCode: field,
     examType: field,
     exam: field,
@@ -43,7 +44,8 @@ const paper = z
         (p.semester || label.match(/\b(fall|winter|summer)\b/i)?.[0])
           ?.toLowerCase()
           .replace(/ semester$/, ''),
-        label.match(/\b(?:chennai|bhopal|amaravati|ap)\b/i)?.[0]?.toLowerCase()
+        label.match(/\b(?:chennai|bhopal|amaravati|ap)\b/i)?.[0]?.toLowerCase(),
+        p.note
       ),
       link: webUrl(p.link || p.url || p.pdfUrl || p.downloadUrl || p.final_url),
     }

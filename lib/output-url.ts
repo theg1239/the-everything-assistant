@@ -9,6 +9,7 @@ export const imageOrigins = [
 
 export const documentOrigins = [
   'https://storage.googleapis.com/examcooker/',
+  'https://examcookerprodsi.blob.core.windows.net/exam-assets/',
   'https://drive.google.com',
   'https://examcooker.acmvit.in',
   'https://cdn.everything-assistant.com',
@@ -16,8 +17,8 @@ export const documentOrigins = [
 
 export const papersPath = '/api/papers/'
 
-export const syllabusFiles = documentOrigins[0] + 'syllabi/'
-export const syllabusUrl = (file: string) => syllabusFiles + encodeURIComponent(file)
+export const syllabusUrl = (file: string) =>
+  documentOrigins[0] + 'syllabi/' + encodeURIComponent(file)
 
 export function webUrl(value: unknown) {
   if (typeof value !== 'string' || !/^https?:\/\//i.test(value)) return

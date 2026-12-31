@@ -12,6 +12,7 @@ export interface Paper {
   metadata: string
   examType: string
   year: string
+  note?: string
 }
 
 export interface PaperQuery {

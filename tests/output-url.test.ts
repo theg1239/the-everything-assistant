@@ -19,6 +19,7 @@ test('model links must be absolute web URLs and PDF previews require known hosts
     'https://drive.google.com/redirect?q=1',
     'https://storage.googleapis.com/elsewhere/a.pdf',
     'https://storage.googleapis.com/examcooker/a.html',
+    'https://examcookerprodsi.blob.core.windows.net/elsewhere/a.pdf',
   ]) {
     assert.equal(documentUrl(url), undefined)
   }
@@ -26,6 +27,7 @@ test('model links must be absolute web URLs and PDF previews require known hosts
   assert.equal(documentUrl(syllabus), syllabus)
   for (const url of [
     'https://examcooker.acmvit.in/past_papers/BCSE302L/paper/8eb96dba-1499-4d68-87a3-2c08be16421f',
+    'https://examcookerprodsi.blob.core.windows.net/exam-assets/9fcd7628-d043-41cd-8222-5d153cc7bf48.pdf',
   ]) {
     assert.equal(documentUrl(url), url)
   }

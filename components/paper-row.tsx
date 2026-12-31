@@ -19,6 +19,7 @@ export interface PaperRowItem {
   slot?: string
   metadata?: string
   courseCode?: string
+  note?: string
 }
 
 export const EXAM_TYPE_ORDER = [
@@ -266,6 +267,7 @@ export function PaperCard({
             slot,
             paper.source,
             extractExtraDetail(paper, slot),
+            paper.note,
           ].join('|')
         },
         paper => paper.url
@@ -388,6 +390,7 @@ export function PaperCard({
                 showRowTitles && exam ? paper.title : undefined,
                 paper.source?.trim(),
                 extractExtraDetail(paper, slot),
+                paper.note,
                 files.get(paper.url),
               ]
               return (

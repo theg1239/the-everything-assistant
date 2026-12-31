@@ -214,12 +214,11 @@ function classes(records: Row[]): CampusData | null {
     const range = text(row.startTime, row.start, row.time, row.timerange, row.timings).split(
       /\s*(?:[-–—]|\bto\b)\s*/i
     )
-    const slot =
-      !range[0] && text(row.slot)
-        ? slots.find(s => asRecord(s.days)?.[day] === row.slot)
-        : undefined
-    const start = minutes(text(range[0], slot?.start))
-    const end = minutes(text(row.endTime, row.end, range[1], slot?.end))
+    const slot = text(row.slot)
+    const hours =
+      !range[0] && slot ? slots.find(s => asRecord(s.days)?.[day] === slot) : undefined
+    const start = minutes(text(range[0], hours?.start))
+    const end = minutes(text(row.endTime, row.end, range[1], hours?.end))
     if (start === null || (end !== null && end <= start)) return []
     courses.push(course)
     return [
@@ -228,6 +227,7 @@ function classes(records: Row[]): CampusData | null {
         course: course.code,
         title: course.title,
         room: text(row.venue, row.room) || null,
+        ...(slot && { slot }),
         start,
         end,
       },

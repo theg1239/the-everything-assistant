@@ -1,12 +1,11 @@
-import { Suspense, use, useState } from 'react'
+import { Suspense, use } from 'react'
 import { Suggestions } from '@/components/suggestions'
 import { openQuestions } from '@/lib/suggestions'
 
 type Props = { questions?: Promise<string[] | null>; onPick: (text: string) => void }
 
 function Ready({ questions, onPick }: Props) {
-  const [open] = useState(() => openQuestions(new Date()))
-  return <Suggestions items={(questions && use(questions)) ?? open} onPick={onPick} />
+  return <Suggestions items={(questions && use(questions)) ?? openQuestions} onPick={onPick} />
 }
 
 export function HomeSuggestions(props: Props) {

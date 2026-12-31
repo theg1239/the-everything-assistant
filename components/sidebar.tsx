@@ -565,7 +565,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
               renaming === chat.id ? (
                 <form
                   key={chat.id}
-                  className="rounded-xl bg-card p-2"
+                  className="flex items-center gap-1 rounded-xl bg-card p-1"
                   onSubmit={event => {
                     event.preventDefault()
                     const title = String(new FormData(event.currentTarget).get('title')).trim()
@@ -585,20 +585,19 @@ export function Sidebar({ isOpen }: SidebarProps) {
                     maxLength={200}
                     defaultValue={chat.title}
                     aria-label="chat title"
-                    className="min-h-11 w-full rounded-[10px] bg-well px-2 text-base shadow-press"
+                    className="min-h-11 min-w-0 flex-1 rounded-[10px] bg-well px-2 text-base shadow-press"
                   />
-                  <div className="flex flex-wrap justify-end gap-3">
-                    <button
-                      className="min-h-11"
-                      type="button"
-                      onClick={() => setRenaming(undefined)}
-                    >
-                      cancel
-                    </button>
-                    <button className="min-h-11 text-primary" disabled={saving}>
-                      save
-                    </button>
-                  </div>
+                  <button className="min-h-11 px-2 font-medium text-primary" disabled={saving}>
+                    save
+                  </button>
+                  <button
+                    className="grid size-11 shrink-0 place-items-center text-muted-foreground"
+                    type="button"
+                    aria-label="cancel"
+                    onClick={() => setRenaming(undefined)}
+                  >
+                    <X size={16} />
+                  </button>
                 </form>
               ) : (
                 <ChatRow

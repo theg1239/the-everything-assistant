@@ -72,7 +72,12 @@ export function campusBrief(state: CampusState, now: Date) {
       const classes = state.classes
         .filter(slot => slot.weekday === weekday)
         .map(slot =>
-          [slotLabel(slot) + (slot.end === null ? ' (end not listed)' : ''), slot.title, slot.room]
+          [
+            slotLabel(slot) + (slot.end === null ? ' (end not listed)' : ''),
+            slot.title,
+            slot.room,
+            slot.slot && `slot ${slot.slot}`,
+          ]
             .filter(Boolean)
             .join(' ')
         )

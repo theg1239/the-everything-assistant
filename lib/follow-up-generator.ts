@@ -1,19 +1,23 @@
+import { generateText, Output } from 'ai'
+import { z } from 'zod'
 import { answerText } from '@/lib/answers/parse'
 import { indiaDay } from '@/lib/campus/time'
 import { termNow } from '@/lib/data/academic-calendar'
 import { taskPrompt } from '@/lib/prompts'
-import { generateText } from 'ai'
 import { languageModel, providerOptions } from '@/lib/ai'
 import { saveTokenUsage } from '@/lib/db'
 import { modelRegistry } from '@/lib/model-registry'
 import { normalizeTokenUsage } from '@/lib/token-usage'
-import { followUpLines } from '@/lib/suggestions'
 import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
 
 type ConversationMessage = {
   role: 'user' | 'assistant'
   content: string
 }
+
+const ideas = z.object({
+  messages: z.array(z.object({ message: z.string(), reply: z.string(), known: z.boolean() })),
+})
 
 export async function generateFollowUpSuggestions(
   userId: string,
@@ -36,7 +40,8 @@ export async function generateFollowUpSuggestions(
         cards: shown || undefined,
         calendar: termNow(indiaDay(new Date())),
       }),
-      maxOutputTokens: 250,
+      output: Output.object({ schema: ideas }),
+      maxOutputTokens: 1000,
       providerOptions: await providerOptions('followUps'),
     })
 
@@ -46,13 +51,8 @@ export async function generateFollowUpSuggestions(
       ...normalizeTokenUsage(result.usage),
       meta: { type: 'suggestions' },
     })
-    const asked = conversationHistory?.filter(m => m.role === 'user').map(m => m.content) ?? []
-    return followUpLines(result.text, [
-      ...asked,
-      userMessage ?? '',
-      shown ?? '',
-      answerText(assistantMessage),
-    ])
+    const fresh = result.output.messages.filter(({ known }) => !known)
+    return [...new Set(fresh.map(({ message }) => message))].slice(0, 3)
   } catch (error) {
     console.error('Error generating follow-up suggestions:', error)
     return []

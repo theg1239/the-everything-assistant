@@ -1,3 +1,4 @@
+import { kept } from '@/lib/kept'
 import { allowPublicLookup } from '@/lib/runtime'
 
 export async function publicLookup<T extends { data: unknown; ttl: number }>(
@@ -8,30 +9,9 @@ export async function publicLookup<T extends { data: unknown; ttl: number }>(
 ): Promise<T['data'] | null> {
   const key = new URL('/_lookup/' + kind, req.url)
   key.searchParams.set('v1', JSON.stringify(fields))
-  let cache: Cache | undefined
-  if (typeof caches !== 'undefined') {
-    try {
-      cache = await caches.open('public-lookups')
-      const hit = await cache.match(key.href)
-      if (hit) return await hit.json()
-    } catch {
-      console.warn('Public lookup cache read failed', kind)
-    }
-  }
-
-  if (!(await allowPublicLookup(kind, req.headers))) return null
-  const { data, ttl } = await load()
-  if (cache && ttl > 0) {
-    try {
-      await cache.put(
-        key.href,
-        Response.json(data, { headers: { 'Cache-Control': `public, max-age=${ttl}` } })
-      )
-    } catch {
-      console.warn('Public lookup cache write failed', kind)
-    }
-  }
-  return data
+  return kept<T['data']>('public-lookups', key.href, async () =>
+    (await allowPublicLookup(kind, req.headers)) ? load() : null
+  )
 }
 
 export function tooManyLookups() {

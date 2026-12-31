@@ -14,16 +14,7 @@ export type Letter = z.infer<typeof letter>
 
 export function checkDraft(body: string, facts: Facts, links?: ReadonlySet<string>) {
   const errors = checkPage(body, facts, links)
-  if (/\b(vit|vellore)\b/i.test(body)) errors.push('omit campus and city names')
   if (/!\[|<Result\b/.test(body)) errors.push('no remote images or chat results')
-  if ((body.match(/^ {0,3}<Choice\b/gm)?.length ?? 0) > 1)
-    errors.push('at most one optional choice')
-  if (
-    /\b\d{1,2}:\d{2}\b|\b(?:room|seat)\s*(?:[a-z]+\s*)?\d+\b/i.test(
-      body.replace(/^```sketch[^]*?^```/gm, '').replace(/^<[A-Z].*$/gm, '')
-    )
-  )
-    errors.push('use live facts for times, rooms and seats')
   return errors
 }
 
@@ -32,7 +23,7 @@ export function checkLetter(mail: Letter, facts: Facts) {
   const errors = checkDraft(source, facts)
   const text = fillFacts(source, facts)
   if (/\{\w+_in\}/.test(source)) errors.push('use the date and time, not the time left')
-  if (/<[a-z]|(?:```|~~~)sketch|https?:|www\.|\]\(|\b\S+@\S+|\b(?:vit|vellore)\b/i.test(text))
+  if (/<[a-z]|(?:```|~~~)sketch|https?:|www\.|\]\(|\b\S+@\S+/i.test(text))
     errors.push('email must be plain Markdown without links or parts')
   if (text.split('\n')[0]!.length > 250) errors.push('shorten the subject')
   return { errors, text }
@@ -53,23 +44,4 @@ export function preview(body: string, facts: Facts) {
             : block.text
     )
     .join('\n')
-}
-
-export function studyNote(content: string, day: string, known: string[]) {
-  const note = content.trim().replace(/\b(yesterday|today|tomorrow)\b/gi, word => {
-    const offset = ['yesterday', 'today', 'tomorrow'].indexOf(word.toLowerCase()) - 1
-    return new Date(Date.parse(day) + offset * 86400000).toISOString().slice(0, 10)
-  })
-  if (
-    /[@:/]|\d{5}|\b(?:next|last|this|ago|tonight|soon|later|morning|yesterday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|pin|token|otp|password|login|username|secret|friend|partner|family|health|medication|diagnosis|doctor|therapy|sick|anxiety|depression|mental|medical|money|salary|fees?|loan|payment|account|bank|dating|relationship|roommate)\b/i.test(
-      note
-    )
-  )
-    return null
-  const words = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim()
-  return known.some(s => words(s) === words(note)) ? null : note
 }

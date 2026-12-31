@@ -17,7 +17,15 @@ const problems: Record<Exclude<Entry, 'in'>, string> = {
 }
 const button = 'min-h-14 rounded-2xl px-9 text-[1.0625rem] font-medium'
 
-export function Invite({ code, room }: { code: string; room: Glimpse | null }) {
+export function Invite({
+  code,
+  room,
+  signedIn,
+}: {
+  code: string
+  room: Glimpse | null
+  signedIn: boolean
+}) {
   const go = useGo()
   const { setIsOpen } = useSidebar()
   const [busy, setBusy] = useState(false)
@@ -26,6 +34,7 @@ export function Invite({ code, room }: { code: string; room: Glimpse | null }) {
   const over = problem === problems.ended
 
   async function join() {
+    if (!signedIn) return go('/login?callbackUrl=' + encodeURIComponent('/listen/' + code))
     setBusy(true)
     useMiniPlayerStore.setState({ enabled: true, active: true, isPlaying: false })
     const result = already ? 'in' : await enter(code)
@@ -68,7 +77,7 @@ export function Invite({ code, room }: { code: string; room: Glimpse | null }) {
       <div>
         <div className="flex min-h-12 items-center gap-3 text-muted-foreground">
           {people.length > 0 && <Faces people={people} big />}
-          {people.length ? 'listening now' : 'the room is waiting'}
+          {people.length || playing ? 'listening now' : 'the room is waiting'}
           {playing && song && (
             <span aria-hidden className="song-bars" data-on>
               <i />
@@ -88,7 +97,7 @@ export function Invite({ code, room }: { code: string; room: Glimpse | null }) {
           className={button + ' mt-8 bg-primary text-primary-foreground'}
           onClick={() => void join()}
         >
-          <Busy on={busy}>listen together</Busy>
+          <Busy on={busy}>{signedIn ? 'listen together' : 'sign in to listen'}</Busy>
         </button>
         <p role="alert" className="mt-3 min-h-5 text-sm text-destructive">
           {problem}

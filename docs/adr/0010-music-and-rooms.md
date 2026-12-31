@@ -27,5 +27,6 @@
 - Each browser measures the server's clock and trusts the quickest answer. A jump aims ahead by the time loading takes.
 - Joining uses a ticket that works once. A dropped connection keeps the last known room on screen and joins again.
 - A room sleeps between messages and pauses when the last person leaves. Pings are answered without waking it.
+- An invitation opens without an account and shows the song. Names and pictures of the people inside appear only after signing in.
 - Rooms need the Worker. Elsewhere `getRoom` returns nothing and `worker/rooms.ts` replaces it in the build.
 - In a room, one set of controls moves everybody, and a song nobody queued waits its turn.

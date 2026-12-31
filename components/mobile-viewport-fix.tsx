@@ -11,10 +11,14 @@ export default function MobileViewportFix() {
     const { style } = document.documentElement
     let settle: number[] = []
     function fit() {
-      if (!viewport || viewport.scale !== 1) return
-      const typing = document.activeElement?.matches(typable)
-      style.setProperty('--app-height', viewport.height + 'px')
-      style.setProperty('--app-top', (typing ? viewport.offsetTop : 0) + 'px')
+      if (!viewport) return
+      if (!document.activeElement?.matches(typable)) {
+        style.removeProperty('--app-height')
+        style.removeProperty('--app-top')
+      } else if (viewport.scale === 1) {
+        style.setProperty('--app-height', viewport.height + 'px')
+        style.setProperty('--app-top', viewport.offsetTop + 'px')
+      }
       if (document.documentElement.scrollHeight <= window.innerHeight) window.scrollTo(0, 0)
     }
     function follow(event: Event) {
@@ -22,7 +26,6 @@ export default function MobileViewportFix() {
       settle.forEach(clearTimeout)
       settle = [100, 350, 1000].map(wait => window.setTimeout(fit, wait))
     }
-    fit()
     const leave = new AbortController()
     const { signal } = leave
     viewport.addEventListener('resize', follow, { signal })

@@ -6,34 +6,25 @@ import { renderToReadableStream } from 'react-dom/server'
 import { ToolCallDisplay } from '../components/tool-call-display'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { couldBeTheirs, resolveOptions } from '../lib/vtop-resolve'
+import type { chooseRows } from '../lib/vtop-resolve'
 import { changedFields, formError, formFields } from '../lib/vtop-forms'
 import { continueInput, requestInput, type TaskCard } from '../lib/vtop-contract'
-import { modelView } from '../lib/vtop-tool'
 
-test('ambiguous names wait, exact timetable names win, and module filters keep every match', async () => {
-  const options = ['Operating Systems', 'Operating Systems Lab'].map((label, i) => ({
-    id: String(i + 1),
-    label,
-    values: { 'COURSE NAME': label },
-  }))
-  assert.deepEqual(
-    await resolveOptions('course', options, { kind: 'materials', course: 'operating' }, [], ''),
-    []
-  )
-  assert.deepEqual(
-    await resolveOptions('course', options, { kind: 'materials', course: 'os' }, [], ''),
-    options.slice(0, 1)
-  )
-  const rows = Array.from({ length: 60 }, (_, i) => ({
-    label: 'lecture ' + i,
-    id: String(i + 1),
-    values: { MODULE: '3' },
-  }))
-  assert.equal(
-    (await resolveOptions('materials', rows, { kind: 'materials', module: 3 }, [], '')).length,
-    60
-  )
+const url = process.env.VTOP_TEST_DATABASE_URL
+if (url) process.env.DATABASE_URL = url
+
+const choose = async ({ rows, several, wanted }: Parameters<typeof chooseRows>[0]) => {
+  const { understood, course } = wanted as { understood?: Record<string, unknown>; course?: string }
+  if (!understood) return { sure: false, rows: rows.filter(row => course?.includes(row.label)) }
+  if (rows.length === 1) return { sure: true, rows }
+  if (understood.semester === 'previous') return { sure: true, rows: rows.slice(-2, -1) }
+  const named = rows.filter(row => JSON.stringify(row).includes(String(understood.course)))
+  return { sure: named.length === 1 || (!!several && named.length > 0), rows: named }
+}
+
+test('the model sees a long choice as ids and labels, never the whole list', async () => {
+  const { modelView } = await import('../lib/vtop-tool')
+  const rows = Array.from({ length: 70 }, (_, i) => ({ id: String(i + 1), label: 'lecture ' + i }))
   const view = modelView({
     command: 'course-page',
     taskId: 'abcdefghijklmnop',
@@ -42,9 +33,10 @@ test('ambiguous names wait, exact timetable names win, and module filters keep e
     message: 'choose files',
     options: rows,
   })
-  assert.equal(view.count, 60)
-  assert.equal(view.matches?.length, 8)
-  assert.doesNotMatch(JSON.stringify(view), /lecture 59|continuation/)
+  assert.equal(view.count, 70)
+  assert.equal(view.matches?.length, 60)
+  assert.deepEqual(view.matches?.[0], { id: '1', label: 'lecture 0' })
+  assert.doesNotMatch(JSON.stringify(view), /lecture 69|continuation/)
 })
 
 test('model inputs cannot authorize a write. impossible dates and incomplete drafts fail review', () => {
@@ -128,13 +120,11 @@ test('unavailable forms show cancel and only temporary failures offer retry', as
   }
 })
 
-const url = process.env.VTOP_TEST_DATABASE_URL
 test(
   'offline portal, claims and readback',
   { skip: !url && 'requires disposable local VTOP_TEST_DATABASE_URL' },
   async t => {
     assert.match(url!, /^postgresql:\/\/root@127\.0\.0\.1:\d+\//)
-    process.env.DATABASE_URL = url
     process.env.VTOP_CREDENTIALS_KEY = randomBytes(32).toString('base64')
     process.env.NEXTAUTH_URL = 'http://localhost:41837'
     const { prisma } = await import('../lib/prisma')
@@ -148,15 +138,15 @@ test(
       FAKE_MANY: '1',
     }
     let proxy = await startProxy(settings)
+    t.after(() => proxy.close())
     process.env.VTOP_PROXY_URL = proxy.base
     process.env.VTOP_PROXY_API_KEY = 'test-proxy-key'
     const { id: userId } = await prisma.user.create({ data: {} })
     t.after(async () => {
-      await proxy.close()
       await prisma.user.delete({ where: { id: userId } })
       await prisma.$disconnect()
     })
-    const ctx = { userId }
+    const ctx = { userId, choose }
     const link = async (password: string) =>
       saveVTOPCredentials(userId, { username: '21BCE0321', password })
     const missing = await startTask(ctx, { kind: 'materials', course: 'CSE2001' })
@@ -296,7 +286,7 @@ test(
       action: 'review',
       fields: { ...fields, reason: 'family visit' },
     })
-    const { vtopTools } = await import('../lib/vtop-tool')
+    const { vtopTools, modelView } = await import('../lib/vtop-tool')
     const { continueVTOP } = vtopTools(userId)
     let revised
     for await (const card of continueVTOP.execute!(
@@ -391,21 +381,6 @@ test(
     )
   }
 )
-
-test('a named course they do not take is spotted, and a short or partial name is not', () => {
-  const courses = ['Operating Systems', 'Discrete Mathematics and Graph Theory'].map(title => ({
-    code: title,
-    title,
-    faculty: null,
-    marks: [],
-    attendance: null,
-  }))
-  for (const name of ['os lab', 'operating', 'maths', 'Operating Systems'])
-    assert.equal(couldBeTheirs(courses, name), true, name)
-  for (const name of ['biochemistry', 'dbms', 'theory of computation'])
-    assert.equal(couldBeTheirs(courses, name), false, name)
-  assert.equal(couldBeTheirs([], 'biochemistry'), true)
-})
 
 test('an empty card gives way to a second try, and web lookups share one line', async () => {
   const call = (id: string, toolName: string, result: object) => ({

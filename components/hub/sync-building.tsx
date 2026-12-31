@@ -52,6 +52,9 @@ export function SyncBuilding({
       now
     ) / 60_000
   )
+  const oldest = Object.values(parts)
+    .flatMap(({ syncedAt }) => syncedAt ?? [])
+    .sort()[0]
   return (
     <div className="sync-building">
       <i aria-hidden className="roof" />
@@ -82,9 +85,9 @@ export function SyncBuilding({
         {reading.size
           ? `reading ${count(reading.size, 'record')}`
           : visitedAt
-            ? `VTOP last checked ${age(visitedAt, now)}`
+            ? `${oldest ? `records from ${age(oldest, now)}, ` : ''}VTOP opened ${age(visitedAt, now)}`
             : 'VTOP not checked yet'}
-        {!reading.size && wait > 0 && `, refresh again in ${wait} min`}
+        {!reading.size && wait > 0 && `. refresh again in ${wait} min`}
       </p>
     </div>
   )

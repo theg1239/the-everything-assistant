@@ -6,7 +6,7 @@ import { WORD } from './word-type'
 import { wordParts } from './word-upload'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
-import { DECISION_MODEL, type LanguageRole, type ModelConfig } from './model-registry'
+import type { LanguageRole, ModelConfig } from './model-registry'
 
 export const openai = createOpenAI()
 const anthropic = createAnthropic()
@@ -62,7 +62,6 @@ export const modelFrom = ({ provider, modelId }: ModelConfig) => {
 }
 export const languageModel = async (role: LanguageRole) =>
   modelFrom((await readSettings()).models[role])
-export const decisionModel = () => openai.decisionModel(DECISION_MODEL)
 
 type Options = {
   openai?: { store: false; reasoningEffort: ModelConfig['effort']; promptCacheKey: string }

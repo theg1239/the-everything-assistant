@@ -13,10 +13,10 @@ export const modelRegistry = {
   hubWriter: { provider: 'anthropic', modelId: 'claude-sonnet-5-6', effort: 'medium' },
   chatTitle: small,
   chatAutocomplete: small,
-  followUps: small,
+  followUps: { provider: 'openai', modelId: 'gpt-6.1-terra', effort: 'none' },
+  matching: { provider: 'openai', modelId: 'gpt-6.1-terra', effort: 'none' },
 } satisfies Record<string, ModelConfig> as Record<LanguageRole, ModelConfig>
 
-export const DECISION_MODEL = 'gpt-6-luna'
 export const EMBEDDING_MODEL = 'text-embedding-3-large'
 
 export type LanguageRole =
@@ -27,3 +27,4 @@ export type LanguageRole =
   | 'chatTitle'
   | 'chatAutocomplete'
   | 'followUps'
+  | 'matching'

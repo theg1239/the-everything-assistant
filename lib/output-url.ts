@@ -16,8 +16,8 @@ export const documentOrigins = [
 
 export const papersPath = '/api/papers/'
 
-export const syllabusUrl = (file: string) =>
-  documentOrigins[0] + 'syllabi/' + encodeURIComponent(file)
+export const syllabusFiles = documentOrigins[0] + 'syllabi/'
+export const syllabusUrl = (file: string) => syllabusFiles + encodeURIComponent(file)
 
 export function webUrl(value: unknown) {
   if (typeof value !== 'string' || !/^https?:\/\//i.test(value)) return

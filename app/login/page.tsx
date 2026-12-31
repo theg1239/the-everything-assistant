@@ -55,7 +55,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <LoginForm
         callbackUrl={callbackUrl}
         error={firstParam(params.error)}
-        guestUsed={firstParam(params.guest) === 'used'}
+        guestUsed={firstParam(params.guest) === 'used' || callbackUrl.startsWith('/listen/')}
       />
     </FrontDoor>
   )

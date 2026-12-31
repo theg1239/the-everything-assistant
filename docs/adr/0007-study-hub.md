@@ -19,6 +19,7 @@ The hub should say what matters to one student today. Fixed sections cannot, so 
 - Facts must exist and the page must run. How it reads is up to the writer.
 - A changing number typed by hand is refused, even if it appears nowhere in the records.
 - A letter is read hours later, so it uses dates, not "in 4 days 2 hr".
+- Code checks only what is exact: names of facts, formulas, links, images and HTML. Whether a claim, note or sentence is right is the reviewing model's decision, never a word list.
 - Unclear wording gets one more try and never costs the student the page (`lib/dream/agent.ts`).
 
 **Honest about dates**
@@ -33,10 +34,10 @@ The hub should say what matters to one student today. Fixed sections cannot, so 
 - The run keeps what it was given and every step, so it can be replayed and graded.
 - A memory the run replaces is retired, not deleted, and can be undone.
 
-**What the chat knows** (`lib/campus/brief.ts`, `lib/campus/questions.ts`)
+**What the chat knows** (`lib/campus/brief.ts`, `lib/campus/home.ts`)
 
 - Saved records go into the chat, so it rarely needs VTOP. A course code is used only when the title matches exactly.
-- Suggested questions come from the same records and take turns between courses.
+- The model writes the questions on the home screen from the same records, the calendar and the hour. They are kept for three hours, or until new records arrive. If that fails, four plain ones show.
 - A lookup that needs the student's login shows the link prompt, not a formatted error.
 
 **Time**

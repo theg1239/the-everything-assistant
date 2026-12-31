@@ -16,7 +16,7 @@ import {
   searchCourseCatalog,
 } from './course-map'
 import { getCourseData, loadOffered, School } from './ffcs-tool'
-import { courseLists, isListed, listedSemester } from './planner/offered'
+import { courseLists, listedSemester } from './planner/offered'
 import { planFromRequest } from './planner/request'
 import { weekdays } from './planner/slots'
 import { createKnowledgeTools } from './knowledge-tools'
@@ -432,10 +432,10 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       inputSchema: z.object({}),
       execute: async () => ({ success: true }),
     }),
-    readPastPapers: tool({
-      description: descriptions.readPastPapers.description,
+    readDocuments: tool({
+      description: descriptions.readDocuments.description,
       inputSchema: z.object({
-        urls: z.array(z.string().max(500)).min(1).max(4).describe(descriptions.readPastPapers.urls),
+        urls: z.array(z.string().max(500)).min(1).max(4).describe(descriptions.readDocuments.urls),
       }),
       execute: async ({ urls }, { abortSignal }) => {
         const { readPaper } = await import('./papers/read')
@@ -448,7 +448,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             url,
             questions: await readPaper(url, userId, signal).catch(error => {
               abortSignal?.throwIfAborted()
-              console.error('[readPastPapers] failed', error)
+              console.error('[readDocuments] failed', error)
               return null
             }),
           }))
@@ -528,16 +528,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         school: z.enum(SCHOOL_VALUES).describe(descriptions.getCourseInfo.school),
         courseQuery: z.string().trim().min(1).describe(descriptions.getCourseInfo.courseQuery),
         slot: z.string().optional().describe(descriptions.getCourseInfo.slot),
-        semester: z.string().max(40).optional().describe(descriptions.getCourseInfo.semester),
       }),
-      execute: async ({ school, courseQuery, slot, semester }) => {
-        if (semester && !isListed(semester))
-          return {
-            success: true,
-            found: false,
-            message: `Sections for ${semester} are not published. Only ${listedSemester} is listed, so offer that instead of showing it.`,
-            results: [],
-          }
+      execute: async ({ school, courseQuery, slot }) => {
         try {
           const { allCourses } = await getCourseData(school)
           const needle = courseQuery.toLowerCase()

@@ -5,16 +5,15 @@ import { prisma } from './prisma'
 import { pauseLogin, whenFree, withCampusLogin, type Login } from './campus/login'
 import { queryCampus } from './campus/query'
 import { readCampus } from './campus/store'
-import { normalizeCourseCode } from './course-map'
 import { listVTOPSnapshots } from './vtop-snapshots'
 import { attendanceAdvice, codeOf, overallAttendance } from './campus/brief'
 import { campusPart, normalizePart, timetableSections } from './campus/normalize'
-import { dayMs } from './campus/time'
+import { dayMs, indiaDay } from './campus/time'
 import { intent, taskCard, type Intent, type TaskCard, type StudentAction } from './vtop-contract'
 import { vtopOptionSchema, type VtopCommand, type VtopProxyResult } from './vtop-schema'
 import { callTaskProxy, type VtopRunRequest } from './vtop-proxy'
 import { AUTH_REJECTED_ERROR_KINDS } from './vtop-errors'
-import { cell, couldBeTheirs, identity, resolveOptions, rankOptions } from './vtop-resolve'
+import { chooseRows, identity } from './vtop-resolve'
 import { formError, formFields, receipt } from './vtop-forms'
 import { keepFiles } from './vtop-files'
 
@@ -33,6 +32,7 @@ type Context = {
   progress?: (message: string) => void
   request?: string
   saveFiles?: typeof keepFiles
+  choose?: typeof chooseRows
 }
 type Run = (
   body: Omit<VtopRunRequest, 'username' | 'password' | 'sessionId'>
@@ -122,14 +122,32 @@ function records(command: string, result: VtopProxyResult): View {
   }
 }
 
-async function notTheirs(userId: string, input: Intent) {
+async function theirCourses(userId: string) {
+  const { courses } = await readCampus(userId)
+  if (!courses.length) return []
+  const [timetable] = await listVTOPSnapshots(userId, ['timetable'])
+  const slots = timetableSections(timetable?.data)
+  return courses.map(course => ({
+    title: course.title,
+    code: codeOf(course),
+    faculty: course.faculty ?? undefined,
+    slots: [...(slots.get(course.code) ?? [])],
+  }))
+}
+
+async function notTheirs(ctx: Context, input: Intent) {
   if (!('kind' in input) || !('course' in input) || !input.course) return false
   if (input.semester || input.kind === 'archive') return false
-  const typed = input.course.match(/\b[a-z]{3,5}\s?\d{3,4}[a-z]?\b/i)?.[0]
-  const { courses } = await readCampus(userId)
-  if (!typed) return !couldBeTheirs(courses, input.course)
-  const code = normalizeCourseCode(typed)
-  return courses.length > 0 && !courses.some(course => codeOf(course)?.startsWith(code))
+  const courses = await theirCourses(ctx.userId)
+  if (!courses.length) return false
+  const found = await (ctx.choose ?? chooseRows)({
+    userId: ctx.userId,
+    list: 'the courses this student takes now',
+    rows: courses.map(({ title, code }, i) => ({ id: String(i), label: title, description: code })),
+    wanted: { message: ctx.request, course: input.course },
+    signal: ctx.signal,
+  })
+  return found?.rows.length === 0
 }
 
 async function resolveRead(ctx: Context, state: State, run: Run, change?: string): Promise<View> {
@@ -138,12 +156,7 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
   const flags: NonNullable<VtopRunRequest['flags']> = {}
   if ('semester' in input && input.semester) flags.semester = 'list'
   const courses =
-    'kind' in input || ('course' in input && input.course)
-      ? (await readCampus(ctx.userId)).courses
-      : []
-  const slots = courses.length
-    ? timetableSections((await listVTOPSnapshots(ctx.userId, ['timetable']))[0]?.data)
-    : undefined
+    'kind' in input || ('course' in input && input.course) ? await theirCourses(ctx.userId) : []
   const choices = (state.card.choices ?? []).filter(c => chosen[c.field])
   function apply(field: string, picked: State['chosen'][string]) {
     flags[field] = field === 'materials' ? picked.map(p => p.id).join(',') : Number(picked[0]!.id)
@@ -199,36 +212,32 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
         data: options.map(o => [o.label, o.description].filter(Boolean).join(' · ')).join('\n'),
       }
     }
-    if (
-      field === 'materials' &&
-      'module' in input &&
-      input.module &&
-      !options.some(o => Number(cell(o, 'module').match(/\d+/)?.[0]) === input.module)
-    )
-      return { ...failure('not_found'), choices }
-    const selectedCourse = chosen.course?.[0]
-    const code = selectedCourse && cell(selectedCourse, 'course code')
-    const target = field === 'faculty' && code ? { ...input, course: code } : input
-    const picked =
-      change === field || chosen[field]
-        ? []
-        : await resolveOptions(
-            field,
-            options,
-            target,
-            courses,
-            ctx.request ?? '',
-            ctx.signal,
-            undefined,
-            slots
-          )
-    if (!picked.length || (!step.multiple && picked.length > 1)) {
+    const listed = 'semester' in input && input.semester === 'list'
+    const found =
+      change === field || chosen[field] || (field === 'semester' && listed)
+        ? null
+        : await (ctx.choose ?? chooseRows)({
+            userId: ctx.userId,
+            list: step.label,
+            rows: options,
+            several: step.multiple,
+            wanted: {
+              message: ctx.request,
+              understood: input,
+              picked: choices,
+              today: indiaDay(new Date()),
+              courses,
+            },
+            signal: ctx.signal,
+          })
+    const picked = found?.sure && (step.multiple || found.rows.length === 1) ? found.rows : []
+    if (!picked.length) {
       const index = choices.findIndex(choice => choice.field === field)
       if (index >= 0) for (const choice of choices.splice(index)) delete chosen[choice.field]
       return {
         status: 'select',
         field,
-        options: rankOptions(field, options, target),
+        options: [...new Set([...(found?.rows ?? []), ...options])],
         multiple: step.multiple,
         message: 'choose ' + step.label.toLowerCase(),
         choices,
@@ -421,7 +430,7 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
         : failure(result.errorKind)
     }
   }
-  if (!event && (await notTheirs(ctx.userId, input))) return failure('not_enrolled')
+  if (!event && (await notTheirs(ctx, input))) return failure('not_enrolled')
   const visit = async (login: Login): Promise<View> => {
     if (state.account && state.account !== login.credentials.username)
       return { status: 'cancelled', message: 'account changed. start a new request.' }

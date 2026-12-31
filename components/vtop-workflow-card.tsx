@@ -370,9 +370,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       )}
     </div>
   )
-  const retry = !['unsupported_command', 'account_locked', 'not_enrolled'].includes(
-    card.errorKind ?? ''
-  ) &&
+  const retry = !['unsupported_command', 'account_locked'].includes(card.errorKind ?? '') &&
     ['error', 'unknown', 'checking', 'working'].includes(card.status) &&
     !progress && (
       <button

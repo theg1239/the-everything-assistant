@@ -4,13 +4,15 @@
 
 - The chat model answers without thinking, which keeps replies fast. It calls `thinkFirst` when a problem takes several steps of working, and the rest of that reply runs at medium effort (`lib/think-first.ts`). Without it, a sign lost in the first line of a derivation went unnoticed.
 - `lib/model-registry.ts` holds the defaults, and the control room can change them. Claude always thinks a little, so its lowest effort is `low`.
-- Guest chat stays with OpenAI, because guests may search once with OpenAI's own web search. Decisions and embeddings exist only there too.
+- Guest chat stays with OpenAI, because guests may search once with OpenAI's own web search. Embeddings exist only there too.
 - A safety filter can stop a harmless question. `fallbacks: 'default'` lets another Claude answer it (`lib/ai.ts`).
+- The chat prompt states goals and facts, not a rule for each past mistake. Cut to half its length, it answered the same questions as well or better, and looked inside papers without being told to.
 - Tools and shared rules come first in the prompt and are the same for everyone, so the provider can reuse them (`lib/prompts.ts`).
 - A provider may ignore a cancel, or wait for its own retries, so a tool read has its own time limit (`lib/tools.ts`).
 - Course lookups without a filter visit every school. The lists load together first.
-- Options are ranked without changing their VTOP ids or hiding any (`lib/vtop-resolve.ts`).
-- For follow-up suggestions the small model drafts six and marks each `new` or `said`, and only the new ones show (`lib/suggestions.ts`). Asked for three good ones directly, it kept asking what the answer had just said. One that asks to find something already asked for, shown or answered is dropped in code.
+- What text means is the model's decision, never a word list, a pattern or a score. Code keeps to exact facts: permissions, limits, dates, sums, and confirming before anything is sent. Every list of words we tried let the next wording through.
+- When VTOP shows a list, the model gets the student's message, their courses and every row, and says which rows it could be and whether it is sure (`lib/vtop-resolve.ts`). Unsure, or a failed call, means the student chooses, with the likely rows first. The same question, asked of their saved courses, stops a visit for a course they do not take.
+- For follow-up suggestions the model writes six, each with the reply it would get, and marks the ones whose reply holds nothing new (`lib/follow-up-generator.ts`). Only the rest show. Writing the reply first is what makes the mark right. The smallest model marked too many wrongly.
 - Sums go through the `calculate` tool. Without it the model wrote one figure and worked out another in the same answer.
 - Forgetting is its own tool and deletes the note. With only a tool that saves, the model wrote a new note about what to forget and said it was gone.
 - A table whose second line has the wrong number of cells is repaired before it is drawn (`lib/markdown-table.ts`).

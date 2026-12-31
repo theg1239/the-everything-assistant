@@ -56,7 +56,7 @@ const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'planTimetable',
   'getCampusInfo',
   'findPastPapers',
-  'readPastPapers',
+  'readDocuments',
   'thinkFirst',
   'calculate',
   'countDays',

@@ -20,7 +20,6 @@ import { readSettings } from '@/lib/settings'
 import { enforceUserRateLimit, UserPausedError, UserRateLimitError } from '@/lib/user-rate-limiter'
 import { createBackgroundTasks } from './lib/background'
 import { generateChatTitle } from './lib/chat-title'
-import { warmVtop } from '@/lib/vtop-proxy'
 import { buildMemoryContext } from './lib/memory-context'
 import { dropUnreadableFiles } from './lib/linked-files'
 import { prepareFinalMessages } from './lib/message-prep'
@@ -101,17 +100,6 @@ export async function POST(req: Request) {
           try {
             const [memory, history] = await Promise.all([buildMemoryContext(userId), readable])
             const messages = prepareFinalMessages(history)
-            if (
-              memory.linked &&
-              /\b(vtop|attendance|grades?|marks?|timetable|syllabus|slides?|modules?|assignments?|leave|night ?slip|cgpa|materials?)\b/i.test(
-                question.content
-              )
-            ) {
-              background.track(
-                'warm vtop',
-                warmVtop().catch(() => {})
-              )
-            }
             messages.splice(messages.length - 1, 0, ...memory.notes, ...quizNote(payload.quizPicks))
             if (payload.mcpConfigs?.length) {
               mcp = await fetchMCPTools(payload.mcpConfigs).catch(() => undefined)

@@ -88,7 +88,7 @@ test('a slot matches its class and tutorial together and shows the room', async 
     assert.ok(result.data.rows.some(row => row.detail?.includes(room)))
     const sections = result.data.rows.filter(row => row.value)
     assert.ok(sections.every(row => row.value!.split('+').includes(slot.toUpperCase())))
-    assert.match(result.data.rows[0]!.detail!, /^for students who joined /)
+    assert.match(result.data.rows[0]!.group!, /, joined /)
   }
 })
 

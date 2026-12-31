@@ -1133,10 +1133,7 @@ function PureChatInterfaceComponent({
                 <div className="w-full max-w-3xl">{composer}</div>
 
                 {!(isGuest && (guestLimitReached || isLoading)) && (
-                  <HomeSuggestions
-                    questions={isGuest ? undefined : homeQuestions}
-                    onPick={submitQuestion}
-                  />
+                  <HomeSuggestions questions={homeQuestions} onPick={submitQuestion} />
                 )}
                 {isGuest && (
                   <div className="campus-foot">

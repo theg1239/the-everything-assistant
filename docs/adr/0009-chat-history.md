@@ -10,7 +10,7 @@
 - A shared chat comes with its messages in one query.
 - Writes that nobody reads back do not ask for the row.
 - A saved row becomes a chat message in one place (`lib/chat-message.ts`), before it reaches a component. Older rows hold tool calls without a state, so that file is the only one that knows about them. Lookups go before the text, as they do while a reply is being written, so nothing moves after a reload.
-- A lookup that worked but matched nothing says `found: false`. It becomes one quiet line, and an error card means something broke.
+- A lookup that worked but matched nothing says `found: false`. It becomes one quiet line, and an error card means something broke. Files for a course the student does not take show nothing, because the reply says so.
 
 - Going back to a chat returns to where the reader left it. A shared chat opens at the top.
 - One part that cannot be drawn leaves the rest of the answer readable (`components/part-boundary.tsx`).

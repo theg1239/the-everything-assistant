@@ -10,7 +10,7 @@ What a person can do, and where to find it in the code. [DESIGN.md](../DESIGN.md
 - An answer can hold working parts: sliders, charts, checklists, quizzes, schedules (`lib/answers`, `components/answer-parts.tsx`). Results from VTOP, papers and menus show as cards (`components/artifacts`).
 - "Think harder" uses a stronger model for one question. It is the only switch. The model picks its own tools.
 - Pictures, PDFs and Word files up to 25 MB can be attached, dropped or pasted. PDFs open beside the chat (`components/pdf-dock.tsx`).
-- Suggestions on the home screen come from the student's own records (`lib/campus/questions.ts`). After an answer there are a few follow-up questions, which can be turned off.
+- Suggestions on the home screen come from the student's own records (`lib/campus/home.ts`). After an answer there are a few follow-up questions, which can be turned off.
 - A chat can be shared as a link. The link shows the chat as it was at that moment and can be withdrawn.
 
 **Without an account** a visitor gets 10 messages a day and the public tools. Signing in brings that chat along (`lib/guest-import.ts`).

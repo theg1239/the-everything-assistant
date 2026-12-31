@@ -3,6 +3,7 @@ export type ClassSlot = {
   course: string
   title: string
   room: string | null
+  slot?: string
   start: number
   end: number | null
 }

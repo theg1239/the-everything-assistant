@@ -46,6 +46,11 @@ const nextConfig: NextConfig = {
         destination: '/previews/home.png',
         permanent: true,
       })),
+      ...['terms', 'privacy'].map(name => ({
+        source: '/' + name,
+        destination: '/guidelines/' + name,
+        permanent: true,
+      })),
       { source: '/assets/tea-icon.png', destination: '/icons/icon-512.png', permanent: true },
     ]
   },

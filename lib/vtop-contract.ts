@@ -56,7 +56,7 @@ const taskId = z.string().regex(/^[\w-]{16}$/)
 export const requestChanges = requestInput.omit({ kind: true })
 export const continueInput = z.object({
   taskId,
-  answer: words.optional(),
+  answer: z.array(words).min(1).max(60).optional(),
   changes: requestChanges.optional(),
 })
 export const intent = z.union([recordInput, fileInput, requestInput])

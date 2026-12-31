@@ -334,7 +334,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
             ref={scroll}
             className="study-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"
           >
-            <div className={width + ' pb-16 pt-8 md:pt-14'}>
+            <div className={width + ' pb-16 pt-8 md:pt-14 [@media(max-height:500px)]:pt-2'}>
               <div inert={writing} key={page?.key ?? 'first'} className={book.draft ? '' : 'rise'}>
                 <StudyDocument
                   body={book.body}

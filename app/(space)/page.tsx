@@ -7,8 +7,7 @@ import { generateUUID } from '@/lib/utils'
 
 async function questions() {
   try {
-    const id = (await auth())?.user?.id
-    return id ? await questionsFor(id) : null
+    return await questionsFor((await auth())?.user?.id)
   } catch (error) {
     console.error('Home suggestions failed:', error)
     return null

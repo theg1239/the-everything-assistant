@@ -5,6 +5,7 @@ import { extractCliTables } from '@/lib/hub/parsers/utils'
 
 export type RecordRow = {
   title: string
+  group?: string
   detail?: string
   value?: string
   stacked?: boolean

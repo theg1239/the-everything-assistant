@@ -13,7 +13,7 @@ export const field =
 export const iconButton =
   'grid size-[2.75rem] shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground'
 export const primary =
-  'rounded-xl bg-primary text-primary-foreground min-h-[2.75rem] px-4 text-sm font-medium disabled:opacity-60'
+  'rounded-xl bg-primary text-primary-foreground min-h-[2.75rem] px-4 text-sm font-medium disabled:opacity-40'
 
 export function useLayerHistory(depth: number, back: () => void, nested = false) {
   const base = useRef(nested ? (history.state?.spaceDepth ?? 0) : 0)

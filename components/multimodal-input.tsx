@@ -80,7 +80,7 @@ const PureMultimodalInput = ({
   const [historyIndex, setHistoryIndex] = useState<number>(-1)
   const [ghostSuggestion, setGhostSuggestion] = useState('')
   const autocomplete = useRef<AbortController | null>(null)
-  const ghostRef = useRef<HTMLButtonElement>(null)
+  const ghostRef = useRef<HTMLSpanElement>(null)
 
   const safeInput = input ?? ''
   const inputDisabled = disabled || isLoading
@@ -398,15 +398,14 @@ const PureMultimodalInput = ({
                 className="absolute inset-0 overflow-hidden px-2 py-2.5 text-base leading-6 whitespace-pre-wrap break-words text-muted-foreground/55 pointer-events-none"
               >
                 <span className="invisible">{safeInput || ' '}</span>
-                <button
+                <span
                   ref={ghostRef}
-                  type="button"
-                  className="pointer-events-auto inline border-0 bg-transparent p-0 text-left align-baseline whitespace-pre-wrap"
+                  className="pointer-events-auto cursor-text"
                   onMouseDown={e => e.preventDefault()}
                   onClick={acceptSuggestion}
                 >
                   {ghostSuggestion}
-                </button>
+                </span>
               </div>
             )}
             <Textarea

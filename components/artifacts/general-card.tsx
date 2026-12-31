@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { FileLink } from '@/components/file-link'
 import type { Records, RecordRow, Table } from './records'
 
@@ -42,6 +42,17 @@ function Row({ row }: { row: RecordRow }) {
       ) : null}
     </div>
   )
+}
+
+function Rows({ rows }: { rows: Records['rows'] }) {
+  return rows.map((row, i) => (
+    <Fragment key={i}>
+      {row.group && row.group !== rows[i - 1]?.group && (
+        <h4 className="pb-2 pt-4 text-sm text-muted-foreground">{row.group}</h4>
+      )}
+      <Row row={row} />
+    </Fragment>
+  ))
 }
 
 const firstRows = 8
@@ -95,8 +106,8 @@ function LongList({ rows }: { rows: Records['rows'] }) {
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(6)
   const wanted = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = rows.filter(({ title, detail, value }) => {
-    const text = [title, detail, value].join(' ').toLowerCase()
+  const matches = rows.filter(({ title, detail, value, group }) => {
+    const text = [title, detail, value, group].join(' ').toLowerCase()
     return wanted.every(word => text.includes(word))
   })
   const left = matches.length - shown
@@ -110,9 +121,7 @@ function LongList({ rows }: { rows: Records['rows'] }) {
         value={query}
         onChange={event => setQuery(event.target.value)}
       />
-      {matches.slice(0, shown).map((row, i) => (
-        <Row row={row} key={i} />
-      ))}
+      <Rows rows={matches.slice(0, shown)} />
       {!matches.length && (
         <p role="status" className="py-3 text-sm text-muted-foreground">
           no matches
@@ -141,9 +150,7 @@ export function GeneralCard({ data: { rows, tables, empty, long } }: { data: Rec
     )
   return (
     <div className="divide-y divide-border px-4">
-      {rows.map((row, i) => (
-        <Row row={row} key={i} />
-      ))}
+      <Rows rows={rows} />
       {tables?.map((table, i) => (
         <ResultTable table={table} key={i} />
       ))}

@@ -25,6 +25,7 @@ const roles: readonly (readonly [string, readonly (readonly [LanguageRole, strin
       ['chatTitle', 'chat titles'],
       ['chatAutocomplete', 'finishing what you type'],
       ['followUps', 'suggested questions'],
+      ['matching', 'picking a VTOP row'],
     ],
   ],
 ]

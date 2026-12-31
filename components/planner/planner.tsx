@@ -72,8 +72,11 @@ const slotLabel = ({ sections: [section] }: Placed) =>
 function asText(courses: Placed[], titles: Map<string, string>) {
   return courses
     .map(course => {
-      const { faculty, room } = course.sections[0]!
-      return [titles.get(course.code), slotLabel(course), faculty, room].filter(Boolean).join(' · ')
+      const { faculty, room, lab } = course.sections[0]!
+      const labRoom = lab?.room && lab.room !== room && `lab in ${lab.room}`
+      return [titles.get(course.code), slotLabel(course), faculty, room, labRoom]
+        .filter(Boolean)
+        .join(' · ')
     })
     .join('\n')
 }

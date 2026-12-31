@@ -30,7 +30,3 @@ A leave request, a course registration and an email all reach real people. A dro
 - Imported guest messages have fixed positions, so two imports at once do not double them, and explicit times keep their order (`lib/db.ts`).
 - If another tab saved a hub page first, only this tab's edit is applied to the newer marks (`app/actions/hub-pages.ts`). A new draft replaces the last one. Removing a page retires all its versions together, and undo brings back only those.
 - `scripts/rag-sync-transaction.ts` prepares embeddings before the write and retries only a clear serialization abort.
-
-**Picking one of several options** (`lib/decisions.ts`)
-
-- When code needs one option out of a list, it asks for a probability and takes the answer only at 0.8 or more. In a labelled set of VTOP choices every wrong answer scored 0.67 or less. Below the line the options go back to the chat model, which may ask the student. A failed call does the same. It never guesses.

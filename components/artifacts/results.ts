@@ -188,18 +188,13 @@ const tools = {
   getCourseInfo: [
     'courses',
     r => {
-      const lists = Map.groupBy(readRecords(r.results), c => text(c.joined))
       return directory(
-        [...lists].flatMap(([joined, sections]) => [
-          ...(joined
-            ? [{ title: join(r.school, r.semester), detail: 'for students who joined ' + joined }]
-            : []),
-          ...sections.map(c => ({
-            title: text(c.title) || text(c.code),
-            detail: join(c.code, c.type, c.faculty, c.venue),
-            value: text(c.slot),
-          })),
-        ])
+        readRecords(r.results).map(c => ({
+          title: text(c.title) || text(c.code),
+          detail: join(c.code, c.type, c.faculty, c.venue),
+          value: text(c.slot),
+          group: text(c.joined) && `${join(r.school, r.semester)}, joined ${text(c.joined)}`,
+        }))
       )
     },
   ],
@@ -261,7 +256,7 @@ const tools = {
   ],
   askPaperQuestion: ['papers', r => fallback(r, 'askPaperQuestion')],
   indexPastPapers: ['papers', fallback],
-  readPastPapers: ['the papers', fallback],
+  readDocuments: ['the files', fallback],
   webSearch: ['the web', fallback],
   web_search: ['the web', fallback],
   webExtract: ['web page', fallback],

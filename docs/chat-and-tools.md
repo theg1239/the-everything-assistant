@@ -25,8 +25,8 @@ The chat uses the AI SDK's own message shape everywhere. `lib/chat-message.ts` i
 | Chat, and guest chat                | `gpt-6.1-terra`             |
 | Think harder                        | `gpt-6.2-sol`, medium       |
 | Study hub pages                     | `claude-sonnet-5-6`, medium |
-| Titles, autocomplete and follow-ups | `gpt-6-luna`                |
-| Picking one of several options      | `gpt-6-luna`                |
+| Titles and autocomplete             | `gpt-6-luna`                |
+| Suggestions, and picking a VTOP row | `gpt-6.1-terra`             |
 | Embeddings                          | `text-embedding-3-large`    |
 
 ## Prompts
@@ -50,7 +50,7 @@ Defined in `lib/tools.ts` and the files it uses.
 | `getFacultyInfo`                                           | `public/faculty.json`                              | yes    |
 | `getSyllabus`                                              | `public/syllabi.json`                              | yes    |
 | `findPastPapers`                                           | Our archive and two other sites                    | yes    |
-| `readPastPapers`                                           | The questions inside papers it found               | yes    |
+| `readDocuments`                                            | What is inside papers and syllabi it found         | yes    |
 | `thinkFirst`                                               | Nothing. The rest of the reply thinks at medium    | yes    |
 | `getMessMenu`                                              | The current menus                                  | yes    |
 | `getPlacementInfo`                                         | `public/placements`                                |        |

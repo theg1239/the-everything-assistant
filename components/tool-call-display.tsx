@@ -83,7 +83,7 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
   const rejected = login && result.data === 'auth_rejected'
   const failed = error || result?.type === 'error' || rejected
   const searched = ['findPastPapers', 'webSearch', 'web_search'].includes(name)
-  const reads = name === 'readPastPapers'
+  const reads = name === 'readDocuments'
   const verb = pending
     ? searched
       ? 'searching'
@@ -227,10 +227,7 @@ function WebTrace({ tools }: { tools: ToolCallInput[] }) {
 function superseded(tool: ToolCallInput) {
   const result = asRecord(tool.result)
   const statistics = asRecord((asRecord(result?.data) ?? result)?.statistics)
-  return (
-    result?.errorKind === 'not_enrolled' ||
-    (tool.toolName === 'getPlacementInfo' && String(statistics?.['Total Offers']) === '0')
-  )
+  return tool.toolName === 'getPlacementInfo' && String(statistics?.['Total Offers']) === '0'
 }
 
 export const ToolCallDisplay = memo(function ToolCallDisplay({
@@ -241,7 +238,8 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
   for (const [index, tool] of toolCalls.entries()) {
     const name = tool.toolName || ''
     if (internal.has(name) || name.startsWith('mcp_') || asRecord(tool.result)?.hidden) continue
-    if (name === 'readPastPapers' && asRecord(tool.result)?.success) continue
+    if (name === 'readDocuments' && asRecord(tool.result)?.success) continue
+    if (asRecord(tool.result)?.errorKind === 'not_enrolled') continue
     const key = name + ':' + (tool.toolCallId || tool.id || index)
     const current = calls.get(key)
     if (current && (current.result !== undefined || tool.result === undefined)) continue

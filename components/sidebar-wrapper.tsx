@@ -28,6 +28,6 @@ export const SidebarWrapper = memo(function SidebarWrapper() {
     return null
   }
 
-  const beside = /^\/($|hub$|planner$|mgmt|chat\/|share\/)/.test(pathname)
+  const beside = /^\/($|hub$|planner$|mgmt|chat\/|share\/|listen\/)/.test(pathname)
   return <Sidebar isOpen={isOpen && !pdfOpen && beside} />
 })

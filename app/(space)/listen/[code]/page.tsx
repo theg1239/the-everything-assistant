@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
 import { Invite } from '@/components/music/invite'
 import { Page, PageBar } from '@/components/space'
 import { auth } from '@/lib/auth'
@@ -14,12 +13,15 @@ export const metadata: Metadata = {
 
 export default async function ListenPage({ params }: { params: Promise<{ code: string }> }) {
   const code = (await params).code.toUpperCase()
-  if (!(await auth())) redirect('/login?callbackUrl=' + encodeURIComponent('/listen/' + code))
-  const room = CODE.test(code) ? await getRoom(code)?.peek() : null
+  const [session, room] = await Promise.all([
+    auth(),
+    CODE.test(code) ? getRoom(code)?.peek() : null,
+  ])
+  const shown = room && !session ? { ...room, people: [] } : room
   return (
     <Page>
       <PageBar />
-      <Invite code={code} room={room ?? null} />
+      <Invite code={code} room={shown ?? null} signedIn={!!session} />
     </Page>
   )
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { planHash, readPlanHash } from '../lib/planner/link'
-import { courseLists, isListed, readOffered, type Section } from '../lib/planner/offered'
+import { courseLists, readOffered, type Section } from '../lib/planner/offered'
 import { anyHours, openChoices, planWeeks, type Pick } from '../lib/planner/plan'
 import { planFromRequest } from '../lib/planner/request'
 import { isSlot, meetingsOf, slotNames } from '../lib/planner/slots'
@@ -83,13 +83,6 @@ test('slots and people that leave no whole timetable are closed', () => {
   const { open, faculty } = openChoices(picks, anyHours, 'os')
   assert.deepEqual([...open], ['B1'])
   assert.deepEqual([...faculty], ['Iyer'])
-})
-
-test('only the published semester has sections', () => {
-  for (const asked of ['winter', 'winter 2026-27', 'winter 2027', '2026-27'])
-    assert.ok(isListed(asked), asked)
-  for (const asked of ['fall', 'upcoming fall 2027', 'winter 2025-26', 'summer 2027'])
-    assert.ok(!isListed(asked), asked)
 })
 
 test('every published section has known slots and no course appears twice', () => {

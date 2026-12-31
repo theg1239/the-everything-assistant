@@ -19,7 +19,7 @@ export const invitation = {
   description: 'join the room and hear the same song at the same time.',
 }
 
-const site = 'https://www.everything-assistant.com'
+export const site = 'https://www.everything-assistant.com'
 
 export function linkPreview(
   picture: keyof typeof previews,
@@ -39,7 +39,7 @@ export function linkPreview(
       url,
       images,
       siteName: 'the everything assistant',
-      locale: 'en_US',
+      locale: 'en_IN',
       type: 'website',
     },
     twitter: {

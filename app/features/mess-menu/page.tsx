@@ -32,6 +32,7 @@ export default async function MessMenuPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <FeaturePage
+        path="/features/mess-menu"
         title="mess menu"
         note="today and the week ahead, for every mess."
         questions={['what is for lunch today', 'when is there paneer this week']}

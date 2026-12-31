@@ -13,6 +13,7 @@ export const metadata = linkPreview('calendar', {
 export default async function CalendarPage() {
   return (
     <FeaturePage
+      path="/features/vtop/calendar"
       title="academic calendar"
       note="every exam and day off left this semester."
       questions={['help me plan for cat 1', 'when does the semester end']}

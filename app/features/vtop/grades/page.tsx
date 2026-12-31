@@ -11,6 +11,7 @@ export const metadata = linkPreview('grades', {
 export default function GradesPage() {
   return (
     <FeaturePage
+      path="/features/vtop/grades"
       title="grades"
       note="try the grades you expect. add your cgpa to see where it lands."
       questions={['what is my cgpa', 'show cat 1 marks', 'what do i need for a 9 cgpa']}

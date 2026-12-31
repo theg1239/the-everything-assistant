@@ -18,6 +18,7 @@ const slots = { theory: taught(schema.theory), lab: taught(schema.lab) }
 export default function TimetablePage() {
   return (
     <FeaturePage
+      path="/features/vtop/timetable"
       title="timetable"
       note="tap your slots to see your week. link vtop and ask where to be."
       questions={['what classes do i have today', 'where is my next class']}

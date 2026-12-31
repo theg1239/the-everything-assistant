@@ -38,6 +38,7 @@ export default function VTOPPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <FeaturePage
+        path="/features/vtop"
         title="vtop, but you just ask"
         note="your password is encrypted on our server. unlink any time in settings."
         questions={[

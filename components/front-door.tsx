@@ -14,7 +14,7 @@ export function FrontDoor({
   children?: ReactNode
 }) {
   return (
-    <div className="relative flex min-h-[var(--app-height,100dvh)] flex-col overflow-hidden bg-sidebar text-foreground">
+    <div className="front-door relative flex min-h-[var(--app-height,100dvh)] flex-col overflow-hidden bg-sidebar text-foreground">
       <footer className="flex min-h-[3.25rem] justify-center gap-[1.375rem] px-4 pt-2 sm:justify-end sm:px-7 sm:pt-3.5">
         {links}
       </footer>

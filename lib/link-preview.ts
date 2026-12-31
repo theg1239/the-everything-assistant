@@ -12,6 +12,16 @@ export const previews = {
   calendar: { stop: 'road', title: 'calendar' },
   chat: { stop: 'block', title: 'shared chat' },
   listen: { stop: 'room', title: 'listen together' },
+  backlogs: { stop: 'gate', title: 'backlogs' },
+  exams: { stop: 'library', title: 'exams' },
+  ffcs: { stop: 'room', title: 'ffcs' },
+  minors: { stop: 'tower', title: 'minors' },
+  hostel: { stop: 'mess', title: 'hostel rules' },
+  clubs: { stop: 'road', title: 'clubs' },
+  fees: { stop: 'gate', title: 'fees' },
+  'hostel-fees': { stop: 'mess', title: 'hostel fees' },
+  placements: { stop: 'tower', title: 'placements' },
+  riviera: { stop: 'road', title: 'riviera 2027' },
 } as const
 
 export const invitation = {

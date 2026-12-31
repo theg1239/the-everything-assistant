@@ -59,7 +59,7 @@ export const GUIDES_INDEX_META = {
   title: 'VIT student guides',
   h1: 'guides for VIT students',
   description:
-    'short guides to VIT grading, attendance, exams, backlogs, FFCS, minor and honours degrees, hostel rules and campus clubs.',
+    'short guides to VIT grading, attendance, exams, backlogs, FFCS, minor and honours degrees, hostel rules, fees, placements, Riviera and campus clubs.',
 } as const
 
 export const GUIDES: readonly Guide[] = [
@@ -202,7 +202,7 @@ export const GUIDES: readonly Guide[] = [
     description:
       'how to clear F and N grades at VIT through make-up exams, weekend and summer semesters, arrear exams, re-FAT and grade improvement.',
     checked: '2026-12-31',
-    picture: 'grades',
+    picture: 'backlogs',
     sections: [
       {
         id: 'clearing-backlogs',
@@ -359,7 +359,7 @@ export const GUIDES: readonly Guide[] = [
     description:
       'marks weightage, question patterns, CAT 2 open-book rules, FAT pass marks, digital assignments and what happens if you miss an exam.',
     checked: '2026-12-31',
-    picture: 'papers',
+    picture: 'exams',
     sections: [
       {
         id: 'weightage',
@@ -458,7 +458,7 @@ export const GUIDES: readonly Guide[] = [
     description:
       'what FFCS means at VIT, semester credit limits, class timings, registration steps, add/drop, course withdrawal and auditing.',
     checked: '2026-12-31',
-    picture: 'planner',
+    picture: 'ffcs',
     sections: [
       {
         id: 'what-is-ffcs',
@@ -563,7 +563,7 @@ export const GUIDES: readonly Guide[] = [
     description:
       'extra credit and grade requirements for a minor or honours degree at VIT under regulations 4.0 and 5.0, plus the honours club.',
     checked: '2026-12-31',
-    picture: 'grades',
+    picture: 'minors',
     sections: [
       {
         id: 'minor-degree',
@@ -639,7 +639,7 @@ export const GUIDES: readonly Guide[] = [
     description:
       'VIT Vellore hostel gate and biometric timings, outing and leave rules, what to bring as a fresher and items not allowed in rooms.',
     checked: '2026-12-31',
-    picture: 'mess',
+    picture: 'hostel',
     sections: [
       {
         id: 'hostel-timings',
@@ -728,7 +728,7 @@ export const GUIDES: readonly Guide[] = [
       },
     ],
     tools: [{ label: 'mess menu', href: '/features/mess-menu' }],
-    related: ['attendance', 'clubs', 'ffcs'],
+    related: ['hostel-fees', 'clubs', 'attendance'],
   },
   {
     slug: 'clubs',
@@ -739,7 +739,7 @@ export const GUIDES: readonly Guide[] = [
     description:
       'technical, cultural, literary and sports clubs at VIT Vellore, how registration works after quanta and the main annual fests.',
     checked: '2026-12-31',
-    picture: 'calendar',
+    picture: 'clubs',
     sections: [
       {
         id: 'joining-clubs',
@@ -796,7 +796,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'VIT Vellore holds two major annual fests: riviera, a 4-day cultural fest, and gravitas, a 3-day technical fest.',
+              'VIT Vellore holds two major annual fests: riviera, a 4-day cultural fest on 11 to 14 february 2027, and gravitas, a 3-day technical fest in the fall semester.',
           },
         ],
       },
@@ -810,7 +810,442 @@ export const GUIDES: readonly Guide[] = [
       { label: 'academic calendar', href: '/features/vtop/calendar' },
       { label: 'attendance calculator', href: '/features/vtop/attendance' },
     ],
-    related: ['hostel-rules', 'attendance', 'ffcs'],
+    related: ['riviera', 'hostel-rules', 'ffcs'],
+  },
+  {
+    slug: 'fees',
+    title: 'VIT Vellore B.Tech fees 2026-27, category 1 to 5',
+    h1: 'VIT Vellore B.Tech fees',
+    summary: 'tuition for categories 1 to 5 and what the first year costs with hostel.',
+    description:
+      'VIT Vellore B.Tech tuition fees for 2026-27 by category 1 to 5 and branch, what the categories mean, and the first year total with hostel and mess.',
+    checked: '2026-12-31',
+    picture: 'fees',
+    sections: [
+      {
+        id: 'tuition',
+        heading: 'what is the B.Tech tuition fee in each category?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content:
+              'this is the tuition for one year at the Vellore campus for students who joined in 2026-27. CSE, IT, ECE, EEE and mechanical are all in group B.',
+          },
+          {
+            type: 'table',
+            headers: ['category', 'group A', 'group B', 'group C'],
+            rows: [
+              ['1', '₹1,73,000', '₹1,95,000', '₹2,07,000'],
+              ['2', '₹2,32,000', '₹3,04,000', '₹2,66,000'],
+              ['3', '₹3,40,000', '₹4,02,000', '₹3,74,000'],
+              ['4', '₹3,65,000', '₹4,45,000', '₹3,99,000'],
+              ['5', '₹3,95,000', '₹4,90,000', '₹4,29,000'],
+            ],
+          },
+          {
+            type: 'list',
+            items: [
+              'group A: bioengineering, biotechnology, chemical and civil.',
+              'group B: all CSE branches, IT, ECE, EEE, EIE, mechanical, mechatronics, aerospace and similar.',
+              'group C: civil with L&T.',
+            ],
+          },
+          {
+            type: 'paragraph',
+            content:
+              'a refundable caution deposit of ₹5,000 is added in the first year. students who joined earlier pay the fee set for their own year.',
+          },
+        ],
+      },
+      {
+        id: 'categories',
+        heading: 'what does the fee category mean?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content:
+              'the category changes only the fee. classes, teachers and the degree are the same. categories 1 to 4 count as scholarship categories, category 5 is the full fee, and category 0 pays no tuition.',
+          },
+          {
+            type: 'paragraph',
+            content:
+              'seats go strictly by VITEEE rank. you pick campus, branch and category from what is still open at your turn, and none of the three can be changed after allotment. no official rank range for a category is published.',
+          },
+        ],
+      },
+      {
+        id: 'first-year-total',
+        heading: 'how much does the first year cost with hostel?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content:
+              "an example for group B in a men's 4 bed non-AC room with veg mess: ₹3,56,200 in category 1, or ₹6,51,200 in category 5. that is tuition, room and mess for the year, the hostel admission fee of ₹15,000 and both caution deposits. ₹20,000 of it is refundable.",
+          },
+          {
+            type: 'paragraph',
+            content: [
+              { text: 'every room and mess price is on the ' },
+              { text: 'hostel fees page', href: '/guides/hostel-fees' },
+              { text: '.' },
+            ],
+          },
+        ],
+      },
+    ],
+    source: [
+      { text: 'fees are from the ' },
+      { text: 'VIT fee structure page', href: 'https://vit.ac.in/admission/ug/fee-structure' },
+      { text: ', for 2026-27. NRI and foreign category fees are different.' },
+    ],
+    tools: [
+      { label: 'past papers', href: '/features/past-papers' },
+      { label: 'course planner', href: '/planner' },
+    ],
+    related: ['hostel-fees', 'placements', 'grading'],
+  },
+  {
+    slug: 'hostel-fees',
+    title: 'VIT Vellore hostel fees 2026-27 for men and women',
+    h1: 'VIT Vellore hostel fees',
+    summary: 'room and mess prices for every first year room, deposits and refunds.',
+    description:
+      "VIT Vellore hostel fees 2026-27 for first years: men's and ladies hostel rooms by bed count, AC or non-AC, veg, non-veg and special mess, plus deposits and refunds.",
+    checked: '2026-12-31',
+    picture: 'hostel-fees',
+    sections: [
+      {
+        id: 'what-is-included',
+        heading: 'what does the hostel fee include?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content:
+              'the prices below are for room and mess together, for the whole year. laundry is included, up to 44 washes. everyone also pays a ₹15,000 admission fee, which is not refunded, and a ₹15,000 caution deposit, which is.',
+          },
+        ],
+      },
+      {
+        id: 'mens-regular',
+        heading: "what are the men's hostel fees in blocks N and P?",
+        blocks: [
+          {
+            type: 'table',
+            headers: ['room', 'veg', 'non-veg', 'special'],
+            rows: [
+              ['6 bed non-AC', '₹1,20,700', '₹1,30,900', '₹1,43,600'],
+              ['6 bed AC', '₹1,47,100', '₹1,57,300', '₹1,70,000'],
+              ['4 bed non-AC', '₹1,26,200', '₹1,36,400', '₹1,49,100'],
+              ['4 bed AC', '₹1,56,300', '₹1,66,500', '₹1,79,200'],
+              ['3 bed non-AC', '₹1,33,400', '₹1,43,600', '₹1,56,300'],
+              ['3 bed AC', '₹1,70,200', '₹1,80,400', '₹1,93,100'],
+              ['2 bed non-AC', '₹1,40,900', '₹1,51,100', '₹1,63,800'],
+              ['2 bed AC', '₹1,77,500', '₹1,87,700', '₹2,00,400'],
+            ],
+          },
+        ],
+      },
+      {
+        id: 'mens-deluxe',
+        heading: "what are the men's hostel fees in block Q?",
+        blocks: [
+          { type: 'paragraph', content: 'block Q is the deluxe block. every room has AC.' },
+          {
+            type: 'table',
+            headers: ['room', 'veg', 'non-veg', 'special'],
+            rows: [
+              ['8 bed', '₹1,57,800', '₹1,68,000', '₹1,80,700'],
+              ['6 bed', '₹1,68,300', '₹1,78,500', '₹1,91,200'],
+              ['4 bed', '₹1,80,000', '₹1,90,200', '₹2,02,900'],
+              ['3 bed', '₹1,96,600', '₹2,06,800', '₹2,19,500'],
+              ['2 bed', '₹2,11,900', '₹2,22,100', '₹2,34,800'],
+            ],
+          },
+        ],
+      },
+      {
+        id: 'ladies-ug',
+        heading: 'what are the ladies hostel fees for UG students?',
+        blocks: [
+          {
+            type: 'table',
+            headers: ['room', 'veg', 'non-veg', 'special'],
+            rows: [
+              ['B block 4 bed non-AC', '₹1,26,200', '₹1,36,400', '₹1,49,100'],
+              ['F block 6 bed AC, bunk beds', '₹1,47,100', '₹1,57,300', '₹1,70,000'],
+              ['F block 4 bed AC, bunk beds', '₹1,56,300', '₹1,66,500', '₹1,79,200'],
+              ['G block 6 bed non-apartment', '₹1,93,200', '₹2,03,400', '₹2,16,100'],
+              ['G block 4 bed non-apartment', '₹2,05,700', '₹2,15,900', '₹2,28,600'],
+              ['G block 3 bed non-apartment', '₹2,19,500', '₹2,29,700', '₹2,42,400'],
+              ['G block 4 bed apartment', '₹2,15,200', '₹2,25,400', '₹2,38,100'],
+              ['G block 3 bed apartment', '₹2,26,500', '₹2,36,700', '₹2,49,400'],
+            ],
+          },
+        ],
+      },
+      {
+        id: 'ladies-pg',
+        heading: 'what are the ladies hostel fees for PG students?',
+        blocks: [
+          {
+            type: 'table',
+            headers: ['room', 'veg', 'non-veg', 'special'],
+            rows: [
+              ['B block 4 bed non-AC', '₹1,26,200', '₹1,36,400', '₹1,49,100'],
+              ['B block 2 bed non-AC', '₹1,40,900', '₹1,51,100', '₹1,63,800'],
+              ['B block 1 bed non-AC', '₹1,60,400', '₹1,70,600', '₹1,83,300'],
+              ['D and F block 4 bed AC, bunk beds', '₹1,56,300', '₹1,66,500', '₹1,79,200'],
+              ['D and F block 1 bed AC', '₹2,14,200', '₹2,24,400', '₹2,37,100'],
+              ['S block 4 bed deluxe', '₹1,80,000', '₹1,90,200', '₹2,02,900'],
+              ['S block 3 bed deluxe', '₹1,96,600', '₹2,06,800', '₹2,19,500'],
+              ['S block 2 bed deluxe', '₹2,11,900', '₹2,22,100', '₹2,34,800'],
+            ],
+          },
+        ],
+      },
+      {
+        id: 'changing-mess',
+        heading: 'can you change the mess later?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content:
+              'yes, once a month. moving to a costlier mess costs the full difference in the fall semester and half of it in the winter semester. moving to a cheaper one gives no refund.',
+          },
+        ],
+      },
+      {
+        id: 'refunds',
+        heading: 'how much is refunded if you leave the hostel?',
+        blocks: [
+          {
+            type: 'list',
+            items: [
+              'first years can leave the hostel only if they leave the programme. before it starts the hostel fee comes back in full, and after that 10% is kept.',
+              'leaving within 4 months: 10% is kept for each month of stay. part of a month counts as a month.',
+              'leaving after 4 months: ₹8,000 with veg mess, ₹9,000 with non-veg or ₹10,300 with special for each complete month left in the academic year.',
+              'away for a full semester on a project or internship: 50% back.',
+              'the caution deposit comes back after the programme ends.',
+            ],
+          },
+        ],
+      },
+    ],
+    source: [
+      { text: 'prices are from the 2026-27 first year fee sheets for the ' },
+      {
+        text: "men's hostel",
+        href: 'https://vit.ac.in/wp-content/uploads/2026/06/MH-First-Year-FEE-structure-Indian-NRI-FOREIGN-Category-2026-27.pdf',
+      },
+      { text: ' and the ' },
+      {
+        text: 'ladies hostel',
+        href: 'https://vit.ac.in/wp-content/uploads/2026/05/First-year-2026-27.pdf',
+      },
+      { text: ', indian category, and the ' },
+      {
+        text: 'refund policy',
+        href: 'https://vit.ac.in/wp-content/uploads/2026/05/Hostel-Refund-Policy-26-27.pdf',
+      },
+      { text: '. later years and NRI students pay different fees, shown on VTOP.' },
+    ],
+    tools: [{ label: 'mess menu', href: '/features/mess-menu' }],
+    related: ['hostel-rules', 'fees', 'clubs'],
+  },
+  {
+    slug: 'placements',
+    title: 'VIT Vellore placements 2026: students placed and offers',
+    h1: 'VIT Vellore placements',
+    summary: 'students registered and placed each year, dream and super dream offers.',
+    description:
+      'VIT Vellore placement numbers for 2025-26 and earlier: students registered and placed, dream and super dream offers, companies and what each offer type pays.',
+    checked: '2026-12-31',
+    picture: 'placements',
+    sections: [
+      {
+        id: 'placed',
+        heading: 'how many students get placed at VIT Vellore?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content:
+              'in 2025-26, 5,179 of the 6,609 students who registered were placed, which is 78.4%. these are all programmes at the Vellore campus together.',
+          },
+          {
+            type: 'table',
+            headers: ['year', 'registered', 'placed', 'share'],
+            rows: [
+              ['2025-26', '6,609', '5,179', '78.4%'],
+              ['2024-25', '7,398', '5,227', '70.7%'],
+              ['2023-24', '5,498', '4,426', '80.5%'],
+              ['2022-23', '5,936', '5,132', '86.5%'],
+            ],
+          },
+          {
+            type: 'paragraph',
+            content:
+              'the official chart prints 86.45% for 2025-26. its own numbers work out to 78.4%, so that is what we show.',
+          },
+        ],
+      },
+      {
+        id: 'dream-super-dream',
+        heading: 'what are dream, super dream and marquee offers?',
+        blocks: [
+          {
+            type: 'list',
+            items: [
+              'dream: ₹6 lakh a year or more.',
+              'super dream: ₹10 lakh a year or more.',
+              'marquee: ₹20 lakh a year or more.',
+            ],
+          },
+          {
+            type: 'table',
+            headers: ['Vellore', 'super dream', 'dream'],
+            rows: [
+              ['2025-26', '1,313', '1,708'],
+              ['2024-25', '1,840', '1,756'],
+              ['2023-24', '1,967', '1,341'],
+            ],
+          },
+          {
+            type: 'paragraph',
+            content:
+              'after a super dream offer you cannot sit for another company. after a dream offer you can still try for super dream.',
+          },
+        ],
+      },
+      {
+        id: 'highest-average',
+        heading: 'what is the highest and average package?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content:
+              'the highest for the 2026 batch is ₹1 crore a year. VIT publishes no average or median, so an average you see elsewhere is not from the university.',
+          },
+        ],
+      },
+      {
+        id: 'all-campuses',
+        heading: 'how many companies visit?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content: '1,016 companies in 2025-26, 1,079 in 2024-25 and 868 in 2023-24.',
+          },
+          {
+            type: 'paragraph',
+            content:
+              'for the 2026 batch, all four VIT campuses together had 12,010 offers and 10,212 students placed by 18 june 2026. those two numbers include internships, so do not read them as Vellore only.',
+          },
+        ],
+      },
+    ],
+    source: [
+      { text: 'numbers are from the career development centre charts on the ' },
+      { text: 'placement tracker', href: 'https://vit.ac.in/cdc-tracker' },
+      { text: ' and ' },
+      { text: 'placement highlights', href: 'https://vit.ac.in/cdc-highlights' },
+      { text: ' pages.' },
+    ],
+    tools: [
+      { label: 'CGPA calculator', href: '/features/vtop/grades' },
+      { label: 'past papers', href: '/features/past-papers' },
+    ],
+    related: ['grading', 'minor-and-honours', 'fees'],
+  },
+  {
+    slug: 'riviera',
+    title: 'Riviera 2027 dates, VIT Vellore',
+    h1: 'Riviera 2027 at VIT Vellore',
+    summary: '11 to 14 february 2027, who can take part and what outside students bring.',
+    description:
+      'Riviera 2027 at VIT Vellore is 11 to 14 february. who can take part, how to register, what students from other colleges must bring, hostel stay, and gravitas dates.',
+    checked: '2026-12-31',
+    picture: 'riviera',
+    sections: [
+      {
+        id: 'dates',
+        heading: 'when is Riviera 2027?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content:
+              'Riviera 2027 runs from thursday 11 february to sunday 14 february 2027 at VIT Vellore. the academic calendar lists it as an event and not as a holiday, so wait for a notice before assuming classes are off.',
+          },
+        ],
+      },
+      {
+        id: 'taking-part',
+        heading: 'who can take part and how do you register?',
+        blocks: [
+          {
+            type: 'list',
+            items: [
+              'events are open to college students with a valid college ID card.',
+              'registration is only on the official Riviera site. there is no on-spot registration.',
+              'each college can send one team per event.',
+            ],
+          },
+          {
+            type: 'paragraph',
+            content:
+              'pass prices, the pro show line-up and entry rules for the public were not on the site when we checked.',
+          },
+        ],
+      },
+      {
+        id: 'other-colleges',
+        heading: 'what do students from other colleges need?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content:
+              'check in at the RnR external desk when you arrive, with printed copies of these. students from other VIT campuses need them too.',
+          },
+          {
+            type: 'list',
+            items: [
+              'a no objection certificate signed by your dean, principal or director.',
+              'aadhaar or another government ID.',
+              'the payment receipt that shows you registered.',
+              'your college ID card.',
+              'the accommodation receipt, if you booked a room.',
+            ],
+          },
+          {
+            type: 'paragraph',
+            content:
+              'paid rooms in the hostels go first come, first served. breakfast and lunch are not included. VIT does not arrange transport. the nearest railway station is Katpadi Junction, about 3 km from campus.',
+          },
+        ],
+      },
+      {
+        id: 'gravitas',
+        heading: 'when is Gravitas?',
+        blocks: [
+          {
+            type: 'paragraph',
+            content:
+              'Gravitas is the technical fest, held over three days in the fall semester. the last one was 18 to 20 september 2026. the 2027 dates are not out.',
+          },
+        ],
+      },
+    ],
+    source: [
+      { text: 'details are from the ' },
+      { text: 'official Riviera site', href: 'https://riviera.vit.ac.in/' },
+      {
+        text: ' and the 2026-27 academic calendar. they can change, so check there before you travel.',
+      },
+    ],
+    tools: [
+      { label: 'academic calendar', href: '/features/vtop/calendar' },
+      { label: 'attendance calculator', href: '/features/vtop/attendance' },
+    ],
+    related: ['clubs', 'attendance', 'exams'],
   },
 ]
 

@@ -16,7 +16,7 @@ const lines = [
   `- [timetable](${site}/features/vtop/timetable): VIT slot timetable viewer and VTOP class schedule`,
   `- [academic calendar](${site}/features/vtop/calendar): exam dates, holidays and working Saturdays`,
   `- [course planner](${site}/planner): pick FFCS courses and faculty to see every non-clashing timetable`,
-  `- [guides](${site}/guides): grading, attendance, exams, FFCS, minors and honours, hostel rules and clubs`,
+  `- [guides](${site}/guides): grading, attendance, exams, FFCS, minors and honours, hostel rules, fees, placements, Riviera and clubs`,
   `- [updates](${site}/updates): recent updates and fixes in the everything assistant`,
   `- [privacy policy](${site}/guidelines/privacy): how accounts, chats and encrypted VTOP credentials are stored and deleted`,
   `- [terms of service](${site}/guidelines/terms): terms for using the everything assistant`,

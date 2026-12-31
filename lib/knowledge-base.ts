@@ -643,21 +643,32 @@ cycling club:
 
 ### major events
 
-riviera (cultural fest):
-- duration: 4 days
-- participants: 40,000+ from 500+ colleges
-- events: 100+ competitions
-- celebrity performances: bollywood and regional artists
-- prize money: ₹25 lakh+
-- footfall: 2 lakh+ visitors
+riviera (cultural fest), from https://riviera.vit.ac.in, read on 31 december 2026:
+- riviera'27 is 11 to 14 february 2027. it is an event, not a holiday
+- events are open to college students with a valid college id. registration is only on the riviera site, with no on-spot registration, and each college sends one team per event
+- students from other colleges, other vit campuses included, check in at the rnr external desk with printed copies of a noc signed by their dean, principal or director, a government id, the payment receipt and their college id
+- outside students can book paid hostel rooms, first come first served. breakfast and lunch cost extra. vit arranges no transport
+- pass prices, pro show line-up and entry rules for the public are not on the site yet
+- 40,000 students and 700+ institutes, by the fest's own count. questions: enquiry.riviera@vit.ac.in
 
 gravitas (technical fest):
-- duration: 3 days  
+- gravitas'26 was 18 to 20 september 2026. the 2027 date is not out
+- duration: 3 days
 - participants: 25,000+ from 400+ colleges
 - events: 150+ technical competitions
 - workshops: 50+ technical workshops
 - prize money: ₹20 lakh+
 - industry participation: 100+ companies
+
+## PLACEMENTS
+from the career development centre charts on https://vit.ac.in/cdc-tracker and https://vit.ac.in/cdc-highlights, read on 31 december 2026.
+- vit vellore, all programmes, students registered and placed: 2022-23 5,936 and 5,132 (86.5%), 2023-24 5,498 and 4,426 (80.5%), 2024-25 7,398 and 5,227 (70.7%), 2025-26 6,609 and 5,179 (78.4%). the chart prints 86.45% for 2025-26, which does not match its own numbers
+- vit vellore super dream offers: 1,967 in 2023-24, 1,840 in 2024-25, 1,313 in 2025-26. dream offers: 1,341, 1,756 and 1,708
+- a dream offer pays ₹6 lakh a year or more, super dream ₹10 lakh or more, marquee ₹20 lakh or more
+- companies: 868 in 2023-24, 1,079 in 2024-25, 1,016 in 2025-26
+- 2026 batch, all four campuses together with internships, on 18 june 2026: 12,010 offers, 10,212 students placed, 704 marquee offers, highest ₹1 crore
+- after a super dream offer a student cannot sit for another company. after a dream offer they can still try for super dream
+- vit publishes no average or median pay and guarantees no placement rate
 
 ## ALUMNI NETWORK & ACHIEVEMENTS
 

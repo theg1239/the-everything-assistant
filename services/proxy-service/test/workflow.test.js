@@ -313,7 +313,7 @@ describe('downloads', () => {
     const res = await fetch(file.url)
     assert.equal(res.status, 200)
     assert.equal(res.headers.get('content-type'), 'application/pdf')
-    assert.match(res.headers.get('content-disposition'), /^attachment; filename="Module-1_Introduction_to_programming_3e9abcd\.pdf"/)
+    assert.match(res.headers.get('content-disposition'), /^attachment; filename="Module-1_Introduction_to_programming_3e9abcde\.pdf"/)
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff')
     assert.match(await res.text(), /^%PDF-1\.4/)
     const inline = await fetch(`${file.url}&inline=1`)

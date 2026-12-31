@@ -1,6 +1,6 @@
 'use client'
 
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Attributes, Tag } from '@/lib/answers/registry'
 import { evaluate, figure } from '@/lib/answers/formula'
 import { readPicks, savePicks } from '@/lib/quiz-picks'
@@ -216,7 +216,7 @@ export function Checklist({ data, id, checklist }: Props<'Checklist'>) {
 
 function useKeptQuiz(id: string, items: Attributes<'Quiz'>['items']) {
   const [answers, setAnswers] = useState<Record<string, string>>({})
-  useEffect(() => {
+  useLayoutEffect(() => {
     setAnswers(Object.fromEntries(readPicks(id).map(([question, choice]) => [question, choice])))
   }, [id])
   return {
@@ -239,6 +239,7 @@ export function Quiz({ id, data, quiz: saved }: Props<'Quiz'>) {
   const kept = useKeptQuiz(id, data.items)
   const quiz = saved ?? kept
   const [step, setIndex] = useState<number>()
+  const [tapped, setTapped] = useState(false)
   const answers = quiz.items.map(([q, choices]) => choices.indexOf(quiz.answers[q] ?? ''))
   const open = answers.indexOf(-1)
   const index = Math.min(step ?? (open < 0 ? Infinity : open), data.items.length - 1)
@@ -248,36 +249,32 @@ export function Quiz({ id, data, quiz: saved }: Props<'Quiz'>) {
   const last = index + 1 === data.items.length
   const foot = useRef<HTMLDivElement>(null)
   const go = (step: number, from: HTMLElement) => {
+    setTapped(false)
     setIndex(step)
     from.closest('section')?.querySelector('h3')?.scrollIntoView({ block: 'nearest' })
   }
   const numbered = (i: number) => (data.items.length > 1 ? `${i + 1}. ` : '')
   return (
     <section className={panel}>
-      <div className="grid [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:min-w-0">
-        {data.items.map((item, i) => (
-          <div key={i} aria-hidden className="invisible">
-            <Question item={item} number={numbered(i)} picked={item[2] ? 0 : 1} />
-          </div>
-        ))}
-        <div>
-          <Question
-            item={data.items[index]!}
-            number={numbered(index)}
-            picked={picked}
-            onPick={i => {
-              setIndex(index)
-              quiz.save({ ...quiz.answers, [key]: options[i]! })
-              const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-              foot.current?.scrollIntoView({
-                block: 'nearest',
-                behavior: still ? 'auto' : 'smooth',
-              })
-            }}
-          />
-        </div>
-      </div>
-      <div ref={foot} className="flex min-h-11 scroll-mb-16 items-center gap-3">
+      <Question
+        item={data.items[index]!}
+        number={numbered(index)}
+        picked={picked}
+        tapped={tapped}
+        onShown={() => foot.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
+        onPick={i => {
+          setTapped(true)
+          setIndex(index)
+          quiz.save({ ...quiz.answers, [key]: options[i]! })
+        }}
+      />
+      <div
+        ref={foot}
+        className={
+          'scroll-mb-16 items-center gap-3 [&>button:first-child]:-ml-2 ' +
+          (picked === undefined && !index ? 'hidden' : 'flex min-h-11')
+        }
+      >
         {last && picked !== undefined && (
           <output className="text-sm font-medium tabular-nums">
             score {score}/{data.items.length}
@@ -288,20 +285,22 @@ export function Quiz({ id, data, quiz: saved }: Props<'Quiz'>) {
             previous
           </button>
         )}
-        <button
-          type="button"
-          className={button + (picked === undefined ? ' invisible' : '')}
-          onClick={e => {
-            if (last) {
-              const answers = { ...quiz.answers }
-              for (const [q] of quiz.items) delete answers[q]
-              quiz.save(answers)
-            }
-            go((index + 1) % data.items.length, e.currentTarget)
-          }}
-        >
-          {last ? 'try again' : 'next question'}
-        </button>
+        {picked !== undefined && (
+          <button
+            type="button"
+            className={button}
+            onClick={e => {
+              if (last) {
+                const answers = { ...quiz.answers }
+                for (const [q] of quiz.items) delete answers[q]
+                quiz.save(answers)
+              }
+              go((index + 1) % data.items.length, e.currentTarget)
+            }}
+          >
+            {last ? 'try again' : 'next question'}
+          </button>
+        )}
       </div>
     </section>
   )
@@ -311,12 +310,16 @@ function Question({
   item: [question, choices, answer, why],
   number,
   picked,
+  tapped,
   onPick,
+  onShown,
 }: {
   item: Attributes<'Quiz'>['items'][number]
   number: string
   picked?: number
-  onPick?: (choice: number) => void
+  tapped: boolean
+  onPick: (choice: number) => void
+  onShown: () => void
 }) {
   return (
     <>
@@ -328,11 +331,11 @@ function Question({
         {choices.map((choice, i) => (
           <button
             type="button"
-            className={`flex min-h-[3.25rem] items-center gap-3 border-b py-1 text-left text-[.9375rem] ${picked === undefined ? 'hover:text-primary' : i === answer ? 'text-primary' : picked === i ? 'text-warning' : ''}`}
+            className={`flex min-h-[3.25rem] items-center gap-3 border-b py-1 text-left last:border-0 text-[.9375rem] ${picked === undefined ? 'hover:text-primary' : i === answer ? 'text-primary' : picked === i ? 'text-warning' : ''}`}
             key={i}
             disabled={picked !== undefined}
             aria-pressed={picked === i}
-            onClick={() => onPick?.(i)}
+            onClick={() => onPick(i)}
           >
             <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-sm">
               {String.fromCharCode(65 + i)}
@@ -341,12 +344,24 @@ function Question({
           </button>
         ))}
       </div>
-      <div role={onPick && 'status'}>
-        {picked !== undefined && (
-          <p>
-            {picked === answer ? 'correct.' : `answer: ${choices[answer]}.`} {why}
-          </p>
-        )}
+      <div
+        role="status"
+        className={
+          'grid ' +
+          (picked === undefined ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]') +
+          (tapped
+            ? ' transition-[grid-template-rows] duration-200 ease-out motion-reduce:duration-[1ms]'
+            : '')
+        }
+        onTransitionEnd={event => event.target === event.currentTarget && onShown()}
+      >
+        <div className="min-h-0 overflow-hidden">
+          {picked !== undefined && (
+            <p className="pt-1">
+              {picked === answer ? 'correct.' : `answer: ${choices[answer]}.`} {why}
+            </p>
+          )}
+        </div>
       </div>
     </>
   )

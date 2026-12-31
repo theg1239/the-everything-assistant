@@ -307,7 +307,7 @@ function coursePage(cap, flags, archive) {
       cap.println(`Web Material available for '${m[2]}'`)
       cap.println(`Link: https://vtop.vit.ac.in/vtop/web/${index}`)
     }
-    const name = `Module-${m[1]}_${m[2].replace(/\s+/g, '_')}_${(1000 + index).toString(16)}abcd.pdf`
+    const name = `Module-${m[1]}_${m[2].replace(/\s+/g, '_')}_${(1000 + index).toString(16)}abcde.pdf`
     fs.writeFileSync(path.join(dir, name), `%PDF-1.4\n% fake material ${index}\n`)
   }
   cap.println(`Downloading materials... 100% |███████████████| (${chosen.length}/${chosen.length})`)

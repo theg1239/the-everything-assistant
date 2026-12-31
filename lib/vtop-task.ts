@@ -54,7 +54,10 @@ const labelOf = (picked: Picked) =>
   picked.length > 1 ? picked.length + ' files' : picked[0]!.label
 const choiceOf = (field: string, picked: Picked, list: Pick<Choice, 'options' | 'multiple'>) => ({
   field,
-  label: labelOf(picked),
+  label:
+    field === 'materials'
+      ? picked.length + (picked.length === 1 ? ' file' : ' files')
+      : labelOf(picked),
   picked: picked.map(option => option.id),
   options: list.options,
   multiple: list.multiple,
@@ -114,6 +117,12 @@ const unknown: View = {
 }
 const fieldsOf = (card: TaskCard) =>
   Object.fromEntries((card.fields ?? []).map(f => [f.name, f.value]))
+
+function isOver(choices: Choice[]) {
+  const semester = choices.find(choice => choice.field === 'semester')
+  const newest = Math.max(...(semester?.options ?? []).map(option => Number(option.id)))
+  return !!semester && Number(semester.picked?.[0]) !== newest
+}
 
 function records(command: string, result: VtopProxyResult, earlier = false): View {
   const message = result.message?.startsWith('not refreshed') ? result.message : 'records ready'
@@ -245,7 +254,7 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
       if (!result.files?.length)
         return 'kind' in input
           ? { ...failure('not_found'), choices }
-          : { ...records(command, result, !!chosen.semester), choices }
+          : { ...records(command, result, isOver(choices)), choices }
       try {
         const saved = await (ctx.saveFiles ?? keepFiles)(
           ctx.userId,

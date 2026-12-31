@@ -91,6 +91,25 @@ export function cleanCourseTitle(raw: string, courseCode?: string): string {
 
 const courseName = (title: string) => cleanCourseTitle(title.replace(/\s*\[\w+\]/g, ''))
 
+export const PaperDrawing = ({ className = '' }: { className?: string }) => (
+  <svg
+    width="34"
+    height="43"
+    viewBox="0 0 34 43"
+    fill="none"
+    className={'shrink-0 text-primary ' + className}
+    aria-hidden
+  >
+    <path d="M0 4L30 0l4 39-30 4Z" fill="currentColor" opacity=".22" />
+    <path d="M3 5h30v37H3z" fill="currentColor" opacity=".13" />
+    <path
+      d="M12 10h12M8 14h20M8 18h20M8 22h14M8 27h17M8 31h20M8 35h15"
+      stroke="currentColor"
+      className="text-muted-foreground"
+    />
+  </svg>
+)
+
 export type PaperRowProps = {
   title: string
   exam?: string
@@ -110,22 +129,7 @@ export function PaperRow({ title, exam, year, slot, archive, link }: PaperRowPro
     .join(', ')
   const content = (
     <>
-      <svg
-        width="34"
-        height="43"
-        viewBox="0 0 34 43"
-        fill="none"
-        className="shrink-0 text-primary [@container(max-width:11rem)]:hidden"
-        aria-hidden
-      >
-        <path d="M0 4L30 0l4 39-30 4Z" fill="currentColor" opacity=".22" />
-        <path d="M3 5h30v37H3z" fill="currentColor" opacity=".13" />
-        <path
-          d="M12 10h12M8 14h20M8 18h20M8 22h14M8 27h17M8 31h20M8 35h15"
-          stroke="currentColor"
-          className="text-muted-foreground"
-        />
-      </svg>
+      <PaperDrawing className="[@container(max-width:11rem)]:hidden" />
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-baseline gap-x-3 text-[.9375rem]">
           <strong className="font-semibold">{exam || title}</strong>

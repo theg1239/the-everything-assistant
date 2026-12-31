@@ -31,7 +31,8 @@ Most students use a phone on a shared network. Two things make the site feel slo
 
 **Keep still**
 
-- Everything that can change size holds its largest: questions share one cell, `Steady` keeps the tallest height at a given width, problem lines are always there, and suggestions have their space reserved.
+- Everything that can change size holds its largest: `Steady` keeps the tallest height at a given width, problem lines are always there, and suggestions have their space reserved.
+- A quiz is the exception. Room kept for an answer nobody has given yet looks like a hole, so the explanation opens under the options, and only after a tap.
 - Attendance rows open on their own, because closing another would move the one being pressed. The paper buttons are counted over every paper, not the chosen exam.
 - Waiting lines appear after a moment, so quick answers never flash.
 - Showing earlier messages keeps what was on screen in place.

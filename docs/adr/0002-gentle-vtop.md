@@ -45,6 +45,8 @@ VTOP is the university's own portal. It locks an account after repeated wrong pa
 **Tasks**
 
 - Grades are kept under the real name of the semester. "Previous" means another one next term, so it is never a name to look up by.
+- VTOP lists semesters oldest first, and the last one is the running one. Attendance picked from any other is finished, so its card leaves out what a missed class would do.
+- The portal client names each file by module, title and a code. The card shows the title, with the module, type and size under it (`lib/file-name.ts`). The download keeps the full name.
 - Only a real read starts the clock on a result. Using it again does not make it newer (`lib/vtop-task.ts`).
 
 **In the proxy**

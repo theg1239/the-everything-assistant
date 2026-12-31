@@ -29,10 +29,12 @@ export function FileLink({
 
 export function OpenFile({
   file: { url, name, contentType },
+  download = name,
   children,
   ...props
 }: {
   file: { url: string; name: string; contentType?: string }
+  download?: string
   className?: string
   children: ReactNode
 }) {
@@ -47,7 +49,7 @@ export function OpenFile({
     <a
       {...props}
       href={url}
-      download={picture ? undefined : name}
+      download={picture ? undefined : download}
       target={picture ? '_blank' : undefined}
       rel="noopener noreferrer"
       aria-label={`open ${name}`}

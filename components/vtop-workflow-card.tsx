@@ -1,15 +1,14 @@
 'use client'
 
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
-import { Check, Download, Paper, X } from '@/components/icons'
+import { Check, X } from '@/components/icons'
 import { useVtopOutput } from '@/contexts/vtop-context'
 import { taskCard, type StudentAction, type TaskCard } from '@/lib/vtop-contract'
-import { formatBytes, vtopStepSchema } from '@/lib/vtop-schema'
+import { vtopStepSchema } from '@/lib/vtop-schema'
 import { cardTitle } from '@/lib/activity'
-import { webUrl } from '@/lib/output-url'
 import { asRecord, readString } from './narrow'
 import { Thinking } from './ui/pending'
-import { OpenFile } from './file-link'
+import { FileRow } from './file-row'
 import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
 import { Attendance } from './artifacts/attendance'
 import { Lines } from './artifacts/lines'
@@ -53,38 +52,9 @@ function Documents({ card, send }: { card: TaskCard; send: Send }) {
     )
   return (
     <>
-      {card.files?.map(file => {
-        const href = webUrl(file.url)
-        if (!href) return null
-        return (
-          <div
-            className="flex items-center gap-3 border-t border-foreground/[.07] py-2 pl-4 pr-2"
-            key={file.id}
-          >
-            <Paper size={30} strokeWidth={1.1} className="shrink-0" />
-            <OpenFile
-              file={{ ...file, url: href }}
-              className={
-                'grid min-h-12 min-w-0 flex-1 content-center rounded-lg text-left text-[.9375rem] ' +
-                focusRing
-              }
-            >
-              {file.name.replaceAll('_', ' ')}
-              <small className="block text-[.8125rem] text-muted-foreground">
-                {formatBytes(file.size)}
-              </small>
-            </OpenFile>
-            <a
-              href={href}
-              download={file.name}
-              aria-label={'download ' + file.name}
-              className={icon}
-            >
-              <Download size={18} />
-            </a>
-          </div>
-        )
-      })}
+      {card.files?.map(file => (
+        <FileRow key={file.id} file={file} />
+      ))}
     </>
   )
 }

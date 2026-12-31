@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useTheme } from 'next-themes'
 import { FileLink } from './file-link'
 import { imageUrl, pagePath, webUrl } from '@/lib/output-url'
 import 'katex/dist/katex.min.css'
@@ -10,6 +11,7 @@ import { mendTables } from '@/lib/markdown-table'
 import { Streamdown } from 'streamdown'
 import {
   contentMayContainMath,
+  diagramThemes,
   getStreamdownPluginsWithMath,
   loadStreamdownPluginsWithMath,
   streamdownPlugins,
@@ -27,6 +29,7 @@ const getClientSnapshot = () => true
 const getServerSnapshot = () => false
 
 function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownProps) {
+  const theme = useTheme().resolvedTheme === 'light' ? 'light' : 'dark'
   const markdown = mendTables(normalizeMath(content))
   const needsMath = contentMayContainMath(markdown)
   const loadedPluginsWithMath = useSyncExternalStore(
@@ -56,6 +59,7 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
       isAnimating={isAnimating}
       mode={isAnimating ? 'streaming' : 'static'}
       plugins={plugins}
+      mermaid={diagramThemes[theme]}
       lineNumbers={false}
       codeBlockMaxHeight={0}
       urlTransform={(url, key) =>

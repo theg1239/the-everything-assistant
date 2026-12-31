@@ -38,6 +38,20 @@ function attributes(source: string) {
   return result
 }
 
+function readable(attrs?: Record<string, unknown>) {
+  if (typeof attrs?.label === 'string') return attrs.label
+  const rows = attrs?.items ?? attrs?.rows
+  if (!Array.isArray(rows)) return ''
+  return rows
+    .map(row =>
+      [row]
+        .flat(2)
+        .filter(cell => typeof cell === 'string')
+        .join('\n')
+    )
+    .join('\n\n')
+}
+
 export function parseAnswer(content: string) {
   const blocks: Block[] = []
   const inputs = new Map<string, number>()
@@ -91,7 +105,7 @@ export function parseAnswer(content: string) {
       target = blocks
       continue
     }
-    if (raw.length > 8192) continue
+    if (raw.length > 32_768) continue
     const start = /^<([A-Z]\w*)/.exec(raw)
     if (!start) continue
     const tag = start[1]!
@@ -106,7 +120,7 @@ export function parseAnswer(content: string) {
     const part = attrs && Object.hasOwn(registry, tag) && registry[tag as Tag].parse(attrs)
     if (!part || (tag === 'Columns' && target !== blocks)) {
       if (tag === 'Ask' && raw.startsWith('<Ask>')) continue
-      const fallback = inner || (typeof attrs?.label === 'string' ? attrs.label : '')
+      const fallback = inner || readable(attrs)
       if (fallback) target.push({ kind: 'literal', text: fallback })
       continue
     }

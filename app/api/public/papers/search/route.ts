@@ -3,7 +3,12 @@ import { z } from 'zod'
 import { publicLookup, tooManyLookups } from '@/lib/public-lookup'
 import { EXAM_TYPES } from '@/lib/scrapers/exam-type'
 import { searchPapers } from '@/lib/papers/search'
-import { isCourseCodeFormat, normalizeCourseCode, searchCourseCatalog } from '@/lib/course-map'
+import {
+  COURSE_MAP,
+  isCourseCodeFormat,
+  normalizeCourseCode,
+  searchCourseCatalog,
+} from '@/lib/course-map'
 
 export const runtime = 'nodejs'
 
@@ -143,6 +148,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       courseCode: resolvedCourseCode,
+      courseName: COURSE_MAP[resolvedCourseCode] ?? COURSE_MAP[resolvedCourseCode + 'L'],
       examType: examType || null,
       year: year || null,
       totalFound: papers.length,

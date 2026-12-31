@@ -5,6 +5,7 @@ import { useTheme } from 'next-themes'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { useChatSearch } from '@/hooks/use-chat-search'
 import { updateHistory } from './sidebar-actions'
 import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
@@ -404,15 +405,14 @@ export function Sidebar({ isOpen }: SidebarProps) {
   }, [fetchChats])
 
   const term = query.trim().toLocaleLowerCase()
-  useEffect(() => {
-    if (!term || !hasMore || loading || loadingMore || failed) return
-    const timer = setTimeout(() => void fetchChats(), 180)
-    return () => clearTimeout(timer)
-  }, [term, hasMore, loading, loadingMore, failed, fetchChats])
+  const { found, searching: looking } = useChatSearch(term, chats)
 
   const groups = new Map<string, Chat[]>()
-  for (const chat of chats) {
-    if (!chat.title.toLocaleLowerCase().includes(term)) continue
+  const titled = chats.filter(chat => chat.title.toLocaleLowerCase().includes(term))
+  const shown = new Map([...titled, ...found].map(chat => [chat.id, chat]))
+  for (const chat of [...shown.values()].sort(
+    (a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt)
+  )) {
     const group = groupOf(chat.updatedAt, now)
     if (!groups.has(group)) groups.set(group, [])
     groups.get(group)!.push(chat)
@@ -585,6 +585,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
           if (
             node.scrollHeight - node.scrollTop - node.clientHeight < 50 &&
             hasMore &&
+            !term &&
             !loadingMore &&
             !failed
           )
@@ -655,9 +656,9 @@ export function Sidebar({ isOpen }: SidebarProps) {
           <button className="history-action" onClick={() => void fetchChats(!chats.length)}>
             retry
           </button>
-        ) : loading || loadingMore ? (
+        ) : loading || loadingMore || (looking && !groups.size) ? (
           <Bones of="chats" widths={[64, 82, 48, 71, 57]} className="px-2.5 pt-4" />
-        ) : hasMore ? (
+        ) : hasMore && !term ? (
           <button
             className="history-action text-muted-foreground"
             onClick={() => void fetchChats()}

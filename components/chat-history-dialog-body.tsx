@@ -7,6 +7,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Compose, Search } from '@/components/icons'
 
 import { isRecord } from '@/lib/json'
+import { useChatSearch } from '@/hooks/use-chat-search'
 import { useChatPrefetch } from '@/hooks/use-chat-prefetch'
 import { useGo } from '@/hooks/use-go'
 
@@ -37,6 +38,10 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
   const [loading, setLoading] = React.useState(false)
   const [query, setQuery] = React.useState('')
   const { rest, leave } = useChatPrefetch()
+  const term = query.trim().toLocaleLowerCase()
+  const { found, searching } = useChatSearch(term)
+  const titled = chats.filter(chat => (chat.title ?? '').toLocaleLowerCase().includes(term))
+  const shown = [...new Map([...titled, ...found].map(chat => [chat.id, chat])).values()]
 
   React.useEffect(() => {
     if (!open) return
@@ -77,7 +82,7 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
           className="rise fixed inset-x-0 top-[max(1rem,14dvh)] z-50 mx-auto w-[min(36rem,100%-2rem)] rounded-[1.25rem] bg-popover p-2 text-popover-foreground shadow-float"
         >
           <DialogPrimitive.Title className="sr-only">search chats</DialogPrimitive.Title>
-          <CommandPrimitive loop label="search chats">
+          <CommandPrimitive loop shouldFilter={false} label="search chats">
             <div className="mb-1 flex min-h-12 items-center gap-3 rounded-xl bg-well px-3 shadow-press">
               <Search size={18} className="shrink-0 text-muted-foreground" />
               <CommandPrimitive.Input
@@ -89,18 +94,20 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
               />
             </div>
             <CommandPrimitive.List className="max-h-[min(24rem,55dvh)] overflow-y-auto overscroll-contain">
-              <CommandPrimitive.Item value="new chat" onSelect={() => go('/')} className={row}>
-                <Compose size={18} className="shrink-0" />
-                new chat
-              </CommandPrimitive.Item>
-              {loading && !chats.length ? (
+              {!term && (
+                <CommandPrimitive.Item value="new chat" onSelect={() => go('/')} className={row}>
+                  <Compose size={18} className="shrink-0" />
+                  new chat
+                </CommandPrimitive.Item>
+              )}
+              {(loading && !chats.length) || (searching && !shown.length) ? (
                 <Bones of="chats" widths={[52, 71, 44, 63]} className="gap-7 px-3 py-4" />
               ) : (
                 <CommandPrimitive.Empty className="px-3 py-6 text-center text-muted-foreground">
                   no matching chats
                 </CommandPrimitive.Empty>
               )}
-              {chats.map(chat => {
+              {shown.map(chat => {
                 const path = chat.path || `/chat/${chat.id}`
                 const title = chat.title?.trim() || 'untitled chat'
                 return (

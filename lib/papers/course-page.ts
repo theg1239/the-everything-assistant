@@ -45,7 +45,9 @@ export function describePapers(papers: Pick<Paper, 'examType' | 'title' | 'metad
     .map(Number)
   const from = Math.min(...years)
   const to = Math.max(...years)
+  const model = exams.get('Model papers')?.length ?? 0
   return {
+    count: papers.length - model || papers.length,
     exams: [...exams]
       .filter(([exam]) => exam !== 'Other')
       .sort(([a], [b]) => compareExamTypes(a, b))

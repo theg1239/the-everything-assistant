@@ -121,6 +121,7 @@ export function PastPapersClient({
 
         const courseCode = data.courseCode || trimmed.toUpperCase()
         const derivedTitle =
+          data.courseName ||
           popular.find(([code]) => code === courseCode)?.[1] ||
           cleanCourseTitle(papers[0]?.title || courseCode, courseCode)
 

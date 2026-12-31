@@ -24,6 +24,8 @@ function asked(searches: Search[], name: 'examType' | 'year') {
   return values.size === 1 ? [...values][0] : undefined
 }
 
+const spansYears = ({ tool: { args } }: Search) => !!args?.lastYear && args.lastYear !== args.year
+
 const courseOf = (paper: unknown) => (isRecord(paper) ? paper.courseCode : undefined)
 
 function only(codes: string[], { tool, result, papers }: Search): Search {
@@ -54,7 +56,7 @@ function combine(searches: Search[]): ToolCall {
       courses: [...courses.values()],
       totalFound: papers.length,
       exam: asked(searches, 'examType'),
-      heldIn: asked(searches, 'year'),
+      heldIn: searches.some(spansYears) ? undefined : asked(searches, 'year'),
     },
   }
 }

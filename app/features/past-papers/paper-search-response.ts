@@ -17,6 +17,7 @@ export interface PaperSearchSummary {
   error?: string
   message?: string
   courseCode?: string
+  courseName?: string
   partial?: boolean
   totalFound?: number
   candidates?: CourseCandidate[]
@@ -30,7 +31,7 @@ export interface NormalizedPaper extends PaperRowItem {
 
 export function readPaperSearchResponse(value: unknown): PaperSearchSummary {
   if (!isRecord(value)) return { success: false }
-  const { success, error, message, courseCode, totalFound, papers, candidates } = value
+  const { success, error, message, courseCode, courseName, totalFound, papers, candidates } = value
   const parsedCandidates = Array.isArray(candidates)
     ? candidates
         .filter(isRecord)
@@ -46,6 +47,7 @@ export function readPaperSearchResponse(value: unknown): PaperSearchSummary {
     error: typeof error === 'string' ? error : undefined,
     message: typeof message === 'string' ? message : undefined,
     courseCode: typeof courseCode === 'string' ? courseCode : undefined,
+    courseName: typeof courseName === 'string' ? courseName : undefined,
     partial: Array.isArray(value.unavailable) && value.unavailable.length > 0,
     totalFound: typeof totalFound === 'number' ? totalFound : undefined,
     candidates: parsedCandidates,
@@ -82,6 +84,7 @@ const RAW_PAPER_FIELDS = [
   'year',
   'slot',
   'courseCode',
+  'note',
 ] as const
 
 export function parseYear(...labels: (string | undefined)[]): string | undefined {
@@ -118,5 +121,6 @@ export function normalizePaper(raw: JsonRecord): NormalizedPaper | null {
     slot: fields.slot?.trim() || undefined,
     metadata: metadata && metadata !== title ? metadata : undefined,
     courseCode: fields.courseCode,
+    note: fields.note,
   }
 }

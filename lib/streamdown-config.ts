@@ -55,7 +55,6 @@ const loadMermaidPlugin = (): Promise<DiagramPlugin> => {
       config: {
         layout: 'dagre',
         look: 'classic',
-        theme: 'default',
         flowchart: { minNodeWidth: 0, wrappingWidth: 200 },
         state: { minNodeWidth: 0, wrappingWidth: 200 },
       },
@@ -90,6 +89,11 @@ export const streamdownPlugins: PluginConfig = {
   mermaid: lazyMermaidPlugin,
   cjk,
 }
+
+export const diagramThemes = {
+  light: { config: { theme: 'default' } },
+  dark: { config: { theme: 'dark' } },
+} as const
 
 export const contentMayContainMath = (content: string): boolean =>
   content.includes('$') || /(?:`{3,}|~{3,})[ \t]*math\b/i.test(content)

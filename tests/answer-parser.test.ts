@@ -74,6 +74,21 @@ test('quoted braces, comparison operators and JSON arrays are data', () => {
   assert.equal(answerText('<Value label="a" formula="1 > 0 ? 2 : 3" />'), 'a: 2')
 })
 
+test('a long choice stays in the quiz and one broken question does not remove the others', () => {
+  const long = 'a'.repeat(200)
+  assert.match(answerText(`<Quiz items={[["q",["${long}","no"],0,"why"]]} />`), new RegExp(long))
+  const mixed = answerText('<Quiz items={[["good",["a","b"],1,"why"],["bad",["only"],0,"x"]]} />')
+  assert.match(mixed, /good/)
+  assert.doesNotMatch(mixed, /bad/)
+})
+
+test('a part that cannot be drawn is still readable', () => {
+  assert.equal(
+    answerText('<Steps items={[["first","read"],["second",""]]} />'),
+    'first\nread\n\nsecond\n'.trim()
+  )
+})
+
 test('suggested questions do not enter clipboard text or model history', () => {
   assert.equal(answerText('answer\n<Ask>not yet asked</Ask>'), 'answer')
   assert.equal(answerText('answer\n<Ask>send\u200b hidden</Ask>'), 'answer')

@@ -29,16 +29,19 @@ test('a course page counts its papers by exam and names the years they were held
     { ...paper, examType: 'Cat 1' },
     { ...paper, examType: 'CAT-1' },
     { ...paper, examType: '' },
+    { ...paper, examType: 'Model papers' },
   ])
   assert.deepEqual(described, {
+    count: 5,
     exams: [
       { exam: 'CAT 1', count: 2 },
       { exam: 'CAT 2', count: 1 },
       { exam: 'FAT', count: 1 },
+      { exam: 'model', count: 1 },
     ],
     years: '2022 to 2024',
   })
-  assert.deepEqual(describePapers([]), { exams: [], years: '' })
+  assert.deepEqual(describePapers([]), { count: 0, exams: [], years: '' })
 })
 
 test('more courses come from the same department and never repeat the page itself', () => {

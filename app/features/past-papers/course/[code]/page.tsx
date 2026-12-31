@@ -37,13 +37,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const course = await load(params)
   if (!course) return { title: 'course not found', robots: { index: false } }
   const { code, name, papers, partial } = course
-  const { exams, years } = describePapers(papers)
+  const { count, exams, years } = describePapers(papers)
   const kinds = list.format(exams.map(({ exam }) => exam)) || 'exam'
   return {
     ...linkPreview('papers', {
       title: `${code} ${name.toLowerCase()} question papers`,
       description: papers.length
-        ? `${counted(papers.length)} from previous years for ${name.toLowerCase()} (${code}) at VIT${years && `, ${years}`}. ${kinds} question papers, free to open.`
+        ? `${counted(count)} from previous years for ${name.toLowerCase()} (${code}) at VIT${years && `, ${years}`}. ${kinds} question papers, free to open.`
         : `CAT and FAT question papers for ${name.toLowerCase()} (${code}) at VIT Vellore.`,
       path: coursePath(fullCode(code)),
     }),
@@ -59,7 +59,7 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
   if (path !== coursePath(code) || (await params).code !== code.toLowerCase())
     permanentRedirect(path)
   const { exam, year } = await searchParams
-  const { exams, years } = describePapers(papers)
+  const { count, exams, years } = describePapers(papers)
   const nearby = nearbyCourses(code)
 
   return (
@@ -68,7 +68,7 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
       title={name.toLowerCase()}
       note={
         papers.length
-          ? `${counted(papers.length)} for ${code}${years && `, ${years}`}`
+          ? `${counted(count)} for ${code}${years && `, ${years}`}`
           : partial
             ? `the ${code} papers did not load. try again in a minute`
             : `no ${code} papers yet`

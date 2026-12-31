@@ -16,8 +16,12 @@ const pairs = z.strictObject({
     .max(24),
 })
 const question = z
-  .tuple([text, options, z.int().nonnegative(), text])
+  .tuple([text, z.array(text).min(2).max(8), z.int().nonnegative(), text])
   .refine(([, choices, answer]) => answer < choices.length)
+const questions = z
+  .array(question.nullable().catch(null))
+  .transform(items => items.filter(item => item !== null).slice(0, 24))
+  .pipe(z.array(question).min(1))
 
 const schemas = {
   Slider: z
@@ -52,7 +56,7 @@ const schemas = {
   Checklist: z.strictObject({ items: z.array(text).min(1).max(24) }),
   Steps: pairs,
   Schedule: pairs,
-  Quiz: z.strictObject({ items: z.array(question).min(1).max(12) }),
+  Quiz: z.strictObject({ items: questions }),
   Ask: z.strictObject({ text: label.regex(/^[^\p{Cc}\p{Cf}]+$/u) }),
   Result: z.strictObject({ tool: z.enum(['queryVTOP', 'findPastPapers', 'getMessMenu']) }),
 }

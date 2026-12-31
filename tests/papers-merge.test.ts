@@ -44,6 +44,15 @@ test('searches for one course become one card that opens on the exam asked for',
   assert.equal(card.total, 2)
 })
 
+test('a card opens on a year only when one year was asked for', () => {
+  const found = [paper('1', 'FAT', '2025'), paper('2', 'FAT', '2026')]
+  const opened = (args: object) =>
+    papers.parse(mergePapers([search('a', args, found)])[0]!.result).year
+  assert.equal(opened({ year: '2025' }), '2025')
+  assert.equal(opened({ year: '2025', lastYear: '2025' }), '2025')
+  assert.equal(opened({ year: '2025', lastYear: '2026' }), '')
+})
+
 test('a search narrowed to fewer courses replaces the wide one', () => {
   const wide = search('a', {}, [paper('1', 'FAT'), paper('2', 'FAT')])
   Object.assign(wide.result as object, { courses: [{ code: 'BMAT202L' }, { code: 'PMAT501L' }] })

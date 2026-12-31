@@ -129,10 +129,19 @@ export async function getChats(
   userId: string,
   limit = 15,
   offset = 0,
-  archived = false
+  archived = false,
+  words?: string
 ): Promise<Chat[]> {
+  const contains = words && { contains: words, mode: 'insensitive' as const }
   return prisma.chat.findMany({
-    where: { userId, archived, path: { not: '' } },
+    where: {
+      userId,
+      archived,
+      path: { not: '' },
+      ...(contains && {
+        OR: [{ title: contains }, { messages: { some: { content: contains } } }],
+      }),
+    },
     orderBy: [{ updated_at: 'desc' }, { id: 'desc' }],
     take: limit,
     skip: offset,

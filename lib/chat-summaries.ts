@@ -3,9 +3,14 @@ import type { ChatSummary } from '@/types/api/chats'
 
 export async function listChats(
   userId: string,
-  { limit, offset = 0, archived = false }: { limit: number; offset?: number; archived?: boolean }
+  {
+    limit,
+    offset = 0,
+    archived = false,
+    words,
+  }: { limit: number; offset?: number; archived?: boolean; words?: string }
 ): Promise<ChatSummary[]> {
-  const chats = await getChats(userId, limit, offset, archived)
+  const chats = await getChats(userId, limit, offset, archived, words)
   return chats.map(chat => ({
     id: chat.id,
     title: chat.title,

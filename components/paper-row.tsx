@@ -24,7 +24,7 @@ export interface PaperRowItem {
 
 const heldYears = (paper: PaperRowItem) => yearsHeld(paper.year, paper.metadata, paper.title)
 
-const SLOT_PATTERN = /\b(?:slot\s+)?([A-G][1-2](?:\+T[A-G][1-2])?)\b/i
+const SLOT_PATTERN = /\b(?:slot\s+)?([A-G][1-2](?:\+T{1,2}[A-G]{1,2}[1-2])*)\b/i
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -382,8 +382,8 @@ export function PaperCard({
       {hasPager && (
         <div className="flex flex-wrap items-center justify-between gap-2 py-0.5 pl-4 pr-2 text-[0.8125rem] text-muted-foreground tabular-nums">
           <span>
-            {filtered.length && start + 1}–{Math.min(filtered.length, start + pageSize)} of{' '}
-            {filtered.length}
+            {filtered.length > 0 &&
+              `${start + 1}–${Math.min(filtered.length, start + pageSize)} of ${filtered.length}`}
           </span>
           <div className="flex items-center">
             <button

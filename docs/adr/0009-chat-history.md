@@ -18,8 +18,13 @@
 - Going back to a chat returns to where the reader left it. A shared chat opens at the top.
 - One part that cannot be drawn leaves the rest of the answer readable (`components/part-boundary.tsx`).
 
+**Search**
+
+- Searching chats looks in titles at once and in every message on the server (`hooks/use-chat-search.ts`), archived chats left out. Titles alone missed most of what people remember.
+
 **Quizzes**
 
+- One question that breaks the rules is left out and the others stay. A part that cannot be drawn at all is shown as plain text.
 - Answers to a quiz in a chat stay in the browser, like ticks in a checklist (`lib/quiz-picks.ts`). The latest ones go along with the next message as data, so the assistant can explain a wrong one.
 
 **Sharing**

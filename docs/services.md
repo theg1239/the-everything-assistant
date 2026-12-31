@@ -9,10 +9,10 @@ Programs in `services/` that run on their own. Each has a readme with its settin
 | [`ffcs-extension`](../services/ffcs-extension/README.md) | Browser extension that saves the course list as a CSV | by hand     |
 | [`discord`](../services/discord/README.md)               | Discord bot                                           | no          |
 | [`wa-bot`](../services/wa-bot/README.md)                 | WhatsApp bot                                          | no          |
-| [`deep-search`](../services/deep-search/README.md)       | Searches Reddit posts about campus                    | no          |
+| [`deep-search`](../services/deep-search/README.md)       | Saves student forum threads to a database             | by hand     |
 | [`codex-proxy`](../services/codex-proxy/README.md)       | Runs Codex for each user over HTTP                    | no          |
 
-The last four are kept and tested, but the site does not use them. The app imports nothing from this folder, and none of them import from the app. The only shared file is `hub-capabilities.json`, which the proxy's image includes.
+The Discord bot, the WhatsApp bot and the Codex proxy are kept and tested, but the site does not use them. The app imports nothing from this folder, and none of them import from the app. The only shared file is `hub-capabilities.json`, which the proxy's image includes.
 
 ## VTOP proxy
 
@@ -33,4 +33,4 @@ An upload form for exam papers. It joins photos into a PDF, reads the course, ex
 
 ## Working on a service
 
-They use npm, not pnpm, and have their own lockfiles. CI runs every service's checks on each push. The bots and deep search refuse requests without their shared secret. [ADR 0015](adr/0015-deep-search.md) and [ADR 0016](adr/0016-bots-and-helpers.md) have the reasons.
+They use npm, not pnpm, and have their own lockfiles. CI runs every service's checks on each push. The bots refuse requests without their shared secret. [ADR 0015](adr/0015-student-notes.md) and [ADR 0016](adr/0016-bots-and-helpers.md) have the reasons.

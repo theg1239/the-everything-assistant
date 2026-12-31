@@ -9,9 +9,14 @@ const issue =
 export const descriptions = {
   knowledgeBase: {
     description:
-      'The campus knowledge base: rules, dates, admissions, hostels, clubs, fees and other public facts, and what seniors honestly advise. The first place to look for any of them.',
+      'The campus knowledge base: rules, dates, admissions, hostels, clubs, fees and other public facts, and what seniors advise about them. The first place to look for any of them.',
     query: 'Focused VIT question with topic, campus and relevant year. Exclude personal data.',
     max_chunks: 'Passages to retrieve, 1 to 8. Default 4.',
+  },
+  studentExperience: {
+    description:
+      'What students here say from experience, read from the discussions on their forum: what is worth it, what things are really like, what they paid, how they got by, and advice from seniors. Use it whenever someone asks for advice, an opinion, a comparison or how something works in practice, together with knowledgeBase when rules or dates matter too. Each note has how many people agreed and disagreed, the month, the campus and a link.',
+    question: 'What the student wants to know, as one plain question with the topic and place. Exclude personal data.',
   },
   webSearch: {
     description:

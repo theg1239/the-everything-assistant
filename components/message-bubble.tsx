@@ -134,7 +134,11 @@ const PureMessageBubble = ({
     const playsMusic = tools.some(
       t => t.toolName === 'musicPlayer' && isRecord(t.result) && t.result.action
     )
-    const looking = tools.some(t => t.toolName === 'knowledgeBase' && t.state !== 'result')
+    const looking = tools.some(
+      t =>
+        (t.toolName === 'knowledgeBase' || t.toolName === 'studentExperience') &&
+        t.state !== 'result'
+    )
     const thought = segments.some(segment => segment.type === 'reasoning')
     if (!shown.length && !looking && !thought && !playsMusic) return null
   }

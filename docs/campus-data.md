@@ -40,6 +40,18 @@ It checks that your commit is the newest on that branch, makes all embeddings fi
 
 `pnpm seed:rag` is for a new, empty database. `--fresh` **deletes the whole table**, including rows added by hand. If the embedding model changes, every row must be made again.
 
+## Student notes
+
+What students say from experience is in `student_notes`, apart from the knowledge base. Each note comes from a forum thread that `services/deep-search` saved.
+
+```bash
+pnpm exec tsx scripts/sync-student-notes.ts --confirm-sync
+```
+
+It reads only threads that are new or have changed, and can be stopped and started again. Set `REDDIT_DATABASE`, `DATABASE_URL2` and `OPENAI_API_KEY`. [ADR 0015](adr/0015-student-notes.md) says what is kept and what is left out.
+
+When many notes say the same useful thing, write it into `lib/knowledge-base.ts` too, checked against the official rule and worded as what students say.
+
 ## Course lists
 
 `public/ffcs` has one file per school and intake, with an index in `lists.json`. The sections come from VTOP.

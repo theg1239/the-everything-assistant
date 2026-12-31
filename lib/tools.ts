@@ -21,6 +21,7 @@ import { courseLists, listedSemester } from './planner/offered'
 import { planFromRequest } from './planner/request'
 import { weekdays } from './planner/slots'
 import { createKnowledgeTools } from './knowledge-tools'
+import { searchStudentNotes, studentQuestion } from './student-notes/search'
 import { createMemoryTool } from './memory/memory-tools'
 import { submitFeedback } from './feedback'
 import { feedbackRequestSchema } from '@/types/api/feedback'
@@ -314,6 +315,11 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
   const tools = {
     ...webTools,
     ...createKnowledgeTools(),
+    studentExperience: tool({
+      description: descriptions.studentExperience.description,
+      inputSchema: studentQuestion,
+      execute: searchStudentNotes,
+    }),
     ...createMemoryTool(userId),
     ...createMusicPlayerTool(options.musicPlayerState),
     submitFeedback: tool({
@@ -1091,6 +1097,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     ...others,
     ...(options.features?.music !== false && { musicPlayer: limitedLookup(musicPlayer) }),
     knowledgeBase: limitedLookup(tools.knowledgeBase),
+    studentExperience: limitedLookup(tools.studentExperience),
     getSyllabus: limitedLookup(tools.getSyllabus),
     getCourseInfo: limitedLookup(tools.getCourseInfo),
     planTimetable: limitedLookup(tools.planTimetable),

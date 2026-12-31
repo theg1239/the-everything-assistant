@@ -6,7 +6,6 @@ const { program } = require('commander')
 const KnowledgeBase = require('./knowledge-base/knowledge-base')
 const RedditScraper = require('./scrapers/reddit-scraper')
 const logger = require('./utils/logger')
-const axios = require('axios')
 
 program
   .name('reddit-scraper-cli')
@@ -71,54 +70,6 @@ program
   })
 
 program
-  .command('search')
-  .description('Search the knowledge base')
-  .argument('<query>', 'Search query')
-  .option('-l, --limit <number>', 'Number of results', '10')
-  .action(async (query, options) => {
-    try {
-      console.log(`Searching for: "${query}"`)
-      const kb = new KnowledgeBase()
-      await kb.initialize()
-
-      const results = await kb.search(query, parseInt(options.limit))
-
-      if (results.length === 0) {
-        console.log('No results found')
-      } else {
-        console.log(`Found ${results.length} results:\n`)
-
-        results.forEach((result, index) => {
-          console.log(`${index + 1}. [${result.type.toUpperCase()}] r/${result.subreddit}`)
-          console.log(`   Title: ${result.title}`)
-          console.log(
-            `   Score: ${result.score} | Similarity: ${(result.similarity * 100).toFixed(1)}%`
-          )
-          console.log(`   Author: ${result.author || 'N/A'}`)
-
-          if (result.content) {
-            const snippet =
-              result.content.length > 100
-                ? result.content.substring(0, 100) + '...'
-                : result.content
-            console.log(`   Content: ${snippet}`)
-          }
-
-          if (result.url) {
-            console.log(`   URL: ${result.url}`)
-          }
-          console.log()
-        })
-      }
-
-      await kb.cleanup()
-    } catch (error) {
-      console.error('Search failed:', error.message)
-      process.exit(1)
-    }
-  })
-
-program
   .command('stats')
   .description('Show knowledge base statistics')
   .action(async () => {
@@ -159,44 +110,6 @@ program
       await kb.cleanup()
     } catch (error) {
       console.error('Failed to get statistics:', error.message)
-      process.exit(1)
-    }
-  })
-
-program
-  .command('status')
-  .description('Check service status')
-  .option('-u, --url <url>', 'Service URL', 'http://localhost:3002')
-  .action(async options => {
-    try {
-      console.log(`Checking service at ${options.url}...`)
-
-      const response = await axios.get(`${options.url}/health`, { timeout: 5000 })
-
-      if (response.status === 200) {
-        console.log('Service is running and healthy')
-        console.log(`Response: ${JSON.stringify(response.data, null, 2)}`)
-
-        try {
-          const statsResponse = await axios.get(`${options.url}/stats`, { timeout: 5000 })
-          console.log('\n Service Statistics:')
-          console.log(`Posts: ${statsResponse.data.total_posts || 0}`)
-          console.log(`Comments: ${statsResponse.data.total_comments || 0}`)
-          console.log(`Subreddits: ${statsResponse.data.total_subreddits || 0}`)
-        } catch (statsError) {
-          console.log('Could not fetch service statistics')
-        }
-      }
-    } catch (error) {
-      console.error('❌ Service is not responding')
-      console.error(`Error: ${error.message}`)
-
-      if (error.code === 'ECONNREFUSED') {
-        console.log('\nSuggestions:')
-        console.log('1. Start the service with: npm start')
-        console.log('2. Check if port 3002 is available')
-      }
-
       process.exit(1)
     }
   })

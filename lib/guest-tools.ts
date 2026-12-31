@@ -1,5 +1,6 @@
 export const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'knowledgeBase',
+  'studentExperience',
   'getMessMenu',
   'getCourseInfo',
   'searchCourseCatalog',

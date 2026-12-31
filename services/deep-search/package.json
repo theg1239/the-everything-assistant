@@ -1,21 +1,13 @@
 {
   "name": "reddit-scraper-service",
   "version": "1.0.0",
-  "description": "Reddit scraper service with RAG knowledge base for student information",
-  "main": "index.js",
+  "description": "Collects forum threads into the database that scripts/sync-student-notes.ts reads",
   "scripts": {
-    "start": "node index.js",
-    "dev": "nodemon index.js",
     "scrape": "node cli.js scrape",
-    "test:video": "node scripts/test-video-analysis.js",
-    "test:schema": "node scripts/test-zod-schema.js",
-    "cli": "node cli.js",
     "init": "node cli.js init",
     "migrate": "node cli.js migrate",
     "stats": "node cli.js stats",
-    "status": "node cli.js status",
-    "test": "node --test \"test/**/*.test.js\"",
-    "benchmark:relevance": "node scripts/benchmark-relevance.js"
+    "test": "node --test \"test/**/*.test.js\""
   },
   "bin": {
     "reddit-scraper": "./cli.js"
@@ -25,30 +17,17 @@
     "ai": "^7.1.18",
     "axios": "^1.23.0",
     "commander": "^15.1.0",
-    "cors": "^2.8.6",
     "css-select": "^7.0.0",
     "domutils": "^4.1.2",
     "dotenv": "^18.0.10",
-    "express": "^5.3.0",
-    "helmet": "^9.0.0",
     "htmlparser2": "^12.0.0",
-    "node-cron": "^4.6.0",
     "pg": "^8.23.1",
-    "rate-limiter-flexible": "^11.9.0",
     "sharp": "^0.35.6",
     "winston": "^3.19.0",
     "zod": "^4.6.7"
   },
-  "devDependencies": {
-    "nodemon": "^3.1.14"
-  },
   "engines": {
     "node": ">=22.12.0"
   },
-  "license": "MIT",
-  "overrides": {
-    "nodemon": {
-      "minimatch": "11.0.22"
-    }
-  }
+  "license": "MIT"
 }

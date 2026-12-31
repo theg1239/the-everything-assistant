@@ -9,6 +9,7 @@ import { memoryService } from '../memory/memory-service'
 import { getMessMenu } from '../scrapers/mess-menu-scraper'
 import { searchPapers } from '../papers/search'
 import { searchKnowledgeBase } from '../knowledge-tools'
+import { searchStudentNotes } from '../student-notes/search'
 import { loadSyllabi } from '../syllabi'
 import { syllabusUrl } from '../output-url'
 import type { Evidence, Reader } from './agent'
@@ -57,8 +58,13 @@ export function reader(userId: string, day: string): Reader {
       case 'menu':
         return (await getMessMenu(query.hostel, query.mess, day, undefined, abortSignal)).data
           ?.todayMenu
-      case 'campus':
-        return (await searchKnowledgeBase({ query: query.question }, { abortSignal })).chunks
+      case 'campus': {
+        const [known, students] = await Promise.all([
+          searchKnowledgeBase({ query: query.question }, { abortSignal }),
+          searchStudentNotes(query, { abortSignal }),
+        ])
+        return { known: known.chunks, students }
+      }
       case 'weather':
         return forecast(day, abortSignal)
       case 'web':

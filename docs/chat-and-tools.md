@@ -44,6 +44,7 @@ Defined in `lib/tools.ts` and the files it uses.
 | Tool                                                       | Reads                                              | Guests |
 | ---------------------------------------------------------- | -------------------------------------------------- | ------ |
 | `knowledgeBase`                                            | The campus knowledge base                          | yes    |
+| `studentExperience`                                        | What students say on their forum, as short notes   | yes    |
 | `getCampusInfo`                                            | Calendar, exams, holidays and events in `lib/data` | yes    |
 | `searchCourseCatalog`, `lookupCourseCode`, `getCourseInfo` | Course names and the sections on offer             | yes    |
 | `planTimetable`                                            | The same sections, through the planner             | yes    |

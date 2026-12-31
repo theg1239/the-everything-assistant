@@ -46,7 +46,7 @@ function rememberInMemory(key: string, embedding: number[]) {
   embeddingMemoryCache.set(key, embedding)
 }
 
-async function embedQuery(query: string, abortSignal?: AbortSignal): Promise<number[]> {
+export async function embedQuery(query: string, abortSignal?: AbortSignal): Promise<number[]> {
   const key = await embeddingCacheKey(query)
   const memo = embeddingMemoryCache.get(key)
   if (memo) return memo

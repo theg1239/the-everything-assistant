@@ -20,9 +20,9 @@ Add to the record that covers the subject. Start a new one only for a new subjec
 | [0012](0012-models.md)                  | Which model does what                       |
 | [0013](0013-campus-drawings.md)         | The campus drawings                         |
 | [0014](0014-vtop-proxy.md)              | The VTOP proxy                              |
-| [0015](0015-deep-search.md)             | Deep search                                 |
+| [0015](0015-student-notes.md)           | What students say from experience           |
 | [0016](0016-bots-and-helpers.md)        | Bots, Codex proxy and papers portal         |
 | [0017](0017-found-by-search-engines.md) | Found by search engines                     |
-| [0018](0018-public-pages.md) | Public pages open on a campus building                     |
+| [0018](0018-public-pages.md)            | Public pages open on a campus building      |
 
 Each record has the same shape: why the decision was needed, what was decided, and what follows from it.

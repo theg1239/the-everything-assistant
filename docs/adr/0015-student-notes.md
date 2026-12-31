@@ -1,0 +1,15 @@
+# 0015 Student notes
+
+The knowledge base says what is official. Students also want to know what a hostel block is like, whether a chapter is worth the time and what a taxi costs. They tell each other that on their forum, so we read those threads. The first version searched raw posts and comments from a separate JavaScript service, and mostly found jokes, questions without answers and half a conversation.
+
+## Decided
+
+- A model reads each whole thread once and writes down what would help another student (`lib/student-notes/read.ts`). Search looks at those notes, never at posts. Most threads give none.
+- A note stands on its own. It keeps the reason, the numbers, how many people agreed and disagreed, the month, the campus and a link to the thread.
+- Each note is stored with the question a student would type to find it, and both are embedded together, so an everyday question lands close to it.
+- Notes are found by meaning only. No code reads the words of a question, and no score decides what is good enough. The thirty nearest go to the chat model, which judges what helps. On 45 questions, twelve held half of the notes that answer and thirty held four in five. A second model that picked twelve out of forty found fewer and took a second longer.
+- They have their own tables and their own tool, `studentExperience`. They never mix with official facts, and the assistant passes them on as what students say.
+- Usernames are never read from the database. Names of accounts, emails, phone and registration numbers and links are removed before a model sees a thread. The model leaves out named people, accusations against one club or shop, medical advice, and any way to cheat or get around a rule.
+- A thread is read again when its text, its comments or our instructions change. New votes alone do not count.
+- Each thread is saved in one transaction, so a run that stops carries on where it was. Writers often collide while the vector index splits, so a collision is tried again.
+- The app has no address for this and never contacts the forum. `services/deep-search` saves threads and only runs when someone starts it.

@@ -217,7 +217,7 @@ export async function writeDream(
     }),
     campus: tool({
       description:
-        'Look up what is known about the campus: rules, exams, events, clubs, library, hostels, health centre, transport.',
+        'Look up the campus: known is what is official about rules, exams, events, clubs, library, hostels, health centre and transport. students is what other students say from experience, with the month and how many agreed. Pass it on as their view, never as a fact or a rule.',
       inputSchema: z.strictObject({ question: z.string().trim().min(3).max(160) }),
       execute: async args => lookup({ kind: 'campus', ...args }),
     }),

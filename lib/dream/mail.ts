@@ -45,7 +45,15 @@ function render(node: Node, html: boolean): string {
     }
     case 'listItem':
       return html
-        ? '<li style="margin:0 0 6px">' + children + '</li>'
+        ? '<li style="margin:0 0 6px">' +
+            (node.children ?? [])
+              .map(child =>
+                child.type === 'paragraph'
+                  ? (child.children ?? []).map(part => render(part, true)).join('')
+                  : render(child, true)
+              )
+              .join('') +
+            '</li>'
         : '- ' + children.trim() + '\n'
     case 'thematicBreak':
       return html ? '<hr>' : '\n'

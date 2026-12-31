@@ -18,6 +18,7 @@ Run from the repository root. `tsx` means `node_modules/.bin/tsx`.
 | `pnpm seed:rag --chunk 200`                                                                 | Fills an empty knowledge database. `--custom '...'` adds one text and `--pdf <path>` adds files. `--fresh` deletes the table first                                              |
 | `tsx scripts/sync-rag.ts --confirm-sync <branch>`                                           | Replaces the knowledge rows made from the repository and keeps the rest                                                                                                         |
 | `tsx scripts/sync-regulations.ts <file.pdf> <version> [--confirm-sync]`                     | Replaces the stored academic regulations with a newer PDF. Without the flag it only counts the chunks                                                                           |
+| `tsx scripts/sync-student-notes.ts --confirm-sync`                                          | Reads new or changed forum threads into notes. Needs `REDDIT_DATABASE`, `DATABASE_URL2` and `OPENAI_API_KEY`                                                                    |
 | `tsx --conditions=react-server scripts/query-knowledge.ts '...'`                            | Searches the knowledge base from the terminal                                                                                                                                   |
 | `node scripts/dump-db-to-csv.js`                                                            | Writes every table to `scripts/dump`, which git ignores. Holds personal data                                                                                                    |
 | `node scripts/keep-assets.mjs`                                                              | Carries last week's files into a new release. `pnpm deploy:worker` runs it between build and deploy                                                                             |
@@ -54,5 +55,5 @@ The VTOP one also starts the proxy, so run `npm ci` in `services/proxy-service` 
 
 - `services/proxy-service`: `npm run bench` measures the proxy with a fake cli-top. `FAKE_LOGIN_MS=0` leaves out the simulated login.
 - `services/proxy-service`: `VTOP_USERNAME=... VTOP_PASSWORD=... npm run demo:mcp` walks the course page flow with `MCP_OAUTH_ENABLED=false`.
-- `services/deep-search`: `OPENAI_API_KEY=... node scripts/benchmark-relevance.js` grades the relevance judge. `BENCH_RUNS` defaults to 3.
+- `services/deep-search`: `npm run scrape` saves new forum threads. See its [readme](../services/deep-search/README.md).
 - `tests/papers-archive.integration.ts` needs `TEST_PAPERS_DATABASE_URL`, a throwaway local PostgreSQL database.

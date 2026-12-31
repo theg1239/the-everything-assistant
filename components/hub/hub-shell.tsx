@@ -5,16 +5,7 @@ import { useGo } from '@/hooks/use-go'
 import { useQueryClient } from '@tanstack/react-query'
 import { savePreferences } from '@/app/actions/preferences'
 import dynamic from 'next/dynamic'
-import {
-  ArrowUp,
-  Campus,
-  ChevronDown,
-  Ellipsis,
-  Plus,
-  Undo,
-  WindowIcon,
-  X,
-} from '@/components/icons'
+import { ArrowUp, Campus, ChevronDown, Plus, Undo, WindowIcon, X } from '@/components/icons'
 import { askWait } from '@/lib/campus/pace'
 import { setHubWish } from '@/app/actions/hub-pages'
 import { noteVisit } from '@/app/hub/actions'
@@ -293,17 +284,6 @@ export function StudyHub({ initial }: { initial: Initial }) {
               <span className="truncate">{name}</span>
               <ChevronDown size={15} className="shrink-0 text-muted-foreground" />
             </button>
-            {page && page.key !== 'today' && (
-              <button
-                aria-label="page options"
-                onClick={() => {
-                  setTitle(page.title)
-                  setLayer('rename')
-                }}
-              >
-                <Ellipsis size={18} />
-              </button>
-            )}
           </div>
         }
       >
@@ -436,6 +416,17 @@ export function StudyHub({ initial }: { initial: Initial }) {
               </Entry>
             ))}
           </div>
+          {page && page.key !== 'today' && (
+            <Entry
+              disabled={writing}
+              onClick={() => {
+                setTitle(page.title)
+                setLayer('rename')
+              }}
+            >
+              rename or remove this page
+            </Entry>
+          )}
           {state.linked && (
             <Entry onClick={() => setLayer('wish')}>
               {overnight ? 'what to include every morning' : 'a new page every morning'}
@@ -486,8 +477,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
             </form>
           )}
         </Sheet>
-      ) : null}
-      {layer === 'rename' && page && (
+      ) : layer === 'rename' && page ? (
         <Sheet title="page options" close={close}>
           <form
             className="grid gap-3"
@@ -500,7 +490,6 @@ export function StudyHub({ initial }: { initial: Initial }) {
             <label className="grid gap-2">
               page name
               <input
-                autoFocus
                 className={field}
                 maxLength={120}
                 value={title}
@@ -525,7 +514,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
             </div>
           </form>
         </Sheet>
-      )}
+      ) : null}
       {layer === 'sync' && (
         <Sheet title="sync" close={close}>
           <SyncBuilding state={state} reading={reading} now={now} />

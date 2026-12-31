@@ -261,7 +261,8 @@ export function Sidebar({ isOpen }: SidebarProps) {
       if (
         start &&
         end &&
-        start.clientX < 20 &&
+        start.clientX >= 24 &&
+        start.clientX < 72 &&
         end.clientX - start.clientX > 50 &&
         Math.abs(end.clientY - start.clientY) < 30
       )
@@ -274,6 +275,10 @@ export function Sidebar({ isOpen }: SidebarProps) {
       window.removeEventListener('touchend', up)
     }
   }, [isOpen, phone, setIsOpen])
+
+  useEffect(() => {
+    if (phone) setIsOpen(false)
+  }, [pathname, phone, setIsOpen])
 
   const listRequest = useRef<AbortController | null>(null)
   useEffect(

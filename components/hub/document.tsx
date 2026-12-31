@@ -117,6 +117,8 @@ export function StudyDocument(props: Props) {
           mode="static"
           skipHtml
           controls={false}
+          lineNumbers={false}
+          codeBlockMaxHeight={0}
           components={components}
           rehypePlugins={[]}
         >

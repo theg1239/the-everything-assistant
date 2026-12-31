@@ -73,7 +73,7 @@ export async function POST(req: Request) {
     const stopWatching = watchStop(turn.id, controller)
     const abortSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(TURN_TIMEOUT_MS)])
     const title = turn.isNew
-      ? generateChatTitle(question.content, abortSignal)
+      ? generateChatTitle(question.content || turn.title, abortSignal)
           .then(async value => {
             if (value !== turn.title) await updateChat(chatId, value)
             return value

@@ -55,6 +55,7 @@ export function MusicMark() {
   if (!enabled || !music || !active || !song || isOpen) return null
   return (
     <button
+      className="desktop-control"
       aria-label={'music, ' + song.title}
       title={song.title}
       onClick={() => {

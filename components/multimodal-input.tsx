@@ -85,6 +85,7 @@ const PureMultimodalInput = ({
 
   const safeInput = input ?? ''
   const inputDisabled = disabled || isLoading
+  const ready = (!!safeInput.trim() || files.length > 0) && files.every(file => file.url)
 
   const adjustHeight = useCallback(() => {
     if (textareaRef.current && !CSS.supports('field-sizing', 'content')) {
@@ -225,7 +226,7 @@ const PureMultimodalInput = ({
 
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
-        if (input.trim() && !isLoading) {
+        if (ready && !isLoading) {
           const form = e.currentTarget.form
           if (form) {
             const submitEvent = new Event('submit', { bubbles: true, cancelable: true })
@@ -236,6 +237,7 @@ const PureMultimodalInput = ({
     },
     [
       input,
+      ready,
       isLoading,
       promptHistory,
       historyIndex,
@@ -252,7 +254,7 @@ const PureMultimodalInput = ({
     (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault()
       if (inputDisabled) return
-      if (input.trim() && !isLoading) {
+      if (ready && !isLoading) {
         autocomplete.current?.abort()
         handleSubmit(e)
         setGhostSuggestion('')
@@ -261,7 +263,7 @@ const PureMultimodalInput = ({
         }
       }
     },
-    [input, isLoading, handleSubmit, resetHeight, inputStore, inputDisabled]
+    [ready, isLoading, handleSubmit, resetHeight, inputStore, inputDisabled]
   )
   const characterCount = safeInput.length
   const showCharacterCount = Boolean(maxLength) && characterCount > 0
@@ -481,7 +483,7 @@ const PureMultimodalInput = ({
                 aria-pressed={thinkHarder}
               >
                 <Bulb size={18} />
-                think harder
+                <span className="max-[340px]:sr-only">think harder</span>
               </button>
             )}
             <div className="ml-auto flex items-center gap-2">
@@ -493,9 +495,7 @@ const PureMultimodalInput = ({
               <button
                 key={isLoading ? 'stop' : 'send'}
                 type={isLoading ? 'button' : 'submit'}
-                disabled={
-                  !isLoading && (!safeInput.trim() || disabled || files.some(file => !file.url))
-                }
+                disabled={!isLoading && (!ready || disabled)}
                 onClick={isLoading ? stop : undefined}
                 className="chat-send relative grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground transition-colors after:absolute after:-inset-1 disabled:bg-secondary disabled:text-muted-foreground"
                 aria-label={isLoading ? 'Stop generating' : 'Send message'}

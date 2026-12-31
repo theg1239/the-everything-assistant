@@ -55,6 +55,8 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
       isAnimating={isAnimating}
       mode={isAnimating ? 'streaming' : 'static'}
       plugins={plugins}
+      lineNumbers={false}
+      codeBlockMaxHeight={0}
       urlTransform={(url, key) =>
         key === 'href' ? webUrl(url) : key === 'src' ? imageUrl(url) : undefined
       }

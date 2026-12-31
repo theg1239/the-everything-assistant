@@ -232,6 +232,7 @@ const PureMessageBubble = ({
         })()}
 
       {isUser &&
+        hasContent &&
         (editing && onRevise ? (
           <QuestionEditor
             text={content}

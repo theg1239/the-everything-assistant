@@ -50,7 +50,7 @@ export async function beginTurn(
           id: chatId,
           userId,
           path: `/chat/${chatId}`,
-          title: extractTitleFromContent(question.content),
+          title: extractTitleFromContent(question.content || question.attachments?.[0]?.name || ''),
         },
       }))
 

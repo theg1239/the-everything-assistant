@@ -15,6 +15,9 @@ import { plainName } from '@/lib/utils'
 import { Bars } from './music-row'
 
 const isLink = (text: string) => !!videoId(text) && /[./]/.test(text)
+const stopTyping = () => {
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+}
 const matches = (track: Track, text: string) =>
   `${track.title} ${track.artist ?? ''}`.toLowerCase().includes(text.trim().toLowerCase())
 
@@ -47,7 +50,7 @@ function Field({
       onSubmit={event => {
         event.preventDefault()
         if (link) void submit()
-        else if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+        else stopTyping()
       }}
     >
       <input
@@ -60,7 +63,7 @@ function Field({
         onChange={event => onText(event.target.value)}
         className="min-h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground focus-visible:!outline-none max-md:min-h-11 md:text-[.9375rem]"
       />
-      {link && (
+      {link ? (
         <button
           type="submit"
           disabled={busy}
@@ -68,6 +71,17 @@ function Field({
         >
           <Busy on={busy}>add</Busy>
         </button>
+      ) : (
+        text && (
+          <button
+            type="button"
+            className="chat-icon"
+            aria-label="clear search"
+            onClick={() => onText('')}
+          >
+            <X size={16} />
+          </button>
+        )
       )}
     </form>
   )
@@ -178,6 +192,7 @@ export function Songs() {
   const play = (id: string) => {
     player.playTrack(id)
     setText('')
+    stopTyping()
   }
   const queuedIds = new Set(queued.map(track => track.id))
   const shown = songList(player).filter(
@@ -282,7 +297,15 @@ export function Queue() {
                 key={track.id}
                 song={track}
                 label={(has ? 'already in the queue: ' : 'add ') + track.title}
-                onClick={has || offline ? undefined : () => add(song)}
+                onClick={
+                  has || offline
+                    ? undefined
+                    : () => {
+                        add(song)
+                        setText('')
+                        stopTyping()
+                      }
+                }
               >
                 <span aria-hidden className="chat-icon">
                   {has ? <Check size={18} /> : <Plus size={18} />}

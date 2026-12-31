@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 
-const typable = 'input, textarea, select, [contenteditable=true]'
+const typable = ':is(input, textarea, select):enabled, [contenteditable=true]'
 
 export default function MobileViewportFix() {
   useEffect(() => {
@@ -31,10 +31,18 @@ export default function MobileViewportFix() {
       settle.forEach(clearTimeout)
       settle = [100, 350, 1000].map(wait => window.setTimeout(fit, wait))
     }
+    function keepTyping(event: MouseEvent) {
+      const field = document.activeElement
+      if (!field?.matches(typable) || !(event.target instanceof Element)) return
+      const button = event.target.closest('button')
+      if (button && ['form', '.music'].some(near => field.closest(near)?.contains(button)))
+        event.preventDefault()
+    }
     const leave = new AbortController()
     const { signal } = leave
     viewport.addEventListener('resize', follow, { signal })
     viewport.addEventListener('scroll', follow, { signal })
+    document.addEventListener('mousedown', keepTyping, { signal })
     document.addEventListener('focusin', follow, { signal })
     document.addEventListener('focusout', follow, { signal })
     return () => {

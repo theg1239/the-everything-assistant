@@ -340,8 +340,17 @@
 
   .streamdown-content [data-streamdown="code-block"] {
     margin: 1rem 0;
-    border-radius: 0.5rem;
-    border: 1px solid hsl(var(--border) / 0.5);
+    padding: .375rem .875rem .875rem;
+    border: 0;
+    border-radius: .875rem;
+    background: hsl(var(--well));
+  }
+
+  .streamdown-content [data-streamdown="code-block-body"] {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
   }
 
   .streamdown-content [data-streamdown="ordered-list"],
@@ -508,6 +517,8 @@
   font-weight: 600;
   letter-spacing: -.02em;
 }
+.chat-bar .chat-name {flex: 0 1 auto; min-width: 0; margin-right: auto; gap: .375rem; padding: 0 .5rem; color: hsl(var(--foreground)); font-weight: 600; letter-spacing: -.02em}
+@media (min-width: 761px) {.chat-bar .chat-name {display: none}}
 .chat-bar button, .chat-icon, .chat-actions button, .chat-latest {
   display: inline-flex;
   flex: none;
@@ -537,6 +548,7 @@
 }
 @media (max-width: 760px) {.chat-floor {position: relative; top: var(--app-top, 0)}}
 .chat-scroll, .study-scroll {mask-image: linear-gradient(to top, transparent, #000 1.25rem)}
+@media (max-width: 760px) {.chat-scroll, .study-scroll {mask-image: linear-gradient(to top, transparent, #000 1.25rem, #000 calc(100% - 1rem), transparent)}}
 .chat-thread, .chat-compose {
   width: min(44.375rem, 100% - 2rem);
   margin-inline: auto;
@@ -661,20 +673,9 @@
 }
 @media (max-width: 760px) {
   .chat-bar .desktop-control {display: none}
-  .chat-bar button, .chat-bar h1 {
-    border-radius: .875rem;
-    background: hsl(var(--card));
-    box-shadow: var(--shadow-lift);
-  }
-  .chat-bar h1 {
-    flex: 0 1 auto;
-    text-align: center;
-    font-size: .875rem;
-    padding: .625rem .875rem;
-    margin-inline: auto;
-    border-radius: 6.1875rem;
-  }
-  .chat-bar h1 ~ button {margin-left: 0}
+  .chat-bar {gap: 0; padding-inline: .5rem}
+  .chat-bar h1, .chat-name {font-size: 1rem}
+  .chat-bar h1 {padding-left: .5rem}
   .chat-bar .new-chat:not(:first-child) {order: 2}
 }
 @media (min-width: 761px) {
@@ -957,6 +958,7 @@ input[type=checkbox].accent-primary::before {
 input[type=checkbox].accent-primary:checked {border-color: hsl(var(--primary)); background: hsl(var(--primary))}
 input[type=checkbox].accent-primary:checked::before {opacity: 1}
 input[type=range].accent-primary {appearance: none}
+.music input[type=search]::-webkit-search-cancel-button {display: none}
 input[type=range].accent-primary::-webkit-slider-runnable-track {height: .25rem; border-radius: 1rem; background: hsl(var(--muted-foreground) / .35)}
 input[type=range].accent-primary::-moz-range-track {height: .25rem; border-radius: 1rem; background: hsl(var(--muted-foreground) / .35)}
 input[type=range].accent-primary::-webkit-slider-thumb {appearance: none; width: 1.25rem; height: 1.25rem; margin-top: -.5rem; border-radius: 50%; background: hsl(var(--primary))}

@@ -24,6 +24,7 @@ import { VirtualizedMessages } from '@/components/virtualized-messages'
 import { ChevronDown, Download, Share } from '@/components/icons'
 import { SelectionMenu } from './selection-menu'
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { HomeSuggestions } from '@/components/home-suggestions'
 import { Greeting } from '@/components/greeting'
 import { Page, PageBar } from '@/components/space'
@@ -168,7 +169,7 @@ const buildUserMessageParts = (
 
   const finalContent = quotedText ? `> ${quotedText.replace(/\n/g, '\n> ')}\n\n${text}` : text
 
-  parts.push({ type: 'text', text: finalContent })
+  if (finalContent) parts.push({ type: 'text', text: finalContent })
   return parts
 }
 
@@ -282,6 +283,7 @@ function PureChatInterfaceComponent({
   const [isAtBottom, setIsAtBottom] = useState(true)
   const [scrolling, setScrolling] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [titleOpen, setTitleOpen] = useState(false)
   const [canInstall, setCanInstall] = useState(false)
   const [isInstalled, setIsInstalled] = useState(false)
   const [promptHistory, setPromptHistory] = useState<string[]>([])
@@ -736,7 +738,7 @@ function PureChatInterfaceComponent({
   const submitQuestion = useCallback(
     async (suggestion?: string) => {
       const trimmed = suggestion ?? inputStore.getState().input.trim()
-      if (isLoading || expired || (!trimmed && !quotedText)) return
+      if (isLoading || expired || (!trimmed && !quotedText && !files.length)) return
       const clearDraft = () => {
         if (suggestion !== undefined) return
         if (!isGuest) sendingDraft.current = draftKey
@@ -767,9 +769,7 @@ function PureChatInterfaceComponent({
         guestTurn.current = { prompt: trimmed, start: messages.length }
       }
 
-      setPromptHistory(prev =>
-        prev.length && prev[prev.length - 1] === trimmed ? prev : [...prev, trimmed]
-      )
+      setPromptHistory(prev => (!trimmed || prev.at(-1) === trimmed ? prev : [...prev, trimmed]))
 
       setShowFollowUpSuggestions(false)
       setLastUserMessage(trimmed)
@@ -1140,19 +1140,69 @@ function PureChatInterfaceComponent({
           ) : (
             <>
               <PageBar
-                title={isGuest && !shared ? 'guest chat' : currentChatTitle}
+                title={
+                  isGuest || shared ? (
+                    isGuest && !shared ? (
+                      'guest chat'
+                    ) : (
+                      currentChatTitle
+                    )
+                  ) : (
+                    <>
+                      <h1 className="max-[760px]:hidden" title={currentChatTitle}>
+                        {currentChatTitle}
+                      </h1>
+                      <Popover open={titleOpen} onOpenChange={setTitleOpen}>
+                        <PopoverTrigger
+                          className="chat-name"
+                          aria-label={'options for ' + currentChatTitle}
+                        >
+                          <span className="truncate">{currentChatTitle}</span>
+                          <ChevronDown size={15} className="shrink-0 text-muted-foreground" />
+                        </PopoverTrigger>
+                        <PopoverContent
+                          className="z-[70] w-44 rounded-2xl p-2 shadow-float"
+                          align="start"
+                        >
+                          <button
+                            className="history-action disabled:opacity-40"
+                            disabled={!persisted || isLoading}
+                            onClick={() => {
+                              setTitleOpen(false)
+                              setShareOpen(true)
+                            }}
+                          >
+                            <Share size={16} />
+                            share
+                          </button>
+                          {canInstall && !isInstalled && (
+                            <button className="history-action" onClick={handleInstallClick}>
+                              <Download size={16} />
+                              install app
+                            </button>
+                          )}
+                        </PopoverContent>
+                      </Popover>
+                    </>
+                  )
+                }
                 onNewChat={guestLimitReached ? undefined : newChat}
                 busy={isGuest && isLoading}
               >
                 {!isGuest && <PdfDockButton />}
                 {canInstall && !isInstalled && (
-                  <button aria-label="install app" onClick={handleInstallClick}>
+                  <button
+                    className="desktop-control"
+                    aria-label="install app"
+                    onClick={handleInstallClick}
+                  >
                     <Download size={18} />
                   </button>
                 )}
                 {signInButton}
                 {!isGuest && !shared && (
                   <button
+                    className="desktop-control"
                     aria-label="share chat"
                     onPointerEnter={() => void loadShare().catch(() => {})}
                     onClick={() => setShareOpen(true)}

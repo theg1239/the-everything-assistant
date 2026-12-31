@@ -26,7 +26,8 @@ export async function getAutocompleteSuggestion(
 
   if (/[.!?]\s*$/.test(trimmed)) return ''
 
-  const clipped = trimmed.split(/\s+/).slice(-120).join(' ')
+  const words = trimmed.split(/\s+/).slice(-120)
+  const lastWord = words.at(-1)!
 
   const recentContext = (input.recentMessages || [])
     .filter(m => m && (m.role === 'user' || m.role === 'assistant'))
@@ -48,11 +49,16 @@ export async function getAutocompleteSuggestion(
       abortSignal: signal,
       maxRetries: 0,
       providerOptions: await providerOptions('chatAutocomplete'),
-      ...taskPrompt('autocomplete', { recentContext, prefix: clipped }),
-      maxOutputTokens: 20,
+      ...taskPrompt('autocomplete', {
+        recentContext,
+        message: words.join(' '),
+        lastWord,
+      }),
+      maxOutputTokens: 24,
     })
 
-    return result.text.replace(/\s+/g, ' ').trimEnd()
+    const text = result.text.replace(/\s+/g, ' ').trim()
+    return text.toLowerCase().startsWith(lastWord.toLowerCase()) ? text.slice(lastWord.length) : ''
   } catch (error) {
     if (!signal.aborted) console.error('[autocomplete] failed to generate suggestion', error)
     return ''

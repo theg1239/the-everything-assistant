@@ -28,7 +28,7 @@ export function ChatPending() {
         title={chats.find(chat => chat.path === path)?.title ?? <span className="flex-1" />}
         onNewChat={() => go('/')}
       >
-        <button inert aria-label="share chat">
+        <button inert className="desktop-control" aria-label="share chat">
           <Share size={18} />
         </button>
       </PageBar>

@@ -13,7 +13,7 @@
 | People        | Find someone, see their use, reset limits, pause, sign out everywhere, read their chats |
 | Announcements | A note that opens once for each person, for two weeks                                   |
 
-A change reaches everyone within 15 seconds. Reading somebody's chats is for solving their problem, nothing else.
+A change applies within 15 seconds. The first page someone opens after it may still show a button that no longer works, and the next one is right. Reading somebody's chats is for solving their problem, nothing else.
 
 ## Now and then
 

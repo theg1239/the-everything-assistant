@@ -72,7 +72,7 @@ The main tables in the app database:
 
 ## Settings
 
-`lib/settings` holds switches, limits, models, planner dates and the notice line. Defaults come from the environment, saved values from `app_settings`. A Worker keeps them for 15 seconds, so a change reaches everyone within that time.
+`lib/settings` holds switches, limits, models, planner dates and the notice line. Defaults come from the environment, saved values from `app_settings`. A Worker keeps them for 15 seconds, so a changed limit or switch applies within that time. Pages are drawn from the last copy seen nearby (`shownSettings`) and check for a newer one behind the answer, so the first page after a change can still show the old state.
 
 ## Security
 

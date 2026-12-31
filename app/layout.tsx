@@ -16,7 +16,7 @@ import { PdfDockProvider } from '@/contexts/pdf-dock-context'
 import PdfDock from '@/components/pdf-dock'
 import { FlagsProvider } from '@/contexts/flags-context'
 import { NOTICE_COOKIE, noticeId } from '@/lib/notice'
-import { flagsFor, readSettings } from '@/lib/settings'
+import { flagsFor, shownSettings } from '@/lib/settings'
 import { PerformanceMonitor } from '@/components/performance-monitor'
 import { cookies, headers } from 'next/headers'
 import { authAllowingPendingMfa } from '@/lib/auth'
@@ -123,7 +123,7 @@ export default async function RootLayout({
     authAllowingPendingMfa(),
     cookies(),
     headers(),
-    readSettings(),
+    shownSettings(),
   ])
   const nonce = requestHeaders.get('x-nonce') ?? undefined
   const isFullySignedIn = Boolean(session && (!session.mfa.required || session.mfa.verified))

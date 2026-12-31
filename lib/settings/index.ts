@@ -6,6 +6,8 @@ import { requestResource } from '@/lib/request-resource'
 import { databaseUrl } from '@/lib/runtime'
 import type { Flags } from '@/contexts/flags-context'
 import { indiaDay } from '@/lib/campus/time'
+import { lifetime } from '@/worker/lifetime'
+import { keepSeen, lastSeen } from './last-seen'
 import {
   featureNames,
   isSection,
@@ -72,6 +74,8 @@ async function readRows() {
   const rows = await prisma.appSetting.findMany({ select: { key: true, value: true } })
   const settings = mergeSettings(defaultSettings(), rows)
   kept = { at: Date.now(), settings }
+  const saving = keepSeen(rows)
+  lifetime.getStore()?.waitUntil(saving)
   return settings
 }
 
@@ -92,8 +96,21 @@ export async function readSettings({ fresh = false } = {}): Promise<Settings> {
   return (state.pending ??= load())
 }
 
+export type Shown = Pick<Settings, 'features' | 'planner' | 'notice'>
+
+export async function shownSettings(): Promise<Shown> {
+  if (!databaseUrl('app')) return defaultSettings()
+  if (kept && Date.now() - kept.at < KEPT_FOR) return kept.settings
+  const rows = kept ? null : await lastSeen()
+  const before = kept?.settings ?? (rows && mergeSettings(defaultSettings(), rows))
+  const now = readSettings()
+  if (!before) return now
+  lifetime.getStore()?.waitUntil(now)
+  return before
+}
+
 export function flagsFor(
-  { features, planner, notice }: Settings,
+  { features, planner, notice }: Shown,
   email: string | null | undefined,
   today = indiaDay(new Date())
 ): Flags {
@@ -127,6 +144,7 @@ export async function writeSection<Name extends Section>(
   })
   kept = undefined
   delete request().pending
+  await readSettings()
 }
 
 export async function changePaused(userId: string, on: boolean, updatedBy: string) {
@@ -145,4 +163,5 @@ export async function changePaused(userId: string, on: boolean, updatedBy: strin
   )
   kept = undefined
   delete request().pending
+  await readSettings()
 }

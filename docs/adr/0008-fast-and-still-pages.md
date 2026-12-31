@@ -11,6 +11,7 @@ Most students use a phone on a shared network. Two things make the site feel slo
 - The player, news, settings, search, sharing and the second step are separate files, fetched when wanted or when the browser is idle (`app/_components/deferred-widgets.tsx`). Analytics starts after the page works.
 - Code colouring and diagrams load with their first use, maths when the text may contain it (`lib/streamdown-config.ts`). On the server the page waits for maths so both sides agree. In the browser the text shows first.
 - The second step's status is fetched while its code downloads, and that copy is used once, within ten seconds.
+- A page is drawn from the last switches this place saw and looks for newer ones behind the answer. Asking the database first held every page back by up to a second. Anything that enforces a rule reads the current ones.
 - A field that focuses itself is not a reason to load the renderer.
 - The registry of answer parts loads only when an answer starts one.
 

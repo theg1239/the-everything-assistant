@@ -3,6 +3,7 @@ import test from 'node:test'
 import { classifyChatError } from '../lib/chat-errors'
 import { noticeId } from '../lib/notice'
 import { defaultSettings, flagsFor, mergeSettings } from '../lib/settings'
+import { keepSeen, lastSeen } from '../lib/settings/last-seen'
 import { modelChoice, noticeFor, plannerOpen, sections } from '../lib/settings/schema'
 
 const usual = defaultSettings({})
@@ -65,4 +66,32 @@ test('people without an account only ever get an OpenAI model', () => {
 
 test('a paused account is told so', () => {
   assert.deepEqual(classifyChatError(new Error('{"error":"PAUSED"}')), { kind: 'paused' })
+})
+
+test('the copy kept for drawing pages has no limits and nobody’s id', async () => {
+  const saved = new Map<string, Response>()
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'caches')
+  Object.defineProperty(globalThis, 'caches', {
+    configurable: true,
+    value: {
+      open: async () => ({
+        match: async (key: string) => saved.get(key)?.clone(),
+        put: async (key: string, answer: Response) => void saved.set(key, answer),
+      }),
+    },
+  })
+  try {
+    assert.equal(await lastSeen(), null)
+    await keepSeen([
+      { key: 'features', value: { music: false } },
+      { key: 'limits', value: { perDay: 5 } },
+      { key: 'paused', value: ['someone'] },
+    ])
+    const rows = await lastSeen()
+    assert.deepEqual(rows, [{ key: 'features', value: { music: false } }])
+    assert.equal(mergeSettings(usual, rows!).features.music, false)
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'caches', before)
+    else Reflect.deleteProperty(globalThis, 'caches')
+  }
 })

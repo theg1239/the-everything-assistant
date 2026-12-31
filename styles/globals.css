@@ -416,8 +416,6 @@
 }
 
 .chat-floor {
-  position: relative;
-  top: var(--app-top, 0);
   height: var(--app-height, 100dvh);
   overflow: hidden;
   background: hsl(var(--background));
@@ -529,6 +527,7 @@
   scrollbar-gutter: stable both-edges;
   overflow-anchor: none;
 }
+@media (max-width: 760px) {.chat-floor {position: relative; top: var(--app-top, 0)}}
 .chat-scroll, .study-scroll {mask-image: linear-gradient(to top, transparent, #000 1.25rem)}
 .chat-thread, .chat-compose {
   width: min(44.375rem, 100% - 2rem);

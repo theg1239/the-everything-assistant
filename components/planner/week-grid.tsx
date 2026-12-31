@@ -50,7 +50,9 @@ export function WeekGrid({
   return (
     <>
       <p className="week-picked" aria-live="polite">
-        {picked.code && picked.code === active ? picked.label : 'tap a class for its time and room'}
+        {picked.code && picked.code === active
+          ? picked.label
+          : courses.length > 0 && 'tap a class for its time and room'}
       </p>
       <div className="week-grid" style={{ '--hours': last - first } as React.CSSProperties}>
         <span />

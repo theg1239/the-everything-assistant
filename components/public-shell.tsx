@@ -12,7 +12,10 @@ const pages = [
 ] as const
 
 const more = [
-  ['vtop', '/features/vtop'],
+  ['VTOP', '/features/vtop'],
+  ['relative grading', '/features/vtop/relative-grading'],
+  ['course planner', '/planner'],
+  ['guides', '/guides'],
   ['features', '/features'],
   ['updates', '/updates'],
   ['terms', '/guidelines/terms'],

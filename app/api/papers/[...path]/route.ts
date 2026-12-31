@@ -9,6 +9,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
         'Content-Type': 'application/pdf',
         'Content-Disposition': 'inline',
         'X-Content-Type-Options': 'nosniff',
+        'X-Robots-Tag': 'noindex',
       },
     })
   } catch (error) {

@@ -3,7 +3,8 @@ import { PublicShell, publicTitle } from '@/components/public-shell'
 
 export const metadata = linkPreview('home', {
   title: 'terms of service',
-  description: 'the terms for using the everything assistant.',
+  description:
+    'terms of service for using the everything assistant, covering account requirements, AI providers, rate limits and support.',
   path: '/guidelines/terms',
 })
 
@@ -51,8 +52,8 @@ export default function TermsOfServicePage() {
           <h2 className="text-xl leading-snug text-foreground">4. AI and Search Providers</h2>
           <p>
             The Service uses OpenAI and Anthropic to process AI model requests and may use Parallel
-            for web search and page extraction. Their use of data is governed by their respective Terms of Service
-            and Privacy Policies.
+            for web search and page extraction. Their use of data is governed by their respective
+            Terms of Service and Privacy Policies.
           </p>
         </section>
 

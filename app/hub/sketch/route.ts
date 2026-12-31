@@ -9,6 +9,7 @@ export function GET() {
       'X-Frame-Options': 'SAMEORIGIN',
       'Referrer-Policy': 'no-referrer',
       'Cache-Control': 'private, no-store',
+      'X-Robots-Tag': 'noindex',
     },
   })
 }

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
@@ -24,11 +25,19 @@ function firstParam(value?: string | string[]): string | undefined {
   return Array.isArray(value) ? value[0] : value
 }
 
-export async function generateMetadata({ searchParams }: LoginPageProps) {
+export async function generateMetadata({ searchParams }: LoginPageProps): Promise<Metadata> {
   const listening = firstParam((await searchParams).callbackUrl)?.startsWith('/listen/')
-  return listening
+  const preview = listening
     ? linkPreview('listen', invitation)
-    : linkPreview('home', { title: 'sign in', description: 'sign in to the everything assistant.' })
+    : linkPreview('home', {
+        title: 'sign in',
+        description:
+          'sign in to the everything assistant for VIT students with Google or an email code to save chats and link VTOP.',
+      })
+  return {
+    ...preview,
+    robots: { index: false },
+  }
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {

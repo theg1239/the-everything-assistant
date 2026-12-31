@@ -4,6 +4,9 @@ import { getChat, getMessagesPage } from '@/lib/db'
 import { CHAT_HISTORY_PAGE_SIZE, toStoredMessage } from '@/lib/chat-history'
 import { fromStored } from '@/lib/chat-message'
 import { ChatInterface } from '@/components/chat-interface'
+
+export const metadata = { robots: { index: false } }
+
 interface ChatPageProps {
   params: Promise<{
     id: string

@@ -1,78 +1,46 @@
-import { linkPreview } from '@/lib/link-preview'
+import { linkPreview, site } from '@/lib/link-preview'
 import { PublicShell, publicTitle } from '@/components/public-shell'
+import { StructuredData } from '@/components/public/structured-data'
 import { Tiles } from '@/components/public/tiles'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata = linkPreview('home', {
-  title: 'features',
-  description: 'past papers, mess menus, attendance, grades, timetable and the academic calendar.',
+  title: 'VIT student tools',
+  description:
+    'free student tools for VIT Vellore: past papers, hostel mess menus, VTOP attendance, grades, timetable and academic calendar.',
   path: '/features',
 })
 
 const FEATURES = [
-  {
-    title: 'past papers',
-    description: 'search FAT, CAT, and quiz papers by course code or title',
-    href: '/features/past-papers',
-  },
-  {
-    title: 'vtop',
-    description: 'attendance, marks, grades, timetable, and calendar',
-    href: '/features/vtop',
-  },
-  {
-    title: 'attendance',
-    description: 'course attendance and 75% projections',
-    href: '/features/vtop/attendance',
-  },
-  {
-    title: 'grades',
-    description: 'semester grades, marks, and CGPA',
-    href: '/features/vtop/grades',
-  },
-  {
-    title: 'timetable',
-    description: 'class schedule, slots, and rooms',
-    href: '/features/vtop/timetable',
-  },
-  {
-    title: 'calendar',
-    description: 'exam dates, holidays, and semester schedule',
-    href: '/features/vtop/calendar',
-  },
-  {
-    title: 'mess menu',
-    description: 'daily meals by hostel and mess type',
-    href: '/features/mess-menu',
-  },
+  ['past papers', '/features/past-papers'],
+  ['mess menu', '/features/mess-menu'],
+  ['academic calendar', '/features/vtop/calendar'],
+  ['attendance', '/features/vtop/attendance'],
+  ['grades', '/features/vtop/grades'],
+  ['timetable', '/features/vtop/timetable'],
+  ['VTOP in chat', '/features/vtop'],
 ] as const
 
-const jsonLd = {
-  '@context': 'https://schema.org',
+const itemList = {
   '@type': 'ItemList',
-  name: 'The Everything Assistant Features',
-  description: 'Campus tools in The Everything Assistant',
-  url: 'https://www.everything-assistant.com/features',
+  name: 'student tools for VIT Vellore',
+  url: `${site}/features`,
   numberOfItems: FEATURES.length,
-  itemListElement: FEATURES.map((feature, index) => ({
+  itemListElement: FEATURES.map(([name, href], index) => ({
     '@type': 'ListItem',
     position: index + 1,
-    name: feature.title,
-    description: feature.description,
-    url: `https://www.everything-assistant.com${feature.href}`,
+    name,
+    url: `${site}${href}`,
   })),
 }
 
 export default async function FeaturesPage() {
   return (
     <PublicShell>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <StructuredData of={itemList} />
       <h1 className={publicTitle + ' mb-10 max-w-[18ch] lg:mb-14'}>
-        everything about campus, in one place
+        student tools for VIT Vellore
       </h1>
       <Tiles now={new Date()} />
     </PublicShell>

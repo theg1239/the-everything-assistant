@@ -3,6 +3,8 @@ import { StudyHub } from '@/components/hub/hub-shell'
 import { Page, PageBar } from '@/components/space'
 import { openStudyHub } from '@/app/hub/actions'
 
+export const metadata = { robots: { index: false } }
+
 export default async function HubPage() {
   const result = await openStudyHub()
   if (!result.ok) {

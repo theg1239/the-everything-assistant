@@ -31,10 +31,14 @@ import { ChatHistoryDialog } from '@/components/chat-history-dialog'
 import { getLatestBroadcast } from '@/lib/broadcast'
 import { linkPreview } from '@/lib/link-preview'
 
+const googleVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim()
+const bingVerification = process.env.BING_SITE_VERIFICATION?.trim()
+
 export const metadata: Metadata = {
   ...linkPreview('home', {
     title: 'the everything assistant',
-    description: 'ask about VTOP, past papers, mess menus and anything else on campus.',
+    description:
+      'free AI assistant for VIT Vellore students. ask about VTOP attendance, marks, grades, timetable, mess menus and past papers.',
   }),
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://www.everything-assistant.com'),
   title: {
@@ -66,15 +70,14 @@ export const metadata: Metadata = {
     shortcut: '/icons/icon-32.png',
     apple: { url: '/icons/apple-icon-180.png', sizes: '180x180', type: 'image/png' },
   },
-  verification: {
-    google: process.env.GOOGLE_SITE_VERIFICATION,
-  },
-  alternates: {
-    canonical: 'https://www.everything-assistant.com',
-  },
-  other: {
-    'google-site-verification': process.env.GOOGLE_SITE_VERIFICATION || '',
-  },
+  ...(googleVerification || bingVerification
+    ? {
+        verification: {
+          ...(googleVerification ? { google: googleVerification } : {}),
+          ...(bingVerification ? { other: { 'msvalidate.01': bingVerification } } : {}),
+        },
+      }
+    : {}),
 }
 
 export const viewport = {
@@ -135,118 +138,9 @@ export default async function RootLayout({
       : undefined
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en-IN" suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: reloadWhenStale }} />
-        <script
-          nonce={nonce}
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              '@context': 'https://schema.org',
-              '@graph': [
-                {
-                  '@type': 'WebSite',
-                  '@id': 'https://www.everything-assistant.com/#website',
-                  url: 'https://www.everything-assistant.com',
-                  name: 'the everything assistant',
-                  description:
-                    'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
-                  publisher: {
-                    '@id': 'https://www.everything-assistant.com/#organization',
-                  },
-                  potentialAction: [
-                    {
-                      '@type': 'SearchAction',
-                      target: {
-                        '@type': 'EntryPoint',
-                        urlTemplate: 'https://www.everything-assistant.com/?q={search_term_string}',
-                      },
-                      'query-input': 'required name=search_term_string',
-                    },
-                  ],
-                  inLanguage: 'en-US',
-                },
-                {
-                  '@type': 'Organization',
-                  '@id': 'https://www.everything-assistant.com/#organization',
-                  name: 'The Everything Assistant',
-                  url: 'https://www.everything-assistant.com',
-                  logo: {
-                    '@type': 'ImageObject',
-                    '@id': 'https://www.everything-assistant.com/#logo',
-                    inLanguage: 'en-US',
-                    url: 'https://www.everything-assistant.com/icons/icon-512.png',
-                    contentUrl: 'https://www.everything-assistant.com/icons/icon-512.png',
-                    width: 512,
-                    height: 512,
-                    caption: 'The Everything Assistant',
-                  },
-                  image: {
-                    '@id': 'https://www.everything-assistant.com/#logo',
-                  },
-                  sameAs: [],
-                },
-                {
-                  '@type': 'WebApplication',
-                  '@id': 'https://www.everything-assistant.com/#webapp',
-                  name: 'The Everything Assistant',
-                  description:
-                    'Campus assistant for VTOP, past papers, mess menus, timetables, attendance, and grades.',
-                  url: 'https://www.everything-assistant.com',
-                  applicationCategory: 'EducationalApplication',
-                  operatingSystem: 'Any',
-                  browserRequirements: 'Requires JavaScript. Requires HTML5.',
-                  offers: {
-                    '@type': 'Offer',
-                    price: '0',
-                    priceCurrency: 'USD',
-                  },
-                  featureList: [
-                    'VTOP Integration',
-                    'Past Papers Search',
-                    'Mess Menu',
-                    'Attendance Tracker',
-                    'Timetable',
-                    'Grades and CGPA',
-                    'Exam Schedule',
-                    'Academic Calendar',
-                  ],
-                },
-                {
-                  '@type': 'FAQPage',
-                  '@id': 'https://www.everything-assistant.com/#faq',
-                  mainEntity: [
-                    {
-                      '@type': 'Question',
-                      name: 'What is The Everything Assistant?',
-                      acceptedAnswer: {
-                        '@type': 'Answer',
-                        text: 'The Everything Assistant is a campus assistant for checking VTOP attendance, marks, timetables, grades, mess menus, and past papers.',
-                      },
-                    },
-                    {
-                      '@type': 'Question',
-                      name: 'How are my VTOP credentials stored?',
-                      acceptedAnswer: {
-                        '@type': 'Answer',
-                        text: 'Your VTOP password is encrypted on our server, never stored in plaintext, and you can unlink any time in settings.',
-                      },
-                    },
-                    {
-                      '@type': 'Question',
-                      name: 'Can I search past papers?',
-                      acceptedAnswer: {
-                        '@type': 'Answer',
-                        text: 'Yes. Search by course code or title to find FAT, CAT 1, CAT 2, and quiz papers.',
-                      },
-                    },
-                  ],
-                },
-              ],
-            }),
-          }}
-        />
         <meta name="application-name" content="The Everything Assistant" />
         <meta name="apple-mobile-web-app-title" content="Everything Assistant" />
         <meta name="apple-mobile-web-app-capable" content="yes" />

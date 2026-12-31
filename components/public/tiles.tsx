@@ -142,7 +142,7 @@ export function Tiles({ now }: { now: Date }) {
           ))}
         </div>
       </Tile>
-      <Tile wide title="vtop in chat" href="/features/vtop">
+      <Tile wide title="VTOP in chat" href="/features/vtop">
         <div className="grid gap-2.5">
           <p className="justify-self-end rounded-[18px] bg-secondary px-4 py-2.5">
             can i skip networks tomorrow?

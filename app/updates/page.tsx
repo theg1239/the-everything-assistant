@@ -4,8 +4,9 @@ import { listBroadcasts } from '@/lib/broadcast'
 import { PublicShell, publicTitle } from '@/components/public-shell'
 
 export const metadata = linkPreview('home', {
-  title: 'updates',
-  description: 'what is new in the everything assistant.',
+  title: 'updates for VIT students',
+  description:
+    'recent updates, new campus tools and fixes in the everything assistant for VIT Vellore students, from VTOP to past papers.',
   path: '/updates',
 })
 

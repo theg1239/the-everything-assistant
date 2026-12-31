@@ -3,7 +3,8 @@ import { PublicShell, publicTitle } from '@/components/public-shell'
 
 export const metadata = linkPreview('home', {
   title: 'privacy policy',
-  description: 'what the everything assistant stores and how to delete it.',
+  description:
+    'how the everything assistant for VIT students handles email sign-in, chats, encrypted VTOP credentials and account deletion.',
   path: '/guidelines/privacy',
 })
 
@@ -43,8 +44,8 @@ export default function PrivacyPolicyPage() {
           <h2 className="text-xl leading-snug text-foreground">3. Data Collection</h2>
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              Your email address. If you sign in with Google, also your name and picture. If you sign
-              in with email, we send you a code and never ask for a password.
+              Your email address. If you sign in with Google, also your name and picture. If you
+              sign in with email, we send you a code and never ask for a password.
             </li>
             <li>Session data and anonymous analytics to operate and maintain the service.</li>
             <li>

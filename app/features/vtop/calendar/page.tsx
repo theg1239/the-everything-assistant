@@ -17,15 +17,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function CalendarPage() {
   const now = new Date()
-  const { name, year } = calendarTerm(now)
+  const { year } = calendarTerm(now)
   return (
     <FeaturePage
       at="gandhi"
       about="the semester"
       guides={['exams', 'riviera', 'ffcs']}
       path="/features/vtop/calendar"
-      title={`academic calendar ${year}`}
-      note={`every exam, holiday and deadline left at VIT Vellore in ${name}.`}
+      title={`VIT calendar ${year}`}
+      note="every exam, holiday and deadline left"
       questions={['help me plan for CAT 1', 'when does the semester end']}
       answers={calendarAnswers(now)}
     >

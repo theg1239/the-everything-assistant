@@ -43,7 +43,7 @@ export default async function FeaturesPage() {
   return (
     <PublicShell
       at="gate"
-      title="student tools for VIT Vellore"
+      title="VIT student tools"
       hero={
         <div className="mt-7 max-w-[34rem]">
           <Ask about="anything on campus" questions={['what is for dinner', 'when is CAT 1']} />

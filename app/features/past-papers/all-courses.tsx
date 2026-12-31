@@ -21,7 +21,7 @@ export function AllCourses({ letters }: { letters: [string, [code: string, name:
           key={letter}
           id={letter}
           aria-label={letter}
-          className="grid scroll-mt-4 gap-x-10 pt-8 lg:grid-cols-[5rem_1fr] [&:first-of-type]:pt-0"
+          className="grid scroll-mt-20 gap-x-10 pt-8 lg:grid-cols-[5rem_1fr] [&:first-of-type]:pt-0"
         >
           <h3 className="pb-2 text-[2.5rem] font-light leading-none tracking-[-0.05em] text-primary lg:pt-1.5">
             {letter}

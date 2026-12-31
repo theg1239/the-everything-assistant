@@ -23,8 +23,8 @@ export default async function MessMenuPage() {
       about="the food"
       guides={['hostel-fees', 'hostel-rules', 'fees']}
       path="/features/mess-menu"
-      title="VIT Vellore mess menu"
-      note="today and the week ahead, for every mess in the men’s and ladies hostels."
+      title="VIT mess menu"
+      note="every mess, today and the week ahead"
       questions={['what is for lunch today', 'when is there paneer this week']}
       answers={messAnswers()}
     >

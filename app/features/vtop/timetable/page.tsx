@@ -49,8 +49,8 @@ export default function TimetablePage() {
       about="your classes"
       guides={['ffcs', 'attendance', 'exams']}
       path="/features/vtop/timetable"
-      title="VIT slot timings and timetable"
-      note="tap your slots to see the timings and spot a clash."
+      title="VIT slot timings"
+      note="tap your slots to spot a clash"
       questions={['what classes do i have today', 'where is my next class']}
       answers={answers}
     >

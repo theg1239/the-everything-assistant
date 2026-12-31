@@ -26,7 +26,7 @@ const itemList = {
 
 export default function GuidesPage() {
   return (
-    <PublicShell at="mb" title={h1} note="marks, exams, fees, hostels and campus life.">
+    <PublicShell at="mb" title={h1} note="marks, exams, fees and hostels">
       <Breadcrumbs pages={[['guides', '/guides']]} />
       <StructuredData of={itemList} />
       <div className="grid gap-16">

@@ -1,21 +1,19 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Hero, sceneStyles, tintOf, type Place } from './public/scene'
-import { SiteNav } from './public/site-nav'
+import { SiteHeader } from './public/site-nav'
 import { sections } from './public/site-pages'
 
 export function PublicShell({
   at,
   title,
   note,
-  above,
   hero,
   children,
 }: {
   at: Place
   title: string
   note?: ReactNode
-  above?: ReactNode
   hero?: ReactNode
   children: ReactNode
 }) {
@@ -27,23 +25,9 @@ export function PublicShell({
         sceneStyles.page
       }
     >
-      <header className="mx-auto flex w-full max-w-[76rem] items-center gap-2 px-5 py-3 sm:px-8">
-        <Link
-          href="/features"
-          className="-ml-2.5 mr-auto inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-2.5 text-[min(1.0625rem,4.4vw)] font-light tracking-[-0.025em]"
-        >
-          the everything assistant
-        </Link>
-        <SiteNav />
-        <Link
-          href="/"
-          className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl bg-primary px-4 text-[.9375rem] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 lg:ml-2"
-        >
-          open chat
-        </Link>
-      </header>
+      <SiteHeader />
       <main id="main-content" className="flex flex-1 flex-col">
-        <Hero at={at} title={title} note={note} above={above}>
+        <Hero at={at} title={title} note={note}>
           {hero}
         </Hero>
         <div className="flex-1 bg-sidebar">

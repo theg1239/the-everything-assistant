@@ -157,23 +157,7 @@ export function GuideArticle({ guide }: { guide: Guide }) {
   const us = { '@type': 'Organization', name: 'the everything assistant', url: site }
 
   return (
-    <PublicShell
-      at={guide.at}
-      title={guide.h1}
-      above={
-        <Link
-          href="/guides"
-          className="-ml-2.5 mb-2 inline-flex min-h-11 items-center rounded-xl px-2.5 text-[.9375rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
-        >
-          all guides
-        </Link>
-      }
-      note={
-        <span className="tabular-nums">
-          checked <time dateTime={guide.checked}>{formatChecked(guide.checked)}</time>
-        </span>
-      }
-    >
+    <PublicShell at={guide.at} title={guide.h1} note={guide.card}>
       <Breadcrumbs
         pages={[
           ['guides', '/guides'],
@@ -211,7 +195,7 @@ export function GuideArticle({ guide }: { guide: Guide }) {
         </div>
         <article className="grid min-w-0 gap-14">
           {guide.sections.map(section => (
-            <section key={section.id} id={section.id} className="grid scroll-mt-8 gap-5">
+            <section key={section.id} id={section.id} className="grid scroll-mt-28 gap-5">
               <h2 className="text-balance text-[1.75rem] font-light leading-[1.15] tracking-[-0.035em]">
                 {section.heading}
               </h2>
@@ -231,7 +215,8 @@ export function GuideArticle({ guide }: { guide: Guide }) {
             </div>
             <Ask about={guide.about} questions={guide.questions} />
             <p className="text-pretty text-[.9375rem] leading-relaxed text-muted-foreground">
-              <RichText content={guide.source} />
+              <RichText content={guide.source} /> checked{' '}
+              <time dateTime={guide.checked}>{formatChecked(guide.checked)}</time>.
             </p>
           </div>
         </article>
@@ -242,6 +227,12 @@ export function GuideArticle({ guide }: { guide: Guide }) {
           related guides
         </h2>
         <GuideCards guides={related} />
+        <Link
+          href="/guides"
+          className="mt-4 inline-flex min-h-11 items-center rounded-2xl bg-foreground/[.06] px-4 transition-colors duration-150 hover:bg-foreground/[.1]"
+        >
+          all guides
+        </Link>
       </section>
     </PublicShell>
   )

@@ -83,7 +83,7 @@ const ACADEMIC_SOURCE: readonly GuideTextRun[] = [
 
 export const GUIDES_INDEX_META = {
   title: 'VIT student guides',
-  h1: 'guides for VIT students',
+  h1: 'VIT student guides',
   description:
     'short guides to VIT grading, attendance, exams, backlogs, FFCS, minor and honours degrees, hostel rules, fees, placements, Riviera and campus clubs.',
 } as const
@@ -239,7 +239,7 @@ export const GUIDES: readonly Guide[] = [
     slug: 'backlogs',
     topic: 'rules',
     title: 'clearing F and N backlogs at VIT',
-    h1: 'backlogs, re-FAT and grade improvement',
+    h1: 'VIT backlogs and re-FAT',
     summary:
       'make-up exams, weekend and summer semesters, arrear exams, re-FAT and grade improvement.',
     description:
@@ -431,7 +431,7 @@ export const GUIDES: readonly Guide[] = [
     slug: 'exams',
     topic: 'rules',
     title: 'VIT CAT 1, CAT 2 and FAT exam rules',
-    h1: 'CAT 1, CAT 2 and FAT at VIT',
+    h1: 'VIT CAT and FAT exams',
     summary: 'marks weightage, CAT 2 open-book rules, FAT pass mark and missing an exam.',
     description:
       'marks weightage, question patterns, CAT 2 open-book rules, FAT pass marks, digital assignments and what happens if you miss an exam.',
@@ -539,7 +539,7 @@ export const GUIDES: readonly Guide[] = [
     slug: 'ffcs',
     topic: 'rules',
     title: 'FFCS credits and registration at VIT',
-    h1: 'FFCS course registration at VIT',
+    h1: 'VIT FFCS registration',
     summary:
       'what FFCS means, semester credits, class timings, registration steps, add/drop, withdrawal and audit.',
     description:
@@ -665,7 +665,7 @@ export const GUIDES: readonly Guide[] = [
     slug: 'minor-and-honours',
     topic: 'rules',
     title: 'VIT minor and honours degrees',
-    h1: 'minor and honours degrees at VIT',
+    h1: 'VIT minor and honours',
     summary: 'extra credit and grade rules for a minor or honours degree, plus the honours club.',
     description:
       'extra credit and grade requirements for a minor or honours degree at VIT under regulations 4.0 and 5.0, plus the honours club.',
@@ -751,7 +751,7 @@ export const GUIDES: readonly Guide[] = [
     slug: 'hostel-rules',
     topic: 'hostels',
     title: 'VIT hostel and outing timings',
-    h1: 'VIT hostel rules and outing timings',
+    h1: 'VIT hostel rules',
     summary:
       'gate and biometric timings, outing and leave rules, fresher checklist and banned items.',
     description:
@@ -870,7 +870,7 @@ export const GUIDES: readonly Guide[] = [
     slug: 'clubs',
     topic: 'campus',
     title: 'VIT Vellore clubs and chapters',
-    h1: 'clubs and chapters at VIT Vellore',
+    h1: 'VIT clubs and chapters',
     summary:
       'technical, cultural, literary and sports groups, plus how registration works after quanta.',
     description:
@@ -1373,14 +1373,14 @@ export const GUIDES: readonly Guide[] = [
     slug: 'riviera',
     topic: 'campus',
     title: 'Riviera 2027 dates, VIT Vellore',
-    h1: 'Riviera 2027 at VIT Vellore',
+    h1: 'VIT Riviera 2027',
     summary: '11 to 14 february 2027, who can take part and what outside students bring.',
     description:
       'Riviera 2027 at VIT Vellore is 11 to 14 february. who can take part, how to register, what students from other colleges must bring, hostel stay, and gravitas dates.',
     checked: '2026-12-31',
     picture: 'riviera',
     at: 'auditorium',
-    card: '11 to 14 february',
+    card: '11 to 14 february, at VIT Vellore',
     about: 'Riviera',
     facts: [
       ['11 to 14 feb', '2027, thursday to sunday'],

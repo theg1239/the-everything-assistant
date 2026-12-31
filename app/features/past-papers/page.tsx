@@ -35,11 +35,7 @@ export const metadata = linkPreview('papers', {
 
 export default function PastPapersPage() {
   return (
-    <PublicShell
-      at="library"
-      title="past papers"
-      note="CAT 1, CAT 2 and FAT question papers from earlier years at VIT Vellore, by course."
-    >
+    <PublicShell at="library" title="VIT past papers" note="CAT 1, CAT 2 and FAT, by course">
       <Breadcrumbs
         pages={[
           ['features', '/features'],

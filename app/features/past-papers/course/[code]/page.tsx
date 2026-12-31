@@ -31,7 +31,7 @@ async function load(params: PageProps['params']) {
 }
 
 const list = new Intl.ListFormat('en-IN')
-const counted = (count: number) => `${count} previous year ${count === 1 ? 'paper' : 'papers'}`
+const counted = (count: number) => `${count} ${count === 1 ? 'paper' : 'papers'}`
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const course = await load(params)
@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ...linkPreview('papers', {
       title: `${code} ${name.toLowerCase()} question papers`,
       description: papers.length
-        ? `${counted(papers.length)} for ${name.toLowerCase()} (${code}) at VIT${years && `, ${years}`}. ${kinds} question papers, free to open.`
+        ? `${counted(papers.length)} from previous years for ${name.toLowerCase()} (${code}) at VIT${years && `, ${years}`}. ${kinds} question papers, free to open.`
         : `CAT and FAT question papers for ${name.toLowerCase()} (${code}) at VIT Vellore.`,
       path: coursePath(fullCode(code)),
     }),
@@ -66,20 +66,12 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
     <PublicShell
       at="library"
       title={name.toLowerCase()}
-      above={
-        <Link
-          href="/features/past-papers"
-          className="-ml-2.5 mb-2 inline-flex min-h-11 items-center rounded-xl px-2.5 text-[.9375rem] text-muted-foreground transition-colors duration-150 hover:text-foreground"
-        >
-          all courses
-        </Link>
-      }
       note={
         papers.length
-          ? `${counted(papers.length)} for ${code} at VIT${years && `, ${years}`}${exams.length ? `: ${list.format(exams.map(({ exam, count }) => `${count} ${exam}`))}` : ''}.`
+          ? `${counted(papers.length)} for ${code}${years && `, ${years}`}`
           : partial
-            ? `the ${code} papers could not be loaded. try again in a minute.`
-            : `no ${code} papers yet.`
+            ? `the ${code} papers did not load. try again in a minute`
+            : `no ${code} papers yet`
       }
     >
       <Breadcrumbs
@@ -118,6 +110,12 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
                 </li>
               ))}
             </ul>
+            <Link
+              href="/features/past-papers"
+              className="mt-4 inline-flex min-h-11 items-center rounded-2xl bg-foreground/[.06] px-4 transition-colors duration-150 hover:bg-foreground/[.1]"
+            >
+              all courses
+            </Link>
           </section>
         )}
       </div>

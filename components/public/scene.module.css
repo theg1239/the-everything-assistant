@@ -47,6 +47,17 @@ body:has(.page) {
   border-bottom: 1px solid color-mix(in srgb, hsl(var(--hue)) 55%, var(--sky));
 }
 
+.words {
+  container-type: inline-size;
+}
+
+.title {
+  font-size: clamp(0.9375rem, calc(100cqw / (var(--letters) * 0.52)), min(4.25rem, 15cqw));
+  font-weight: 300;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+
 .hills,
 .stars {
   position: absolute;
@@ -119,6 +130,9 @@ body:has(.page) {
 }
 
 @media (min-width: 48rem) {
+  .words {
+    width: 58%;
+  }
   .hero .place {
     --tall: 13rem;
     position: absolute;

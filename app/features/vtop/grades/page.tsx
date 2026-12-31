@@ -42,7 +42,7 @@ export default function GradesPage() {
       guides={['grading', 'minor-and-honours', 'placements']}
       path="/features/vtop/grades"
       title="VIT CGPA calculator"
-      note="pick the grades you expect and see your GPA, CGPA and percentage."
+      note="GPA, CGPA and percentage from your grades"
       questions={['what is my CGPA', 'show CAT 1 marks', 'what do i need for a 9 CGPA']}
       answers={answers}
     >

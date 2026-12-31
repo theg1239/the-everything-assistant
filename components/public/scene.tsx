@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import {
   auditorium,
   canteen,
@@ -39,13 +39,11 @@ function Hero({
   at,
   title,
   note,
-  above,
   children,
 }: {
   at: Place
   title: string
   note?: ReactNode
-  above?: ReactNode
   children?: ReactNode
 }) {
   const of = places[at]
@@ -63,13 +61,12 @@ function Hero({
         <path d="M0 200V128L220 74L470 132L760 38L1010 118L1290 56L1600 124V200Z" />
       </svg>
       <div className="relative mx-auto max-w-[76rem] px-5 pt-8 sm:px-8 md:flex md:min-h-[17rem] md:flex-col md:justify-center md:py-12 lg:min-h-[21rem]">
-        <div className="md:max-w-[54%]">
-          {above}
-          <h1 className="text-balance text-[clamp(2.5rem,5.4vw,4.25rem)] font-light leading-[1.02] tracking-[-0.045em]">
+        <div className={styles.words}>
+          <h1 className={styles.title} style={{ '--letters': title.length } as CSSProperties}>
             {title}
           </h1>
           {note && (
-            <p className="mt-4 max-w-[30rem] text-pretty text-[1.0625rem] leading-relaxed text-muted-foreground">
+            <p className="mt-3 text-pretty text-[1.0625rem] leading-relaxed text-muted-foreground">
               {note}
             </p>
           )}

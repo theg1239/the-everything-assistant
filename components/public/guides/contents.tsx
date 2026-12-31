@@ -19,7 +19,7 @@ export function Contents({ sections }: { sections: readonly { id: string; headin
     return () => seen.disconnect()
   }, [sections])
   return (
-    <nav aria-label="on this page" className="sticky top-10 hidden lg:block">
+    <nav aria-label="on this page" className="sticky top-28 hidden lg:block">
       <ul className="grid gap-1">
         {sections.map(({ id, heading }) => (
           <li key={id}>

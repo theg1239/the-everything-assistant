@@ -1,0 +1,126 @@
+.bar,
+.sheet {
+  --edge: 0.5rem;
+  left: 0;
+  right: 0;
+  top: max(0.5rem, env(safe-area-inset-top));
+  margin-inline: auto;
+  width: min(100% - 1rem, 74.5rem);
+  padding: var(--edge);
+  border-radius: 22px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.bar,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.bar {
+  z-index: 30;
+  padding-left: 0.75rem;
+  box-shadow: var(--shadow-lift);
+}
+
+.row {
+  padding-left: 0.25rem;
+}
+
+.spot {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 0;
+  border-radius: 14px;
+  background: hsl(var(--foreground) / 0.08);
+  opacity: 0;
+}
+
+.spot[data-on] {
+  opacity: 1;
+}
+
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: hsl(var(--sidebar) / 0.82);
+  animation: shade 200ms ease-out;
+}
+
+.shade[data-state='closed'] {
+  animation: shade 160ms ease-in reverse forwards;
+}
+
+.sheet {
+  position: fixed;
+  z-index: 50;
+  max-height: calc(100dvh - 1rem - env(safe-area-inset-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  outline: none;
+  animation: unfold 320ms cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+.sheet[data-state='closed'] {
+  animation: fold 180ms cubic-bezier(0.4, 0, 0.7, 0.2) forwards;
+}
+
+@media (min-width: 40rem) {
+  .bar,
+  .sheet {
+    top: 0.75rem;
+    width: min(100% - 2rem, 74.5rem);
+  }
+  .bar {
+    padding-left: 1rem;
+  }
+  .row {
+    padding-left: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spot[data-on] {
+    transition:
+      translate 260ms cubic-bezier(0.2, 0.8, 0.25, 1),
+      width 260ms cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: shade 120ms ease-out;
+  }
+  .sheet[data-state='closed'] {
+    animation: shade 120ms ease-in reverse forwards;
+  }
+}
+
+@keyframes shade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes unfold {
+  from {
+    clip-path: inset(0 0 calc(100% - 3.75rem) 0 round 22px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 22px);
+  }
+}
+
+@keyframes fold {
+  from {
+    clip-path: inset(0 0 0 0 round 22px);
+  }
+  to {
+    clip-path: inset(0 0 calc(100% - 3.75rem) 0 round 22px);
+  }
+}

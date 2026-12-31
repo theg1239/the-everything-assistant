@@ -29,7 +29,7 @@ export default function VTOPPage() {
       guides={['attendance', 'exams', 'ffcs']}
       path="/features/vtop"
       title="VTOP, but you just ask"
-      note="your password is encrypted on our server. unlink any time in settings."
+      note="your attendance, marks and classes in chat"
       answers={[
         [
           'what can you ask VTOP in chat?',

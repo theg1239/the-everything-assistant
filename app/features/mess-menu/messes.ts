@@ -29,7 +29,7 @@ export const MESSES: Record<MessSlug, MessInfo> = {
     description:
       'today’s veg mess menu at VIT Vellore and the days ahead: breakfast, lunch, snacks and dinner in the men’s and ladies hostels.',
     heading: 'veg mess menu',
-    note: 'today and the days ahead at VIT Vellore, for the men’s and ladies hostels.',
+    note: 'men’s and ladies hostels, this week',
   },
   'non-veg': {
     slug: 'non-veg',
@@ -39,7 +39,7 @@ export const MESSES: Record<MessSlug, MessInfo> = {
     description:
       'today’s non-veg mess menu at VIT Vellore and the days ahead: breakfast, lunch, snacks and dinner in the men’s and ladies hostels.',
     heading: 'non-veg mess menu',
-    note: 'today and the days ahead at VIT Vellore, for the men’s and ladies hostels.',
+    note: 'men’s and ladies hostels, this week',
   },
   special: {
     slug: 'special',
@@ -49,7 +49,7 @@ export const MESSES: Record<MessSlug, MessInfo> = {
     description:
       'today’s special mess menu at VIT Vellore and the days ahead: breakfast, lunch, snacks and dinner in the men’s and ladies hostels.',
     heading: 'special mess menu',
-    note: 'today and the days ahead at VIT Vellore, for the men’s and ladies hostels.',
+    note: 'men’s and ladies hostels, this week',
   },
 }
 

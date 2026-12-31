@@ -41,7 +41,7 @@ export default function AttendancePage() {
       guides={['attendance', 'backlogs', 'exams']}
       path="/features/vtop/attendance"
       title="VIT attendance calculator"
-      note="how many classes you can miss, or need to attend, to stay on 75%."
+      note="how many classes you can still miss"
       questions={['how many classes can i miss', 'which courses are below 75%']}
       answers={answers}
     >

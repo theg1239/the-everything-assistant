@@ -41,8 +41,8 @@ export default function RelativeGradingPage() {
       about="your marks"
       guides={['grading', 'exams', 'backlogs']}
       path="/features/vtop/relative-grading"
-      title="VIT relative grading calculator"
-      note="your total, the class mean and the standard deviation give you every grade range."
+      title="VIT relative grading"
+      note="your grade from the class mean and spread"
       questions={[
         'show my marks',
         'how does relative grading work at VIT',

@@ -43,7 +43,8 @@ export const sections: readonly { name: string; pages: readonly SitePage[] }[] =
   {
     name: 'more',
     pages: [
-      ['all features', '/features'],
+      ['all tools', '/features'],
+      ['all guides', '/guides'],
       ['VTOP in chat', '/features/vtop'],
       ['updates', '/updates'],
       ['terms', '/guidelines/terms'],

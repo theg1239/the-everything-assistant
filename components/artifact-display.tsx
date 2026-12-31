@@ -1,9 +1,12 @@
 'use client'
 
 import { Bones } from '@/components/ui/pending'
+import { useReplaced } from '@/contexts/vtop-context'
+import { asRecord, readString } from './narrow'
 import { lazy, Suspense } from 'react'
 import { useHydrationSafeField } from '@/lib/hydration-safe'
 import { GeneralCard } from './artifacts/general-card'
+import { Placements } from './artifacts/placements'
 import { PaperList, Syllabi } from './artifacts/paper-list'
 import type { Result } from './artifacts/results'
 
@@ -65,7 +68,7 @@ export function ArtifactContent({ result, onLoginClick, onPlacementSearch }: Art
       return (
         <>
           {onPlacementSearch && <CompanySearch onSearch={onPlacementSearch} />}
-          <GeneralCard data={result.data} />
+          <Placements data={result.data} />
         </>
       )
     case 'login':
@@ -121,6 +124,9 @@ const needsTitle = (result: Result) =>
 
 export function ArtifactDisplay(props: ArtifactDisplayProps) {
   const { result, title } = props
+  const task = result.type === 'workflow' ? asRecord(result.data) : null
+  const replaced = useReplaced(readString(task?.taskId) ?? '', readString(task?.toolCallId) ?? '')
+  if (replaced) return null
   const downloads = 'downloads' in result && result.downloads
   const filesOnly =
     downloads &&

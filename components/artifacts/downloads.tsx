@@ -14,7 +14,7 @@ export default function Downloads({ data }: { data: unknown }) {
   const valid = files.filter(f => f !== null).filter(f => webUrl(f.url))
   const sources = links.filter(l => l !== null).filter(l => webUrl(l.url))
   return (
-    <div className="divide-y divide-border px-4 text-sm">
+    <div className="divide-y divide-foreground/[.08] px-4 text-sm">
       {valid.map(file => (
         <div key={file.id} className="flex flex-wrap items-center gap-x-3 py-2">
           <span className="min-w-0 flex-1 basis-36">

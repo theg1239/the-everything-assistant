@@ -5,7 +5,7 @@ import { ChevronDown } from '@/components/icons'
 import { shownPercent } from '@/lib/campus/attendance'
 import type { Course } from './academic'
 
-function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
+function SessionDetails({ attended, total, hours = 1, over }: NonNullable<Course['counts']>) {
   return (
     <>
       {total <= 200 && (
@@ -24,37 +24,39 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
           ))}
         </div>
       )}
-      <table className="w-full table-fixed text-right text-[.8125rem] [&_th]:font-medium [&_th]:py-2 [&_td]:py-2">
-        <thead className="text-muted-foreground [@container(max-width:16rem)]:sr-only">
-          <tr>
-            <th className="text-left">if you</th>
-            <th>attendance</th>
-            <th>vs. 75%</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[1, 2].map(missed => {
-            const projected = shownPercent(attended, total + missed)
-            const delta = projected - 75
-            return (
-              <tr
-                key={missed}
-                className="border-t border-border [@container(max-width:16rem)]:flex [@container(max-width:16rem)]:flex-col [@container(max-width:16rem)]:items-start"
-              >
-                <th scope="row" className="text-left">
-                  miss {missed === 1 ? 'one' : 'two'}
-                </th>
-                <td className={delta < 0 ? 'text-warning' : ''}>{projected}%</td>
-                <td className={delta < 0 ? 'text-warning' : ''}>
-                  {delta > 0 ? '+' : ''}
-                  {delta} pts
-                  <span className="hidden [@container(max-width:16rem)]:inline"> vs. 75%</span>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      {!over && (
+        <table className="w-full table-fixed text-right text-[.8125rem] [&_th]:font-medium [&_th]:py-2 [&_td]:py-2">
+          <thead className="text-muted-foreground [@container(max-width:16rem)]:sr-only">
+            <tr>
+              <th className="text-left">if you</th>
+              <th>attendance</th>
+              <th>vs. 75%</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[1, 2].map(missed => {
+              const projected = shownPercent(attended, total + missed * hours)
+              const delta = projected - 75
+              return (
+                <tr
+                  key={missed}
+                  className="border-t border-foreground/[.08] [@container(max-width:16rem)]:flex [@container(max-width:16rem)]:flex-col [@container(max-width:16rem)]:items-start"
+                >
+                  <th scope="row" className="text-left">
+                    miss {missed === 1 ? 'one' : 'two'}
+                  </th>
+                  <td className={delta < 0 ? 'text-warning' : ''}>{projected}%</td>
+                  <td className={delta < 0 ? 'text-warning' : ''}>
+                    {delta > 0 ? '+' : ''}
+                    {delta} pts
+                    <span className="hidden [@container(max-width:16rem)]:inline"> vs. 75%</span>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
     </>
   )
 }
@@ -62,7 +64,7 @@ function SessionDetails({ attended, total }: NonNullable<Course['counts']>) {
 export function Attendance({ courses }: { courses: Course[] }) {
   const [open, setOpen] = useState([0])
   return (
-    <div className="[container-type:inline-size] divide-y divide-border px-[min(1rem,5%)]">
+    <div className="[container-type:inline-size] divide-y divide-foreground/[.08] px-[min(1rem,5%)]">
       {courses.map(({ title, code, rate, counts }, index) => {
         const active = open.includes(index)
         const warning = rate < 77 ? 'text-warning' : ''

@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
 import { Check, Download, Paper, X } from '@/components/icons'
-import { useReplaced, useVtopOutput } from '@/contexts/vtop-context'
+import { useVtopOutput } from '@/contexts/vtop-context'
 import { taskCard, type StudentAction, type TaskCard } from '@/lib/vtop-contract'
 import { formatBytes, vtopStepSchema } from '@/lib/vtop-schema'
 import { cardTitle } from '@/lib/activity'
@@ -11,6 +11,8 @@ import { asRecord, readString } from './narrow'
 import { Thinking } from './ui/pending'
 import { OpenFile } from './file-link'
 import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
+import { Attendance } from './artifacts/attendance'
+import { Lines } from './artifacts/lines'
 import { Picker } from './vtop-picker'
 import { focusRing, plain, primary, RequestForm, RequestPass, secondary } from './vtop-request'
 
@@ -26,25 +28,6 @@ const Tray = ({ children }: { children: ReactNode }) => (
     {children}
   </div>
 )
-
-function Lines({ text, ruled }: { text: string; ruled: boolean }) {
-  const [all, setAll] = useState(false)
-  const lines = text.split('\n')
-  const rest = lines.length - 10
-  const cut = !all && rest > 2
-  return (
-    <div className={'px-5 pb-5 ' + (ruled ? 'border-t border-foreground/[.07] pt-4' : '')}>
-      <p className="whitespace-pre-wrap text-[.9375rem] leading-relaxed">
-        {cut ? lines.slice(0, 10).join('\n') : text}
-      </p>
-      {cut && (
-        <button type="button" className={secondary + ' mt-3'} onClick={() => setAll(true)}>
-          show {rest} more
-        </button>
-      )}
-    </div>
-  )
-}
 
 function Pickers({ card, send, asked }: { card: TaskCard; send: Send; asked: boolean }) {
   const { choices = [], field, options, multiple, status } = card
@@ -240,6 +223,21 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
   )
   const lookup =
     !card.fields && (['select', 'completed'].includes(card.status) || !!card.choices?.length)
+  const retry = !['unsupported_command', 'account_locked'].includes(card.errorKind ?? '') &&
+    ['error', 'unknown', 'checking', 'working'].includes(card.status) &&
+    !progress && (
+      <button type="button" className={secondary} onClick={() => send({ action: 'resume' })}>
+        {['checking', 'unknown'].includes(card.status) ? 'check status' : 'try again'}
+      </button>
+    )
+  const next =
+    card.status === 'link' && !progress ? (
+      <button type="button" className={primary} onClick={() => open(true)}>
+        link VTOP
+      </button>
+    ) : (
+      retry
+    )
   const head = (
     <div className="flex min-h-[3.75rem] items-center gap-3 py-2 pl-5 pr-2">
       {request ? (
@@ -257,8 +255,9 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       ) : (
         message('text-[.9375rem] font-medium')
       )}
-      {lookup && stop}
-      {active && !progress && (
+      {!request && stop}
+      {!request && !lookup && next}
+      {active && card.status !== 'link' && !progress && (
         <button
           type="button"
           aria-label="cancel"
@@ -272,17 +271,6 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       )}
     </div>
   )
-  const retry = !['unsupported_command', 'account_locked'].includes(card.errorKind ?? '') &&
-    ['error', 'unknown', 'checking', 'working'].includes(card.status) &&
-    !progress && (
-      <button
-        type="button"
-        className={secondary + ' ml-auto'}
-        onClick={() => send({ action: 'resume' })}
-      >
-        {['checking', 'unknown'].includes(card.status) ? 'check status' : 'try again'}
-      </button>
-    )
   return (
     <section className="min-w-0 [overflow-wrap:anywhere]">
       {head}
@@ -301,15 +289,28 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
         ) : (
           <>
             {lookup && !['select', 'completed'].includes(card.status) && (
-              <p role="status" className={line}>
-                {plain(card.message)}
-              </p>
+              <div className={line + ' gap-3 py-2 pr-3'}>
+                <p role="status" className="min-w-0 flex-1">
+                  {plain(card.message)}
+                </p>
+                {next}
+              </div>
             )}
             {card.status === 'form' && (
               <RequestForm key={card.revision} id={form} card={card} send={send} />
             )}
             {request && <RequestPass fields={card.fields!} />}
-            {card.data && !request && <Lines text={card.data} ruled={!!card.choices?.length} />}
+            {!request && (card.attendance?.length || card.data) && (
+              <div className={card.choices?.length ? 'border-t border-foreground/[.07]' : ''}>
+                {card.attendance?.length ? (
+                  <div className="px-1">
+                    <Attendance courses={card.attendance} />
+                  </div>
+                ) : (
+                  <Lines text={card.data ?? ''} />
+                )}
+              </div>
+            )}
             {!!card.files?.length && <Documents card={card} send={send} />}
           </>
         )}
@@ -350,30 +351,20 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
             </>
           )}
         </Tray>
-      ) : progress && !lookup ? (
-        <Tray>
-          <div className="ml-auto">{stop}</div>
-        </Tray>
-      ) : card.status === 'form' ? (
-        <Tray>
-          <button
-            type="submit"
-            form={form}
-            disabled={!!progress || !output}
-            onMouseDown={event => event.preventDefault()}
-            className={primary + ' ml-auto'}
-          >
-            review
-          </button>
-        </Tray>
-      ) : card.status === 'link' ? (
-        <Tray>
-          <button type="button" className={primary + ' ml-auto'} onClick={() => open(true)}>
-            link VTOP
-          </button>
-        </Tray>
       ) : (
-        retry && <Tray>{retry}</Tray>
+        card.status === 'form' && (
+          <Tray>
+            <button
+              type="submit"
+              form={form}
+              disabled={!!progress || !output}
+              onMouseDown={event => event.preventDefault()}
+              className={primary + ' ml-auto'}
+            >
+              review
+            </button>
+          </Tray>
+        )
       )}
       {link && (
         <VTOPCredentialsDialog
@@ -393,9 +384,6 @@ export function VTOPWorkflowCard({ data }: { data: unknown }) {
   const raw = asRecord(data)
   const parsed = taskCard.safeParse(data)
   const callId = readString(raw?.toolCallId) ?? ''
-  const replaced = useReplaced(parsed.data?.taskId ?? '', callId)
-  if (parsed.success && replaced)
-    return <p className="px-5 py-4 text-sm text-muted-foreground">continued below</p>
   if (parsed.success)
     return (
       <Task

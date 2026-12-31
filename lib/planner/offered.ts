@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { personName } from '@/lib/person-name'
 import lists from '@/public/ffcs/lists.json'
 
 export const courseLists = lists.lists
@@ -22,16 +23,6 @@ const listSchema = z.record(
 type Row = { slot: string; room: string; faculty: string }
 
 const isLab = (slot: string) => /^L\d/.test(slot)
-export const personName = (name: string) =>
-  name
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLowerCase()
-    .replace(
-      /(^|[\s.'-])(\p{L})/gu,
-      (_, before: string, letter: string) => before + letter.toUpperCase()
-    )
-
 const inOtherHalf = (theory: string, lab: string) =>
   /1(?:\+|$)/.test(theory) !== Number(lab.match(/\d+/)![0]) <= 30
 

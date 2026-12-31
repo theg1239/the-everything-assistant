@@ -22,6 +22,13 @@ const records: Record<string, string> = {
   'library-dues': 'library dues',
   exams: 'exams',
   'exam-schedule': 'exams',
+  calendar: 'calendar',
+  holiday: 'holidays',
+  receipts: 'fee receipts',
+  hostel: 'hostel',
+  leave: 'leave requests',
+  nightslip: 'night slips',
+  'course-allocation': 'course allocation',
 }
 
 const lookups: Record<string, [live: string, title?: string]> = {

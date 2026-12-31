@@ -4,6 +4,7 @@ import { syllabusUrl, webUrl } from '@/lib/output-url'
 import { classifyVtopFailure } from '@/lib/vtop-errors'
 import { asRecord, readRecords, type UnknownRecord } from '../narrow'
 import { academic } from './academic'
+import { personName } from '@/lib/person-name'
 import { papers } from './papers'
 import { fields, general, join, recordTable, text, type Records, type RecordRow } from './records'
 
@@ -114,7 +115,7 @@ const placement = (r: UnknownRecord): { type: 'placements'; data: Records } => {
     const columns =
       companies[0]?.offers === undefined
         ? ['name', 'placed', 'avgCTC']
-        : ['name', 'offers', 'students', 'avgCTC']
+        : ['name', 'offers', 'avgCTC']
     tables.unshift({
       headers: columns,
       rows: companies.map(c => columns.map(column => text(c[column]))),
@@ -187,12 +188,25 @@ const tools = {
   getWomensMealPlan: menu,
   getSyllabus: syllabus,
   getCourseInfo: r => {
+    const batch = (heading: string, joined: unknown) =>
+      text(joined) ? `${heading}, joined ${text(joined)}` : heading
+    const courses = Map.groupBy(readRecords(r.results), c => join(c.title, c.code, c.joined))
+    const sections = [...courses.values()]
+    if (sections.every(rows => rows.length === 1))
+      return directory(
+        sections.flat().map(c => ({
+          title: text(c.title) || text(c.code),
+          detail: join(c.code, c.type, personName(text(c.faculty)), c.venue),
+          value: text(c.slot),
+          group: batch(join(r.school, r.semester), c.joined),
+        }))
+      )
     return directory(
-      readRecords(r.results).map(c => ({
-        title: text(c.title) || text(c.code),
-        detail: join(c.code, c.type, c.faculty, c.venue),
+      sections.flat().map(c => ({
+        title: personName(text(c.faculty)) || text(c.code),
+        detail: join(c.type, c.venue),
         value: text(c.slot),
-        group: text(c.joined) && `${join(r.school, r.semester)}, joined ${text(c.joined)}`,
+        group: batch(join(c.title, c.code), c.joined),
       }))
     )
   },

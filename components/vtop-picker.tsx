@@ -133,7 +133,7 @@ export function Picker({
 }) {
   const [open, setOpen] = useState(!!startOpen)
   const { field, label, options, picked } = choice
-  const name = names[field] ?? field
+  const name = names[field] ?? field.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
   const button = (
     <>
       <span className="shrink-0 text-muted-foreground">{name}</span>

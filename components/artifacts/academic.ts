@@ -2,7 +2,7 @@ import { shownPercent } from '@/lib/campus/attendance'
 import { asRecord, readRecords, type UnknownRecord } from '../narrow'
 import { column, join, recordTable, tablesOf, text, type RecordRow, type Table } from './records'
 
-type Counts = { attended: number; total: number }
+type Counts = { attended: number; total: number; hours?: number; over?: boolean }
 export type Course = { title: string; code: string; rate: number; counts?: Counts }
 
 function integer(s: string | undefined) {

@@ -6,11 +6,13 @@ function Row({ row }: { row: RecordRow }) {
   const { title, detail, value, stacked, href, email, notes } = row
   return (
     <div className="py-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <div className="min-w-0 flex-auto">
+      <div
+        className={'flex items-baseline justify-between gap-x-4 ' + (stacked ? 'flex-wrap' : '')}
+      >
+        <div className="min-w-0 flex-1">
           {href ? (
             <FileLink
-              className="flex min-h-11 items-center justify-between gap-2 font-medium text-primary"
+              className="-my-1.5 flex min-h-10 items-center justify-between gap-2 font-medium text-primary"
               href={href}
               title={title}
             >
@@ -21,7 +23,13 @@ function Row({ row }: { row: RecordRow }) {
           )}
           {detail && <p className="text-[.8125rem] text-muted-foreground">{detail}</p>}
         </div>
-        {value && <span className={stacked ? 'basis-full text-sm' : 'text-sm'}>{value}</span>}
+        {value && (
+          <span
+            className={stacked ? 'basis-full text-sm' : 'max-w-[45%] shrink-0 text-right text-sm'}
+          >
+            {value}
+          </span>
+        )}
       </div>
       {email && (
         <a className="flex min-h-11 items-center text-sm text-primary" href={'mailto:' + email}>
@@ -57,7 +65,7 @@ function Rows({ rows }: { rows: Records['rows'] }) {
 
 const firstRows = 8
 
-function ResultTable({ table }: { table: Table }) {
+export function ResultTable({ table }: { table: Table }) {
   const [all, setAll] = useState(table.rows.length <= firstRows + 4)
   return (
     <>
@@ -78,7 +86,7 @@ function ResultTable({ table }: { table: Table }) {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-foreground/[.08]">
             {(all ? table.rows : table.rows.slice(0, firstRows)).map((row, i) => (
               <tr key={i}>
                 {row.map((cell, j) => (
@@ -112,11 +120,11 @@ function LongList({ rows }: { rows: Records['rows'] }) {
   })
   const left = matches.length - shown
   return (
-    <div className="divide-y divide-border px-4">
+    <div className="divide-y divide-foreground/[.08] px-4">
       <input
         type="search"
         aria-label="search this list"
-        placeholder={'search ' + rows.length}
+        placeholder={'search all ' + rows.length}
         className="min-h-12 w-full bg-transparent text-base placeholder:text-muted-foreground focus:outline-none"
         value={query}
         onChange={event => setQuery(event.target.value)}
@@ -149,7 +157,7 @@ export function GeneralCard({ data: { rows, tables, empty, long } }: { data: Rec
       </p>
     )
   return (
-    <div className="divide-y divide-border px-4">
+    <div className="divide-y divide-foreground/[.08] px-4">
       <Rows rows={rows} />
       {tables?.map((table, i) => (
         <ResultTable table={table} key={i} />

@@ -339,7 +339,7 @@ export function PaperCard({
           hasPager ? 'rounded-t-[20px]' : 'rounded-[20px]'
         )}
       >
-        <div className="divide-y divide-border">
+        <div className="divide-y divide-foreground/[.08]">
           {pagePapers.length > 0 ? (
             pagePapers.map((paper, idx) => {
               const exam = paper.examType && paper.examType !== 'Other' ? paper.examType : undefined

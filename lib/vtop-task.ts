@@ -90,7 +90,7 @@ const failures: Record<string, string> = {
   missing_credentials: 'link VTOP to continue',
   busy: 'another check is running. try again in a moment.',
   rate_limited: 'vtop is busy. try again in a few minutes.',
-  timeout: 'vtop took too long. try again.',
+  timeout: 'vtop took too long.',
   not_enrolled: 'that course isn’t on your timetable this semester.',
   not_listed: 'vtop doesn’t list that course there.',
   not_found: 'nothing has been uploaded here yet.',
@@ -99,13 +99,13 @@ const failures: Record<string, string> = {
   captcha_failed: 'the sign-in check failed. try again later.',
   recent_failure: 'vtop didn’t answer a moment ago. try again in about 3 minutes.',
   vtop_unavailable: 'vtop isn’t responding. try again later.',
-  file_save_failed: 'the file couldn’t be saved. try again.',
+  file_save_failed: 'the file couldn’t be saved.',
 }
 function failure(kind = 'vtop_unavailable'): View {
   return {
     status: ['missing_credentials', 'invalid_credentials'].includes(kind) ? 'link' : 'error',
     errorKind: kind,
-    message: failures[kind] ?? 'couldn’t finish this check. try again.',
+    message: failures[kind] ?? 'couldn’t finish this check.',
   }
 }
 const unknown: View = {
@@ -134,7 +134,26 @@ function records(command: string, result: VtopProxyResult, earlier = false): Vie
           .join(' · ')
       ),
     ].join('\n')
-    return { status: 'completed', message, data: data || 'no attendance listed yet' }
+    return {
+      status: 'completed',
+      message,
+      data: data || 'no attendance listed yet',
+      attendance: courses.flatMap(({ title, code, attendance }) =>
+        attendance
+          ? {
+              title,
+              code,
+              rate: attendance.percent,
+              counts: {
+                attended: attendance.attended,
+                total: attendance.total,
+                hours: attendance.hoursPerSession,
+                over: earlier,
+              },
+            }
+          : []
+      ),
+    }
   }
   let data = result.data
   if (command === 'marks') {

@@ -128,6 +128,21 @@ export const taskCard = z.object({
   files: z.array(vtopFileSchema).optional(),
   data: z.string().optional(),
   structured_data: z.json().optional(),
+  attendance: z
+    .array(
+      z.object({
+        title: z.string(),
+        code: z.string(),
+        rate: z.number(),
+        counts: z.object({
+          attended: z.number(),
+          total: z.number(),
+          hours: z.number().optional(),
+          over: z.boolean().optional(),
+        }),
+      })
+    )
+    .optional(),
   errorKind: z.string().optional(),
 })
 export type TaskCard = z.infer<typeof taskCard>

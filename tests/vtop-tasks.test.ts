@@ -110,7 +110,7 @@ test('a lookup completed after linking shows the records in the original turn', 
     ['grades', 'math · A'],
   ] as const) {
     const markup = await display('queryVTOP', { command, data, revision: 3 })
-    assert.ok(markup.includes(data))
+    for (const cell of data.split(' · ')) assert.ok(markup.includes(cell))
     assert.doesNotMatch(markup, /link account/)
   }
   const long = Array.from({ length: 14 }, (_, i) => `course ${i + 1}.`).join('\n')
@@ -447,4 +447,18 @@ test('an empty card gives way to a second try, and a lookup with nothing to show
     call('e', 'queryVTOP', { command: 'marks', taskId: 'x', revision: 1, status: 'completed' }),
   ]
   assert.equal(await render(looked), '')
+})
+
+test('missing a lab counts both its hours, and a finished semester has no what if', async () => {
+  const course = (counts: object) => ({
+    command: 'attendance',
+    revision: 3,
+    data: 'machines lab · 8/8 hours',
+    attendance: [{ title: 'machines lab', code: 'BMEE207P', rate: 100, counts }],
+  })
+  const now = await display('queryVTOP', course({ attended: 8, total: 8, hours: 2 }))
+  assert.match(now.replaceAll('<!-- -->', ''), /miss one.*?80%.*?miss two.*?67%/s)
+  const over = await display('queryVTOP', course({ attended: 8, total: 8, hours: 2, over: true }))
+  assert.match(over, /100/)
+  assert.doesNotMatch(over, /miss one/)
 })

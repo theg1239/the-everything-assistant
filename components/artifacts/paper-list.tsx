@@ -105,7 +105,7 @@ export function PaperList({ data }: { data: Papers }) {
         </div>
       )}
       <Steady className="rounded-t-[20px] bg-popover px-[min(1rem,16px)]">
-        <div className="divide-y divide-border">
+        <div className="divide-y divide-foreground/[.08]">
           {matches.slice(start, start + 3).map((p, i) => (
             <PaperRow key={start + i} {...p} archive={join(!code ? p.code : '', p.archive)} />
           ))}

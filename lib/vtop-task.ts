@@ -15,6 +15,7 @@ import { callTaskProxy, type VtopRunRequest } from './vtop-proxy'
 import { AUTH_REJECTED_ERROR_KINDS } from './vtop-errors'
 import { chooseRows, identity } from './vtop-resolve'
 import { facilities, formError, formFields, receipt } from './vtop-forms'
+import { priced } from './utils'
 import { keepFiles } from './vtop-files'
 
 const stored = z.object({
@@ -322,7 +323,7 @@ async function draft(state: State, run: Run, event?: StudentAction): Promise<Vie
     fields = formFields(input, result, values)
     if (command === 'facility')
       data = facilities(result)
-        .closed.map(o => [o.label, o.description].join(' · '))
+        .closed.map(o => [o.label, priced(o.description)].join(' · '))
         .join('\n')
     for (let n = 0; command === 'nightslip' && n < 4; n++) {
       const controls = fields.filter(f =>

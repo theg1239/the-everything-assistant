@@ -5,6 +5,7 @@ import { ChevronDown } from '@/components/icons'
 import { RequestSky } from './request-sky'
 import type { StudentAction, TaskCard } from '@/lib/vtop-contract'
 import { timeLabel } from '@/lib/campus/time'
+import { priced } from '@/lib/utils'
 
 export const plain = (s: string) => {
   const text = s
@@ -73,7 +74,7 @@ export function RequestPass({ fields }: { fields: Field[] }) {
   const about = [
     text('leaveCode') || text('eventId'),
     text('reason') || text('details'),
-    ...notes.map(plain),
+    ...notes.map(note => plain(priced(note))),
   ]
   const extra = ['roomTypeId', 'buildingId', 'appliedTo', 'costCentreId'].flatMap(name => {
     const value = text(name)
@@ -177,7 +178,7 @@ export function RequestForm({ id, card, send }: { id: string; card: TaskCard; se
           <option value="">choose</option>
           {f.options?.map(o => (
             <option key={o.id} value={o.id}>
-              {[o.label, o.description ?? ''].map(plain).filter(Boolean).join(' · ')}
+              {[o.label, priced(o.description)].map(plain).filter(Boolean).join(' · ')}
             </option>
           ))}
         </select>

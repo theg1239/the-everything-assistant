@@ -79,6 +79,7 @@ model User {
   dreams                Dream[]
   hubPages              HubPage[]
   shares                ChatShare[]
+  tips                  StudentTip[]
 
   @@index([email])
   @@map("users")
@@ -173,6 +174,20 @@ model Vote {
 
   @@id([chatId, messageId])
   @@map("votes")
+}
+
+model StudentTip {
+  id         String   @id @default(cuid())
+  userId     String
+  claim      String
+  correction String?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, claim])
+  @@index([createdAt])
+  @@map("student_tips")
 }
 
 model SecurityLog {

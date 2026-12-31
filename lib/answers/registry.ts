@@ -58,6 +58,7 @@ const schemas = {
   Schedule: pairs,
   Quiz: z.strictObject({ items: questions }),
   Ask: z.strictObject({ text: label.regex(/^[^\p{Cc}\p{Cf}]+$/u) }),
+  StillTrue: z.strictObject({ claim: text.max(200) }),
   Result: z.strictObject({ tool: z.enum(['queryVTOP', 'findPastPapers', 'getMessMenu']) }),
 }
 
@@ -144,6 +145,7 @@ export const registry = {
         .join('\n')
   ),
   Ask: part(views.Ask, schemas.Ask, '>one answer they can tap</Ask>', () => ''),
+  StillTrue: part(views.StillTrue, schemas.StillTrue, 'claim="one short sentence" />', () => ''),
   Result: part(
     views.Result,
     schemas.Result,

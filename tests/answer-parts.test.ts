@@ -5,7 +5,7 @@ import test from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { registry } from '../lib/answers/registry'
 import { Ask } from '../components/answer-parts'
-import { parseAnswer } from '../lib/answers/parse'
+import { answerText, parseAnswer } from '../lib/answers/parse'
 
 const runtime = { id: 'test', inputs: new Map<string, number>(), change: () => {} }
 test('Ask sends only its visible text, and is absent without a send handler', () => {
@@ -17,6 +17,15 @@ test('Ask sends only its visible text, and is absent without a send handler', ()
   button.props.onClick()
   assert.deepEqual(sent, [data.text])
   assert.equal(Ask({ ...runtime, data }), null)
+})
+
+test('a check on old advice shows only to someone who can answer, and never as copied text', () => {
+  const source = 'about ₹250.\n<StillTrue claim="a taxi to katpadi costs about ₹250" />'
+  const part = parseAnswer(source).blocks[1]
+  assert.ok(part?.kind === 'part')
+  assert.equal(renderToStaticMarkup(part.render(runtime)), '')
+  assert.ok(part.render({ ...runtime, ask: () => {} }))
+  assert.equal(answerText(source), 'about ₹250.')
 })
 
 test('render controls with the current inputs as later text arrives', () => {

@@ -1,20 +1,11 @@
 import { createOpenAI } from '@ai-sdk/openai'
-import { embedMany } from 'ai'
 import pg from 'pg'
-import { modelRegistry } from '../lib/model-registry'
-import { ragEmbeddingDim, ragEmbeddingModelId } from '../lib/rag-config'
-import { inBatches, readThreads } from '../lib/student-notes/read'
-import {
-  createNoteTables,
-  noteText,
-  savedThreads,
-  saveThread,
-  unreadThreads,
-} from '../lib/student-notes/store'
+import { ragEmbeddingDim } from '../lib/rag-config'
+import { learnThreads, noteModels } from '../lib/student-notes/learn'
+import { inBatches } from '../lib/student-notes/read'
+import { createNoteTables, savedThreads, unreadThreads } from '../lib/student-notes/store'
 
 const readers = 12
-const reader = modelRegistry.matching.modelId
-const models = `${reader} ${ragEmbeddingModelId} ${ragEmbeddingDim}`
 
 async function main() {
   const { REDDIT_DATABASE, DATABASE_URL2, OPENAI_API_KEY } = process.env
@@ -30,7 +21,7 @@ async function main() {
   const openai = createOpenAI({ apiKey: OPENAI_API_KEY })
   try {
     await createNoteTables(pool, ragEmbeddingDim)
-    const unread = await unreadThreads(pool, threads, models)
+    const unread = await unreadThreads(pool, threads, noteModels)
     const batches = inBatches(unread)
     console.log(
       `${threads.length} threads saved, ${unread.length} to read in ${batches.length} batches`
@@ -43,22 +34,8 @@ async function main() {
       for (const batch of queue)
         try {
           const signal = AbortSignal.timeout(120_000)
-          const notes = await readThreads(openai(reader), batch, signal)
-          const all = [...notes.values()].flat()
-          const { embeddings } = await embedMany({
-            model: openai.embedding(ragEmbeddingModelId),
-            values: all.map(noteText),
-            abortSignal: signal,
-          })
-          const vectors = new Map(all.map((note, i) => [note, embeddings[i]]))
-          for (const thread of batch) {
-            const found = notes
-              .get(thread.id)!
-              .map(note => ({ ...note, vector: vectors.get(note)! }))
-            const client = await pool.connect()
-            await saveThread(client, thread, found, models).finally(() => client.release())
-          }
-          kept += all.length
+          const notes = await learnThreads(openai, pool, batch, signal)
+          kept += notes.length
         } catch (error) {
           failed++
           console.error('Batch failed:', error instanceof Error ? error.message : 'unknown error')

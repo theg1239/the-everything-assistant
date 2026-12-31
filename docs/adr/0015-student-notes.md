@@ -14,5 +14,7 @@ The knowledge base says what is official. Students also want to know what a host
 - Comments are saved and read in the order of the page, each reply under the comment it answers. Sorted by votes, four in ten replies stood under someone else’s comment, so who agreed with what was partly wrong.
 - A thread is read again when its text, its comments, our instructions or a model change. New votes alone do not count.
 - Each thread is saved in one transaction, so a run that stops carries on where it was. Writers often collide while the vector index splits, so a collision is tried again.
-- The app has no address for this and never contacts the forum. `services/deep-search` saves threads and only runs when someone starts it.
+- When an answer rests on old or few notes, the chat model may end it with a small card that asks a signed-in student whether it is still true. The model decides when, and writes the claim. It is a part of the answer, so it adds no wait.
+- An answer to that card waits in `student_tips` until an admin passes it on or drops it in `/mgmt/tips`, because one person could otherwise tell everyone something false. Passing it on reads it like a forum thread, under the same rules, and removes who said it. Dropping it, or deleting the account before that, deletes it.
+- The app never contacts the forum. `services/deep-search` saves threads and only runs when someone starts it.
 - The saved threads have no embeddings and no lowest score. Only notes are searched, and the model decides what a quiet thread is worth.

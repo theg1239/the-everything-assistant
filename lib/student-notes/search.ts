@@ -36,7 +36,7 @@ export const noteLine = ({ claim, campus, agree, disagree, postedAt }: FoundNote
   `${postedAt.toISOString().slice(0, 7)}, campus ${campus}, ${agree} agree, ${disagree} disagree: ${claim}`
 
 const withLink = (note: FoundNote) =>
-  `${noteLine(note)} https://www.reddit.com/comments/${note.thread.replace('t3_', '')}`
+  `${noteLine(note)} ${note.thread.startsWith('t3_') ? `https://www.reddit.com/comments/${note.thread.slice(3)}` : 'no link, a student told this app'}`
 
 export async function searchStudentNotes(
   question: string,

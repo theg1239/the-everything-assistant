@@ -1,7 +1,7 @@
 import { registry } from '../answers/registry'
 
 const parts = Object.entries(registry)
-  .filter(([name]) => name !== 'Result')
+  .filter(([name]) => name !== 'Result' && name !== 'StillTrue')
   .map(
     ([name, part]) => '<' + name + (part.description.startsWith('>') ? '' : ' ') + part.description
   )

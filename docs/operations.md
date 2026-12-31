@@ -11,6 +11,7 @@
 | Limits        | Messages, guests, web searches, study pages, emails                                     |
 | Models        | Which model does which job. A choice is saved only after it answers a test              |
 | People        | Find someone, see their use, reset limits, pause, sign out everywhere, read their chats |
+| Tips          | Answers to "is this still true?", to pass on to other students or drop                  |
 | Announcements | A note that opens once for each person, for two weeks                                   |
 
 A change applies within 15 seconds. The first page someone opens after it may still show a button that no longer works, and the next one is right. Reading somebody's chats is for solving their problem, nothing else.

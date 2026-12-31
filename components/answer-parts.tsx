@@ -123,6 +123,17 @@ export function Columns({ children }: Runtime) {
   )
 }
 
+const TipCard = lazy(() => import('./still-true'))
+
+export function StillTrue({ id, data, ask }: Props<'StillTrue'>) {
+  if (!ask) return null
+  return (
+    <Suspense fallback={<div className="min-h-[8.5rem]" />}>
+      <TipCard id={id} claim={data.claim} />
+    </Suspense>
+  )
+}
+
 const Bars = lazy(() => import('./hub/chart'))
 
 export function Chart(props: Props<'Chart'>) {

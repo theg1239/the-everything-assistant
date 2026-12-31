@@ -9,6 +9,7 @@ const tabs = [
   ['/mgmt/limits', 'limits'],
   ['/mgmt/models', 'models'],
   ['/mgmt/people', 'people'],
+  ['/mgmt/tips', 'tips'],
   ['/mgmt/announcements', 'news'],
 ] as const
 

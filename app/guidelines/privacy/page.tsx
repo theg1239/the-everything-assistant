@@ -10,7 +10,7 @@ export const metadata = linkPreview('home', {
 
 export default function PrivacyPolicyPage() {
   return (
-    <PublicShell at="mb" title="privacy policy" note="effective 30 december 2026">
+    <PublicShell at="mb" title="privacy policy" note="effective 31 december 2026">
       <div className="grid gap-10 text-[1.0625rem] leading-[1.7] text-muted-foreground">
         <section className="grid gap-x-12 gap-y-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] [&>*]:max-w-[42rem] [&>*:not(h2)]:lg:col-start-2">
           <h2 className="text-xl leading-snug text-foreground">1. Introduction</h2>
@@ -48,6 +48,10 @@ export default function PrivacyPolicyPage() {
               and memories at any time. Deleting your account deletes all three.
             </li>
             <li>Files fetched from VTOP are deleted after about 30 days.</li>
+            <li>
+              If you answer whether something is still true, we read your answer before using it.
+              What we keep is passed on to other students without your name.
+            </li>
             <li>
               Your VTOP password is encrypted on our server (AES-256-GCM), never stored in
               plaintext, used only to fetch your VTOP data and send requests you approve, and

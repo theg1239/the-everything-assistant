@@ -3,6 +3,7 @@ import { indiaDay } from './campus/time'
 import { termNow } from './data/academic-calendar'
 
 const parts = Object.entries(registry)
+  .filter(([tag]) => tag !== 'StillTrue')
   .map(([tag, { description }]) => `<${tag}${description.startsWith('>') ? '' : ' '}${description}`)
   .join('\n')
 
@@ -43,6 +44,7 @@ export function chatInstructions(session: Session, now: Date) {
     ? ''
     : [
         'signed in.',
+        `when what students said is old or came from only one or two of them, and someone living here would know how it is now, end with <StillTrue ${registry.StillTrue.description} on its own line. claim is the one thing most worth checking, worded so it makes sense alone: a price, a time, a place or who runs something, which can be right or out of date, never an opinion. it shows two buttons, so don't ask in words too. never for official facts or their own records, and never again once this conversation has shown one.`,
         session.memoryEnabled
           ? 'saved notes hold what they told you about themselves. what they say now outranks them.'
           : 'memory is off.',

@@ -3,6 +3,7 @@ import test from 'node:test'
 import pg from 'pg'
 import { MockLanguageModelV4 } from 'ai/test'
 import { inBatches, readThreads, type StudentNote } from '../lib/student-notes/read'
+import { tipThread } from '../lib/student-notes/learn'
 import { nearestNotes, noteLine } from '../lib/student-notes/search'
 import {
   createNoteTables,
@@ -75,6 +76,15 @@ test('each note goes to the thread it came from, and quiet threads get none', as
     ]
   )
   await assert.rejects(readThreads(answering([{ number: 3, notes: [note] }]), threads))
+})
+
+test('a student’s answer becomes a thread that never points back to them', () => {
+  const tip = { id: 'tip-of-asha', claim: 'A taxi is ₹250.', createdAt: new Date('2026-12-31') }
+  const changed = tipThread({ ...tip, correction: 'now ₹400, call 98765 43210' })
+  assert.match(changed.id, /^tip_[0-9a-f]{24}$/)
+  assert.match(threadText(changed), /posted 2026-12: Is this still true\? A taxi is ₹250\./)
+  assert.match(threadText(changed), /now ₹400, call \[number\]/)
+  assert.match(threadText(tipThread({ ...tip, correction: null })), /Yes, this is still true\./)
 })
 
 test('batches keep every thread once and give a long one its own', () => {

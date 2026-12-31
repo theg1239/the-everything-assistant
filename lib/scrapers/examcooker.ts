@@ -117,10 +117,8 @@ function extractYearInfo(title: string): { academicYear?: string; year?: string 
     const start = normalizeYear(rangeMatch[1])
     const end = normalizeYear(rangeMatch[2])
     if (start && end) {
-      return {
-        academicYear: `${start}-${end}`,
-        year: Number(end) === Number(start) + 1 ? `${start}-${end}` : start,
-      }
+      const year = Number(end) === Number(start) + 1 ? `${start}-${end}` : start
+      return { academicYear: year, year }
     }
   }
 

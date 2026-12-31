@@ -166,7 +166,7 @@ export const COURSE_MAP: { [key: string]: string } = {
   BECE202L: 'Signals and Systems',
   BECE203L: 'Circuit Theory',
   BECE204L: 'Microprocessors and Microcontrollers',
-  BECE205L: 'Electronic Devices and Circuits',
+  BECE205L: 'Engineering Electromagnetics',
   BECE206L: 'Analog Circuits',
   BECE207L: 'Random Processes',
   BECE208E: 'Data Structures and Algorithms',

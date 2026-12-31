@@ -49,17 +49,27 @@ export const descriptions = {
   },
   findPastPapers: {
     description:
-      'Find previous exam papers by course code or name, distinct from current exam dates or enrolled class materials. A name returns papers for every likely course, so never ask for a code first. Link up to three per course with exam, slot and year unless asked for more. Pass every exam, term and year they name, on follow-ups too, because the card shows whatever this returns. If nothing matches, `instead` lists what exists: name those years or exams and let them choose, without searching again. If `unavailable` is set, say more papers may exist. Model papers are already left out when an exam is given.',
+      'Find previous exam papers by course code or name, distinct from current exam dates or enrolled class materials. A name returns papers for every likely course, so never ask for a code first. Link up to three per course with exam, slot and year unless asked for more. Pass every exam, term and year they name, on follow-ups too, because the card shows whatever this returns. If nothing matches, `instead` lists what exists: name those years or exams and let them choose, without searching again. If `unavailable` is set, say more papers may exist. Model papers are left out unless model is true.',
     course:
       'Course code, or words from the official title. Spell out nicknames, e.g. operating systems for OS.',
     examType: 'Requested exam only. Omit for all types.',
+    model: 'True only when they ask for model, mock or sample papers.',
     year: 'Four-digit calendar year the exam was held in, or the first of several. Fall 2025-26 is year 2025 with term fall, winter 2025-26 is year 2026 with term winter. Omit only when they name no year or semester.',
     lastYear: 'Last calendar year when they give a range such as 2019 to 2023.',
     term: 'Only when they name a term.',
   },
+  thinkFirst: {
+    description:
+      'Take a moment to think before answering. Call it once, first, for a problem that takes several steps of derivation, proof, algebra, calculus, circuits, scheduling or algorithm tracing, where a slip early on would spoil the result. Read the paper or look things up before it if you need to. Never for a lookup, a plan, a definition, short arithmetic or advice.',
+  },
+  readPastPapers: {
+    description:
+      'Read the questions inside papers findPastPapers returned, to type them out, solve them, find topics that repeat or quiz from them. Pick up to four that fit best and say which ones you read. Not for a plain request for papers. For a link on examcooker.acmvit.in use webExtract instead, and for `missed` links say you could not open them.',
+    urls: 'Paper links exactly as findPastPapers returned them.',
+  },
   calculate: {
     description:
-      'Exact arithmetic. Use it before stating any gpa, cgpa, average, percentage, required mark or other sum with more than one step, then give its numbers. Send every sum you need at once.',
+      'Exact arithmetic. Use it before stating any gpa, cgpa, average, percentage, required mark or other sum with more than one step, then give its numbers. Send every sum you need at once. A cgpa covers registered credits, so points so far are cgpa x registered credits. A failed or debarred course is already in there at 0 points, and clearing it adds its new points without adding its credits again. So the average still needed is over the credits not yet registered plus the backlog, and (target x all credits - cgpa x registered) is what those must earn.',
     sums: 'Numbers with + - * / %, parentheses, and min max round floor ceil abs, such as (9*4+8*3)/7.',
   },
   countDays: {
@@ -144,7 +154,7 @@ export const descriptions = {
   },
   continueVTOP: {
     description:
-      'Read a task, pass the student’s own answer to an open file or record choice, or change an open leave, night slip or facility draft. For a draft pass only what they want different in changes. Cannot submit.',
+      'Read a task, pass the student’s own answer to an open file or record choice as the label it means from \`matches\`, or change an open leave, night slip or facility draft. For a draft pass only what they want different in changes. Cannot submit.',
   },
   musicPlayer: {
     description:

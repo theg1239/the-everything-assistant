@@ -2,6 +2,7 @@
 
 ## Decided
 
+- The chat model answers without thinking, which keeps replies fast. It calls `thinkFirst` when a problem takes several steps of working, and the rest of that reply runs at medium effort (`lib/think-first.ts`). Without it, a sign lost in the first line of a derivation went unnoticed.
 - `lib/model-registry.ts` holds the defaults, and the control room can change them. Claude always thinks a little, so its lowest effort is `low`.
 - Guest chat stays with OpenAI, because guests may search once with OpenAI's own web search. Decisions and embeddings exist only there too.
 - A safety filter can stop a harmless question. `fallbacks: 'default'` lets another Claude answer it (`lib/ai.ts`).

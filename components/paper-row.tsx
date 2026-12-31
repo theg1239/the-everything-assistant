@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from '@/components/icons'
 import { webUrl } from '@/lib/output-url'
 import { yearsHeld } from '@/lib/papers/held-in'
+import { isPractice } from '@/lib/scrapers/exam-type'
 import { cn } from '@/lib/utils'
 import { FileLink } from './file-link'
 import { fileNumbers } from './artifacts/paper-files'
@@ -27,11 +28,13 @@ export const EXAM_TYPE_ORDER = [
   'CAT',
   'Quiz',
   'Mid-term',
+  'Model papers',
   'Other',
 ] as const
 
 export function normalizeExamLabel(...labels: (string | undefined)[]): string {
   const text = labels.filter(Boolean).join(' ').toLowerCase()
+  if (isPractice(text)) return 'Model papers'
   if (/\bcat[-\s]?1\b/.test(text)) return 'CAT-1'
   if (/\bcat[-\s]?2\b/.test(text)) return 'CAT-2'
   if (/\bfat\b|\bfinal\b/.test(text)) return 'FAT'

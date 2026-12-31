@@ -50,6 +50,8 @@ Defined in `lib/tools.ts` and the files it uses.
 | `getFacultyInfo`                                           | `public/faculty.json`                              | yes    |
 | `getSyllabus`                                              | `public/syllabi.json`                              | yes    |
 | `findPastPapers`                                           | Our archive and two other sites                    | yes    |
+| `readPastPapers`                                           | The questions inside papers it found               | yes    |
+| `thinkFirst`                                               | Nothing. The rest of the reply thinks at medium    | yes    |
 | `getMessMenu`                                              | The current menus                                  | yes    |
 | `getPlacementInfo`                                         | `public/placements`                                |        |
 | `queryVTOP`, `getVTOPFiles`, `requestVTOP`, `continueVTOP` | VTOP, see [VTOP](vtop.md)                          |        |

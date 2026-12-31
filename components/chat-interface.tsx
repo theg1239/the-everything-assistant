@@ -669,7 +669,7 @@ function PureChatInterfaceComponent({
     const view = content?.parentElement
     if (!content || !view) return
     let still: ReturnType<typeof setTimeout>
-    const atBottom = () => view.scrollHeight - view.clientHeight - view.scrollTop <= 120
+    const atBottom = () => view.scrollHeight - view.clientHeight - view.scrollTop <= 24
     const check = () => setIsAtBottom(atBottom())
     const scrolled = () => {
       check()

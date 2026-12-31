@@ -27,7 +27,7 @@ export function modelView(card: TaskCard) {
     status: card.status,
     message: card.message,
     count: card.options?.length ?? card.files?.length,
-    matches: card.options?.slice(0, 4).map(o => o.label),
+    matches: card.options?.slice(0, 8).map(o => o.label),
     chosen: card.choices?.map(c => c.label),
     data: (card.structured_data ? JSON.stringify(card.structured_data) : card.data)?.slice(0, 6000),
     fields:
@@ -38,7 +38,7 @@ export function modelView(card: TaskCard) {
     next: card.fields
       ? 'the card shows these values, and later whether it was sent. never mention sending. confirm only a value they asked to change, as it is here.'
       : card.status === 'select'
-        ? 'the card asks them to choose and says how. your text stays after they have chosen, so never mention choosing, the card or what to pick. say in a few words what this is about, or nothing.'
+        ? 'the card asks them to choose and says how. your text stays after they have chosen, so never mention choosing, the card or what to pick. say in a few words what this is about, or nothing. nothing has been read yet, so never say here it is. if they named one that is not in matches and count is no more than what you see, say vtop does not list it.'
         : card.errorKind === 'not_enrolled'
           ? 'if they meant one of their own courses by another name, ask again with its title from the saved records. otherwise say it is not one of their courses this semester and offer an earlier semester, or notes written by you.'
           : undefined,
@@ -66,13 +66,12 @@ async function* executeTask(
             action: 'review',
             fields: changedFields(card.fields, input.changes),
           })
-        else if (
-          card?.status === 'select' &&
-          input.answer &&
-          request.toLowerCase().includes(input.answer.toLowerCase())
-        ) {
+        else if (card?.status === 'select' && input.answer && request) {
           const answer = input.answer.toLowerCase()
-          const matches = card.options?.filter(o => o.label.toLowerCase().includes(answer))
+          const labelled = card.options?.filter(o => o.label.toLowerCase() === answer)
+          const matches = labelled?.length
+            ? labelled
+            : card.options?.filter(o => o.label.toLowerCase().includes(answer))
           if (matches?.length === 1)
             card = await changeTask(ctx, card.taskId, card.revision, {
               action: 'select',

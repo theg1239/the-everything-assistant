@@ -24,7 +24,7 @@ export function loadGuestPolicyConfig(env: Record<string, string | undefined> = 
     perIpLimit: setting('GUEST_IP_DAILY_LIMIT', 300),
     globalDailyLimit: setting('GUEST_GLOBAL_DAILY_LIMIT', 5000),
     windowSeconds: setting('GUEST_QUOTA_WINDOW_SECONDS', 86400),
-    maxOutputTokens: Math.min(4096, Math.max(1000, setting('GUEST_MAX_OUTPUT_TOKENS', 2500))),
+    maxOutputTokens: Math.min(4096, Math.max(1000, setting('GUEST_MAX_OUTPUT_TOKENS', 4096))),
     perGuestWebSearchLimit: setting('GUEST_WEB_SEARCH_DAILY_LIMIT', 3),
     globalWebSearchDailyLimit: setting('GUEST_GLOBAL_WEB_SEARCH_DAILY_LIMIT', 500),
   }

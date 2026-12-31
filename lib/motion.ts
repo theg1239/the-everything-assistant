@@ -13,7 +13,7 @@ if (typeof document !== 'undefined') {
   )
 }
 
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function approach(node: HTMLElement | null) {
   if (!node || !pressed || still()) return

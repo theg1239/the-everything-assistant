@@ -15,6 +15,7 @@ import { closeMCPClients, fetchMCPTools } from '@/lib/mcp-server'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { createVITTools } from '@/lib/tools'
 import { quizNote } from '@/lib/quiz-picks'
+import { deeperAfterAsking } from '@/lib/think-first'
 import { readSettings } from '@/lib/settings'
 import { enforceUserRateLimit, UserPausedError, UserRateLimitError } from '@/lib/user-rate-limiter'
 import { createBackgroundTasks } from './lib/background'
@@ -131,7 +132,11 @@ export async function POST(req: Request) {
               delete tools.forgetMemories
             }
             const role = payload.thinkHarder && features.thinkHarder ? 'thinkHarder' : 'chat'
-            const [model, options] = await Promise.all([languageModel(role), providerOptions(role)])
+            const [model, options, deeper] = await Promise.all([
+              languageModel(role),
+              providerOptions(role),
+              deeperAfterAsking(role),
+            ])
             const start = () =>
               streamText({
                 model,
@@ -144,8 +149,10 @@ export async function POST(req: Request) {
                 maxOutputTokens:
                   Number.parseInt(process.env.OPENAI_MAX_OUTPUT_TOKENS || '', 10) || 8000,
                 stopWhen: isStepCount(TOOL_STEPS + 1),
-                prepareStep: ({ stepNumber }) =>
-                  stepNumber >= TOOL_STEPS ? { toolChoice: 'none', activeTools: [] } : {},
+                prepareStep: ({ stepNumber, steps }) => ({
+                  ...deeper(steps),
+                  ...(stepNumber >= TOOL_STEPS ? { toolChoice: 'none', activeTools: [] } : {}),
+                }),
                 onStepEnd({ finishReason, usage, stepNumber }) {
                   const { cachedInputTokens, ...counts } = normalizeTokenUsage(usage)
                   background.track(

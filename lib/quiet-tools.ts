@@ -5,4 +5,5 @@ export const quietTools = [
   'askToSignIn',
   'calculate',
   'countDays',
+  'thinkFirst',
 ]

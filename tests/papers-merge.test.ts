@@ -58,6 +58,7 @@ test('a paper is listed under the calendar year it was held in', () => {
   assert.deepEqual(yearsHeld('2024-25', 'Fall'), ['2024'])
   assert.deepEqual(yearsHeld('2024-2025'), ['2024', '2025'])
   assert.deepEqual(yearsHeld('2023'), ['2023'])
+  assert.deepEqual(yearsHeld('2023-2093', 'CSI2002 CAT-2'), ['2023'])
   const { items } = papers.parse({ papers: [paper('1', 'FAT')] })
   assert.deepEqual(items[0]?.years, ['2025'])
 })

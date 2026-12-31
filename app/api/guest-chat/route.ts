@@ -21,6 +21,7 @@ import { createBackgroundTasks } from '@/app/api/chat/lib/background'
 import { readSettings } from '@/lib/settings'
 import type { Settings } from '@/lib/settings/schema'
 import { createVITTools } from '@/lib/tools'
+import { deeperAfterAsking } from '@/lib/think-first'
 import { saveTokenUsage } from '@/lib/db'
 import { normalizeTokenUsage } from '@/lib/token-usage'
 import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
@@ -55,6 +56,8 @@ const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'planTimetable',
   'getCampusInfo',
   'findPastPapers',
+  'readPastPapers',
+  'thinkFirst',
   'calculate',
   'countDays',
 ])
@@ -215,6 +218,7 @@ export async function POST(req: Request) {
 
     let finalStepUsageSaved: Promise<boolean> = Promise.resolve(false)
     const options = await providerOptions('guestChat')
+    const deeper = await deeperAfterAsking('guestChat')
     const result = streamText({
       model: await languageModel('guestChat'),
       instructions: chatInstructions({ guest: true, web: search.allowed }, new Date()),
@@ -229,10 +233,12 @@ export async function POST(req: Request) {
           maxToolCalls: 1,
         },
       },
-      prepareStep: () =>
-        !refundSearch
-          ? { activeTools: Object.keys(tools).filter(name => name !== 'web_search') }
-          : {},
+      prepareStep: ({ steps }) => ({
+        ...deeper(steps),
+        ...(!refundSearch && {
+          activeTools: Object.keys(tools).filter(name => name !== 'web_search'),
+        }),
+      }),
       onError: ({ error }) => console.error('Guest chat streaming error:', error),
       onStepEnd: ({ finishReason, usage, stepNumber, toolCalls }) => {
         if (toolCalls.some(call => call.toolName === 'web_search')) refundSearch = undefined

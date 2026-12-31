@@ -46,16 +46,25 @@ export function readStoredGuestSession(
   const messages: unknown[] = Array.isArray(data.messages) ? data.messages : []
   if (messages.some(m => isRecord(m) && isRecord(m.metadata) && m.metadata.sharedHistory === true))
     return null
+  const kept = messages.filter(
+    (m): m is AppUIMessage =>
+      isRecord(m) &&
+      typeof m.id === 'string' &&
+      (m.role === 'user' || m.role === 'assistant') &&
+      Array.isArray(m.parts) &&
+      m.parts.every(isRecord)
+  )
+  const last = kept.at(-1)
+  if (last?.role === 'user')
+    kept.push({
+      id: `${last.id}-reply`,
+      role: 'assistant',
+      parts: [],
+      metadata: { retryable: true },
+    })
   return {
     chatId: typeof data.chatId === 'string' ? data.chatId : '',
-    messages: messages.filter(
-      (m): m is AppUIMessage =>
-        isRecord(m) &&
-        typeof m.id === 'string' &&
-        (m.role === 'user' || m.role === 'assistant') &&
-        Array.isArray(m.parts) &&
-        m.parts.every(isRecord)
-    ),
+    messages: kept,
     draft: typeof data.draft === 'string' ? data.draft : '',
     quota: quota && quota.resetAt > now ? quota : null,
     pendingQuestion: sanitizePendingGuestQuestion(data.pendingQuestion),

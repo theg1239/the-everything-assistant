@@ -43,7 +43,7 @@ test('ambiguous names wait, exact timetable names win, and module filters keep e
     options: rows,
   })
   assert.equal(view.count, 60)
-  assert.equal(view.matches?.length, 4)
+  assert.equal(view.matches?.length, 8)
   assert.doesNotMatch(JSON.stringify(view), /lecture 59|continuation/)
 })
 

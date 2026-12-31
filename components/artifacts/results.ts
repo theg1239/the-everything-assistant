@@ -261,6 +261,7 @@ const tools = {
   ],
   askPaperQuestion: ['papers', r => fallback(r, 'askPaperQuestion')],
   indexPastPapers: ['papers', fallback],
+  readPastPapers: ['the papers', fallback],
   webSearch: ['the web', fallback],
   web_search: ['the web', fallback],
   webExtract: ['web page', fallback],

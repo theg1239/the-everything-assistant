@@ -121,3 +121,21 @@ test('an old shared preview never replaces a guest chat or imports on sign-in', 
   assert.equal(readStoredGuestSession(storage), null)
   await attemptGuestSessionImport(storage, async () => assert.fail('imported a public chat'))
 })
+
+test('a question left without a reply comes back with a way to retry, and is imported alone', async () => {
+  const storage = createMemoryStorage()
+  writeStoredGuestSession(storage, {
+    chatId: 'c1',
+    messages: [{ id: 'q', role: 'user', parts: [{ type: 'text', text: 'explain deadlock' }] }],
+    draft: '',
+    pendingQuestion: null,
+    quota: null,
+  })
+  const reply = readStoredGuestSession(storage)?.messages.at(-1)
+  assert.equal(reply?.role, 'assistant')
+  assert.equal(reply?.metadata?.retryable, true)
+  await attemptGuestSessionImport(storage, async (_, init) => {
+    assert.equal(JSON.parse(String(init?.body)).messages.length, 1)
+    return Response.json({ chatId: 'c2' })
+  })
+})

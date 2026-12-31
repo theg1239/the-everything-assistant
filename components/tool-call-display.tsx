@@ -83,7 +83,16 @@ function Lookup({ tool, onLoginClick, onPlacementSearch }: Actions & { tool: Too
   const rejected = login && result.data === 'auth_rejected'
   const failed = error || result?.type === 'error' || rejected
   const searched = ['findPastPapers', 'webSearch', 'web_search'].includes(name)
-  const verb = pending ? (searched ? 'searching' : 'checking') : searched ? 'searched' : 'checked'
+  const reads = name === 'readPastPapers'
+  const verb = pending
+    ? searched
+      ? 'searching'
+      : reads
+        ? 'reading'
+        : 'checking'
+    : searched
+      ? 'searched'
+      : 'checked'
   const summary = failed
     ? 'couldn’t check ' + label
     : login
@@ -232,6 +241,7 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
   for (const [index, tool] of toolCalls.entries()) {
     const name = tool.toolName || ''
     if (internal.has(name) || name.startsWith('mcp_') || asRecord(tool.result)?.hidden) continue
+    if (name === 'readPastPapers' && asRecord(tool.result)?.success) continue
     const key = name + ':' + (tool.toolCallId || tool.id || index)
     const current = calls.get(key)
     if (current && (current.result !== undefined || tool.result === undefined)) continue

@@ -138,6 +138,25 @@ test('paper filters include older papers and distinguish files before pagination
   })
 })
 
+test('model papers appear only when they are asked for', async t => {
+  delete process.env.PAPERS_DATABASE_URL
+  delete process.env.EXAMCOOKER_API_KEY
+  process.env.SHARED_PAPERS_URL = 'https://shared.test/api/papers'
+  const papers = ['CAT-1', 'Model CAT-1', 'Model FAT'].map((exam, i) => ({
+    subject: 'Data Structures and Algorithms [BCSE202L]',
+    file_url: `https://example.test/${i}.pdf`,
+    exam,
+    year: '2024',
+  }))
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: { papers } }))
+  const exams = async (filters: object) => {
+    const found = await card('findPastPapers', { course: 'BCSE202L', ...filters })
+    return found.type === 'papers' ? found.data.items.map(p => p.exam) : []
+  }
+  assert.deepEqual(await exams({}), ['CAT-1'])
+  assert.deepEqual(await exams({ model: true, examType: 'fat' }), ['MODEL FAT'])
+})
+
 test('one dish lookup searches beyond a week and stops at the last published day', async t => {
   const menu = [
     { date: '2026-12-20', menu: [{ type: 2, menu: 'Rice' }] },

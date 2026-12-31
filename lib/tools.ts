@@ -6,7 +6,7 @@ import * as z from 'zod'
 import { searchPapers } from './papers/search'
 import { heldWithin, paperKinds } from './papers/held-in'
 import { breakNames, countDays } from './data/academic-calendar'
-import { EXAM_TYPES } from './scrapers/exam-type'
+import { EXAM_TYPES, examName, isPractice } from './scrapers/exam-type'
 import { scrapePlacementInfo } from './scrapers/placement-scraper'
 import { getMessMenu, formatMenuItems, organizeMenuByMealType } from './scrapers/mess-menu-scraper'
 import {
@@ -293,6 +293,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       .enum(['fall', 'winter', 'summer'])
       .optional()
       .describe(descriptions.findPastPapers.term),
+    model: z.boolean().optional().describe(descriptions.findPastPapers.model),
   })
 
   const sendIssue = async (input: unknown, message: string, signal?: AbortSignal) => {
@@ -355,16 +356,24 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
     findPastPapers: tool({
       description: descriptions.findPastPapers.description,
       inputSchema: findPastPapersInputSchema,
-      execute: async ({ course, examType, year, lastYear, term }, { abortSignal }) => {
+      execute: async (
+        { course, examType, year, lastYear, term, model = false },
+        { abortSignal }
+      ) => {
         try {
           const {
             codes,
             papers: found,
             unavailable,
-          } = await searchPapers(course, examType, undefined, abortSignal)
-          const papers = found.filter(paper => heldWithin(paper, { year, lastYear, term }))
+          } = await searchPapers(course, model ? undefined : examType, undefined, abortSignal)
+          const papers = found.filter(
+            paper =>
+              isPractice(paper.examType, paper.title) === model &&
+              heldWithin(paper, { year, lastYear, term }) &&
+              (!model || !examType || examName(paper.examType).includes(examType))
+          )
           const instead =
-            papers.length || !codes.length || !(examType || year || term)
+            papers.length || !codes.length
               ? undefined
               : paperKinds(
                   found.length
@@ -416,6 +425,37 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             [examples.length < papers.length ? 'someOfThePapers' : 'papers']: examples,
           }),
         }
+      },
+    }),
+    thinkFirst: tool({
+      description: descriptions.thinkFirst.description,
+      inputSchema: z.object({}),
+      execute: async () => ({ success: true }),
+    }),
+    readPastPapers: tool({
+      description: descriptions.readPastPapers.description,
+      inputSchema: z.object({
+        urls: z.array(z.string().max(500)).min(1).max(4).describe(descriptions.readPastPapers.urls),
+      }),
+      execute: async ({ urls }, { abortSignal }) => {
+        const { readPaper } = await import('./papers/read')
+        const signal = AbortSignal.any([
+          AbortSignal.timeout(60_000),
+          ...(abortSignal ? [abortSignal] : []),
+        ])
+        const papers = await Promise.all(
+          [...new Set(urls)].map(async url => ({
+            url,
+            questions: await readPaper(url, userId, signal).catch(error => {
+              abortSignal?.throwIfAborted()
+              console.error('[readPastPapers] failed', error)
+              return null
+            }),
+          }))
+        )
+        const read = papers.filter(paper => paper.questions)
+        const missed = papers.filter(paper => !paper.questions).map(({ url }) => url)
+        return { success: read.length > 0, papers: read, ...(missed.length && { missed }) }
       },
     }),
     calculate: tool({

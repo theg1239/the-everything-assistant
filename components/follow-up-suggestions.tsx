@@ -1,9 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as z from 'zod'
 import { Suggestions } from '@/components/suggestions'
 import { readJson } from '@/lib/http'
+import { still } from '@/lib/motion'
+import { findScrollParent } from '@/lib/scroll-parent'
 
 const suggestionsResponseSchema = z.object({ suggestions: z.array(z.string()) })
 
@@ -48,6 +50,18 @@ export function FollowUpSuggestions({
     return () => controller.abort()
   }, [lastAssistantMessage, shown, lastUserMessage, conversationHistory])
 
+  const row = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const box = row.current
+    const view = findScrollParent(box)
+    if (!box || !view) return
+    const hidden = view.scrollHeight - view.clientHeight - view.scrollTop
+    if (hidden > 0 && hidden <= box.offsetHeight + 48)
+      view.scrollBy({ top: hidden, behavior: still() ? 'auto' : 'smooth' })
+  }, [suggestions])
+
   if (!suggestions.length) return null
-  return <Suggestions className="follow-ups" items={suggestions} onPick={onSuggestionClick} />
+  return (
+    <Suggestions ref={row} className="follow-ups" items={suggestions} onPick={onSuggestionClick} />
+  )
 }

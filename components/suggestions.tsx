@@ -1,16 +1,24 @@
+import type { Ref } from 'react'
 import { cn } from '@/lib/utils'
 
 export function Suggestions({
   items,
   onPick,
   className,
+  ref,
 }: {
   items: readonly string[]
   onPick: (text: string) => void
   className?: string
+  ref?: Ref<HTMLDivElement>
 }) {
   return (
-    <div className={cn('suggestions', className)} role="group" aria-label="suggested questions">
+    <div
+      ref={ref}
+      className={cn('suggestions', className)}
+      role="group"
+      aria-label="suggested questions"
+    >
       {items.map((text, i) => (
         <button
           key={text}

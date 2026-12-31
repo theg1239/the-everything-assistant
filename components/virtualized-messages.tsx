@@ -3,19 +3,13 @@ import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronUp } from '@/components/icons'
 import { MessageBubble, type MaximizedItem } from '@/components/message-bubble'
 import { messageTools, type AppUIMessage } from '@/lib/chat-message'
+import { isRecord } from '@/lib/json'
 import { quietTools } from '@/lib/quiet-tools'
+import { findScrollParent } from '@/lib/scroll-parent'
 import { FollowUpSuggestions } from '@/components/follow-up-suggestions'
 import { Button } from '@/components/ui/button'
 
 const RENDER_WINDOW = 50
-
-const findScrollParent = (element: HTMLElement | null): HTMLElement | null => {
-  for (let node = element?.parentElement ?? null; node; node = node.parentElement) {
-    const { overflowY } = window.getComputedStyle(node)
-    if (overflowY === 'auto' || overflowY === 'scroll') return node
-  }
-  return null
-}
 
 type ScrollAnchor = { container: HTMLElement; fromBottom: number }
 
@@ -30,6 +24,9 @@ const shownBy = (message: AppUIMessage) =>
     .map(tool => tool.toolName + ' ' + JSON.stringify(tool.result).slice(0, 2500))
     .join('\n')
     .slice(0, 5000)
+
+const awaitsChoice = (message: AppUIMessage) =>
+  messageTools(message).some(({ result }) => isRecord(result) && result.status === 'select')
 
 interface VirtualizedMessagesProps {
   messages: AppUIMessage[]
@@ -189,6 +186,7 @@ export const VirtualizedMessages = memo(
                   showFollowUpSuggestions &&
                   !isLoading &&
                   !/^<Ask>/m.test(lastAssistantMessage ?? '') &&
+                  !awaitsChoice(visibleMessages[lastAssistantIndex]!) &&
                   onSuggestionClick && (
                     <FollowUpSuggestions
                       lastAssistantMessage={lastAssistantMessage}

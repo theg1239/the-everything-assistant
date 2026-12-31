@@ -82,6 +82,7 @@ export default defineConfig(({ mode }) => ({
     domains: ['www.everything-assistant.com', 'everything-assistant.com'],
     triggers: [triggers.scheduled({ schedule: '*/5 * * * *' })],
     limits: { cpuMs: 30000 },
+    placement: { region: 'aws:ap-south-1' },
     assets: { notFoundHandling: 'none' },
     exports: {
       AccessState: exports.durableObject({ storage: 'sqlite' }),

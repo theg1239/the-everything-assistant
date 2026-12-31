@@ -16,6 +16,11 @@ The site moved from a Node host to Cloudflare Workers. One isolate serves many r
 - A stop button can reach a different isolate from the reply it stops, so `app/api/chat/lib/turn.ts` checks the row.
 - The VTOP session id of one operation travels in `AsyncLocalStorage` (`lib/vtop-session-id.ts`). Passwords never do.
 
+**Where it runs**
+
+- The Worker runs beside the database in Mumbai (`placement` in `cloudflare.config.ts`), not beside the visitor. A reply needs about ten queries before the model is asked, and from Europe each one cost over a tenth of a second. The visitor now crosses that distance once. Pictures and scripts still come from the nearest location. If the database moves, move this too.
+- What the model needs is read while the limits are checked and the question is saved (`app/api/chat/route.ts`). The first step of each reply records how long we took and how long the model took, in `token_usage.meta.waits`, so a slow reply can be blamed on the right one.
+
 **Node only pieces**
 
 - The Worker has no `public/` folder on disk. `lib/scrapers/placement-scraper.ts` reads the file on Node and fetches it elsewhere.

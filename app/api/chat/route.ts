@@ -38,6 +38,7 @@ function replyText(writer: UIMessageStreamWriter<AppUIMessage>, delta: string) {
 }
 
 export async function POST(req: Request) {
+  const asked = Date.now()
   const background = createBackgroundTasks()
   try {
     const session = await auth()
@@ -56,10 +57,14 @@ export async function POST(req: Request) {
       return Response.json({ error: 'INVALID_REQUEST' }, { status: 400 })
     }
 
-    await enforceUserRateLimit(userId)
     const chatId = payload.id?.trim() || generateId()
     const shareId = payload.messages?.[0]?.metadata?.shareId
-    const share = typeof shareId === 'string' ? await getChatShareWithMessages(shareId) : null
+    const known = buildMemoryContext(userId)
+    background.track('memory', known)
+    const [share] = await Promise.all([
+      typeof shareId === 'string' ? getChatShareWithMessages(shareId) : null,
+      enforceUserRateLimit(userId),
+    ])
     const turn = await beginTurn(userId, chatId, question, replaceFrom)
     const shared =
       share?.messages.map(({ role, content, id, toolInvocations }) => ({
@@ -98,7 +103,7 @@ export async function POST(req: Request) {
           let invocations: unknown[] = []
           let mcp: Awaited<ReturnType<typeof fetchMCPTools>> | undefined
           try {
-            const [memory, history] = await Promise.all([buildMemoryContext(userId), readable])
+            const [memory, history] = await Promise.all([known, readable])
             if (payload.mcpConfigs?.length) {
               mcp = await fetchMCPTools(payload.mcpConfigs).catch(() => undefined)
             }
@@ -127,8 +132,11 @@ export async function POST(req: Request) {
               providerOptions(role),
               deeperAfterAsking(role),
             ])
-            const start = () =>
-              streamText({
+            const waits: { ours?: number; model?: number } = {}
+            const start = () => {
+              const sent = Date.now()
+              waits.ours = sent - asked
+              return streamText({
                 model,
                 tools,
                 messages,
@@ -143,6 +151,10 @@ export async function POST(req: Request) {
                   ...deeper(steps),
                   ...(stepNumber >= TOOL_STEPS ? { toolChoice: 'none', activeTools: [] } : {}),
                 }),
+                onChunk({ chunk }) {
+                  if (/^(text|reasoning|tool-input)-/.test(chunk.type))
+                    waits.model ??= Date.now() - sent
+                },
                 onStepEnd({ finishReason, usage, stepNumber }) {
                   const { cachedInputTokens, ...counts } = normalizeTokenUsage(usage)
                   background.track(
@@ -153,13 +165,14 @@ export async function POST(req: Request) {
                       model: model.modelId,
                       stepIndex: stepNumber,
                       ...counts,
-                      meta: { finishReason, cachedInputTokens },
+                      meta: { finishReason, cachedInputTokens, ...(stepNumber === 0 && { waits }) },
                     })
                   )
                 },
                 onError: ({ error }) =>
                   console.error('the model stopped', error instanceof Error ? error.name : ''),
               }).toUIMessageStream<AppUIMessage>({ sendStart: false, onError: () => interrupted })
+            }
             const answer = await streamReply(start, writer, abortSignal)
             text = answer.text
             complete = answer.complete

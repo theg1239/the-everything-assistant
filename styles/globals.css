@@ -970,25 +970,13 @@
 @keyframes breathe {to {opacity: .45}}
 @keyframes appear {from {opacity: 0}}
 
-.thinking {display: inline-flex; align-items: center; gap: .625rem}
-.thinking path {stroke: hsl(var(--primary)); stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round}
-.thinking path + path {
-  fill: hsl(var(--primary));
-  fill-opacity: .1;
-  stroke-width: .8;
-  animation: room 1.6s ease-in-out infinite;
-}
-.thinking path:nth-child(3) {animation-delay: .4s}
-.thinking path:nth-child(4) {animation-delay: .8s}
-.thinking path:nth-child(5) {animation-delay: 1.2s}
-@keyframes room {0%, 60%, 100% {fill-opacity: .1} 25% {fill-opacity: 1}}
 .shimmer {
-  background: linear-gradient(100deg, hsl(var(--muted-foreground) / .62) 38%, hsl(var(--foreground)) 50%, hsl(var(--muted-foreground) / .62) 62%) 100% 0 / 260% 100%;
+  background: linear-gradient(100deg, hsl(var(--muted-foreground) / .7) 30%, hsl(var(--foreground)) 45% 55%, hsl(var(--muted-foreground) / .7) 70%) 100% 0 / 300% 100%;
   background-clip: text;
   color: transparent;
-  animation: shimmer 1.9s linear infinite;
+  animation: shimmer 1.5s linear infinite;
 }
-@keyframes shimmer {to {background-position: -60% 0}}
+@keyframes shimmer {to {background-position: -50% 0}}
 
 input[type=checkbox].accent-primary {
   appearance: none;
@@ -1180,7 +1168,7 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
     transform-origin: 100% 100%;
     animation: sent 320ms cubic-bezier(.2,.8,.25,1);
   }
-  .chat-turn[data-live] :is(.artifact, .thinking) {animation: rise 280ms cubic-bezier(.2,.8,.25,1)}
+  .chat-turn[data-live] .artifact {animation: rise 280ms cubic-bezier(.2,.8,.25,1)}
   .suggestions button {animation: rise 280ms cubic-bezier(.2,.8,.25,1) backwards}
   .chat-latest {animation: rise 200ms cubic-bezier(.2,.8,.25,1)}
   .chat-send[type=button] svg {animation: swap 200ms cubic-bezier(.2,.8,.25,1)}

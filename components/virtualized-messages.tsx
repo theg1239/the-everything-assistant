@@ -190,7 +190,7 @@ export const VirtualizedMessages = memo(
             {index === turns.length - 1 && (
               <>
                 {working && (
-                  <p className="py-3 text-sm">
+                  <p className="rise my-2 leading-[1.7]">
                     <Thinking>{working}</Thinking>
                   </p>
                 )}

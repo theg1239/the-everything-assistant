@@ -384,7 +384,6 @@ sports club, cycling club, trekking club, skating club, yoga club, fitness n bey
 - general: iste, institution of engineers (india), toastmasters (public speaking), oikos (sustainable business)
 
 ### major events
-
 riviera (cultural fest), from https://riviera.vit.ac.in, read on 31 december 2026:
 - riviera'27 is 11 to 14 february 2027. the winter 2026-27 calendar lists it as an event, not a holiday, so wait for a notice about classes
 - events are open to college students with a valid college id. registration is only on the riviera site, with no on-spot registration, and each college sends one team per event
@@ -405,11 +404,11 @@ from the career development centre charts on https://vit.ac.in/cdc-tracker and h
 - vit vellore super dream offers: 1,967 in 2023-24, 1,840 in 2024-25, 1,313 in 2025-26. dream offers: 1,341, 1,756 and 1,708
 - a dream offer pays ₹6 lakh a year or more, super dream ₹10 lakh or more, marquee ₹20 lakh or more
 - companies, all four campuses together: 868 in 2023-24, 1,079 in 2024-25, 1,016 in 2025-26
-- 2026 batch, all four campuses together with internships, on 18 june 2026: 12,010 offers, 10,212 students placed, 704 marquee offers, highest ₹1 crore
+- 2026 batch, all four campuses together with internships, on 18 june 2026: 12,010 offers, 10,212 students placed, 704 marquee offers, highest package ₹1 crore
 - after a super dream placement offer a student cannot sit for any other internship or placement. a super dream offer that is only an internship still allows dream and it services placements
 - after a dream placement offer they can still try for super dream. a restricted dream offer allows only companies paying ₹20 lakh or more
-- median pay of placed 4-year ug engineering students, from the university's nirf 2026 filing (https://vit.ac.in/files/nirf/Engineering-NIRF-2026.pdf): ₹9 lakh in 2022-23, ₹8.99 lakh in 2023-24, ₹6 lakh in 2024-25. the filing covers the university as one and does not split campuses
-- no average pay is published, and no placement rate is guaranteed
+- median package (yearly pay) of placed 4-year ug engineering students, from the university's nirf 2026 filing (https://vit.ac.in/files/nirf/Engineering-NIRF-2026.pdf): ₹9 lakh in 2022-23, ₹8.99 lakh in 2023-24, ₹6 lakh in 2024-25. the filing covers the university as one and does not split campuses
+- no average package is published, and no placement rate is guaranteed
 
 ## RANKINGS & ACCREDITATIONS
 

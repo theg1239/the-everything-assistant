@@ -25,7 +25,7 @@ Then [sync the knowledge base](#sync-the-knowledge-base) and release. Menus and 
 
 ## Knowledge base
 
-`lib/knowledge-base.ts` holds what changes slowly: rules, grading, hostels, places. Search works on pieces of about 200 tokens, so give each subject its own heading and make each paragraph readable alone.
+`lib/knowledge-base.ts` holds what changes slowly: rules, grading, hostels, places. Search works on pieces of up to 800 characters, each stored under the headings it came from (`scripts/knowledge-chunks.ts`). Give each subject its own heading, and use the words students use.
 
 ### Sync the knowledge base
 

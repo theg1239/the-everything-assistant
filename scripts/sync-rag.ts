@@ -1,6 +1,4 @@
 import { createHash } from 'crypto'
-import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters'
-import { encoding_for_model } from 'tiktoken'
 import pg from 'pg'
 import { getContextForAIPrompt } from '../lib/data'
 import { VIT_COMPREHENSIVE_KNOWLEDGE } from '../lib/knowledge-base'
@@ -9,6 +7,7 @@ import { createOpenAI } from '@ai-sdk/openai'
 import { embed } from 'ai'
 
 import { execFileSync } from 'node:child_process'
+import { knowledgeChunks } from './knowledge-chunks'
 import { syncGeneratedCorpus } from './rag-sync-transaction'
 
 async function assertCurrentHead(sha: string, branch: string) {
@@ -26,7 +25,12 @@ async function assertCurrentHead(sha: string, branch: string) {
 
 async function main() {
   const [confirm, branch] = process.argv.slice(2)
-  if (confirm !== '--confirm-sync' || !branch || !process.env.DATABASE_URL2 || !process.env.OPENAI_API_KEY) {
+  if (
+    confirm !== '--confirm-sync' ||
+    !branch ||
+    !process.env.DATABASE_URL2 ||
+    !process.env.OPENAI_API_KEY
+  ) {
     throw new Error('RAG sync requires --confirm-sync <branch>, DATABASE_URL2 and OPENAI_API_KEY')
   }
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
@@ -35,26 +39,10 @@ async function main() {
     getContextForAIPrompt({ includeAll: true, maxLength: 100000 }) +
     '\n\n' +
     VIT_COMPREHENSIVE_KNOWLEDGE
-  const encoder = encoding_for_model('gpt-3.5-turbo')
-  const splitter = new RecursiveCharacterTextSplitter({
-    separators: ['\n## ', '\n# ', '\n\n', '\n', ' ', ''],
-    chunkSize: 200,
-    chunkOverlap: 40,
-    lengthFunction: text => encoder.encode(text).length,
-  })
-  const documents = await splitter.createDocuments([raw])
-  encoder.free()
-  if (!documents.length) throw new Error('RAG corpus is empty')
+  const chunks = await knowledgeChunks(raw)
+  if (!chunks.length) throw new Error('RAG corpus is empty')
   const hash = createHash('sha256')
-    .update(
-      JSON.stringify({
-        raw,
-        model: ragEmbeddingModelId,
-        dimension: ragEmbeddingDim,
-        chunkSize: 200,
-        overlap: 40,
-      })
-    )
+    .update(JSON.stringify({ chunks, model: ragEmbeddingModelId, dimension: ragEmbeddingDim }))
     .digest('hex')
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL2, max: 1 })
   const client = await pool.connect()
@@ -62,7 +50,7 @@ async function main() {
     const result = await syncGeneratedCorpus({
       client,
       hash,
-      count: documents.length,
+      count: chunks.length,
       commit: sha,
       model: ragEmbeddingModelId,
       assertCurrentHead: () => assertCurrentHead(sha, branch),
@@ -71,23 +59,23 @@ async function main() {
           ragEmbeddingModelId
         )
         const rows: Array<{ text: string; vector: number[] }> = []
-        for (const doc of documents) {
-          const { embedding } = await embed({ model: embeddingModel, value: doc.pageContent })
+        for (const text of chunks) {
+          const { embedding } = await embed({ model: embeddingModel, value: text })
           if (
             embedding.length !== ragEmbeddingDim ||
             embedding.some(value => !Number.isFinite(value))
           ) {
             throw new Error('Unexpected embedding dimension or value')
           }
-          rows.push({ text: doc.pageContent.trim(), vector: embedding })
+          rows.push({ text, vector: embedding })
         }
         return rows
       },
     })
     console.log(
       result === 'current'
-        ? `RAG corpus already current (${documents.length} chunks)`
-        : `RAG corpus synced atomically (${documents.length} chunks)`
+        ? `RAG corpus already current (${chunks.length} chunks)`
+        : `RAG corpus synced atomically (${chunks.length} chunks)`
     )
   } finally {
     client.release()

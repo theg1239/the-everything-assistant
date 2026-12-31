@@ -35,7 +35,7 @@ export const tintOf = (at: Place) => places[at].tint
 const stars =
   'M40 30h.01M196 22h.01M262 74h.01M330 34h.01M402 58h.01M468 20h.01M540 70h.01M574 96h.01M300 110h.01M512 112h.01'
 
-function Hero({
+export function Hero({
   at,
   title,
   note,
@@ -114,4 +114,4 @@ export function PlaceCard({ at, children }: { at: Place; children: ReactNode }) 
   )
 }
 
-export { Hero, styles as sceneStyles }
+export { styles as sceneStyles }

@@ -1,6 +1,16 @@
 const site = process.argv[2] ?? 'https://www.everything-assistant.com'
 const root = `${site}/_next/static/`
-const pages = ['/', '/login', '/planner', '/features', '/updates']
+const pages = [
+  '/',
+  '/login',
+  '/planner',
+  '/features',
+  '/updates',
+  '/guides',
+  '/guides/grading',
+  '/features/past-papers',
+  '/features/past-papers/course/bcse202l',
+]
 const started = Date.now()
 const seconds = () => Math.round((Date.now() - started) / 1000)
 
@@ -12,6 +22,9 @@ for (const page of pages) {
   const answer = await get(page)
   if (!answer.ok) throw new Error(`${page} answered ${answer.status}`)
   const html = await answer.text()
+  for (const [, sheet] of html.matchAll(/data-rsc-css-href="([^"]+)"/g))
+    if (!new RegExp(`<link[^>]*href="${sheet}"[^>]*data-precedence=`).test(html))
+      throw new Error(`${page} never loads ${sheet}, its link is inside a drawing`)
   for (const [, file] of html.matchAll(/\/_next\/static\/([\w./-]+)/g))
     if (!wanted.includes(file)) wanted.push(file)
 }

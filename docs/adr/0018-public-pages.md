@@ -11,3 +11,4 @@
 - **Guides start with their numbers.** Then come the sections, with a list of them alongside on a wide screen. A figure is drawn only when it explains faster than the sentence, such as the evening gate times or the grade curve.
 - **Every page has a question box.** What someone types there is waiting in the chat when it opens, and they send it themselves.
 - **No stars in light mode or on phones.** They sat between the letters of the title and looked like dust.
+- **A component that brings its own stylesheet must start with an HTML element.** The build puts the stylesheet's link next to that component. When the first one on a page was a drawing, the link landed inside the `svg` and the browser ignored it, so whole pages lost their styles. `Hero` is exported directly for this reason, and `scripts/check-release.mjs` looks for it.

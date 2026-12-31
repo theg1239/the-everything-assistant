@@ -11,6 +11,7 @@ const config = {
     './node_modules/streamdown/dist/**/*.js',
   ],
   prefix: '',
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     container: {
       center: true,

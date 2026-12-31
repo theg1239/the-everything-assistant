@@ -6,6 +6,8 @@ import { readCampus } from '../campus/store'
 import { refreshLectures } from '@/lib/campus/lectures'
 import { syncCampus } from '../campus/sync'
 import { campusFacts } from '../campus/facts'
+import { dayMs } from '../campus/time'
+import type { CampusState } from '../campus/types'
 import { writeDream, type Reader } from './agent'
 import { atTime, context, indiaDay, reader } from './context'
 import { checkLetter, letter } from './check'
@@ -34,7 +36,12 @@ export const production = {
 
 type Services = typeof production & { model?: LanguageModel; mail?: EmailBinding; lookup?: Reader }
 
-async function write(night: Night, services: Services) {
+const readLately = ({ sync }: CampusState, now: Date) =>
+  Object.values(sync.parts).some(
+    ({ syncedAt }) => syncedAt && +now - Date.parse(syncedAt) < 3 * dayMs
+  )
+
+async function write(night: Night, services: Services, fresh: boolean) {
   const { userId, day, time } = night
   const id = instanceId(night)
   const prior = await prisma.dream.findUnique({ where: { id } })
@@ -43,6 +50,7 @@ async function write(night: Night, services: Services) {
   if (!user || indiaDay(services.now()) !== day) return false
   const state = await services.read(userId)
   if (!state.linked || state.sync.state !== 'idle') return false
+  if (!fresh && !readLately(state, services.now())) return false
   const morning = atTime(day, time)
   const evidence = await context(userId, state, morning, user.wish, services.facts(state, morning))
   const result = await writeDream(evidence, services.lookup ?? reader(userId, day), {
@@ -144,10 +152,15 @@ export async function runNight(night: Night, step: Steps, services: Services = p
   const durable = { retries: { limit: 3, delay: '5 seconds' }, timeout: '2 minutes' }
   if (time < '01:45') await step.sleepUntil('india midnight', atTime(day, '00:00'))
   if (!(await step.do('reserve', durable, () => reserve(night, services.now())))) return
-  const synced = await step.do('refresh', durable, async () => {
+  const refresh = async () => {
     if (!(await eligible(prisma, night, services.now()))) return false
     return (await services.sync(userId)) === 'ok'
-  })
+  }
+  let synced = await step.do('refresh', durable, refresh)
+  if (!synced && time >= '01:45') {
+    await step.sleepUntil('second try', new Date(+atTime(day, time) - 45 * 60000))
+    synced = await step.do('refresh again', durable, refresh)
+  }
   if (synced)
     await step.do('lecture topics', { ...durable, timeout: '3 minutes' }, async () => {
       if (!(await eligible(prisma, night, services.now()))) return false
@@ -156,11 +169,9 @@ export async function runNight(night: Night, step: Steps, services: Services = p
         () => false
       )
     })
-  const ready =
-    synced &&
-    (await step.do('write and publish', { ...durable, timeout: '5 minutes' }, () =>
-      write(night, services)
-    ))
+  const ready = await step.do('write and publish', { ...durable, timeout: '5 minutes' }, () =>
+    write(night, services, synced)
+  )
   if (!ready) {
     await step.do('close', durable, async () => {
       await prisma.dream.updateMany({

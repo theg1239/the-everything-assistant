@@ -53,7 +53,7 @@ export const descriptions = {
     course:
       'Course code, or words from the official title. Spell out nicknames, e.g. operating systems for OS.',
     examType: 'Requested exam only. Omit for all types.',
-    year: 'Four-digit calendar year the exam was held in, or the first of several. The winter of 2024-25 was held in 2025. Omit for all years.',
+    year: 'Four-digit calendar year the exam was held in, or the first of several. Fall 2025-26 is year 2025 with term fall, winter 2025-26 is year 2026 with term winter. Omit only when they name no year or semester.',
     lastYear: 'Last calendar year when they give a range such as 2019 to 2023.',
     term: 'Only when they name a term.',
   },

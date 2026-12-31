@@ -147,6 +147,10 @@ export async function context(
     daysOff: state.daysOff.filter(d => d.day >= indiaDay(now)).slice(0, 12),
     calendar: keyDates.filter(date => date.to >= indiaDay(now)).slice(0, 6),
     notRead: CAMPUS_PARTS.filter(part => !state.sync.parts[part].syncedAt),
+    outOfDate: CAMPUS_PARTS.flatMap(part => {
+      const { syncedAt, stale } = state.sync.parts[part]
+      return syncedAt && stale ? { part, readOn: indiaDay(new Date(syncedAt)) } : []
+    }),
     assignments: state.deadlines
       .filter(a => !a.done)
       .map(({ id, course, title }) => ({ id, course, title })),

@@ -49,6 +49,7 @@ test(
       'unlinked',
       'cap',
       'failed',
+      'saved',
       'silent',
     ]) {
       const userId = prefix + scenario
@@ -57,6 +58,7 @@ test(
       const id = instanceId(night)
       const old = new Date(+when - 15 * 86400000)
       const start = new Date(+when - 70 * 60000)
+      const yesterday = new Date(+when - 86400000).toISOString()
       let now = start
       await prisma.user.create({
         data: {
@@ -130,17 +132,17 @@ test(
         now: () => now,
         sync: async () => {
           syncs++
-          return scenario === 'failed' ? ('unavailable' as const) : ('ok' as const)
+          return ['failed', 'saved'].includes(scenario) ? ('unavailable' as const) : ('ok' as const)
         },
         lectures: async () => {
           throw new Error('no uploads')
         },
-        read: async () => ({
-          ...(await readCampus(userId)),
-          lectures: [],
-          messages: [],
-          daysOff: [],
-        }),
+        read: async () => {
+          const state = await readCampus(userId)
+          if (scenario === 'saved')
+            state.sync.parts.timetable = { syncedAt: yesterday, stale: true, error: null }
+          return { ...state, lectures: [], messages: [], daysOff: [] }
+        },
         facts: () => [{ name: 'room', about: 'room', value: now < when ? 'SJT 101' : 'SJT 401' }],
         access: () => store,
         mail: {
@@ -189,12 +191,18 @@ test(
         checkpoints.clear()
         await runNight(night, steps, services)
       }
-      assert.equal(syncs, gated ? 0 : 1, scenario)
+      assert.equal(syncs, gated ? 0 : ['failed', 'saved'].includes(scenario) ? 2 : 1, scenario)
       const pages = await prisma.hubPage.count({ where: { userId } })
       assert.equal(pages, gated || scenario === 'failed' ? 0 : 1, scenario)
-      assert.equal(sent.length, ['replay', 'ambiguous', 'off'].includes(scenario) ? 1 : 0, scenario)
+      assert.equal(
+        sent.length,
+        ['replay', 'ambiguous', 'off', 'saved'].includes(scenario) ? 1 : 0,
+        scenario
+      )
       if (!pages) assert.equal(model.doStreamCalls.length, 0)
       if (sent.length) assert.equal(sent[0]?.subject, 'go to SJT 401')
+      if (scenario === 'saved')
+        assert.ok(JSON.stringify(model.doStreamCalls[0]?.prompt).includes('outOfDate'))
       if (!memoryOn) {
         const prompt = JSON.stringify(model.doStreamCalls[0]?.prompt)
         assert.ok(!prompt.includes(chat.id) && !prompt.includes(previous.content))

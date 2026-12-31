@@ -481,7 +481,9 @@
 }
 .notice-strip p {flex: 1; min-width: 0; overflow-wrap: anywhere}
 .notice-strip button {display: grid; width: 2.5rem; height: 2.5rem; flex: none; place-items: center; border-radius: .75rem}
-.notice-strip button:hover {background: hsl(var(--primary) / .12)}
+@media (hover: hover) {
+  .notice-strip button:hover {background: hsl(var(--primary) / .12)}
+}
 .chat-bar {
   display: flex;
   align-items: center;
@@ -512,9 +514,11 @@
   border-radius: .75rem;
   color: hsl(var(--muted-foreground));
 }
-:is(.chat-bar button, .chat-icon, .chat-actions button):hover {
-  color: hsl(var(--foreground));
-  background-color: hsl(var(--secondary));
+@media (hover: hover) {
+  :is(.chat-bar button, .chat-icon, .chat-actions button):hover {
+    color: hsl(var(--foreground));
+    background-color: hsl(var(--secondary));
+  }
 }
 .chat-actions button[aria-pressed=true] {color: hsl(var(--primary))}
 .chat-actions svg {width: 1.0625rem; height: 1.0625rem}
@@ -592,7 +596,10 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
-.suggestions button:is(:hover,:focus-visible) {color: hsl(var(--foreground)); background-color: hsl(var(--secondary))}
+.suggestions button:focus-visible {color: hsl(var(--foreground)); background-color: hsl(var(--secondary))}
+@media (hover: hover) {
+  .suggestions button:hover {color: hsl(var(--foreground)); background-color: hsl(var(--secondary))}
+}
 .home-suggestions {width: 100%; max-width: 42rem; min-height: 6rem; padding-inline: 1rem}
 @media (max-width: 760px) {.home-suggestions {min-height: 12.5rem}}
 .follow-ups {flex-direction: column; align-items: flex-end; gap: .375rem; margin-top: 1rem}

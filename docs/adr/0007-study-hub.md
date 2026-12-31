@@ -25,6 +25,7 @@ The hub should say what matters to one student today. Fixed sections cannot, so 
 
 - Dates on course pages are upload dates, often copied from last year. Outside the calendar, or when many rows share one, the order is kept and the date is dropped. Rows are counted before duplicates are removed, since four equal rows still mean a bulk upload.
 - An optional lookup that failed is left out of the "updated" list.
+- A night when VTOP does not answer still gets a page. The refresh is tried once more 45 minutes before the letter. If that fails too, the page is written from saved records, but only when some were read in the last three days, and the writer is told which day each old record is from (`outOfDate` in `lib/dream/context.ts`). A rejected login is never tried twice, because it pauses the person's updates.
 
 **Who gets one** (`lib/dream/activity.ts`)
 

@@ -30,6 +30,7 @@ export type Evidence = {
   daysOff: CampusState['daysOff']
   calendar: typeof keyDates
   notRead: string[]
+  outOfDate?: { part: string; readOn: string }[]
   assignments: { id: string; course: string; title: string }[]
   pages: HubPage[]
   mail: { email: unknown; feedback: string | null }[]
@@ -137,7 +138,7 @@ export async function writeDream(
         'These are public course matches, not proof of enrolment. Use syllabus and papers with a matching code. If several codes match, name the example code you used. Distinguish listed files from content you could read. If extraction fails, point to the matching code in lookups.',
     }),
     records:
-      'notRead lists records nobody has read yet, so never call them empty. exams and marks that were read and have no facts are simply not published yet.',
+      'notRead lists records nobody has read yet, so never call them empty. exams and marks that were read and have no facts are simply not published yet. outOfDate lists records that could not be refreshed today: where you use one, say which day it was read, and never say nothing changed since.',
     lectureDates:
       'day is the upload date, never a teaching date. Files can be from last year or a whole module uploaded at once. Undated topics are the course outline. Do not infer progress or what was taught this week from uploads.',
     courses: courses.map(({ code, title }) => ({ code, title })),

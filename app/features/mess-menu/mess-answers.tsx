@@ -20,7 +20,7 @@ export function messAnswers(current?: MessSlug): Answer[] {
     ],
     [
       'how do students choose a mess?',
-      'with the hostel room, online and first come first served, once tuition is paid. which mess belongs to which block is not published, so ask the hostel office if a block matters to you.',
+      'first years choose it with the hostel room, online and first come first served, once tuition is paid. which mess belongs to which block is not published, so ask the hostel office if a block matters to you.',
     ],
     [
       'can i change my mess during the semester?',

@@ -128,7 +128,9 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 
 ### withdrawing, dropping and auditing
 - add/drop: the first three instructional days. a dropped course leaves no trace. attendance for an added course counts from the day it was added
-- withdrawal: three instructional days announced after CAT 1 marks. it shows as w. both versions ask for the re-registration charge while withdrawing, and it only takes effect if that is paid in time. it cannot usually take a student below 16 credits, except in the final year. re-registered backlog courses cannot be withdrawn, a withdrawn course cannot be taken back that semester. under version 5.0 a withdrawal ends eligibility for a university rank
+- withdrawal: three instructional days announced after CAT 1 marks. it shows as w
+- withdrawing costs a fee: the re-registration charge has to be paid while withdrawing, in both versions, and the withdrawal only counts if it is paid in time. the amount is not published, it is in the withdrawal notice or on VTOP. a fee already paid for an additional course is not refunded
+- withdrawing cannot usually take a student below 16 credits, except in the final year. re-registered backlog courses cannot be withdrawn, and a withdrawn course cannot be taken back that semester. under version 5.0 a withdrawal ends eligibility for a university rank
 - audit: needs a cgpa of 8.0, one a semester, two in the whole b.tech. attendance and exams still apply
 
 ### attendance
@@ -196,14 +198,14 @@ the semester abroad programme (sap), from regulations 5.0, section 16.2.
 ### hostels & accommodation
 from https://vit.ac.in/campuslife/hostels, read on 31 december 2026.
 - 32 blocks, 21 for men and 11 for women, over 30,000 residents a year
-- every block has wi-fi, study spaces, laundry and round-the-clock security. a room has a cot, chair, study table, lamp, bookshelf and cupboard
+- the hostels have wi-fi, study dormitories, laundry, a gym, a pharmacy and round-the-clock security. a room has a cot, chair, study table, lamp, bookshelf and cupboard
 - men's hostel blocks: a, b, b annex, c, d, d annex, e, f, g, h, j, k, l, m, m annex, n, n annex, p, q, r, s, t. in 2026-27 indian first years were offered n and p (regular, ac or non-ac) and q (deluxe, ac)
 - ladies hostel blocks: a, b, c, d, e, f, g, h, j, rgt h and gh annex. the 2026-27 fee sheet also has s block for postgraduates
 - the men's and the ladies hostels both use letters, so men's b block and ladies b block are different buildings
 - room types of the other blocks are not published. ask the hostel office
 - which mess belongs to which block is not published either. mess type is chosen with the room
 
-where is m block: m block is men's hostel m (quaid-e-millat muhammed ismail), on the men's hostel side of the railway line. desk 0416 220 2544. m annex (mx) is separate, 0416 220 2545. mb is the main building, not a hostel
+where is m block: m block is men's hostel m (quaid-e-millat muhammed ismail), on the men's hostel side of the railway line. desk 0416 220 2544. m annex is separate, 0416 220 2545. mb is the main building, not a hostel
 
 ### joining the hostel
 from the 2026-27 freshers' hostel sheet.
@@ -214,17 +216,13 @@ from the 2026-27 freshers' hostel sheet.
 - hand in the hostel joint affidavit from the hostels page: typed on ₹200 non-judicial stamp paper, signed by student and parent, with the witness and attestation fields filled. men give it to the ug admission office, women to their block supervisor
 
 ### hostel rooms from second year
-no rules for 2026-27 are published, so confirm them with the men's or ladies hostel office. the last published policy, for 2020-21, worked like this:
-- counselling was by year of study, and each group was called in order of ncgpa, the normalised cgpa the university works out. nobody can tell from a cgpa alone which room or block is left at a turn
-- roommates came from the same group. a group's turn followed the highest ncgpa in it, and it had to fill the whole room
-- rank and slot time appeared in the student login one day before
-- it is not published which results count this year, only the first semester or the whole first year
+the university publishes no rules for this on its site: not the order students are called in, which results count, or which blocks and rooms are open. they come by VTOP and VIT email, so confirm with the men's or ladies hostel office.
 
 ### hostel rules
-from the men's and ladies hostel forms on the hostels page. a block notice can be newer, so check it if times differ.
+from the joint affidavit forms on the hostels page, which are from 2023 to 2025. no newer rules are public. block notices and the outing and leave pages on VTOP come first, so when giving a time or a limit say it is from the form and may differ now.
 - main gate closes to hostel students at 7 pm, the hostel gate at 8:30 pm
 - biometric attendance every day in your own block: men 9 to 10:15 pm, women 8:30 to 9:45 pm
-- first years: shopping and outings only three months after joining and once the joint affidavit is in. for leave in those months ask the warden first
+- first years: shopping and outings only three months after joining and once the joint affidavit is in
 - outings: one a day. up to 2 hours outside class time on class days, up to 4 hours on weekends and holidays, and never past the gate time
 - leave to go home or to a local guardian: at most twice a month, with parent approval, and permission before any night away
 - quiet from 9 pm to 6 am. no day scholars, former students or visitors inside
@@ -232,7 +230,7 @@ from the men's and ladies hostel forms on the hostels page. a block notice can b
 - never: smoking, alcohol, drugs, ragging, fighting, gambling, trading or lending. the forms advise against keeping much cash or costly things in the room
 
 ### men's hostel and mess fee 2026-27, first year
-from https://vit.ac.in/wp-content/uploads/2026/06/MH-First-Year-FEE-structure-Indian-NRI-FOREIGN-Category-2026-27.pdf, indian category. these are room and mess for the whole year. everyone also pays ₹15,000 admission fee (not refundable) and ₹15,000 caution deposit (refundable). laundry is included, up to 44 washes. mess type can change monthly. moving to a costlier mess costs the full difference in the fall semester and half of it in the winter semester. moving down gives no refund. fees rise a little every year. later years and nri fees differ, so check VTOP or the hostel office for those.
+from https://vit.ac.in/wp-content/uploads/2026/06/MH-First-Year-FEE-structure-Indian-NRI-FOREIGN-Category-2026-27.pdf, indian category. these are room and mess for the whole year. everyone also pays ₹15,000 admission fee (not refundable) and ₹15,000 caution deposit (refundable). laundry is included, up to 44 washes. mess type can change monthly. moving to a costlier mess costs the full difference in the fall semester and half of it in the winter semester. moving down gives no refund. the fee sheet says fees go up every year. later years and nri fees differ, so check VTOP or the hostel office for those.
 
 men's hostel regular blocks n and p, with both ac and non-ac rooms:
 - 6 bed non-ac: veg ₹1,20,700, non-veg ₹1,30,900, special ₹1,43,600
@@ -252,7 +250,7 @@ men's hostel deluxe block q, all ac:
 - 2 bed: veg ₹2,11,900, non-veg ₹2,22,100, special ₹2,34,800
 
 ### ladies hostel and mess fee 2026-27, first year
-from https://vit.ac.in/wp-content/uploads/2026/05/First-year-2026-27.pdf, indian category. these are room and mess for the whole year. everyone also pays ₹15,000 admission fee (not refundable) and ₹15,000 caution deposit (refundable). laundry is included, up to 44 washes. mess type can change monthly. moving to a costlier mess costs the full difference in the fall semester and half of it in the winter semester. moving down gives no refund. fees rise a little every year. later years and nri fees differ, so check VTOP or the hostel office for those.
+from https://vit.ac.in/wp-content/uploads/2026/05/First-year-2026-27.pdf, indian category. these are room and mess for the whole year. everyone also pays ₹15,000 admission fee (not refundable) and ₹15,000 caution deposit (refundable). laundry is included, up to 44 washes. mess type can change monthly. moving to a costlier mess costs the full difference in the fall semester and half of it in the winter semester. moving down gives no refund. the fee sheet says fees go up every year. later years and nri fees differ, so check VTOP or the hostel office for those.
 
 ladies hostel, undergraduate:
 - b block 4 bed non-ac: veg ₹1,26,200, non-veg ₹1,36,400, special ₹1,49,100
@@ -286,11 +284,11 @@ for 2026-27, from https://vit.ac.in/wp-content/uploads/2026/05/Hostel-Refund-Pol
 ### fee payment help
 a missed hostel fee or a payment option that is gone from VTOP: the finance office handles hostel, mess and course payments. main building ground floor, room g-10, 0416 220 2080, fo@vit.ac.in. no late fee or grace period is published, so ask them before paying anywhere else.
 
-### dining facilities
-mess facilities in almost every hostel
-main canteen, food court, and multiple cafes around the campus
-a lot of restaurants and food outlets in the vicinity
-types of mess services: special, veg, non-veg, paid mess (pre paid credit based mess system)
+### dining
+from https://vit.ac.in/campuslife/hostels.
+- mess types on the 2026-27 fee sheets: veg, non-veg and special
+- dining areas open from 7 am. night canteens run from 10:30 pm to 12:30 am
+- there is a food court on campus, and fast food outlets at both the men's and the ladies hostels
 
 ### library facilities
 periyar evr central library, counts of 8 october 2026:
@@ -340,14 +338,14 @@ other transport:
 - autos and taxis wait outside the gates. agree the fare first. long distance buses leave from the vellore new bus stand
 
 ## CLUBS AND CHAPTERS
-from the official club pages (https://vit.ac.in/campus-category/clubs) and chapter pages (https://vit.ac.in/campus-category/chapters), read on 31 december 2026. those pages were last edited in september 2024, so a club may have a new name, may have stopped, or may be too new to be listed. the university counts 164 clubs and chapters in 2026-27. it publishes no member counts and no ranking, so no club is officially the best or the biggest.
+from the official club pages (https://vit.ac.in/campus-category/clubs) and chapter pages (https://vit.ac.in/campus-category/chapters), read on 31 december 2026. most of the lists were last edited in september 2024, so a club may have a new name, may have stopped, or may be too new to be listed. the university counts 164 clubs and chapters in 2026-27. it publishes no member counts and no ranking, so no club is officially the best or the biggest.
 a club is run by students around an interest. a chapter is the campus branch of a professional society such as ieee or acm.
 registration dates, how many you can join and whether you can leave later are not published. they come by VIT email, so check there, or ask the office of students' welfare: prp annexe, events.sw@vit.ac.in, 0416 220 4111.
 
 ### technical clubs
-- coding, apps and web: codechef vit (programming contests and algorithms), apple developers group or adg (ios and web apps), gdg on campus (google technologies, runs devjams and women techies. it used to be called dsc and then gdsc, and some pages still say so), mozilla firefox club (open source and the open web), linux user's group (linux and open source), vinnovateit (runs the vinhack hackathon)
+- coding, apps and web: codechef vit (programming contests and algorithms), apple developers group or adg (ios and web apps), gdg on campus (google technologies, runs devjams and women techies. it used to be called dsc and then gdsc, and some pages still say so), mozilla firefox club (open source and the open web), linux user's group (linux and open source). vinnovateit is a student tech club too, but it is not on the official list
 - ai, blockchain and iot: the ai and ml club, vit blockchain community, iothinc (internet of things)
-- hardware and making: robovitics (robotics), the electronics club or tec, creation labs (a maker space), vit amateur radio club or varc (ham radio)
+- hardware and making: robovitics (robotics), the electronics club or tec, creation lab (a maker space), vit amateur radio club or varc (ham radio)
 - games: tag, technology and gaming (making and playing games)
 - business: e-cell (the entrepreneurs cell), csed (social entrepreneurship), dream merchants (finance and careers), bulls and bears (finance and investing), admark (advertising and marketing)
 - science: alpha bio cell (bio startups), sabest (bioengineering and biotechnology), gurutva (physics), the catalyst club (chemistry), astronomy club
@@ -388,7 +386,7 @@ sports club, cycling club, trekking club, skating club, yoga club, fitness n bey
 ### major events
 
 riviera (cultural fest), from https://riviera.vit.ac.in, read on 31 december 2026:
-- riviera'27 is 11 to 14 february 2027. it is an event, not a holiday
+- riviera'27 is 11 to 14 february 2027. the winter 2026-27 calendar lists it as an event, not a holiday, so wait for a notice about classes
 - events are open to college students with a valid college id. registration is only on the riviera site, with no on-spot registration, and each college sends one team per event
 - students from other colleges, other vit campuses included, check in at the rnr external desk with printed copies of a noc signed by their dean, principal or director, a government id, the payment receipt and their college id
 - outside students can book paid hostel rooms, first come first served. breakfast and lunch cost extra. vit arranges no transport
@@ -397,19 +395,21 @@ riviera (cultural fest), from https://riviera.vit.ac.in, read on 31 december 202
 
 gravitas (technical fest):
 - gravitas'26 was 18 to 20 september 2026. the 2027 date is not out
-- it is a three-day fest. in 2026 it had 227 events, 76 of them held before the main days, with hackathons, workshops, technical competitions and entrepreneurship events
-- more than 40,000 students from over 300 institutions were expected in 2026, and prizes were about ₹25 lakh in cash and ₹1.5 crore in kind, as reported by dt next on 17 september 2026
-- site: https://gravitas.vit.ac.in. questions: enquiry.gravitas@vit.ac.in
+- it is a three-day fest. in 2026 it had 227 events, 76 of them held before the main days, with hackathons and technology exhibitions
+- more than 40,000 students from over 300 institutions were expected in 2026, and prizes were about ₹25 lakh in cash and ₹1.5 crore in kind, as reported by the hindu on 16 september 2026
+- site: https://gravitas.vit.ac.in
 
 ## PLACEMENTS
 from the career development centre charts on https://vit.ac.in/cdc-tracker and https://vit.ac.in/cdc-highlights, read on 31 december 2026.
 - vit vellore, all programmes, students registered and placed: 2022-23 5,936 and 5,132 (86.5%), 2023-24 5,498 and 4,426 (80.5%), 2024-25 7,398 and 5,227 (70.7%), 2025-26 6,609 and 5,179 (78.4%). the chart prints 86.45% for 2025-26, which does not match its own numbers
 - vit vellore super dream offers: 1,967 in 2023-24, 1,840 in 2024-25, 1,313 in 2025-26. dream offers: 1,341, 1,756 and 1,708
 - a dream offer pays ₹6 lakh a year or more, super dream ₹10 lakh or more, marquee ₹20 lakh or more
-- companies: 868 in 2023-24, 1,079 in 2024-25, 1,016 in 2025-26
+- companies, all four campuses together: 868 in 2023-24, 1,079 in 2024-25, 1,016 in 2025-26
 - 2026 batch, all four campuses together with internships, on 18 june 2026: 12,010 offers, 10,212 students placed, 704 marquee offers, highest ₹1 crore
-- after a super dream offer a student cannot sit for another company. after a dream offer they can still try for super dream
-- vit publishes no average or median pay and guarantees no placement rate
+- after a super dream placement offer a student cannot sit for any other internship or placement. a super dream offer that is only an internship still allows dream and it services placements
+- after a dream placement offer they can still try for super dream. a restricted dream offer allows only companies paying ₹20 lakh or more
+- median pay of placed 4-year ug engineering students, from the university's nirf 2026 filing (https://vit.ac.in/files/nirf/Engineering-NIRF-2026.pdf): ₹9 lakh in 2022-23, ₹8.99 lakh in 2023-24, ₹6 lakh in 2024-25. the filing covers the university as one and does not split campuses
+- no average pay is published, and no placement rate is guaranteed
 
 ## RANKINGS & ACCREDITATIONS
 

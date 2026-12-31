@@ -788,7 +788,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'a block notice can be newer than the hostel forms, so check your block notice if timings differ.',
+              'these times are printed on the hostel joint affidavit forms, which are from 2023 to 2025. your block notice and VTOP come first, so check them for the timings now.',
           },
         ],
       },
@@ -805,7 +805,7 @@ export const GUIDES: readonly Guide[] = [
               ],
               [
                 'first years',
-                'shopping and outings start three months after joining and once the joint affidavit is handed in. for leave during those months, ask the warden first.',
+                'shopping and outings start three months after joining and once the joint affidavit is handed in.',
               ],
               [
                 'home or local guardian leave',
@@ -828,7 +828,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'every block has wi-fi, study spaces, laundry and round-the-clock security, and rooms come with a cot, chair, study table, lamp, bookshelf and cupboard. bring a mattress, pillow, bed sheets, bucket, mug, a cupboard lock and a room lock with a key for each roommate (shops nearby sell these).',
+              'the hostels have wi-fi, study dormitories, laundry and round-the-clock security, and rooms come with a cot, chair, study table, lamp, bookshelf and cupboard. bring a mattress, pillow, bed sheets, bucket, mug, a cupboard lock and a room lock with a key for each roommate (shops nearby sell these).',
           },
           {
             type: 'paragraph',
@@ -857,7 +857,7 @@ export const GUIDES: readonly Guide[] = [
       },
       { text: 'VIT hostels page', href: HOSTELS_URL },
       {
-        text: ' (read on 31 december 2026). a block notice can be newer, so check it if times differ.',
+        text: ' (read on 31 december 2026). the forms are from 2023 to 2025, so a block notice can differ.',
       },
     ],
     tools: [{ label: 'mess menu', href: '/features/mess-menu' }],
@@ -891,7 +891,7 @@ export const GUIDES: readonly Guide[] = [
             items: [
               [
                 'coding and apps',
-                "apple developers group (ADG), GDG on campus (it used to be GDSC, and runs devjams and women techies), mozilla firefox club, linux user's group and VinnovateIT (runs vinhack).",
+                "apple developers group (ADG), GDG on campus (it used to be GDSC, and runs devjams and women techies), mozilla firefox club and linux user's group.",
               ],
               [
                 'AI, blockchain and IoT',
@@ -899,7 +899,7 @@ export const GUIDES: readonly Guide[] = [
               ],
               [
                 'robots and hardware',
-                'RoboVITics, the electronics club (TEC), creation labs and the VIT amateur radio club (VARC).',
+                'RoboVITics, the electronics club (TEC), creation lab and the VIT amateur radio club (VARC).',
               ],
               ['games', 'technology and gaming club (TAG).'],
               [
@@ -953,7 +953,7 @@ export const GUIDES: readonly Guide[] = [
             items: [
               [
                 'literary',
-                'english, french, german, hindi, tamil, telugu, malayalam, kannada, marathi, bengali, punjabi, gujarati, assamese and odia associations, and the book club.',
+                'english, french, german, hindi, tamil, telugu, malayalam, kannada, marathi, bengali, punjabi, gujarati, assamese and odia associations, the book club, the national digital library club and the hindu education plus club.',
               ],
               [
                 'social service',
@@ -1028,7 +1028,7 @@ export const GUIDES: readonly Guide[] = [
       { text: ' and ' },
       { text: 'chapters', href: 'https://vit.ac.in/campus-category/chapters' },
       {
-        text: ' pages, which were last edited in 2024. a club can be renamed, stop or start after that.',
+        text: ' pages. most of those lists were last edited in 2024, and a club can be renamed, stop or start after that.',
       },
     ],
     tools: [
@@ -1314,8 +1314,8 @@ export const GUIDES: readonly Guide[] = [
     facts: [
       ['78.4%', 'of registered students placed in 2025-26'],
       ['5,179', 'students placed'],
-      ['₹1 crore', 'highest pay, 2026 batch'],
-      ['1,016', 'companies'],
+      ['1,313', 'super dream offers'],
+      ['₹6 lakh', 'median pay, 2024-25, whole university'],
     ],
     questions: ['what is a super dream offer', 'how do i prepare for placements'],
     sections: [
@@ -1368,18 +1368,32 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'after a super dream offer you cannot sit for another company. after a dream offer you can still try for super dream.',
+              'after a super dream placement offer you cannot sit for any other internship or placement. a super dream internship on its own still lets you try for dream and IT services placements. after a dream placement offer you can still try for super dream. after a restricted dream offer, only companies paying ₹20 lakh or more are open to you.',
           },
         ],
       },
       {
         id: 'highest-average',
-        heading: 'what is the highest and average package?',
+        heading: 'what is the highest and median package?',
         blocks: [
           {
             type: 'paragraph',
             content:
-              'the highest for the 2026 batch is ₹1 crore a year. VIT publishes no average or median, so an average you see elsewhere is not from the university.',
+              'the highest for the 2026 batch is ₹1 crore a year, across all four VIT campuses. the university publishes no average.',
+          },
+          {
+            type: 'table',
+            headers: ['placed in', 'median pay'],
+            rows: [
+              ['2024-25', '₹6 lakh'],
+              ['2023-24', '₹8.99 lakh'],
+              ['2022-23', '₹9 lakh'],
+            ],
+          },
+          {
+            type: 'paragraph',
+            content:
+              'the medians are for 4-year engineering degrees, from the NIRF 2026 filing. it covers the university as one and does not split campuses.',
           },
         ],
       },
@@ -1389,7 +1403,8 @@ export const GUIDES: readonly Guide[] = [
         blocks: [
           {
             type: 'paragraph',
-            content: '1,016 companies in 2025-26, 1,079 in 2024-25 and 868 in 2023-24.',
+            content:
+              '1,016 companies in 2025-26, 1,079 in 2024-25 and 868 in 2023-24, for all four VIT campuses together.',
           },
           {
             type: 'paragraph',
@@ -1404,7 +1419,9 @@ export const GUIDES: readonly Guide[] = [
       { text: 'placement tracker', href: 'https://vit.ac.in/cdc-tracker' },
       { text: ' and ' },
       { text: 'placement highlights', href: 'https://vit.ac.in/cdc-highlights' },
-      { text: ' pages.' },
+      { text: ' pages, and the ' },
+      { text: 'NIRF 2026 filing', href: 'https://vit.ac.in/files/nirf/Engineering-NIRF-2026.pdf' },
+      { text: '.' },
     ],
     tools: [
       { label: 'CGPA calculator', href: '/features/vtop/grades' },

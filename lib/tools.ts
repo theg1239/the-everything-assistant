@@ -401,6 +401,14 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           const filters = [answers && 'answered', examType?.toUpperCase(), term, years]
             .filter(Boolean)
             .join(' ')
+          if (nearest)
+            return {
+              success: true,
+              found: false,
+              courses,
+              papers: [],
+              message: `${code} is not a listed course, so no papers are shown. The courses here have the closest codes. Search again with one only if this chat makes clear it is the one they mean, otherwise ask.`,
+            }
           return {
             success: true,
             ...(!courses.length && { found: false }),
@@ -411,9 +419,6 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             totalFound: papers.length,
             unavailable,
             ...(instead?.length && { instead }),
-            ...(nearest && {
-              nearest: `${code} is not a listed course. These are the closest codes, so say which one you mean.`,
-            }),
             message: courses.length
               ? `Found ${papers.length} papers.`
               : codes.length

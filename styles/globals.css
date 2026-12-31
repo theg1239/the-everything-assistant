@@ -633,6 +633,11 @@
   .chat-latest[data-still] {visibility: hidden; opacity: 0}
 }
 @media (min-width: 1180px) {.chat-latest {inset-inline: auto -3.5rem}}
+[data-streamdown="mermaid-block"] :has(> [role="application"]) {pointer-events: none; cursor: auto !important}
+[data-streamdown="mermaid-block"] :has(> [role="application"]) > :has(> button) {display: none}
+[data-streamdown="mermaid-block"] > :first-child > span {visibility: hidden}
+[data-streamdown="mermaid-block"] > :last-child {border: 0; background: none}
+[data-streamdown="mermaid-fullscreen"] [role="application"] svg {width: 100%; height: auto}
 .chat-form {width: 100%}
 .home-composer {
   position: relative;

@@ -120,6 +120,14 @@ const jumpToBottom = (container: HTMLElement) => {
   container.scrollTop = container.scrollHeight
 }
 
+const blockAtTop = (container: HTMLElement) => {
+  const { top, left, width } = container.getBoundingClientRect()
+  const block = document.elementFromPoint(left + width / 2, top + 24)
+  if (!block || !container.contains(block)) return null
+  const box = block.getBoundingClientRect()
+  return { block, part: box.height ? (top - box.top) / box.height : 0 }
+}
+
 const extractLinkAttachments = (text: string): Attachment[] => {
   const urlRegex = /https?:[^\s)]+/gi
   const matches = text.match(urlRegex) || []
@@ -670,15 +678,32 @@ function PureChatInterfaceComponent({
     let still: ReturnType<typeof setTimeout>
     const atBottom = () => view.scrollHeight - view.clientHeight - view.scrollTop <= 24
     const check = () => setIsAtBottom(atBottom())
+    let width = view.clientWidth
+    let reading: { block: Element; part: number } | null = null
+    let ended = false
     const scrolled = () => {
       check()
+      if (view.clientWidth === width) {
+        reading = blockAtTop(view)
+        ended = atBottom()
+      }
       if (atBottom()) readingAt.delete(resolvedChatId)
       else readingAt.set(resolvedChatId, view.scrollTop)
       setScrolling(true)
       clearTimeout(still)
       still = setTimeout(() => setScrolling(false), 1500)
     }
-    const observer = new ResizeObserver(check)
+    const observer = new ResizeObserver(() => {
+      if (view.clientWidth !== width) {
+        width = view.clientWidth
+        if (reading && ended) jumpToBottom(view)
+        else if (reading?.block.isConnected) {
+          const { top, height } = reading.block.getBoundingClientRect()
+          view.scrollBy(0, top + height * reading.part - view.getBoundingClientRect().top)
+        }
+      } else ended = atBottom()
+      check()
+    })
     observer.observe(view)
     observer.observe(content)
     view.addEventListener('scroll', scrolled, { passive: true })

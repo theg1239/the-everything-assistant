@@ -90,10 +90,36 @@ export const streamdownPlugins: PluginConfig = {
   cjk,
 }
 
+const diagram = (darkMode: boolean, box: string, edge: string, line: string, text: string) => {
+  const fontFamily = 'var(--font-sans), system-ui, sans-serif'
+  return {
+    config: {
+      theme: 'base' as const,
+      fontFamily,
+      themeVariables: {
+        darkMode,
+        fontFamily,
+        fontSize: '15px',
+        background: 'transparent',
+        primaryColor: box,
+        primaryBorderColor: edge,
+        primaryTextColor: text,
+        lineColor: line,
+        textColor: text,
+        edgeLabelBackground: box,
+        clusterBkg: 'transparent',
+        clusterBorder: edge,
+        noteBkgColor: box,
+        noteBorderColor: edge,
+        noteTextColor: text,
+      },
+    },
+  }
+}
 export const diagramThemes = {
-  light: { config: { theme: 'default' } },
-  dark: { config: { theme: 'dark' } },
-} as const
+  light: diagram(false, '#e1dff0', '#8d7fc4', '#494c5e', '#101223'),
+  dark: diagram(true, '#252d49', '#6f69a8', '#b8c0d6', '#f3f5fe'),
+}
 
 export const contentMayContainMath = (content: string): boolean =>
   content.includes('$') || /(?:`{3,}|~{3,})[ \t]*math\b/i.test(content)

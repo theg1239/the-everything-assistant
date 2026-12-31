@@ -46,6 +46,8 @@ Most students use a phone on a shared network. Two things make the site feel slo
 - While a sent question is edited on a phone, the normal composer is away. While songs are searched, the artwork and controls are.
 - While someone types, a button in the same form or in the music sheet does not take the focus. The keyboard would close, the page would move and Safari would drop the tap. Sheets sit above the keyboard.
 - A swipe opens the sidebar when it starts just inside the edge and no layer is open, unless it starts on something scrolled sideways, such as a wide table. The edge itself belongs to Safari's back gesture. Going to another page closes the sidebar on a phone.
+- Turning the phone, or any other change of width, keeps the line being read at the top, or the end of the chat when that was in view (`components/chat-interface.tsx`).
+- A diagram in an answer stays still, so a swipe or the wheel over it scrolls the chat. Moving and zooming it happen in full screen.
 - Code in an answer is shown whole and without line numbers, so nothing scrolls inside the chat on a phone.
 - The end of a suggested sentence that does not fit in the field is cut, so it never lies over the buttons.
 - A layer grows from the click that opened it. Keyboard clicks have no place, so theirs open still.

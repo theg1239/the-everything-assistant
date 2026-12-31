@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { createElement } from 'react'
 import { renderToReadableStream } from 'react-dom/server'
 import { ToolCallDisplay } from '../components/tool-call-display'
+import type { ToolCall } from '../lib/chat-message'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { chooseRows } from '../lib/vtop-resolve'
@@ -404,8 +405,8 @@ test(
   }
 )
 
-test('an empty card gives way to a second try, and web lookups share one line', async () => {
-  const call = (id: string, toolName: string, result: object) => ({
+test('an empty card gives way to a second try, and a lookup with nothing to show has no card', async () => {
+  const call = (id: string, toolName: string, result: object): ToolCall => ({
     toolCallId: id,
     toolName,
     state: 'result',
@@ -413,7 +414,7 @@ test('an empty card gives way to a second try, and web lookups share one line', 
   })
   const offers = (id: string, total: number) =>
     call(id, 'getPlacementInfo', { success: true, statistics: { 'Total Offers': total } })
-  const render = async (toolCalls: object[]) => {
+  const render = async (toolCalls: ToolCall[]) => {
     const stream = await renderToReadableStream(createElement(ToolCallDisplay, { toolCalls }))
     await stream.allReady
     return new Response(stream).text()
@@ -423,10 +424,10 @@ test('an empty card gives way to a second try, and web lookups share one line', 
     render([offers('a', 0), offers('b', 12)]),
   ])
   assert.equal(twice, once)
-  const web = await render([
+  const looked = [
     call('c', 'webSearch', { results: [] }),
-    call('d', 'webSearch', { results: [] }),
-    call('e', 'webExtract', { results: [] }),
-  ])
-  assert.equal(web.match(/searched the web/g)?.length, 1)
+    call('d', 'readDocuments', { papers: [] }),
+    call('e', 'queryVTOP', { command: 'marks', taskId: 'x', revision: 1, status: 'completed' }),
+  ]
+  assert.equal(await render(looked), '')
 })

@@ -550,6 +550,7 @@
 }
 .chat-thread {padding-top: 1rem; line-height: 1.6}
 .chat-turn[data-latest] {padding-bottom: 1rem}
+.syllabi {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); column-gap: 1.5rem; padding-inline: min(1rem, 16px)}
 .chat-thread[data-anchor] .chat-turn[data-latest] {min-height: calc(100cqh - 1rem)}
 .chat-thread > * + :is(.chat-question,.chat-turn) {margin-top: 1.75rem}
 .chat-question + .chat-answer {margin-top: .5rem}
@@ -1168,7 +1169,7 @@ input[type=range].accent-primary::-moz-range-thumb {width: 1.25rem; height: 1.25
     transform-origin: 100% 100%;
     animation: sent 320ms cubic-bezier(.2,.8,.25,1);
   }
-  .chat-turn[data-live] .artifact {animation: rise 280ms cubic-bezier(.2,.8,.25,1)}
+  [data-fresh] .artifact {animation: rise 280ms cubic-bezier(.2,.8,.25,1)}
   .suggestions button {animation: rise 280ms cubic-bezier(.2,.8,.25,1) backwards}
   .chat-latest {animation: rise 200ms cubic-bezier(.2,.8,.25,1)}
   .chat-send[type=button] svg {animation: swap 200ms cubic-bezier(.2,.8,.25,1)}

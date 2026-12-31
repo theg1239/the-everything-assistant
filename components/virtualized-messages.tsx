@@ -1,7 +1,7 @@
 import { Busy, Thinking } from '@/components/ui/pending'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronUp } from '@/components/icons'
-import { MessageBubble, type MaximizedItem } from '@/components/message-bubble'
+import { MessageBubble } from '@/components/message-bubble'
 import { messageTools, type AppUIMessage } from '@/lib/chat-message'
 import { isRecord } from '@/lib/json'
 import { quietTools } from '@/lib/quiet-tools'
@@ -50,7 +50,6 @@ interface VirtualizedMessagesProps {
   onCreateCanvas: (content: string) => void
   onLoginClick: () => void
   onPlacementSearch: (company: string) => void
-  maximizedItem?: MaximizedItem | null
   showFollowUpSuggestions?: boolean
   lastAssistantMessage?: string
   lastUserMessage?: string
@@ -74,7 +73,6 @@ export const VirtualizedMessages = memo(
     onCreateCanvas,
     onLoginClick,
     onPlacementSearch,
-    maximizedItem,
     showFollowUpSuggestions = false,
     lastAssistantMessage = '',
     lastUserMessage = '',
@@ -139,7 +137,6 @@ export const VirtualizedMessages = memo(
           onCreateCanvas={onCreateCanvas}
           onLoginClick={onLoginClick}
           onPlacementSearch={onPlacementSearch}
-          maximizedItem={maximizedItem}
           onAsk={chatId?.startsWith('share-') ? undefined : onSuggestionClick}
           onRevise={
             !message.metadata?.sharedHistory &&

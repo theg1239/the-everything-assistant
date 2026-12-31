@@ -18,10 +18,9 @@ const Attendance = lazy(() =>
 
 export type ArtifactDisplayProps = {
   result: Result
+  title?: string
   onLoginClick?: () => void
   onPlacementSearch?: (company: string) => void
-  maximizedItem?: unknown
-  setMaximizedItem?: (item: unknown) => void
 }
 
 function CompanySearch({ onSearch }: { onSearch: (company: string) => void }) {
@@ -114,8 +113,14 @@ export function ArtifactContent({ result, onLoginClick, onPlacementSearch }: Art
   }
 }
 
+const needsTitle = (result: Result) =>
+  result.type === 'attendance' ||
+  (result.type === 'syllabus' && result.data.length > 1) ||
+  ((result.type === 'records' || result.type === 'placements') &&
+    result.data.rows.length + (result.data.tables?.length ?? 0) > 1)
+
 export function ArtifactDisplay(props: ArtifactDisplayProps) {
-  const { result } = props
+  const { result, title } = props
   const downloads = 'downloads' in result && result.downloads
   const filesOnly =
     downloads &&
@@ -130,6 +135,11 @@ export function ArtifactDisplay(props: ArtifactDisplayProps) {
       }
     >
       <Suspense fallback={<Bones of="result" widths={[46, 88, 74]} className="p-5" />}>
+        {title && needsTitle(result) && (
+          <h3 className="px-4 pt-4 pb-1 text-[1.3125rem] leading-tight font-semibold tracking-tight">
+            {title}
+          </h3>
+        )}
         {!filesOnly && <ArtifactContent {...props} />}
         {downloads && <Downloads data={downloads} />}
       </Suspense>

@@ -11,7 +11,7 @@ import { SourceUrlPart } from './message-parts/source-url-part'
 import { AnswerMusic } from './music/answer-music'
 import { MessageActions } from './message-actions'
 import { QuestionEditor } from './question-editor'
-import { lazy, Suspense, memo, useMemo, useState, useId, type ComponentProps } from 'react'
+import { lazy, Suspense, memo, useMemo, useState, useId } from 'react'
 import {
   messageFiles,
   messageText,
@@ -24,41 +24,26 @@ import { mergePapers } from '@/lib/papers/merge'
 import { quietTools } from '@/lib/quiet-tools'
 import { FileTile } from '@/components/file-tile'
 import { Book, Pencil, Retry } from '@/components/icons'
-import { isToolUIPart } from 'ai'
 
 const InteractiveAnswer = lazy(() => import('./interactive-answer'))
 const ToolCallDisplay = dynamic(() =>
   import('./tool-call-display').then(mod => mod.ToolCallDisplay)
 )
 
-export type MaximizedItem = NonNullable<ComponentProps<typeof ToolCallDisplay>['maximizedItem']>
-
-function segmentsOf(parts: AppUIMessage['parts'], tools: ToolCall[]) {
-  const segments: Segment[] = []
+function segmentsOf(parts: AppUIMessage['parts'], toolCalls: ToolCall[]) {
+  const thoughts: string[] = []
+  const words: string[] = []
   const sources = new Map<string, { url: string; title?: string }>()
-  const left = new Map(tools.map(tool => [tool.toolCallId, tool]))
-  let last: Segment | undefined
-  const into = (type: Segment['type']) => {
-    if (last?.type !== type) segments.push((last = { type }))
-    return last
-  }
   for (const part of parts) {
-    if (part.type === 'reasoning' && part.text.trim()) {
-      const segment = into('reasoning')
-      segment.reasoningText = [segment.reasoningText, part.text.trim()].filter(Boolean).join('\n\n')
-    } else if (part.type === 'text' && part.text.trim()) {
-      const segment = into('text')
-      segment.content = [segment.content, part.text].filter(Boolean).join('\n\n')
-    } else if (part.type === 'source-url') {
-      sources.set(part.url, sources.get(part.url) ?? { url: part.url, title: part.title })
-    } else if (isToolUIPart(part)) {
-      const tool = left.get(part.toolCallId)
-      if (!tool || tool.toolName === 'musicPlayer') continue
-      left.delete(part.toolCallId)
-      const segment = into('tools')
-      segment.toolCalls = [...(segment.toolCalls ?? []), tool]
-    }
+    if (part.type === 'reasoning' && part.text.trim()) thoughts.push(part.text.trim())
+    else if (part.type === 'text' && part.text.trim()) words.push(part.text)
+    else if (part.type === 'source-url' && !sources.has(part.url))
+      sources.set(part.url, { url: part.url, title: part.title })
   }
+  const segments: Segment[] = []
+  if (thoughts.length) segments.push({ type: 'reasoning', reasoningText: thoughts.join('\n\n') })
+  if (words.length) segments.push({ type: 'text', content: words.join('\n\n') })
+  if (toolCalls.length) segments.push({ type: 'tools', toolCalls })
   if (sources.size) segments.push({ type: 'sources', sources: [...sources.values()] })
   return segments
 }
@@ -72,18 +57,15 @@ interface MessageBubbleProps {
   onCreateCanvas?: (content: string) => void
   onLoginClick?: () => void
   onPlacementSearch?: (company: string) => void
-  maximizedItem?: MaximizedItem | null
   onAsk?: (text: string) => void
   onRevise?: (message: AppUIMessage, text?: string) => void
 }
 
-function ReasoningPanel({ text, isStreaming }: { text: string; isStreaming: boolean }) {
+function ReasoningPanel({ text }: { text: string }) {
   const id = useId()
   return (
     <details className="text-sm text-muted-foreground">
-      <summary className="min-h-11 cursor-pointer py-3">
-        {isStreaming ? <span className="shimmer">thinking</span> : 'thoughts'}
-      </summary>
+      <summary className="min-h-11 cursor-pointer py-3">thoughts</summary>
       <div className="ml-5">
         <ChatMarkdown id={id} content={text} />
       </div>
@@ -100,7 +82,6 @@ const PureMessageBubble = ({
   onCreateCanvas,
   onLoginClick,
   onPlacementSearch,
-  maximizedItem,
   onAsk,
   onRevise,
 }: MessageBubbleProps) => {
@@ -115,7 +96,10 @@ const PureMessageBubble = ({
   const { parts } = message
   const tools = useMemo(() => messageTools({ parts }), [parts])
   const shown = useMemo(
-    () => mergePapers(tools.filter(tool => !quietTools.includes(tool.toolName))),
+    () =>
+      mergePapers(
+        tools.filter(({ toolName }) => toolName !== 'musicPlayer' && !quietTools.includes(toolName))
+      ),
     [tools]
   )
   const segments = useMemo(() => segmentsOf(parts, shown), [parts, shown])
@@ -124,6 +108,7 @@ const PureMessageBubble = ({
     [parts]
   )
   const hasContent = content.trim() !== ''
+  const [fresh] = useState(isLoading)
   const signInRequest = tools.find(t => t.toolName === 'askToSignIn')?.result
   const guestPersonalQuestion =
     isRecord(signInRequest) && typeof signInRequest.question === 'string'
@@ -134,17 +119,15 @@ const PureMessageBubble = ({
     const playsMusic = tools.some(
       t => t.toolName === 'musicPlayer' && isRecord(t.result) && t.result.action
     )
-    const looking = tools.some(
-      t =>
-        (t.toolName === 'knowledgeBase' || t.toolName === 'studentExperience') &&
-        t.state !== 'result'
-    )
-    const thought = segments.some(segment => segment.type === 'reasoning')
-    if (!shown.length && !looking && !thought && !playsMusic) return null
+    if (!playsMusic && (isLoading || !segments.length)) return null
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-2" data-role={message.role}>
+    <div
+      className="flex min-w-0 flex-col gap-2"
+      data-role={message.role}
+      data-fresh={fresh || undefined}
+    >
       {!isUser && !message.metadata?.sharedHistory && (
         <AnswerMusic tools={tools} live={!!isLoading} />
       )}
@@ -153,13 +136,7 @@ const PureMessageBubble = ({
         (() => {
           const render = (segment: Segment, idx: number) => {
             if (segment.type === 'reasoning' && segment.reasoningText) {
-              return (
-                <ReasoningPanel
-                  key={`reasoning-${idx}`}
-                  text={segment.reasoningText}
-                  isStreaming={!!isLoading}
-                />
-              )
+              return <ReasoningPanel key={`reasoning-${idx}`} text={segment.reasoningText} />
             }
 
             if (segment.type === 'tools' && segment.toolCalls && segment.toolCalls.length > 0) {
@@ -174,7 +151,7 @@ const PureMessageBubble = ({
                     toolCalls={segment.toolCalls}
                     onLoginClick={onLoginClick}
                     onPlacementSearch={onPlacementSearch}
-                    maximizedItem={maximizedItem}
+                    answered={hasContent}
                   />
                 </PartBoundary>
               )
@@ -225,6 +202,7 @@ const PureMessageBubble = ({
                   <InteractiveAnswer
                     id={message.id}
                     segments={segments}
+                    writing={!!isLoading}
                     render={render}
                     ask={message.metadata?.sharedHistory ? undefined : onAsk}
                   />
@@ -232,7 +210,11 @@ const PureMessageBubble = ({
               </PartBoundary>
             )
           }
-          return segments.map(render)
+          return segments
+            .filter(
+              ({ type }) => !isLoading || type === 'text' || (type === 'reasoning' && hasContent)
+            )
+            .map(render)
         })()}
 
       {isUser &&

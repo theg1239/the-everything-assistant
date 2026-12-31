@@ -180,119 +180,69 @@ const plannedWeek = z.object({
 export type PlannedWeek = z.infer<typeof plannedWeek>
 
 const tools = {
-  findPastPapers: ['past papers', findPapers],
-  queryVTOP: ['VTOP', vtop],
-  getMessMenu: ['mess menu', menu],
-  getMensMealPlan: ['mess menu', menu],
-  getWomensMealPlan: ['mess menu', menu],
-  getSyllabus: ['syllabus', syllabus],
-  getCourseInfo: [
-    'courses',
-    r => {
-      return directory(
-        readRecords(r.results).map(c => ({
-          title: text(c.title) || text(c.code),
-          detail: join(c.code, c.type, c.faculty, c.venue),
-          value: text(c.slot),
-          group: text(c.joined) && `${join(r.school, r.semester)}, joined ${text(c.joined)}`,
-        }))
-      )
-    },
-  ],
-  getFacultyInfo: [
-    'faculty',
-    r =>
-      directory(
-        readRecords(r.faculty).map(person => ({
-          title: text(person.name) || 'faculty',
-          detail: join(
-            person.department || person.school,
-            person.cabin || person.cabinNo || person.office
-          ),
-          href: webUrl(person.profileUrl || person.profile_url),
-          email:
-            typeof person.email === 'string' && /^[\w.+-]+@[\w.-]+$/.test(person.email)
-              ? person.email
-              : undefined,
-          notes: readRecords(person.courses).map(course),
-        }))
-      ),
-  ],
-  getCampusInfo: [
-    'campus map',
-    r =>
-      records([
-        {
-          title: text(r.name) || 'location',
-          detail: join(r.location, r.description),
-          href: webUrl(r.mapsUrl),
-        },
-      ]),
-  ],
-  gravitasEvents: ['events', events],
-  gravitasEventRegistration: ['event registration', events],
-  getPlacementInfo: ['placements', placement],
-  ffcs_planner: ['course planner', () => ({ type: 'planner', data: null }) as const],
-  planTimetable: [
-    'timetable',
-    r => {
-      const plan = plannedWeek.safeParse(r)
-      return plan.success ? ({ type: 'planner', data: plan.data } as const) : fallback(r)
-    },
-  ],
-  generateImage: [
-    'images',
-    r =>
-      ({
-        type: 'images',
-        data: z
-          .array(images)
-          .catch([])
-          .parse(r.images ?? [r.image]),
-      }) as const,
-  ],
-  analyzeQuestionPatterns: [
-    'question patterns',
-    r => records(fields(r, ['message', 'topKeywords']), recordTable(r.topPatterns)),
-  ],
-  askPaperQuestion: ['papers', r => fallback(r, 'askPaperQuestion')],
-  indexPastPapers: ['papers', fallback],
-  readDocuments: ['the files', fallback],
-  webSearch: ['the web', fallback],
-  web_search: ['the web', fallback],
-  webExtract: ['web page', fallback],
-  submitFeedback: ['feedback', fallback],
-  contributeKnowledge: ['contribution', fallback],
-} satisfies Record<string, [string, (r: UnknownRecord, command: string) => unknown]>
+  findPastPapers: findPapers,
+  queryVTOP: vtop,
+  getMessMenu: menu,
+  getMensMealPlan: menu,
+  getWomensMealPlan: menu,
+  getSyllabus: syllabus,
+  getCourseInfo: r => {
+    return directory(
+      readRecords(r.results).map(c => ({
+        title: text(c.title) || text(c.code),
+        detail: join(c.code, c.type, c.faculty, c.venue),
+        value: text(c.slot),
+        group: text(c.joined) && `${join(r.school, r.semester)}, joined ${text(c.joined)}`,
+      }))
+    )
+  },
+  getFacultyInfo: r =>
+    directory(
+      readRecords(r.faculty).map(person => ({
+        title: text(person.name) || 'faculty',
+        detail: join(
+          person.department || person.school,
+          person.cabin || person.cabinNo || person.office
+        ),
+        href: webUrl(person.profileUrl || person.profile_url),
+        email:
+          typeof person.email === 'string' && /^[\w.+-]+@[\w.-]+$/.test(person.email)
+            ? person.email
+            : undefined,
+        notes: readRecords(person.courses).map(course),
+      }))
+    ),
+  getCampusInfo: r =>
+    records([
+      {
+        title: text(r.name) || 'location',
+        detail: join(r.location, r.description),
+        href: webUrl(r.mapsUrl),
+      },
+    ]),
+  gravitasEvents: events,
+  gravitasEventRegistration: events,
+  getPlacementInfo: placement,
+  ffcs_planner: () => ({ type: 'planner', data: null }) as const,
+  planTimetable: r => {
+    const plan = plannedWeek.safeParse(r)
+    return plan.success ? ({ type: 'planner', data: plan.data } as const) : fallback(r)
+  },
+  generateImage: r =>
+    ({
+      type: 'images',
+      data: z
+        .array(images)
+        .catch([])
+        .parse(r.images ?? [r.image]),
+    }) as const,
+  analyzeQuestionPatterns: r =>
+    records(fields(r, ['message', 'topKeywords']), recordTable(r.topPatterns)),
+  askPaperQuestion: r => fallback(r, 'askPaperQuestion'),
+  indexPastPapers: fallback,
+} satisfies Record<string, (r: UnknownRecord, command: string) => unknown>
 
 const registry = new Map(Object.entries(tools))
-const names = new Map(
-  Object.entries({
-    attendance: 'attendance',
-    marks: 'marks',
-    grades: 'grades',
-    timetable: 'timetable',
-    today: 'today’s classes',
-    tomorrow: 'tomorrow’s classes',
-    dayafter: 'upcoming classes',
-    'course-page': 'course files',
-    'course-page-archive': 'course archive',
-    da: 'assignments',
-    syllabus: 'syllabus',
-    events: 'events',
-    msg: 'messages',
-    cgpa: 'cgpa',
-    facility: 'facilities',
-    profile: 'profile',
-    'library-dues': 'library dues',
-    exams: 'exams',
-    'exam-schedule': 'exams',
-  })
-)
-export function lookupLabel(name: string, command: string) {
-  if (isVtopTool(name)) return names.get(command) || 'vtop'
-  return registry.get(name)?.[0] || 'saved result'
-}
 
 const envelope = z
   .looseObject({
@@ -334,7 +284,7 @@ export function getArtifactConfig(raw: unknown, name = '', _id?: string, command
       data: data.rows.length ? data : { rows: [{ title: 'no result returned' }] },
     } as const
   }
-  const parse = registry.get(name)?.[1]
+  const parse = registry.get(name)
   if (parse) return parse(r, text(r.command) || command)
   if (Array.isArray(r.companies)) return placement(r)
   if (Array.isArray(r.rankedPapers) || Array.isArray(r.papers)) return findPapers(r)

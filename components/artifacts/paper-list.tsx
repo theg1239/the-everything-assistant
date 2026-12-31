@@ -7,7 +7,7 @@ import { join, type RecordRow } from './records'
 
 export function Syllabi({ items }: { items: RecordRow[] }) {
   return (
-    <div className="divide-y divide-border px-[min(1rem,16px)]">
+    <div className="syllabi">
       {items.map((item, i) => (
         <PaperRow key={i} title={item.title} archive={item.detail} link={item.href} />
       ))}

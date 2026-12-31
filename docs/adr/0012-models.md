@@ -19,6 +19,7 @@
 - Sums go through the `calculate` tool. Without it the model wrote one figure and worked out another in the same answer.
 - Forgetting is its own tool and deletes the note. With only a tool that saves, the model wrote a new note about what to forget and said it was gone.
 - A table whose second line has the wrong number of cells is repaired before it is drawn (`lib/markdown-table.ts`).
-- When the same tool runs again after an empty result, only the later card shows. Several web lookups become one line (`components/tool-call-display.tsx`).
+- A reply has one order: a single live line while it works, then the words, then the cards, then the sources (`components/message-bubble.tsx`). Cards used to appear as each tool finished, with a “checked” line over each and “thinking” below, so the answer came last and everything moved. The words of the live line change in place (`lib/activity.ts`), and the answer starts where it was.
+- Results of the same kind share one card. An empty result, or a failed one the reply explains, has none (`components/artifacts/cards.ts`).
 - Markdown eats the backslashes in TeX before the maths plugin sees them, so `lib/markdown-math.ts` rewrites them first and keeps the indent inside numbered steps and the marks of a quote.
 - Changing a line in `lib/link-preview.ts` means running `scripts/link-previews.mts` again.

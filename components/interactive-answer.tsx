@@ -16,11 +16,12 @@ export type Segment = {
 type Props = {
   id: string
   segments: Segment[]
+  writing?: boolean
   render: (segment: Segment, index: number) => ReactNode
   ask?: (text: string) => void
 }
 
-export default function InteractiveAnswer({ id, segments, render, ask }: Props) {
+export default function InteractiveAnswer({ id, segments, writing, render, ask }: Props) {
   const [changes, setChanges] = useState(new Map<string, number>())
   const inputs = new Map<string, number>()
   const tools = segments.flatMap(segment => segment.toolCalls ?? [])
@@ -55,6 +56,7 @@ export default function InteractiveAnswer({ id, segments, render, ask }: Props) 
   return segments.map((segment, index) => {
     const blocks = parsed[index]
     if (!blocks) {
+      if (writing && segment.type !== 'reasoning') return null
       if (!segment.toolCalls) return render(segment, index)
       const toolCalls = segment.toolCalls.filter(t => !claimed.has(t.toolCallId))
       return toolCalls.length ? render({ ...segment, toolCalls }, index) : null

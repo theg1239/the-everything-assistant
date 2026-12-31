@@ -10,6 +10,7 @@ import {
   useCallback,
   useMemo,
 } from 'react'
+import { activity } from '@/lib/activity'
 import { messageText, messageTools, type AppUIMessage } from '@/lib/chat-message'
 import { announceChat } from '@/lib/announce-chat'
 import { isRecord } from '@/lib/json'
@@ -575,6 +576,10 @@ function PureChatInterfaceComponent({
   const latest = messages.at(-1)
   const hasStreamingText =
     status === 'streaming' && latest?.role === 'assistant' && !!messageText(latest).trim()
+  const doing = latest?.role === 'assistant' ? activity(messageTools(latest)) : undefined
+  const writing =
+    latest?.role === 'assistant' &&
+    latest.parts.findLast(part => part.type === 'text' || isToolUIPart(part))?.type === 'text'
   if (throttleText !== hasStreamingText) setThrottleText(hasStreamingText)
 
   const showFullChat = fullChatRequested || (initialMessages.length > 0 && messages.length > 0)
@@ -1237,8 +1242,8 @@ function PureChatInterfaceComponent({
                         ? 'offline, waiting for a connection'
                         : resumeId
                           ? 'catching up'
-                          : isLoading && !hasStreamingText
-                            ? 'thinking'
+                          : isLoading && !(hasStreamingText && writing)
+                            ? (doing ?? 'thinking')
                             : undefined
                     }
                     hasEarlier={hasMoreEarlier}

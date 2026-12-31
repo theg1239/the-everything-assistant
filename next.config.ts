@@ -8,6 +8,40 @@ const SECURITY_HEADERS = Object.entries({
   'Content-Security-Policy': contentSecurityPolicy(),
 }).map(([key, value]) => ({ key, value }))
 
+const subjectPages = {
+  mathematics: 'bmat101l',
+  physics: 'bphy101l',
+  chemistry: 'bchy101l',
+  calculus: 'bmat101l',
+  'linear-algebra': 'bmat201l',
+  'probability-statistics': 'bmat202l',
+  'discrete-mathematics': 'bmat205l',
+  'computer-science': 'bcse102l',
+  'data-structures': 'bcse202l',
+  'database-systems': 'bcse302l',
+  'operating-systems': 'bcse303l',
+  'computer-networks': 'bcse308l',
+  'computer-architecture': 'bcse205l',
+  'theory-of-computation': 'bcse304l',
+  'compiler-design': 'bcse307l',
+  'software-engineering': 'bcse301l',
+  'machine-learning': 'bcse209l',
+  'artificial-intelligence': 'bcse306l',
+  'deep-learning': 'bcse332l',
+  'data-mining': 'bcse208l',
+  'digital-electronics': 'bece102l',
+  microprocessors: 'bece204l',
+  'vlsi-design': 'bece303l',
+  'signals-systems': 'bece202l',
+  'embedded-systems': 'bcse305l',
+  'web-technologies': 'bite304l',
+  'information-security': 'bcse317l',
+  cryptography: 'bcse309l',
+  'cloud-computing': 'bite412l',
+  'internet-of-things': 'bcse401l',
+  'big-data': 'bcse402l',
+}
+
 const nextConfig: NextConfig = {
   turbopack: {},
   typescript: { ignoreBuildErrors: false },
@@ -49,6 +83,11 @@ const nextConfig: NextConfig = {
       ...['terms', 'privacy'].map(name => ({
         source: '/' + name,
         destination: '/guidelines/' + name,
+        permanent: true,
+      })),
+      ...Object.entries(subjectPages).map(([subject, code]) => ({
+        source: '/features/past-papers/subject/' + subject,
+        destination: '/features/past-papers/course/' + code,
         permanent: true,
       })),
       { source: '/assets/tea-icon.png', destination: '/icons/icon-512.png', permanent: true },

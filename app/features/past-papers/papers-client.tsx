@@ -1,7 +1,7 @@
 'use client'
 
 import { Bones } from '@/components/ui/pending'
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Search, X } from '@/components/icons'
 import { publicTitle } from '@/components/public-shell'
@@ -13,6 +13,8 @@ import {
   type CourseCandidate,
   type NormalizedPaper,
 } from './paper-search-response'
+import { courseCell, courseGrid, CourseName } from './course-name'
+import { keepInUrl } from './filters-in-url'
 
 type SearchState =
   | { status: 'idle' }
@@ -29,22 +31,12 @@ type SearchState =
   | { status: 'empty'; query: string; message: string }
   | { status: 'error'; query: string; message: string }
 
-function syncUrlParams(updates: Record<string, string | null>) {
-  if (typeof window === 'undefined') return
-  const url = new URL(window.location.href)
-  for (const [key, value] of Object.entries(updates)) {
-    if (value) url.searchParams.set(key, value)
-    else url.searchParams.delete(key)
-  }
-  window.history.replaceState(null, '', url.pathname + url.search)
-}
-
 export function PastPapersClient({
   popular,
-  subjects,
+  children,
 }: {
   popular: [code: string, name: string][]
-  subjects: [slug: string, name: string][]
+  children: ReactNode
 }) {
   const {
     id: searchInputId,
@@ -66,12 +58,12 @@ export function PastPapersClient({
       abortRef.current?.abort()
 
       if (!trimmed) {
-        syncUrlParams({ q: null, exam: null, year: null })
+        keepInUrl({ q: null, exam: null, year: null })
         setState({ status: 'idle' })
         return
       }
 
-      syncUrlParams({ q: trimmed })
+      keepInUrl({ q: trimmed })
       const controller = new AbortController()
       abortRef.current = controller
       setState({ status: 'loading', query: trimmed })
@@ -183,7 +175,7 @@ export function PastPapersClient({
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     setInitialFilters({ exam: null, year: null })
-    syncUrlParams({ exam: null, year: null })
+    keepInUrl({ exam: null, year: null })
     void runSearch(searchQuery)
   }
 
@@ -193,12 +185,15 @@ export function PastPapersClient({
   }
 
   const handleFilterChange = useCallback((exam: string | null, year: string | null) => {
-    syncUrlParams({ exam, year })
+    keepInUrl({ exam, year })
   }, [])
 
   return (
     <>
       <h1 className={publicTitle}>past papers</h1>
+      <p className="mt-5 max-w-[34rem] text-pretty text-[1.0625rem] leading-relaxed text-muted-foreground">
+        CAT 1, CAT 2 and FAT question papers from earlier years at VIT Vellore, by course.
+      </p>
 
       <form onSubmit={handleSubmit} role="search" className="relative mb-12 mt-9 max-w-[46rem]">
         <input
@@ -249,7 +244,7 @@ export function PastPapersClient({
                     prefetch={false}
                     className={courseCell}
                   >
-                    <Course code={code} name={name} />
+                    <CourseName code={code} name={name} />
                   </Link>
                 </li>
               ))}
@@ -310,41 +305,15 @@ export function PastPapersClient({
                     prefetch={false}
                     className={courseCell}
                   >
-                    <Course code={code} name={name} />
+                    <CourseName code={code} name={name} />
                   </Link>
                 </li>
               ))}
             </ul>
-            <h2 className="mb-2 mt-14 text-xl">by subject</h2>
-            <ul className="-mx-2.5 columns-2 md:columns-3 lg:columns-4">
-              {subjects.map(([slug, name]) => (
-                <li key={slug} className="break-inside-avoid">
-                  <Link
-                    href={`/features/past-papers/subject/${slug}`}
-                    prefetch={false}
-                    className="flex min-h-11 items-center rounded-xl px-2.5 leading-snug text-muted-foreground transition-colors duration-150 hover:text-foreground"
-                  >
-                    {name.toLowerCase()}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {children}
           </>
         )}
       </div>
-    </>
-  )
-}
-
-const courseGrid = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4'
-const courseCell =
-  'flex h-full min-h-32 w-full flex-col justify-between gap-5 rounded-[22px] bg-background p-5 text-left shadow-lift transition-colors duration-150 hover:bg-popover'
-
-function Course({ code, name }: { code: string; name: string }) {
-  return (
-    <>
-      <span className="text-pretty text-lg leading-snug">{name.toLowerCase()}</span>
-      <span className="text-sm tabular-nums text-muted-foreground">{code}</span>
     </>
   )
 }

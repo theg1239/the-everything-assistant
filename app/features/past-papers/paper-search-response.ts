@@ -1,12 +1,5 @@
-import {
-  EXAM_TYPE_ORDER,
-  compareExamTypes,
-  compareYearsDesc,
-  normalizeExamLabel,
-  type PaperRowItem,
-} from '@/components/paper-row'
-
-export { EXAM_TYPE_ORDER, compareExamTypes, compareYearsDesc, normalizeExamLabel as parseExamType }
+import type { PaperRowItem } from '@/components/paper-row'
+import { normalizeExamLabel } from '@/lib/papers/exam-names'
 
 type JsonRecord = Record<string, unknown>
 

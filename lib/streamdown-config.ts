@@ -31,6 +31,7 @@ const lazyCodePlugin: CodeHighlighterPlugin = {
   supportsLanguage: language => codePlugin?.supportsLanguage(language) ?? true,
   highlight(options: HighlightOptions, callback?: (result: HighlightResult) => void) {
     if (codePlugin) return codePlugin.highlight(options, callback)
+    if (typeof window === 'undefined') return null
     loadCodePlugin()
       .then(plugin => {
         const result = plugin.highlight(options, callback)

@@ -26,7 +26,7 @@ async function download(file, tries = 3) {
   }
 }
 
-const seen = JSON.parse((await download(list)) ?? '{}')
+const seen = process.env.SITE_IS_DOWN ? {} : JSON.parse((await download(list)) ?? '{}')
 
 const kept = Object.fromEntries(built.map(file => [file, now]))
 const old = Object.entries(seen).filter(

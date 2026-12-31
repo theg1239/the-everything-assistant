@@ -40,7 +40,7 @@ The site moved from a Node host to Cloudflare Workers. One isolate serves many r
 
 **Releases and open tabs**
 
-- Each release renames changed files, and tabs opened earlier still ask for the old names. `scripts/keep-assets.mjs` carries last week's files forward, between `cf build` and `cf deploy`. If the site is down the script carries on, so a fix can still ship.
+- Each release renames changed files, and tabs opened earlier still ask for the old names. `scripts/keep-assets.mjs` carries last week's files forward, between `cf build` and `cf deploy`. It tries each file three times and stops if it cannot read which files are live, because going on would break every open tab. When the site itself is down, `SITE_IS_DOWN=1` skips the older files so a fix can still ship.
 - For a while after a release one location can serve the new page while another still runs the old version, which has never heard of the new files. `worker/new-files.ts` answers a missing file with a redirect to itself a second later, eight times at most, so the browser waits for the file instead of showing a page without styles.
 - `scripts/check-release.mjs` loads every new file from outside after each release.
 - A page that asks for a script that is gone loads itself again, once (`app/layout.tsx`).

@@ -1,9 +1,17 @@
 import { fileURLToPath } from 'node:url'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import vinext from 'vinext'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 
 const localPath = (file: string) => fileURLToPath(new URL(file, import.meta.url))
+
+const browserOnly: Plugin = {
+  name: 'browser-only',
+  enforce: 'pre',
+  applyToEnvironment: ({ name }) => name !== 'client',
+  resolveId: id =>
+    /^@streamdown\/(code|mermaid)$/.test(id) ? localPath('./lib/browser-only.ts') : null,
+}
 
 export default defineConfig({
   resolve: {
@@ -34,6 +42,7 @@ export default defineConfig({
     ],
   },
   plugins: [
+    browserOnly,
     vinext({ react: { compiler: true } }),
     cloudflare({ viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] } }),
   ],

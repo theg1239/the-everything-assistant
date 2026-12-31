@@ -8,7 +8,7 @@ The site is one Cloudflare Worker, `the-everything-assistant`. The VTOP proxy is
 pnpm deploy:worker
 ```
 
-This builds, carries last week's files over for tabs that are still open, releases, and then loads every new file from outside to make sure it arrived. It needs the settings from [Build settings](#build-settings) in the shell. It does not change the database or the knowledge base.
+This builds, carries last week's files over for tabs that are still open, releases, and then loads every new file from outside to make sure it arrived. It needs the settings from [Build settings](#build-settings) in the shell. It does not change the database or the knowledge base. If the site is down, set `SITE_IS_DOWN=1` to release without last week's files.
 
 Before a release:
 

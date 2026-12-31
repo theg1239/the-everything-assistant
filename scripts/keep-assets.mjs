@@ -13,9 +13,20 @@ const built = entries
   .map(entry => join(entry.parentPath, entry.name).slice(root.length + 1))
 if (!built.length) throw new Error('no built files in ' + root)
 
-const seen = await fetch(`${site}/_next/static/${list}`, { signal: AbortSignal.timeout(10_000) })
-  .then(live => (live.ok ? live.json() : {}))
-  .catch(() => ({}))
+async function download(file, tries = 3) {
+  try {
+    const response = await fetch(`${site}/_next/static/${file}`, {
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (response.status >= 500) throw new Error(`${file} answered ${response.status}`)
+    return response.ok ? Buffer.from(await response.arrayBuffer()) : null
+  } catch (error) {
+    if (tries === 1) throw error
+    return download(file, tries - 1)
+  }
+}
+
+const seen = JSON.parse((await download(list)) ?? '{}')
 
 const kept = Object.fromEntries(built.map(file => [file, now]))
 const old = Object.entries(seen).filter(
@@ -23,13 +34,11 @@ const old = Object.entries(seen).filter(
     !(file in kept) && now - at < week && /^[\w./-]+$/.test(file) && !file.includes('..')
 )
 async function carry([file, at]) {
-  const response = await fetch(`${site}/_next/static/${file}`, {
-    signal: AbortSignal.timeout(20_000),
-  })
-  if (!response.ok) return console.warn('gone already:', file)
+  const content = await download(file)
+  if (!content) return console.warn('gone already:', file)
   const target = join(root, file)
   await mkdir(dirname(target), { recursive: true })
-  await writeFile(target, Buffer.from(await response.arrayBuffer()))
+  await writeFile(target, content)
   kept[file] = at
 }
 while (old.length) await Promise.all(old.splice(0, 12).map(carry))

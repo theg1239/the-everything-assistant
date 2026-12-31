@@ -45,9 +45,12 @@ const answers: readonly Answer[] = [
 export default function TimetablePage() {
   return (
     <FeaturePage
+      at="hostel"
+      about="your classes"
+      guides={['ffcs', 'attendance', 'exams']}
       path="/features/vtop/timetable"
       title="VIT slot timings and timetable"
-      note="tap your slots to check class timings and spot clashes. link VTOP to see your schedule, or use the course planner to build one."
+      note="tap your slots to see the timings and spot a clash."
       questions={['what classes do i have today', 'where is my next class']}
       answers={answers}
     >

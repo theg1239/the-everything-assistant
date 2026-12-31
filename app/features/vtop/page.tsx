@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { linkPreview } from '@/lib/link-preview'
 import { FeaturePage } from '@/components/public/feature-page'
 import { Attendance } from '@/components/artifacts/attendance'
@@ -23,9 +24,34 @@ const courses = [
 export default function VTOPPage() {
   return (
     <FeaturePage
+      at="prp"
+      about="anything on your VTOP"
+      guides={['attendance', 'exams', 'ffcs']}
       path="/features/vtop"
       title="VTOP, but you just ask"
       note="your password is encrypted on our server. unlink any time in settings."
+      answers={[
+        [
+          'what can you ask VTOP in chat?',
+          'attendance, marks, grades, CGPA, timetable, assignments, exam dates with venue and seat, library dues, class messages, leave and course files.',
+        ],
+        [
+          'how fresh are the numbers?',
+          'attendance and assignments are read again after 12 hours, marks and exams after a day. you can refresh them yourself too.',
+        ],
+        [
+          'can it apply for leave?',
+          'yes. it fills in the form with the options VTOP offers, you check it, and nothing is sent until you press confirm.',
+        ],
+        [
+          'is your VTOP password safe?',
+          <>
+            it is encrypted, used only to read your records and send what you approve, and deleted
+            when you unlink. the <Link href="/guidelines/privacy">privacy policy</Link> has the
+            details.
+          </>,
+        ],
+      ]}
       questions={['show my timetable', 'what is my CGPA', 'any assignments due', 'apply for leave']}
     >
       <p className="ml-auto w-fit rounded-[20px] bg-secondary px-4 py-2.5">

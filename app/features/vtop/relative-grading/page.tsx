@@ -37,9 +37,12 @@ const answers: readonly Answer[] = [
 export default function RelativeGradingPage() {
   return (
     <FeaturePage
+      at="mb"
+      about="your marks"
+      guides={['grading', 'exams', 'backlogs']}
       path="/features/vtop/relative-grading"
       title="VIT relative grading calculator"
-      note="enter the class mean, standard deviation and your total out of 100 to see each grade range. nobody can promise a grade without the class numbers."
+      note="your total, the class mean and the standard deviation give you every grade range."
       questions={[
         'show my marks',
         'how does relative grading work at VIT',

@@ -20,6 +20,12 @@ const popular = [
 const everyCourse = coursesWithPapers
   .map(({ code, name }): [string, string] => [code, name.toLowerCase()])
   .sort(([, a], [, b]) => a.localeCompare(b))
+  .reduce<[string, [string, string][]][]>((letters, course) => {
+    const letter = course[1].charAt(0)
+    if (letters.at(-1)?.[0] !== letter) letters.push([letter, []])
+    letters.at(-1)![1].push(course)
+    return letters
+  }, [])
 
 export const metadata = linkPreview('papers', {
   title: 'VIT previous year question papers',
@@ -29,7 +35,11 @@ export const metadata = linkPreview('papers', {
 
 export default function PastPapersPage() {
   return (
-    <PublicShell>
+    <PublicShell
+      at="library"
+      title="past papers"
+      note="CAT 1, CAT 2 and FAT question papers from earlier years at VIT Vellore, by course."
+    >
       <Breadcrumbs
         pages={[
           ['features', '/features'],
@@ -37,8 +47,10 @@ export default function PastPapersPage() {
         ]}
       />
       <PastPapersClient popular={popular}>
-        <h2 className="mb-2 mt-14 text-xl">all courses with papers</h2>
-        <AllCourses courses={everyCourse} />
+        <h2 className="mb-8 mt-20 text-[1.75rem] font-light tracking-[-0.035em]">
+          all courses with papers
+        </h2>
+        <AllCourses letters={everyCourse} />
       </PastPapersClient>
     </PublicShell>
   )

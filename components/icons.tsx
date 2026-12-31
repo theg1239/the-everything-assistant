@@ -45,6 +45,7 @@ const loop = 'M17 3.5l3 3-3 3M4 11.5v-1a4 4 0 0 1 4-4h12M7 20.5l-3-3 3-3M20 12.5
 export const X = /* @__PURE__ */ draw({ line: 'M6.5 6.5l11 11M17.5 6.5l-11 11' })
 export const Plus = /* @__PURE__ */ draw({ line: 'M12 5v14M5 12h14' })
 export const Minus = /* @__PURE__ */ draw({ line: 'M5 12h14' })
+export const Menu = /* @__PURE__ */ draw({ line: 'M4 9h16M4 15h16' })
 export const Check = /* @__PURE__ */ draw({ line: 'M5 12.8L9.4 17 19 7' })
 export const ChevronRight = /* @__PURE__ */ draw({ line: 'M9.5 6.5L15 12l-5.5 5.5' })
 export const ChevronLeft = /* @__PURE__ */ draw({ line: 'M14.5 6.5L9 12l5.5 5.5' })

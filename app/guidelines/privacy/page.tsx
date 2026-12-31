@@ -1,5 +1,5 @@
 import { linkPreview } from '@/lib/link-preview'
-import { PublicShell, publicTitle } from '@/components/public-shell'
+import { PublicShell } from '@/components/public-shell'
 
 export const metadata = linkPreview('home', {
   title: 'privacy policy',
@@ -10,13 +10,8 @@ export const metadata = linkPreview('home', {
 
 export default function PrivacyPolicyPage() {
   return (
-    <PublicShell>
-      <div className="mb-8">
-        <h1 className={publicTitle}>privacy policy</h1>
-        <p className="mt-5 text-muted-foreground tabular-nums">Effective December 30, 2026</p>
-      </div>
-
-      <div className="mt-14 grid gap-10 text-[1.0625rem] leading-[1.7] text-muted-foreground">
+    <PublicShell at="mb" title="privacy policy" note="effective 30 december 2026">
+      <div className="grid gap-10 text-[1.0625rem] leading-[1.7] text-muted-foreground">
         <section className="grid gap-x-12 gap-y-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] [&>*]:max-w-[42rem] [&>*:not(h2)]:lg:col-start-2">
           <h2 className="text-xl leading-snug text-foreground">1. Introduction</h2>
           <p>

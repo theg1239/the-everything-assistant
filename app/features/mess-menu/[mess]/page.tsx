@@ -47,6 +47,9 @@ export default async function MessTypePage({ params }: Props) {
   ])
   return (
     <FeaturePage
+      at="canteen"
+      about="the food"
+      guides={['hostel-fees', 'hostel-rules', 'fees']}
       path={`/features/mess-menu/${info.slug}`}
       title={info.heading}
       note={info.note}

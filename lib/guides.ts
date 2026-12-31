@@ -1,3 +1,4 @@
+import type { Place } from '@/components/public/scene'
 import type { previews } from './link-preview'
 
 export type GuidePicture = keyof typeof previews
@@ -20,6 +21,19 @@ export type GuideBlock =
       headers: readonly string[]
       rows: readonly (readonly string[])[]
     }
+  | { type: 'terms'; items: readonly (readonly [term: string, text: string])[] }
+  | { type: 'points'; items: readonly (readonly [grade: string, points: number])[] }
+  | { type: 'curve' }
+  | { type: 'split'; parts: readonly (readonly [name: string, share: number, note: string])[] }
+  | {
+      type: 'bars'
+      rows: readonly (readonly [label: string, value: number, of: number, note: string])[]
+    }
+  | {
+      type: 'evening'
+      rows: readonly (readonly [label: string, text: string, from: number, to: number])[]
+    }
+  | { type: 'days'; month: string; days: readonly (readonly [weekday: string, date: number])[] }
 
 export interface GuideSection {
   id: string
@@ -27,14 +41,26 @@ export interface GuideSection {
   blocks: readonly GuideBlock[]
 }
 
+export const GUIDE_TOPICS = {
+  rules: 'marks, exams and courses',
+  hostels: 'fees and hostels',
+  campus: 'placements and campus life',
+} as const
+
 export interface Guide {
   slug: string
+  topic: keyof typeof GUIDE_TOPICS
   title: string
   h1: string
   summary: string
   description: string
   checked: string
   picture: GuidePicture
+  at: Place
+  card: string
+  facts: readonly (readonly [figure: string, label: string])[]
+  about: string
+  questions: readonly string[]
   sections: readonly GuideSection[]
   source: readonly GuideTextRun[]
   tools: readonly GuideLink[]
@@ -65,6 +91,7 @@ export const GUIDES_INDEX_META = {
 export const GUIDES: readonly Guide[] = [
   {
     slug: 'grading',
+    topic: 'rules',
     title: 'VIT grading system and relative grading',
     h1: 'VIT grading system',
     summary: 'grade points from S to F, N1 to N4 codes, relative and fixed ranges, and CGPA.',
@@ -72,6 +99,16 @@ export const GUIDES: readonly Guide[] = [
       'how VIT relative and fixed grading work, grade points from S to F, what N1 to N4 mean, passing marks and how CGPA is calculated.',
     checked: '2026-12-31',
     picture: 'grades',
+    at: 'smv',
+    card: 'S to F, N codes and CGPA',
+    about: 'the grading system',
+    facts: [
+      ['10', 'points for an S'],
+      ['5', 'points for an E, the lowest pass'],
+      ['40%', 'needed in the theory FAT'],
+      ['CGPA × 10', 'is your percentage'],
+    ],
+    questions: ['what do i need in FAT for an A', 'what is a good class mean'],
     sections: [
       {
         id: 'grade-points',
@@ -83,20 +120,24 @@ export const GUIDES: readonly Guide[] = [
               'passing grades run from S (10 points) down to E (5 points). F and N carry 0 points and count as backlogs. W, U and P do not affect GPA, and W is not a backlog.',
           },
           {
-            type: 'table',
-            headers: ['grade', 'points', 'meaning'],
-            rows: [
-              ['S', '10', 'pass'],
-              ['A', '9', 'pass'],
-              ['B', '8', 'pass'],
-              ['C', '7', 'pass'],
-              ['D', '6', 'pass'],
-              ['E', '5', 'pass'],
-              ['F', '0', 'fail, below pass range'],
-              ['N', '0', 'incomplete, must be cleared'],
-              ['W', 'none', 'withdrawn'],
-              ['U', 'none', 'completed audit'],
-              ['P', 'none', 'passed pass/fail course'],
+            type: 'points',
+            items: [
+              ['S', 10],
+              ['A', 9],
+              ['B', 8],
+              ['C', 7],
+              ['D', 6],
+              ['E', 5],
+            ],
+          },
+          {
+            type: 'terms',
+            items: [
+              ['F', '0 points. fail, below the pass range'],
+              ['N', '0 points. incomplete, must be cleared'],
+              ['W', 'withdrawn, no points'],
+              ['U', 'completed audit, no points'],
+              ['P', 'passed a pass/fail course, no points'],
             ],
           },
         ],
@@ -111,12 +152,12 @@ export const GUIDES: readonly Guide[] = [
               'an N grade means the course is incomplete. it is not an audit and must be cleared.',
           },
           {
-            type: 'list',
+            type: 'terms',
             items: [
-              'N1: the theory or lab part was not cleared.',
-              'N2: debarred from FAT for attendance.',
-              'N3: absent in FAT.',
-              'N4: malpractice or indiscipline.',
+              ['N1', 'the theory or lab part was not cleared.'],
+              ['N2', 'debarred from FAT for attendance.'],
+              ['N3', 'absent in FAT.'],
+              ['N4', 'malpractice or indiscipline.'],
             ],
           },
         ],
@@ -130,6 +171,7 @@ export const GUIDES: readonly Guide[] = [
             content:
               'theory classes with more than 10 students use relative grading, where one class is one course, slot and teacher. your total out of 100 is rounded up to the next whole number first, then graded using the class mean (m) and standard deviation (sd).',
           },
+          { type: 'curve' },
           {
             type: 'table',
             headers: ['grade', 'relative range'],
@@ -195,6 +237,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'backlogs',
+    topic: 'rules',
     title: 'clearing F and N backlogs at VIT',
     h1: 'backlogs, re-FAT and grade improvement',
     summary:
@@ -203,6 +246,16 @@ export const GUIDES: readonly Guide[] = [
       'how to clear F and N grades at VIT through make-up exams, weekend and summer semesters, arrear exams, re-FAT and grade improvement.',
     checked: '2026-12-31',
     picture: 'backlogs',
+    at: 'prp',
+    card: 'make-up exams, re-FAT, improvement',
+    about: 'backlogs',
+    facts: [
+      ['0', 'points until an F or N is cleared'],
+      ['E', 'the best a make-up exam can give'],
+      ['14 days', 'to apply for a re-FAT'],
+      ['1', 'course a semester for improvement'],
+    ],
+    questions: ['how do i clear an N2', 'should i do grade improvement'],
     sections: [
       {
         id: 'clearing-backlogs',
@@ -214,12 +267,24 @@ export const GUIDES: readonly Guide[] = [
               'an F or N grade counts as 0 points in your CGPA until cleared, and once cleared the repeated course counts once. with an N grade, parts you already cleared do not need to be repeated; with an F grade, you repeat the whole course.',
           },
           {
-            type: 'list',
+            type: 'terms',
             items: [
-              'registering again: take the course in a later fall, winter, summer or weekend semester. before the final semester, this is the only option under version 4.0.',
-              'make-up exam (version 5.0 only, joined 2025-26 or later): held after results for F and N1 grades. you get one chance, and the best grade it can give is E.',
-              'arrear exam after the final semester: covers F, N1 and N3 under version 5.0, and every F and N grade under version 4.0.',
-              'taking the next-level course: allowed with an F in the earlier course. with an N grade, allowed only if the theory part is cleared.',
+              [
+                'registering again',
+                'take the course in a later fall, winter, summer or weekend semester. before the final semester, this is the only option under version 4.0.',
+              ],
+              [
+                'make-up exam (version 5.0 only, joined 2025-26 or later)',
+                'held after results for F and N1 grades. you get one chance, and the best grade it can give is E.',
+              ],
+              [
+                'arrear exam after the final semester',
+                'covers F, N1 and N3 under version 5.0, and every F and N grade under version 4.0.',
+              ],
+              [
+                'taking the next-level course',
+                'allowed with an F in the earlier course. with an N grade, allowed only if the theory part is cleared.',
+              ],
             ],
           },
         ],
@@ -279,6 +344,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'attendance',
+    topic: 'rules',
     title: 'VIT attendance rules and 75% policy',
     h1: 'VIT attendance policy',
     summary: 'the 75% rule, OD and medical leave, FAT debarment and the 9 CGPA exemption.',
@@ -286,6 +352,16 @@ export const GUIDES: readonly Guide[] = [
       'the 75% attendance rule at VIT, how OD and medical leave work, FAT debarment and N2 grades, and the 9 CGPA exemption.',
     checked: '2026-12-31',
     picture: 'attendance',
+    at: 'sjt',
+    card: 'the 75% rule, OD and the 9 CGPA rule',
+    about: 'attendance',
+    facts: [
+      ['75%', 'in every course'],
+      ['3', 'checks, before CAT 1, CAT 2 and FAT'],
+      ['N2', 'if you are debarred from FAT'],
+      ['9.00', 'CGPA for the exemption'],
+    ],
+    questions: ['how many classes can i miss', 'does OD count as present'],
     sections: [
       {
         id: 'minimum-attendance',
@@ -353,6 +429,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'exams',
+    topic: 'rules',
     title: 'VIT CAT 1, CAT 2 and FAT exam rules',
     h1: 'CAT 1, CAT 2 and FAT at VIT',
     summary: 'marks weightage, CAT 2 open-book rules, FAT pass mark and missing an exam.',
@@ -360,6 +437,16 @@ export const GUIDES: readonly Guide[] = [
       'marks weightage, question patterns, CAT 2 open-book rules, FAT pass marks, digital assignments and what happens if you miss an exam.',
     checked: '2026-12-31',
     picture: 'exams',
+    at: 'library',
+    card: 'marks, open book and pass marks',
+    about: 'the exams',
+    facts: [
+      ['50', 'marks in each CAT, 1.5 hours'],
+      ['100', 'marks in FAT, 3 hours'],
+      ['40', 'of those 100 needed to pass'],
+      ['open book', 'for CAT 2'],
+    ],
+    questions: ['help me plan for CAT 1', 'what is allowed in CAT 2'],
     sections: [
       {
         id: 'weightage',
@@ -371,13 +458,12 @@ export const GUIDES: readonly Guide[] = [
               'a theory course is marked out of 100 across CAT 1, CAT 2, internal assessments and FAT. a lab course is 60 for semester work and 40 for the lab FAT. in a course with both, theory and lab are combined by credits, 3 to 1 for most 4-credit courses.',
           },
           {
-            type: 'table',
-            headers: ['exam', 'weightage', 'duration'],
-            rows: [
-              ['CAT 1', '15%', '1.5 hours'],
-              ['CAT 2', '15%', '1.5 hours'],
-              ['quizzes, DAs, projects', '30%', 'varies'],
-              ['FAT', '40%', '3 hours'],
+            type: 'split',
+            parts: [
+              ['CAT 1', 15, '1.5 hours'],
+              ['CAT 2', 15, '1.5 hours'],
+              ['internals', 30, 'quizzes, DAs, projects'],
+              ['FAT', 40, '3 hours'],
             ],
           },
         ],
@@ -451,6 +537,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'ffcs',
+    topic: 'rules',
     title: 'FFCS credits and registration at VIT',
     h1: 'FFCS course registration at VIT',
     summary:
@@ -459,6 +546,16 @@ export const GUIDES: readonly Guide[] = [
       'what FFCS means at VIT, semester credit limits, class timings, registration steps, add/drop, course withdrawal and auditing.',
     checked: '2026-12-31',
     picture: 'ffcs',
+    at: 'gandhi',
+    card: 'credits, slots and registration',
+    about: 'FFCS',
+    facts: [
+      ['16 to 27', 'credits in a semester'],
+      ['162', 'credits for a B.Tech'],
+      ['3 days', 'to add or drop a course'],
+      ['8.0', 'CGPA to audit a course'],
+    ],
+    questions: ['help me pick my courses', 'which slots are free on friday'],
     sections: [
       {
         id: 'what-is-ffcs',
@@ -486,12 +583,12 @@ export const GUIDES: readonly Guide[] = [
               'in a normal fall or winter semester you take at least 16 and at most 27 credits, usually about 23. in your last registration you may take fewer than 16, and a summer semester has no credit limit. graduation in b.tech requires 162 credits across every required category, and extra credits in one category do not cover another.',
           },
           {
-            type: 'list',
+            type: 'terms',
             items: [
-              'theory courses: 2 to 4 credits.',
-              'lab courses: 1 to 2 credits.',
-              'project courses: 2 to 6 credits.',
-              'soft skill courses: 1 to 2 credits.',
+              ['theory courses', '2 to 4 credits.'],
+              ['lab courses', '1 to 2 credits.'],
+              ['project courses', '2 to 6 credits.'],
+              ['soft skill courses', '1 to 2 credits.'],
             ],
           },
         ],
@@ -538,11 +635,20 @@ export const GUIDES: readonly Guide[] = [
         heading: 'how do add/drop, withdrawal and audit work?',
         blocks: [
           {
-            type: 'list',
+            type: 'terms',
             items: [
-              'add/drop: the first three instructional days. a dropped course leaves no trace, and attendance for an added course counts from the day it was added.',
-              'withdrawal: three instructional days announced after CAT 1 marks. it shows as W with no GPA effect and is not a backlog. it cannot usually take you below 16 credits, and re-registered courses cannot be withdrawn. under version 4.0, taking a withdrawn course again counts as re-registration.',
-              'audit: needs a CGPA of 8.0 or more, at most one a semester and two in the whole b.tech. attendance and exams still apply, and a completed audit shows as U with no GPA effect.',
+              [
+                'add/drop',
+                'the first three instructional days. a dropped course leaves no trace, and attendance for an added course counts from the day it was added.',
+              ],
+              [
+                'withdrawal',
+                'three instructional days announced after CAT 1 marks. it shows as W with no GPA effect and is not a backlog. it cannot usually take you below 16 credits, and re-registered courses cannot be withdrawn. under version 4.0, taking a withdrawn course again counts as re-registration.',
+              ],
+              [
+                'audit',
+                'needs a CGPA of 8.0 or more, at most one a semester and two in the whole b.tech. attendance and exams still apply, and a completed audit shows as U with no GPA effect.',
+              ],
             ],
           },
         ],
@@ -557,6 +663,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'minor-and-honours',
+    topic: 'rules',
     title: 'VIT minor and honours degrees',
     h1: 'minor and honours degrees at VIT',
     summary: 'extra credit and grade rules for a minor or honours degree, plus the honours club.',
@@ -564,6 +671,16 @@ export const GUIDES: readonly Guide[] = [
       'extra credit and grade requirements for a minor or honours degree at VIT under regulations 4.0 and 5.0, plus the honours club.',
     checked: '2026-12-31',
     picture: 'minors',
+    at: 'mb',
+    card: 'extra credits and the grades needed',
+    about: 'minors and honours',
+    facts: [
+      ['20', 'extra credits for a minor'],
+      ['18', 'extra credits for honours'],
+      ['7.5', 'average needed in those courses'],
+      ['27', 'credit limit, still the same'],
+    ],
+    questions: ['is a minor worth it', 'what minors can i take'],
     sections: [
       {
         id: 'minor-degree',
@@ -632,6 +749,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'hostel-rules',
+    topic: 'hostels',
     title: 'VIT hostel and outing timings',
     h1: 'VIT hostel rules and outing timings',
     summary:
@@ -640,6 +758,16 @@ export const GUIDES: readonly Guide[] = [
       'VIT Vellore hostel gate and biometric timings, outing and leave rules, what to bring as a fresher and items not allowed in rooms.',
     checked: '2026-12-31',
     picture: 'hostel',
+    at: 'hostel',
+    card: 'gate times, outings and what to bring',
+    about: 'hostel rules',
+    facts: [
+      ['7:00 pm', 'main gate closes'],
+      ['8:30 pm', 'hostel gate closes'],
+      ['2 hours', 'for an outing on a class day'],
+      ['2', 'trips home a month'],
+    ],
+    questions: ['can i go out on sunday', 'what should i pack'],
     sections: [
       {
         id: 'hostel-timings',
@@ -651,14 +779,13 @@ export const GUIDES: readonly Guide[] = [
               'hostel residents must return through the main gate by 7:00 pm and the hostel gate by 8:30 pm. biometric attendance is taken daily in your own block, and quiet hours run from 9:00 pm to 6:00 am.',
           },
           {
-            type: 'table',
-            headers: ['rule', 'timing'],
+            type: 'evening',
             rows: [
-              ['main gate closes', '7:00 pm'],
-              ['hostel gate closes', '8:30 pm'],
-              ["men's biometric", '9:00 to 10:15 pm'],
-              ["women's biometric", '8:30 to 9:45 pm'],
-              ['quiet hours', '9:00 pm to 6:00 am'],
+              ['main gate', 'open until 7:00 pm', 18, 19],
+              ['hostel gate', 'open until 8:30 pm', 18, 20.5],
+              ["men's biometric", '9:00 to 10:15 pm', 21, 22.25],
+              ["women's biometric", '8:30 to 9:45 pm', 20.5, 21.75],
+              ['quiet hours', '9:00 pm to 6:00 am', 21, 24],
             ],
           },
           {
@@ -673,12 +800,21 @@ export const GUIDES: readonly Guide[] = [
         heading: 'what are the outing and leave rules?',
         blocks: [
           {
-            type: 'list',
+            type: 'terms',
             items: [
-              'outings: one a day, up to 2 hours outside class time on class days, up to 4 hours on weekends and holidays, and never past the gate time.',
-              'first years: shopping and outings start three months after joining and once the joint affidavit is handed in. for leave during those months, ask the warden first.',
-              'home or local guardian leave: at most twice a month, with parent approval and permission before any night away.',
-              'visitors: no day scholars, former students or visitors inside hostel blocks.',
+              [
+                'outings',
+                'one a day, up to 2 hours outside class time on class days, up to 4 hours on weekends and holidays, and never past the gate time.',
+              ],
+              [
+                'first years',
+                'shopping and outings start three months after joining and once the joint affidavit is handed in. for leave during those months, ask the warden first.',
+              ],
+              [
+                'home or local guardian leave',
+                'at most twice a month, with parent approval and permission before any night away.',
+              ],
+              ['visitors', 'no day scholars, former students or visitors inside hostel blocks.'],
             ],
           },
         ],
@@ -732,6 +868,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'clubs',
+    topic: 'campus',
     title: 'VIT Vellore clubs and chapters',
     h1: 'clubs and chapters at VIT Vellore',
     summary:
@@ -740,6 +877,15 @@ export const GUIDES: readonly Guide[] = [
       'technical, cultural, literary and sports clubs at VIT Vellore, how registration works after quanta and the main annual fests.',
     checked: '2026-12-31',
     picture: 'clubs',
+    at: 'gate',
+    card: 'who they are and when to join',
+    about: 'clubs',
+    facts: [
+      ['jan or feb', 'registrations usually open'],
+      ['2', 'quanta fairs, one for clubs and one for chapters'],
+      ['11 feb', 'riviera 2027 starts'],
+    ],
+    questions: ['which club should i join', 'which clubs do web development'],
     sections: [
       {
         id: 'joining-clubs',
@@ -757,18 +903,39 @@ export const GUIDES: readonly Guide[] = [
         heading: 'which technical clubs and chapters are at VIT Vellore?',
         blocks: [
           {
-            type: 'list',
+            type: 'terms',
             items: [
-              'ACM VIT chapter: hackathons, cryptic hunt, reverse coding, workshops and seminars.',
-              'robovitics club: robot building, competitions and workshops.',
-              'ADG (apple developers group): iOS and swift app development, workshops and hackathons.',
-              'DSC / GDSC (google developer student club): web, app and cloud development, workshops and hackathons including women techies and devjams.',
-              'mozilla firefox club: web technologies, open-source contributions and community workshops.',
-              'TAG (technology and gaming): game design, game engines, coding competitions and gaming.',
-              'alpha bio cell: synthetic biology, genetic engineering and bioinformatics.',
-              'SABEST (students association of bio-engineering, science and technology): bioengineering, biotechnology and biomedical applications.',
-              'dream merchants: entrepreneurship, startup workshops and business competitions.',
-              "other technical groups: the AI and ML club, astronomy club, zero waste management and linux user's group.",
+              [
+                'ACM VIT chapter',
+                'hackathons, cryptic hunt, reverse coding, workshops and seminars.',
+              ],
+              ['robovitics club', 'robot building, competitions and workshops.'],
+              [
+                'ADG (apple developers group)',
+                'iOS and swift app development, workshops and hackathons.',
+              ],
+              [
+                'DSC / GDSC (google developer student club)',
+                'web, app and cloud development, workshops and hackathons including women techies and devjams.',
+              ],
+              [
+                'mozilla firefox club',
+                'web technologies, open-source contributions and community workshops.',
+              ],
+              [
+                'TAG (technology and gaming)',
+                'game design, game engines, coding competitions and gaming.',
+              ],
+              ['alpha bio cell', 'synthetic biology, genetic engineering and bioinformatics.'],
+              [
+                'SABEST (students association of bio-engineering, science and technology)',
+                'bioengineering, biotechnology and biomedical applications.',
+              ],
+              ['dream merchants', 'entrepreneurship, startup workshops and business competitions.'],
+              [
+                'other technical groups',
+                "the AI and ML club, astronomy club, zero waste management and linux user's group.",
+              ],
             ],
           },
         ],
@@ -778,13 +945,28 @@ export const GUIDES: readonly Guide[] = [
         heading: 'which cultural, literary and sports clubs exist?',
         blocks: [
           {
-            type: 'list',
+            type: 'terms',
             items: [
-              'music, dance and drama: music club (all genres, monday music on greenos stage; there is no separate singing club), beat boxing club, SPIC MACAY (indian classical and folk music), dance club (classical, western, folk and contemporary teams including mirage) and drama club.',
-              'speaking, quiz and media: debsoc (debate society), munsoc (model united nations), VIT anchoring club (campus events including riviera and gravitas), quiz club (DBQC), photography club, film society, pixelate, community radio and the comedy club.',
-              'interest and service: bulls and bears (finance), rotaract club of VIT (community service), otaku club (anime, manga and cosplay), VIT spartans, VIT stellar (space, astronomy and science), TEDxVIT, heritage club, fine arts club and creativity club.',
-              'literary associations: english, french, tamil, punjabi, hindi and marathi literary associations.',
-              'sports clubs: cricket, football, basketball, tennis, badminton and cycling clubs.',
+              [
+                'music, dance and drama',
+                'music club (all genres, monday music on greenos stage; there is no separate singing club), beat boxing club, SPIC MACAY (indian classical and folk music), dance club (classical, western, folk and contemporary teams including mirage) and drama club.',
+              ],
+              [
+                'speaking, quiz and media',
+                'debsoc (debate society), munsoc (model united nations), VIT anchoring club (campus events including riviera and gravitas), quiz club (DBQC), photography club, film society, pixelate, community radio and the comedy club.',
+              ],
+              [
+                'interest and service',
+                'bulls and bears (finance), rotaract club of VIT (community service), otaku club (anime, manga and cosplay), VIT spartans, VIT stellar (space, astronomy and science), TEDxVIT, heritage club, fine arts club and creativity club.',
+              ],
+              [
+                'literary associations',
+                'english, french, tamil, punjabi, hindi and marathi literary associations.',
+              ],
+              [
+                'sports clubs',
+                'cricket, football, basketball, tennis, badminton and cycling clubs.',
+              ],
             ],
           },
         ],
@@ -814,6 +996,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'fees',
+    topic: 'hostels',
     title: 'VIT Vellore B.Tech fees 2026-27, category 1 to 5',
     h1: 'VIT Vellore B.Tech fees',
     summary: 'tuition for categories 1 to 5 and what the first year costs with hostel.',
@@ -821,6 +1004,15 @@ export const GUIDES: readonly Guide[] = [
       'VIT Vellore B.Tech tuition fees for 2026-27 by category 1 to 5 and branch, what the categories mean, and the first year total with hostel and mess.',
     checked: '2026-12-31',
     picture: 'fees',
+    at: 'smv',
+    card: 'tuition for categories 1 to 5',
+    about: 'fees',
+    facts: [
+      ['₹1,95,000', 'CSE and ECE, category 1'],
+      ['₹4,90,000', 'CSE and ECE, category 5'],
+      ['₹5,000', 'deposit, refundable'],
+    ],
+    questions: ['what does category 3 cost with hostel', 'can i change my category'],
     sections: [
       {
         id: 'tuition',
@@ -906,6 +1098,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'hostel-fees',
+    topic: 'hostels',
     title: 'VIT Vellore hostel fees 2026-27 for men and women',
     h1: 'VIT Vellore hostel fees',
     summary: 'room and mess prices for every first year room, deposits and refunds.',
@@ -913,6 +1106,16 @@ export const GUIDES: readonly Guide[] = [
       "VIT Vellore hostel fees 2026-27 for first years: men's and ladies hostel rooms by bed count, AC or non-AC, veg, non-veg and special mess, plus deposits and refunds.",
     checked: '2026-12-31',
     picture: 'hostel-fees',
+    at: 'hostelF',
+    card: 'every room, with mess',
+    about: 'hostel fees',
+    facts: [
+      ['₹1,20,700', 'the lowest, 6 bed non-AC with veg mess'],
+      ['₹2,49,400', 'the highest, 3 bed apartment with special mess'],
+      ['₹30,000', 'admission fee and deposit on top'],
+      ['44', 'washes included'],
+    ],
+    questions: ['cheapest AC room for girls', 'what if i change my mess'],
     sections: [
       {
         id: 'what-is-included',
@@ -1054,6 +1257,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'placements',
+    topic: 'campus',
     title: 'VIT Vellore placements 2026: students placed and offers',
     h1: 'VIT Vellore placements',
     summary: 'students registered and placed each year, dream and super dream offers.',
@@ -1061,6 +1265,16 @@ export const GUIDES: readonly Guide[] = [
       'VIT Vellore placement numbers for 2025-26 and earlier: students registered and placed, dream and super dream offers, companies and what each offer type pays.',
     checked: '2026-12-31',
     picture: 'placements',
+    at: 'prp',
+    card: 'students placed, offers and pay',
+    about: 'placements',
+    facts: [
+      ['78.4%', 'of registered students placed in 2025-26'],
+      ['5,179', 'students placed'],
+      ['₹1 crore', 'highest pay, 2026 batch'],
+      ['1,016', 'companies'],
+    ],
+    questions: ['what is a super dream offer', 'how do i prepare for placements'],
     sections: [
       {
         id: 'placed',
@@ -1072,13 +1286,12 @@ export const GUIDES: readonly Guide[] = [
               'in 2025-26, 5,179 of the 6,609 students who registered were placed, which is 78.4%. these are all programmes at the Vellore campus together.',
           },
           {
-            type: 'table',
-            headers: ['year', 'registered', 'placed', 'share'],
+            type: 'bars',
             rows: [
-              ['2025-26', '6,609', '5,179', '78.4%'],
-              ['2024-25', '7,398', '5,227', '70.7%'],
-              ['2023-24', '5,498', '4,426', '80.5%'],
-              ['2022-23', '5,936', '5,132', '86.5%'],
+              ['2025-26', 5179, 6609, '78.4%'],
+              ['2024-25', 5227, 7398, '70.7%'],
+              ['2023-24', 4426, 5498, '80.5%'],
+              ['2022-23', 5132, 5936, '86.5%'],
             ],
           },
           {
@@ -1093,11 +1306,11 @@ export const GUIDES: readonly Guide[] = [
         heading: 'what are dream, super dream and marquee offers?',
         blocks: [
           {
-            type: 'list',
+            type: 'terms',
             items: [
-              'dream: ₹6 lakh a year or more.',
-              'super dream: ₹10 lakh a year or more.',
-              'marquee: ₹20 lakh a year or more.',
+              ['dream', '₹6 lakh a year or more.'],
+              ['super dream', '₹10 lakh a year or more.'],
+              ['marquee', '₹20 lakh a year or more.'],
             ],
           },
           {
@@ -1158,6 +1371,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: 'riviera',
+    topic: 'campus',
     title: 'Riviera 2027 dates, VIT Vellore',
     h1: 'Riviera 2027 at VIT Vellore',
     summary: '11 to 14 february 2027, who can take part and what outside students bring.',
@@ -1165,11 +1379,30 @@ export const GUIDES: readonly Guide[] = [
       'Riviera 2027 at VIT Vellore is 11 to 14 february. who can take part, how to register, what students from other colleges must bring, hostel stay, and gravitas dates.',
     checked: '2026-12-31',
     picture: 'riviera',
+    at: 'auditorium',
+    card: '11 to 14 february',
+    about: 'Riviera',
+    facts: [
+      ['11 to 14 feb', '2027, thursday to sunday'],
+      ['1 team', 'from each college in an event'],
+      ['3 km', 'from Katpadi station'],
+    ],
+    questions: ['do i have classes during riviera', 'how do i reach campus from katpadi'],
     sections: [
       {
         id: 'dates',
         heading: 'when is Riviera 2027?',
         blocks: [
+          {
+            type: 'days',
+            month: 'february 2027',
+            days: [
+              ['thu', 11],
+              ['fri', 12],
+              ['sat', 13],
+              ['sun', 14],
+            ],
+          },
           {
             type: 'paragraph',
             content:

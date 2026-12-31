@@ -20,6 +20,9 @@ export default async function CalendarPage() {
   const { name, year } = calendarTerm(now)
   return (
     <FeaturePage
+      at="gandhi"
+      about="the semester"
+      guides={['exams', 'riviera', 'ffcs']}
       path="/features/vtop/calendar"
       title={`academic calendar ${year}`}
       note={`every exam, holiday and deadline left at VIT Vellore in ${name}.`}

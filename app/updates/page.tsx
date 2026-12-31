@@ -1,7 +1,7 @@
 import { linkPreview } from '@/lib/link-preview'
 import Image from 'next/image'
 import { listBroadcasts } from '@/lib/broadcast'
-import { PublicShell, publicTitle } from '@/components/public-shell'
+import { PublicShell } from '@/components/public-shell'
 
 export const metadata = linkPreview('home', {
   title: 'updates for VIT students',
@@ -23,13 +23,11 @@ export default async function UpdatesPage() {
   })
 
   return (
-    <PublicShell>
-      <h1 className={publicTitle}>updates</h1>
-
+    <PublicShell at="gandhi" title="updates">
       {broadcasts.length === 0 ? (
-        <p className="mt-10 text-muted-foreground">no updates yet.</p>
+        <p className="text-muted-foreground">no updates yet.</p>
       ) : (
-        <div className="mt-14 grid gap-16">
+        <div className="grid gap-16">
           {broadcasts.map(broadcast => {
             const firstSlide = broadcast.slides[0]
             if (!firstSlide) return null

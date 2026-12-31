@@ -144,7 +144,7 @@
     background: rgba(100, 116, 139, 0.4);
   }
 
-  body:has(.public-page, .front-door) {background: hsl(var(--sidebar))}
+  body:has(.front-door) {background: hsl(var(--sidebar))}
   html {scrollbar-color: hsl(var(--muted-foreground) / .3) transparent}
 
   ::selection {

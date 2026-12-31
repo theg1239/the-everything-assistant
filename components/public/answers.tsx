@@ -4,7 +4,7 @@ export type Answer = readonly [question: string, answer: ReactNode]
 
 export function Answers({ of }: { of: readonly Answer[] }) {
   return (
-    <dl className="mt-16 grid gap-x-16 gap-y-10 md:grid-cols-2 lg:mt-24">
+    <dl className="grid gap-y-10 lg:pt-3">
       {of.map(([question, answer]) => (
         <div key={question}>
           <dt>

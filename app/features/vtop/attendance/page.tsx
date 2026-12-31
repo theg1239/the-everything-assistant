@@ -36,9 +36,12 @@ const answers: readonly Answer[] = [
 export default function AttendancePage() {
   return (
     <FeaturePage
+      at="sjt"
+      about="your attendance"
+      guides={['attendance', 'backlogs', 'exams']}
       path="/features/vtop/attendance"
       title="VIT attendance calculator"
-      note="see how many classes you can miss or need to attend to stay on 75%. link VTOP and ask about your own courses."
+      note="how many classes you can miss, or need to attend, to stay on 75%."
       questions={['how many classes can i miss', 'which courses are below 75%']}
       answers={answers}
     >

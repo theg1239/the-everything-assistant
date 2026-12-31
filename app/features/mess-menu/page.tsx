@@ -19,6 +19,9 @@ export default async function MessMenuPage() {
   const weeks = await messWeeks(indiaDay(now))
   return (
     <FeaturePage
+      at="canteen"
+      about="the food"
+      guides={['hostel-fees', 'hostel-rules', 'fees']}
       path="/features/mess-menu"
       title="VIT Vellore mess menu"
       note="today and the week ahead, for every mess in the men’s and ladies hostels."

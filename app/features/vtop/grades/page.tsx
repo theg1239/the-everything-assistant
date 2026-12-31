@@ -37,9 +37,12 @@ const answers: readonly Answer[] = [
 export default function GradesPage() {
   return (
     <FeaturePage
+      at="smv"
+      about="your grades"
+      guides={['grading', 'minor-and-honours', 'placements']}
       path="/features/vtop/grades"
       title="VIT CGPA calculator"
-      note="pick your credits and expected grades for this semester. add your earlier CGPA and credits to see your overall CGPA and percentage."
+      note="pick the grades you expect and see your GPA, CGPA and percentage."
       questions={['what is my CGPA', 'show CAT 1 marks', 'what do i need for a 9 CGPA']}
       answers={answers}
     >

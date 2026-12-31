@@ -25,7 +25,13 @@ test('every link in a guide leads to a page we have', () => {
 test('prices and placement numbers in a guide are the ones the chat knows', () => {
   const cells = GUIDES.flatMap(guide => guide.sections)
     .flatMap(section => section.blocks)
-    .flatMap(block => (block.type === 'table' ? block.rows.flat() : []))
+    .flatMap(block =>
+      block.type === 'table'
+        ? block.rows.flat()
+        : block.type === 'bars'
+          ? block.rows.flatMap(([, value, of]) => [value, of].map(n => n.toLocaleString('en-IN')))
+          : []
+    )
     .filter(cell => /^₹?\d{1,2},\d/.test(cell))
   assert.ok(cells.length > 100)
   for (const cell of cells) assert.ok(VIT_COMPREHENSIVE_KNOWLEDGE.includes(cell), cell)

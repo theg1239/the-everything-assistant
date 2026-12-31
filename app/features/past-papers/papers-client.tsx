@@ -4,7 +4,6 @@ import { Bones } from '@/components/ui/pending'
 import { useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Search, X } from '@/components/icons'
-import { publicTitle } from '@/components/public-shell'
 import { useHydrationSafeField } from '@/lib/hydration-safe'
 import { PaperCard, cleanCourseTitle } from '@/components/paper-row'
 import {
@@ -190,12 +189,7 @@ export function PastPapersClient({
 
   return (
     <>
-      <h1 className={publicTitle}>past papers</h1>
-      <p className="mt-5 max-w-[34rem] text-pretty text-[1.0625rem] leading-relaxed text-muted-foreground">
-        CAT 1, CAT 2 and FAT question papers from earlier years at VIT Vellore, by course.
-      </p>
-
-      <form onSubmit={handleSubmit} role="search" className="relative mb-12 mt-9 max-w-[46rem]">
+      <form onSubmit={handleSubmit} role="search" className="relative mb-10 max-w-[46rem]">
         <input
           id={searchInputId}
           type="search"

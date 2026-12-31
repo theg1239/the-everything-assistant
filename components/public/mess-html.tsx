@@ -24,19 +24,16 @@ function sameMeals(a: Meals | undefined, b: Meals | undefined): boolean {
   return MEAL_ORDER.every(meal => normalizeMeal(a[meal]) === normalizeMeal(b[meal]))
 }
 
-function MealList({ menu }: { menu: Meals }) {
+function MealList({ menu, wide }: { menu: Meals; wide?: boolean }) {
   const rows = MEAL_ORDER.flatMap(meal => {
     const text = normalizeMeal(menu[meal])
     return text ? [[meal, text] as const] : []
   })
-  if (!rows.length) {
-    return <p className="text-sm text-muted-foreground">this menu isn’t out yet</p>
-  }
   return (
-    <dl className="grid gap-2 text-sm">
+    <dl className={wide ? 'grid gap-5 text-[1.0625rem]' : 'grid gap-3.5'}>
       {rows.map(([meal, text]) => (
-        <div key={meal} className="grid grid-cols-[76px_1fr] gap-2">
-          <dt className="text-muted-foreground">{meal}</dt>
+        <div key={meal} className={wide ? 'grid gap-x-4 sm:grid-cols-[6rem_1fr]' : ''}>
+          <dt className="text-[.9375rem] leading-relaxed text-muted-foreground">{meal}</dt>
           <dd className="text-pretty leading-relaxed">{text}</dd>
         </div>
       ))}
@@ -44,37 +41,21 @@ function MealList({ menu }: { menu: Meals }) {
   )
 }
 
-function DayAcrossHostels({
-  mens,
-  ladies,
-}: {
-  mens: Meals | undefined
-  ladies: Meals | undefined
-}) {
-  if (!mens && !ladies) {
-    return <p className="text-sm text-muted-foreground">this menu isn’t out yet</p>
-  }
-  if (sameMeals(mens, ladies)) {
-    return (
-      <div className="grid gap-2">
-        <p className="text-xs text-muted-foreground">men’s hostel and ladies hostel</p>
-        <MealList menu={mens!} />
-      </div>
-    )
-  }
-  const byHostel: Record<HostelKey, Meals | undefined> = { mens, ladies }
+function Day({ menus, wide }: { menus: Record<HostelKey, Meals | undefined>; wide?: boolean }) {
+  if (sameMeals(menus.mens, menus.ladies)) return <MealList menu={menus.mens!} wide={wide} />
+  const out = HOSTELS.flatMap(({ key, name }) => {
+    const menu = menus[key]
+    return menu ? [{ key, name, menu }] : []
+  })
+  if (!out.length) return <p className="text-muted-foreground">this menu isn’t out yet</p>
   return (
-    <div className="grid gap-4">
-      {HOSTELS.map(({ key, name }) => {
-        const menu = byHostel[key]
-        if (!menu) return null
-        return (
-          <div key={key} className="grid gap-1.5">
-            <p className="text-xs text-muted-foreground">{name}</p>
-            <MealList menu={menu} />
-          </div>
-        )
-      })}
+    <div className="grid gap-7">
+      {out.map(({ key, name, menu }) => (
+        <div key={key}>
+          <p className="mb-2 font-medium">{name}</p>
+          <MealList menu={menu} wide={wide} />
+        </div>
+      ))}
     </div>
   )
 }
@@ -84,31 +65,33 @@ export function MessWeekSchedule({
   weeks,
 }: {
   today: string
-  weeks: { mens: Record<string, Meals>; ladies: Record<string, Meals> }
+  weeks: Record<HostelKey, Record<string, Meals>>
 }) {
+  const on = (day: string) => ({ mens: weeks.mens[day], ladies: weeks.ladies[day] })
   const laterDays = [...new Set([...Object.keys(weeks.mens), ...Object.keys(weeks.ladies)])]
     .filter(day => day > today)
     .sort()
 
   return (
-    <div className="grid gap-8">
-      <div className="grid gap-3">
-        <h2 className="text-lg font-light tracking-[-0.02em]">today, {formatDayLabel(today)}</h2>
-        <DayAcrossHostels mens={weeks.mens[today]} ladies={weeks.ladies[today]} />
-      </div>
+    <>
+      <h2 className="mb-6 text-[1.75rem] font-light tracking-[-0.035em]">
+        today, {formatDayLabel(today)}
+      </h2>
+      <Day menus={on(today)} wide />
       {laterDays.length > 0 ? (
-        <div className="grid gap-6">
-          <h2 className="text-lg font-light tracking-[-0.02em]">the days ahead</h2>
+        <div className="mt-14 grid gap-x-10 gap-y-12 sm:grid-cols-2">
           {laterDays.map(day => (
-            <div key={day} className="grid gap-3">
-              <h3 className="text-base font-light text-foreground">{formatDayLabel(day)}</h3>
-              <DayAcrossHostels mens={weeks.mens[day]} ladies={weeks.ladies[day]} />
-            </div>
+            <section key={day}>
+              <h2 className="mb-3 text-[1.375rem] font-light tracking-[-0.03em]">
+                {formatDayLabel(day)}
+              </h2>
+              <Day menus={on(day)} />
+            </section>
           ))}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">the menu after today isn’t out yet</p>
+        <p className="mt-10 text-muted-foreground">the menu after today isn’t out yet</p>
       )}
-    </div>
+    </>
   )
 }

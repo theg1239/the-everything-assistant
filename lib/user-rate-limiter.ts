@@ -22,7 +22,7 @@ export class UserRateLimiter {
         'AccessState Durable Object required for rate limiting. Use pnpm preview or next dev.'
       )
     }
-    return this.store.getByName(`user_rate_limit:${userId}`)
+    return this.store.getByName(`chat_limit:${userId}`)
   }
 
   async checkRateLimit(userId: string): Promise<RateDecision> {

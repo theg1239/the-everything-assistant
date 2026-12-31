@@ -39,11 +39,14 @@ function replyText(writer: UIMessageStreamWriter<AppUIMessage>, delta: string) {
 
 export async function POST(req: Request) {
   const asked = Date.now()
+  const waits: Record<string, number> = {}
+  const reached = (step: string) => (waits[step] ??= Date.now() - asked)
   const background = createBackgroundTasks()
   try {
     const session = await auth()
     if (!session?.user?.id) return Response.json({ error: 'SESSION_EXPIRED' }, { status: 401 })
     const userId = session.user.id
+    reached('signedIn')
     const payload = parseChatRequestPayload(await req.json().catch(() => null))
     const last = payload?.messages?.at(-1)
     const question = last?.role === 'user' ? toStored(last) : undefined
@@ -65,7 +68,9 @@ export async function POST(req: Request) {
       typeof shareId === 'string' ? getChatShareWithMessages(shareId) : null,
       enforceUserRateLimit(userId),
     ])
+    reached('allowed')
     const turn = await beginTurn(userId, chatId, question, replaceFrom)
+    reached('saved')
     const shared =
       share?.messages.map(({ role, content, id, toolInvocations }) => ({
         role,
@@ -132,10 +137,8 @@ export async function POST(req: Request) {
               providerOptions(role),
               deeperAfterAsking(role),
             ])
-            const waits: { ours?: number; model?: number } = {}
             const start = () => {
-              const sent = Date.now()
-              waits.ours = sent - asked
+              reached('sent')
               return streamText({
                 model,
                 tools,
@@ -152,8 +155,7 @@ export async function POST(req: Request) {
                   ...(stepNumber >= TOOL_STEPS ? { toolChoice: 'none', activeTools: [] } : {}),
                 }),
                 onChunk({ chunk }) {
-                  if (/^(text|reasoning|tool-input)-/.test(chunk.type))
-                    waits.model ??= Date.now() - sent
+                  if (/^(text|reasoning|tool-input)-/.test(chunk.type)) reached('answered')
                 },
                 onStepEnd({ finishReason, usage, stepNumber }) {
                   const { cachedInputTokens, ...counts } = normalizeTokenUsage(usage)

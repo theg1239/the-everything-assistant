@@ -7,7 +7,7 @@
 - Guest chat stays with OpenAI, because guests may search once with OpenAI's own web search. Embeddings exist only there too.
 - A safety filter can stop a harmless question. `fallbacks: 'default'` lets another Claude answer it (`lib/ai.ts`).
 - The chat prompt states goals and facts, not a rule for each past mistake. Cut to half its length, it answered the same questions as well or better, and looked inside papers without being told to.
-- Tools and shared rules come first in the prompt and are the same for everyone, so the provider can reuse them (`lib/prompts.ts`).
+- Tools and shared rules come first in the prompt and are the same for everyone, so the provider can reuse them (`lib/prompts.ts`). OpenAI only reuses a prompt up to a marked point, so the shared part ends with one that lasts 12 hours. Without it every new chat read about 7,000 tokens again, and the first word took half as long again.
 - A provider may ignore a cancel, or wait for its own retries, so a tool read has its own time limit (`lib/tools.ts`).
 - Course lookups without a filter visit every school. The lists load together first.
 - What text means is the model's decision, never a word list, a pattern or a score. Code keeps to exact facts: permissions, limits, dates, sums, and confirming before anything is sent. Every list of words we tried let the next wording through.

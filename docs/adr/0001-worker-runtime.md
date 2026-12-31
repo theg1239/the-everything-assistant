@@ -19,7 +19,7 @@ The site moved from a Node host to Cloudflare Workers. One isolate serves many r
 **Where it runs**
 
 - The Worker runs beside the database in Mumbai (`placement` in `cloudflare.config.ts`), not beside the visitor. A reply needs about ten queries before the model is asked, and from Europe each one cost over a tenth of a second. The visitor now crosses that distance once. Pictures and scripts still come from the nearest location. If the database moves, move this too.
-- What the model needs is read while the limits are checked and the question is saved (`app/api/chat/route.ts`). The first step of each reply records how long we took and how long the model took, in `token_usage.meta.waits`, so a slow reply can be blamed on the right one.
+- What the model needs is read while the limits are checked and the question is saved (`app/api/chat/route.ts`). The first step of each reply records in `token_usage.meta.waits` how many milliseconds had passed when the student was signed in, allowed, and the question saved, when the model was asked and when it answered. A slow reply can then be blamed on the right part.
 
 **Node only pieces**
 

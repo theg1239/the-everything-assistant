@@ -67,7 +67,10 @@ export function chatInstructions(session: Session, now: Date) {
       role: 'system' as const,
       content,
       ...(i === 0 && {
-        providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } },
+        providerOptions: {
+          anthropic: { cacheControl: { type: 'ephemeral' as const } },
+          openai: { promptCacheBreakpoint: { mode: 'explicit' as const, ttl: '12h' as const } },
+        },
       }),
     }))
 }

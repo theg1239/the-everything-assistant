@@ -782,7 +782,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'hostel residents must return through the main gate by 7:00 pm and the hostel gate by 8:30 pm. biometric attendance is taken daily in your own block, and quiet hours run from 9:00 pm to 6:00 am.',
+              'hostel residents must return through the main gate by 7:00 pm and the hostel gate by 8:30 pm. biometric attendance is taken daily in your own block, and quiet hours run from 9:00 pm to 6:00 am. 7:00 pm is the official time for everyone, though in practice men can come back until 8:30 pm.',
           },
           {
             type: 'evening',
@@ -797,7 +797,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'these times are printed on the hostel joint affidavit forms, which are from 2023 to 2025. your block notice and VTOP come first, so check them for the timings now.',
+              'the official times are printed on the hostel joint affidavit forms, which are from 2023 to 2025. your block notice and VTOP come first, so check them for the timings now.',
           },
         ],
       },
@@ -814,7 +814,7 @@ export const GUIDES: readonly Guide[] = [
               ],
               [
                 'first years',
-                'shopping and outings start three months after joining and once the joint affidavit is handed in.',
+                'no outings for the first three to four months, so they usually start in november, once the joint affidavit is handed in.',
               ],
               [
                 'home or local guardian leave',
@@ -1015,7 +1015,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              "registration dates and how many you can join are sent to your VIT email. the university does not publish them. for questions, write to the office of students' welfare at events.sw@vit.ac.in.",
+              "registration usually opens in august or september. the exact dates and how many you can join come by VIT email, not on the website. for questions, write to the office of students' welfare at events.sw@vit.ac.in.",
           },
         ],
       },

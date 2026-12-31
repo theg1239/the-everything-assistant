@@ -222,9 +222,9 @@ the university publishes no rules for this on its site: not the order students a
 
 ### hostel rules
 from the joint affidavit forms on the hostels page, which are from 2023 to 2025. no newer rules are public. block notices and the outing and leave pages on VTOP come first, so when giving a time or a limit say it is from the form and may differ now.
-- main gate closes to hostel students at 7 pm, the hostel gate at 8:30 pm
+- main gate closes to hostel students at 7 pm, the hostel gate at 8:30 pm. 7 pm is the official time for everyone. a student confirmed in december 2026 that women have to be back by 7 pm, and that men can in practice come back until 8:30 pm
 - biometric attendance every day in your own block: men 9 to 10:15 pm, women 8:30 to 9:45 pm
-- first years: shopping and outings only three months after joining and once the joint affidavit is in
+- first years: no outings for the first three to four months, and not before the joint affidavit is in. in practice they start in november
 - outings: one a day. up to 2 hours outside class time on class days, up to 4 hours on weekends and holidays, and never past the gate time
 - leave to go home or to a local guardian: at most twice a month, with parent approval, and permission before any night away
 - quiet from 9 pm to 6 am. no day scholars, former students or visitors inside
@@ -330,7 +330,7 @@ from https://vit.ac.in/campuslife/healthservices, read on 31 december 2026. the 
 the university does not publish the shuttle's price or timing. this is what students have told us, so it can have changed:
 - shuttles around the campus about every 15 minutes
 - two routes: main building to mens hostels, main building around the academic blocks and ladies hostels
-- costs 10 rupees per trip
+- costs 20 rupees per trip, as of december 2026
 
 other transport:
 - railway station: katpadi junction, about 3 km from the campus. share autos and buses run between them, so agree the fare before getting in. the campus shuttle does not go there
@@ -340,7 +340,7 @@ other transport:
 ## CLUBS AND CHAPTERS
 from the official club pages (https://vit.ac.in/campus-category/clubs) and chapter pages (https://vit.ac.in/campus-category/chapters), read on 31 december 2026. most of the lists were last edited in september 2024, so a club may have a new name, may have stopped, or may be too new to be listed. the university counts 164 clubs and chapters in 2026-27. it publishes no member counts and no ranking, so no club is officially the best or the biggest.
 a club is run by students around an interest. a chapter is the campus branch of a professional society such as ieee or acm.
-registration dates, how many you can join and whether you can leave later are not published. they come by VIT email, so check there, or ask the office of students' welfare: prp annexe, events.sw@vit.ac.in, 0416 220 4111.
+registration usually opens in august or september. the exact dates, how many you can join and whether you can leave later are not published. they come by VIT email, so check there, or ask the office of students' welfare: prp annexe, events.sw@vit.ac.in, 0416 220 4111.
 
 ### technical clubs
 - coding, apps and web: codechef vit (programming contests and algorithms), apple developers group or adg (ios and web apps), gdg on campus (google technologies, runs devjams and women techies. it used to be called dsc and then gdsc, and some pages still say so), mozilla firefox club (open source and the open web), linux user's group (linux and open source). vinnovateit is a student tech club too, but it is not on the official list

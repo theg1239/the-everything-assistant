@@ -9,6 +9,7 @@ import { shareChat, stopSharing } from '@/app/actions/chats'
 import type { AppUIMessage } from '@/lib/chat-message'
 import { chatHistoryPageResponseSchema } from '@/lib/chat-history'
 import { readJson } from '@/lib/http'
+import { useLayerHistory } from './settings/controls'
 import { SharePreviewCard } from './share-preview-card'
 
 interface ShareModalProps {
@@ -49,6 +50,8 @@ export function ShareModal({ chatId, onOpenChange, title }: ShareModalProps) {
     })
     return () => controller.abort()
   }, [chatId, onOpenChange])
+
+  useLayerHistory(1, () => onOpenChange(false), true)
 
   const [stopping, setStopping] = useState(false)
   const revoke = async () => {

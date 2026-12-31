@@ -39,11 +39,12 @@ Most students use a phone on a shared network. Two things make the site feel slo
 **Layers and phones**
 
 - The back button closes the top layer first (`useLayerHistory`). React rehearses effects in development, so the first history entry waits for the second run.
+- Searching chats on a phone hides everything in the drawer but the search box and the results, because the keyboard leaves little room. It lasts until the search is cleared or the drawer closes, so nothing moves under a tap.
 - On a phone the sidebar is a drawer and starts closed. Narrowing a window puts it away and widening brings it back.
 - iOS keeps the page's height while the keyboard is open, so `components/mobile-viewport-fix.tsx` follows the visible height and how far Safari pushed it down. It only does so while someone is typing. Otherwise the browser's own `100dvh` applies, which also follows page zoom. It measures again a moment later, because Safari settles late. Long pages keep their place.
 - While a sent question is edited on a phone, the normal composer is away. While songs are searched, the artwork and controls are.
 - While someone types, a button in the same form or in the music sheet does not take the focus. The keyboard would close, the page would move and Safari would drop the tap. Sheets sit above the keyboard.
-- A swipe opens the sidebar when it starts just inside the edge and no layer is open. The edge itself belongs to Safari's back gesture. Going to another page closes the sidebar on a phone.
+- A swipe opens the sidebar when it starts just inside the edge and no layer is open, unless it starts on something scrolled sideways, such as a wide table. The edge itself belongs to Safari's back gesture. Going to another page closes the sidebar on a phone.
 - Code in an answer is shown whole and without line numbers, so nothing scrolls inside the chat on a phone.
 - The end of a suggested sentence that does not fit in the field is cut, so it never lies over the buttons.
 - A layer grows from the click that opened it. Keyboard clicks have no place, so theirs open still.

@@ -1,6 +1,6 @@
 'use client'
 
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Attributes, Tag } from '@/lib/answers/registry'
 import { evaluate, figure } from '@/lib/answers/formula'
 import { readPicks, savePicks } from '@/lib/quiz-picks'
@@ -235,6 +235,7 @@ export function Quiz({ id, data, quiz: saved }: Props<'Quiz'>) {
   const picked = answers[index] === -1 ? undefined : answers[index]
   const score = data.items.filter((item, i) => answers[i] === item[2]).length
   const last = index + 1 === data.items.length
+  const foot = useRef<HTMLDivElement>(null)
   const go = (step: number, from: HTMLElement) => {
     setIndex(step)
     from.closest('section')?.querySelector('h3')?.scrollIntoView({ block: 'nearest' })
@@ -256,11 +257,16 @@ export function Quiz({ id, data, quiz: saved }: Props<'Quiz'>) {
             onPick={i => {
               setIndex(index)
               quiz.save({ ...quiz.answers, [key]: options[i]! })
+              const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+              foot.current?.scrollIntoView({
+                block: 'nearest',
+                behavior: still ? 'auto' : 'smooth',
+              })
             }}
           />
         </div>
       </div>
-      <div className="flex min-h-11 items-center gap-3">
+      <div ref={foot} className="flex min-h-11 scroll-mb-16 items-center gap-3">
         {last && picked !== undefined && (
           <output className="text-sm font-medium tabular-nums">
             score {score}/{data.items.length}
@@ -340,7 +346,8 @@ export function Ask({ data, ask }: Props<'Ask'>) {
   return (
     <button
       className={
-        button + ' self-start whitespace-pre-wrap rounded-full border px-4 text-foreground'
+        button +
+        ' answer-ask self-start whitespace-pre-wrap rounded-full border px-4 text-foreground'
       }
       type="button"
       onClick={() => ask(data.text)}

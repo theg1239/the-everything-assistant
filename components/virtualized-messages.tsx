@@ -140,7 +140,7 @@ export const VirtualizedMessages = memo(
           onLoginClick={onLoginClick}
           onPlacementSearch={onPlacementSearch}
           maximizedItem={maximizedItem}
-          onAsk={isLoading || chatId?.startsWith('share-') ? undefined : onSuggestionClick}
+          onAsk={chatId?.startsWith('share-') ? undefined : onSuggestionClick}
           onRevise={
             !message.metadata?.sharedHistory &&
             editableFrom >= 0 &&

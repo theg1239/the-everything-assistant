@@ -24,7 +24,6 @@ import { VirtualizedMessages } from '@/components/virtualized-messages'
 import { ChevronDown, Download, Share } from '@/components/icons'
 import { SelectionMenu } from './selection-menu'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { HomeSuggestions } from '@/components/home-suggestions'
 import { Greeting } from '@/components/greeting'
 import { Page, PageBar } from '@/components/space'
@@ -283,7 +282,6 @@ function PureChatInterfaceComponent({
   const [isAtBottom, setIsAtBottom] = useState(true)
   const [scrolling, setScrolling] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
-  const [titleOpen, setTitleOpen] = useState(false)
   const [canInstall, setCanInstall] = useState(false)
   const [isInstalled, setIsInstalled] = useState(false)
   const [promptHistory, setPromptHistory] = useState<string[]>([])
@@ -945,10 +943,19 @@ function PureChatInterfaceComponent({
     textarea?.focus()
   }, [])
 
+  const installButton = canInstall && !isInstalled && (
+    <button
+      className={showFullChat ? 'desktop-control' : undefined}
+      aria-label="install app"
+      onClick={handleInstallClick}
+    >
+      <Download size={18} />
+    </button>
+  )
   const signInButton = isGuest && !guestLimitReached && (
     <Button
       onClick={() => guest.signIn()}
-      className="ml-auto min-h-10 rounded-xl px-4 !bg-primary !text-primary-foreground"
+      className="min-h-10 rounded-xl px-4 !bg-primary !text-primary-foreground"
     >
       sign in
     </Button>
@@ -1122,7 +1129,12 @@ function PureChatInterfaceComponent({
         <Page>
           {!showFullChat ? (
             <>
-              <PageBar>{signInButton}</PageBar>
+              <PageBar>
+                <div className="ml-auto flex items-center gap-1">
+                  {installButton}
+                  {signInButton}
+                </div>
+              </PageBar>
               {importNotice}
               <div className="home-stage" data-guest={isGuest || undefined}>
                 {isGuest ? (
@@ -1147,69 +1159,15 @@ function PureChatInterfaceComponent({
           ) : (
             <>
               <PageBar
-                title={
-                  isGuest || shared ? (
-                    isGuest && !shared ? (
-                      'guest chat'
-                    ) : (
-                      currentChatTitle
-                    )
-                  ) : (
-                    <>
-                      <h1 className="max-[760px]:hidden" title={currentChatTitle}>
-                        {currentChatTitle}
-                      </h1>
-                      <Popover open={titleOpen} onOpenChange={setTitleOpen}>
-                        <PopoverTrigger
-                          className="chat-name"
-                          aria-label={'options for ' + currentChatTitle}
-                        >
-                          <span className="truncate">{currentChatTitle}</span>
-                          <ChevronDown size={15} className="shrink-0 text-muted-foreground" />
-                        </PopoverTrigger>
-                        <PopoverContent
-                          className="z-[70] w-44 rounded-2xl p-2 shadow-float"
-                          align="start"
-                        >
-                          <button
-                            className="history-action disabled:opacity-40"
-                            disabled={!persisted || isLoading}
-                            onClick={() => {
-                              setTitleOpen(false)
-                              setShareOpen(true)
-                            }}
-                          >
-                            <Share size={16} />
-                            share
-                          </button>
-                          {canInstall && !isInstalled && (
-                            <button className="history-action" onClick={handleInstallClick}>
-                              <Download size={16} />
-                              install app
-                            </button>
-                          )}
-                        </PopoverContent>
-                      </Popover>
-                    </>
-                  )
-                }
+                title={isGuest && !shared ? 'guest chat' : currentChatTitle}
                 onNewChat={guestLimitReached ? undefined : newChat}
                 busy={isGuest && isLoading}
               >
                 {!isGuest && <PdfDockButton />}
-                {canInstall && !isInstalled && (
-                  <button
-                    className="desktop-control"
-                    aria-label="install app"
-                    onClick={handleInstallClick}
-                  >
-                    <Download size={18} />
-                  </button>
-                )}
+                {installButton}
                 {signInButton}
                 {!isGuest && !shared && (
                   <button
-                    className="desktop-control"
                     aria-label="share chat"
                     onPointerEnter={() => void loadShare().catch(() => {})}
                     onClick={() => setShareOpen(true)}

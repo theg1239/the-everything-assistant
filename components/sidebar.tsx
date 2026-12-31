@@ -218,6 +218,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
   const [hasMore, setHasMore] = useState(!chatsLoaded || chats.length >= CHATS_PAGE_SIZE)
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [renaming, setRenaming] = useState<string>()
   const [pending, setPending] = useState<Chat>()
@@ -254,7 +255,9 @@ export function Sidebar({ isOpen }: SidebarProps) {
     let start: Touch | undefined
     const down = (e: TouchEvent) => {
       const layer = document.querySelector('[role=dialog]:not([inert])')
-      start = layer ? undefined : e.touches[0]
+      let node = e.target instanceof Element ? e.target : null
+      while (node && !node.scrollLeft) node = node.parentElement
+      start = layer || node ? undefined : e.touches[0]
     }
     const up = (e: TouchEvent) => {
       const end = e.changedTouches[0]
@@ -279,6 +282,11 @@ export function Sidebar({ isOpen }: SidebarProps) {
   useEffect(() => {
     if (phone) setIsOpen(false)
   }, [pathname, phone, setIsOpen])
+  useEffect(() => {
+    if (isOpen) return
+    setQuery('')
+    setSearching(false)
+  }, [isOpen])
 
   const listRequest = useRef<AbortController | null>(null)
   useEffect(
@@ -495,7 +503,11 @@ export function Sidebar({ isOpen }: SidebarProps) {
   }
 
   const history = (
-    <nav aria-label="chat history" className="chat-history">
+    <nav
+      aria-label="chat history"
+      className="chat-history"
+      data-searching={(phone && searching) || undefined}
+    >
       <div className="flex min-h-12 items-center justify-between pb-1 pl-2.5">
         <span className="text-[1.375rem] tracking-[-.035em]">the everything assistant</span>
         {phone && (
@@ -512,9 +524,26 @@ export function Sidebar({ isOpen }: SidebarProps) {
           type="search"
           value={query}
           onChange={event => setQuery(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-[.9375rem]"
+          onFocus={() => setSearching(true)}
+          className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-[.9375rem] [&::-webkit-search-cancel-button]:hidden"
           placeholder="search chats"
         />
+        {(query || (phone && searching)) && (
+          <button
+            type="button"
+            className="-mr-2.5 grid size-10 shrink-0 place-items-center max-md:size-11"
+            aria-label="clear search"
+            onClick={event => {
+              event.preventDefault()
+              setQuery('')
+              setSearching(false)
+              if (phone) search.current?.blur()
+              else search.current?.focus()
+            }}
+          >
+            <X size={16} />
+          </button>
+        )}
       </label>
       <button
         className="history-action"

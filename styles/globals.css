@@ -517,8 +517,6 @@
   font-weight: 600;
   letter-spacing: -.02em;
 }
-.chat-bar .chat-name {flex: 0 1 auto; min-width: 0; margin-right: auto; gap: .375rem; padding: 0 .5rem; color: hsl(var(--foreground)); font-weight: 600; letter-spacing: -.02em}
-@media (min-width: 761px) {.chat-bar .chat-name {display: none}}
 .chat-bar button, .chat-icon, .chat-actions button, .chat-latest {
   display: inline-flex;
   flex: none;
@@ -597,7 +595,8 @@
 .question-draft > button::after {position: absolute; inset: -.3125rem; content: ''}
 .question-draft > button:disabled {color: hsl(var(--muted-foreground)); background-color: hsl(var(--well))}
 @media (pointer: coarse) {.question-draft {font-size: 1rem}}
-.chat-turn > * {transition: opacity 180ms}
+.chat-turn > *, .answer-ask {transition: opacity 180ms}
+.chat-thread:has([data-live]) .answer-ask {opacity: .5; pointer-events: none}
 .chat-question:has(.question-editor) ~ *, .chat-turn:has(.question-editor) ~ .chat-turn {opacity: .35}
 .suggestions {display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem}
 .suggestions button {
@@ -674,7 +673,7 @@
 @media (max-width: 760px) {
   .chat-bar .desktop-control {display: none}
   .chat-bar {gap: 0; padding-inline: .5rem}
-  .chat-bar h1, .chat-name {font-size: 1rem}
+  .chat-bar h1 {font-size: 1rem}
   .chat-bar h1 {padding-left: .5rem}
   .chat-bar .new-chat:not(:first-child) {order: 2}
 }
@@ -705,6 +704,17 @@
   }
   .chat-form .space-composer:focus-within {outline: 0; border-color: hsl(var(--primary))}
   .chat-form textarea {min-height: 3rem}
+}
+@media (max-height: 500px) {
+  .chat-bar {min-height: 2.75rem}
+  .chat-compose {padding: .25rem 0 max(.5rem, env(safe-area-inset-bottom))}
+  .chat-form .space-composer {padding: .25rem .5rem}
+  .chat-form textarea {min-height: 2.75rem}
+  .chat-form .space-composer:not(:has(.composer-quote, .file-row, .file-drop)) {
+    display: flex;
+    align-items: flex-end;
+    gap: .5rem;
+  }
 }
 @media (min-width: 1000px) {
   body:has([data-paper-reader]) :is(.chat-floor, .public-page) {padding-right: min(38vw, 37.5rem)}
@@ -778,6 +788,11 @@
   margin-bottom: 6px;
   mask-image: linear-gradient(to top, transparent, #000 28px);
   padding-bottom: 1.5rem;
+}
+.chat-history[data-searching] > .history-list ~ *, .chat-history[data-searching] > .history-action {display: none}
+@media (max-height: 560px) {
+  .chat-history {overflow-y: auto; scrollbar-width: none}
+  .chat-history:not([data-searching]) > .history-list {flex: 1 0 11rem; overscroll-behavior: auto}
 }
 .history-list h2 {
   padding: 1.25rem .625rem 6px;

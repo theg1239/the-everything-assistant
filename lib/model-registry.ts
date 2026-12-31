@@ -14,8 +14,6 @@ export const modelRegistry = {
   chatTitle: small,
   chatAutocomplete: small,
   followUps: small,
-  placementFormatter: small,
-  hubVtop: small,
 } satisfies Record<string, ModelConfig> as Record<LanguageRole, ModelConfig>
 
 export const DECISION_MODEL = 'gpt-6-luna'
@@ -29,5 +27,3 @@ export type LanguageRole =
   | 'chatTitle'
   | 'chatAutocomplete'
   | 'followUps'
-  | 'placementFormatter'
-  | 'hubVtop'

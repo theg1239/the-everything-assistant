@@ -98,6 +98,7 @@ const placement = (r: UnknownRecord): { type: 'placements'; data: Records } => {
     'Distinct Students',
     'Unknown Campus',
     'Companies',
+    'Offers With A Known CTC',
     'Highest CTC',
     'Average CTC',
     'Median CTC',

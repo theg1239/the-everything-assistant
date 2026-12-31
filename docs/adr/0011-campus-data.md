@@ -36,6 +36,8 @@
 - The same offer can appear in several monthly files and is counted once.
 - One file has no dates, so it is used only when no year was asked for.
 - The files are UTF-8 with ordinary spaces. Convert a new sheet before adding it.
+- Numbers can be asked for one branch, by the letters in the registration number. Without a branch the reply must not pass the overall average off as one branch's. Most rows have no campus, and the card says how many.
+- The model reads the counts directly. A second model used to rewrite them first, which only cost time.
 
 **Fees and admission** (`lib/knowledge-base.ts`)
 

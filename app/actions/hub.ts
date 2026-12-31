@@ -1,26 +1,21 @@
 'use server'
 
-import { generateText, Output, type LanguageModelUsage } from 'ai'
 import * as z from 'zod'
 import { runAction, type Result } from '@/lib/action'
 import { createVITTools } from '@/lib/tools'
 import { getUserVTOPCredentialStatus } from '@/lib/server-vtop-credentials'
 import { campusPart, snapshotCommand } from '@/lib/campus/normalize'
+import { savedResult } from '@/lib/campus/snapshot'
 import { syncCampus } from '@/lib/campus/sync'
+import { listHubCapabilities } from '@/lib/hub/capabilities'
 import { readHubSnapshots } from '@/lib/hub/snapshots'
 import { vtopResultSchema, type VTOPFormattedResult } from '@/lib/hub/vtop-result'
 import { getToolExecutor, HUB_DIRECT_TOOLS, ToolInputError } from '@/app/api/chat/lib/tool-helpers'
-import { parseHubCommandResult } from '@/lib/hub/parsers'
-import { languageModel, providerOptions } from '@/lib/ai'
 import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
 import { VTOP_COMMANDS } from '@/lib/vtop-schema'
-import { saveTokenUsage } from '@/lib/db'
-import { taskPrompt } from '@/lib/prompts'
-import { normalizeTokenUsage } from '@/lib/token-usage'
 import { upsertVTOPSnapshot } from '@/lib/vtop-snapshots'
 import { isRecord, toJsonValue } from '@/lib/json'
 import { requiresVtopCredentials } from '@/lib/vtop-errors'
-import { readSettings } from '@/lib/settings'
 import { type HubVTOPCommand, type HubVTOPRefreshResult, type PersonalHubState } from '@/types/hub'
 
 async function limitHub(userId: string) {
@@ -40,51 +35,6 @@ async function buildHubState(userId: string): Promise<PersonalHubState> {
     readHubSnapshots(userId),
   ])
   return { isLinked: linked, ...data }
-}
-
-async function formatAndPersistVTOPResult(
-  userId: string,
-  command: HubVTOPCommand,
-  raw: unknown
-): Promise<VTOPFormattedResult> {
-  let object: VTOPFormattedResult | null = parseHubCommandResult(command, raw)
-  let usage: LanguageModelUsage | null = null
-
-  if (!object) {
-    await enforceUserRateLimit(userId)
-    const response = await generateText({
-      model: await languageModel('hubVtop'),
-      providerOptions: await providerOptions('hubVtop'),
-      output: Output.object({ schema: vtopResultSchema }),
-      ...taskPrompt('hub', { command, raw }),
-    })
-
-    object = response.output
-    usage = response.usage
-
-    if (!object) {
-      throw new Error('Failed to format VTOP response')
-    }
-  }
-
-  const usageTotals = usage ? normalizeTokenUsage(usage) : null
-  await Promise.all([
-    upsertVTOPSnapshot(userId, command, object),
-    usageTotals
-      ? saveTokenUsage({
-          userId,
-          chatId: null,
-          model: (await readSettings()).models.hubVtop.modelId,
-          stepIndex: null,
-          inputTokens: usageTotals.inputTokens,
-          outputTokens: usageTotals.outputTokens,
-          totalTokens: usageTotals.totalTokens,
-          meta: { type: 'hub-vtop', command },
-        })
-      : undefined,
-  ])
-
-  return object
 }
 
 type VTOPCommandOutcome =
@@ -123,7 +73,18 @@ async function executeVTOPCommand(
       error: typeof record.error === 'string' ? record.error : 'VTOP credentials required',
     }
   }
-  return { ok: true, formatted: await formatAndPersistVTOPResult(userId, command, raw) }
+  if (!isRecord(raw) || raw.status !== 'completed') {
+    const error = isRecord(raw) && (raw.error ?? raw.message)
+    return {
+      ok: false,
+      requiresCredentials: false,
+      error: typeof error === 'string' ? error : 'could not refresh this result',
+    }
+  }
+  const title = listHubCapabilities().find(item => item.command === command)?.title ?? command
+  const formatted = savedResult(command, title.toLowerCase(), raw, new Date())
+  await upsertVTOPSnapshot(userId, command, formatted)
+  return { ok: true, formatted }
 }
 
 export async function refreshVTOPSnapshotAction(
@@ -140,8 +101,8 @@ export async function refreshVTOPSnapshotAction(
       requiresCredentials: false,
       error:
         result.code === 'limited'
-          ? 'Please wait before refreshing again.'
-          : 'Unable to refresh this snapshot.',
+          ? 'too many refreshes. wait a minute and try again.'
+          : 'could not refresh this result',
     }
   const outcome = result.data
   if (!outcome.ok) return outcome
@@ -152,7 +113,6 @@ export async function refreshVTOPSnapshotAction(
       command,
       title: snapshot.title,
       summary: snapshot.summary,
-      formatted_content: snapshot.formatted_content,
       structured_data: toJsonValue(snapshot.structured_data),
       meta: snapshot.meta || null,
       fetchedAt: snapshot.meta?.fetchedAt ?? new Date().toISOString(),

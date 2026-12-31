@@ -1,15 +1,7 @@
-import { daysOff, keyDates } from '@/lib/data/academic-calendar'
+import { daysOff, keyDates, type CampusDate } from '@/lib/data/academic-calendar'
 import { dayMs, indiaDay } from '@/lib/campus/time'
 
-type Kind = 'exam' | 'off' | 'event'
-type Entry = { name: string; from: string; to: string; kind: Kind }
-
-const kindOf = (name: string): Kind =>
-  /CAT|FAT/.test(name) ? 'exam' : /vacation|holiday/.test(name) ? 'off' : 'event'
-const entries: Entry[] = [
-  ...keyDates.map(date => ({ ...date, kind: kindOf(date.name) })),
-  ...daysOff.map(date => ({ ...date, kind: 'off' as const })),
-].sort((a, b) => a.from.localeCompare(b.from))
+const entries = [...keyDates, ...daysOff].sort((a, b) => a.from.localeCompare(b.from))
 
 const at = (day: string) => Date.parse(day)
 const show = (day: string, options: Intl.DateTimeFormatOptions) =>
@@ -21,10 +13,11 @@ export function nextExam(now: Date) {
   return exam && { ...exam, days: Math.max(0, (at(exam.from) - at(today)) / dayMs) }
 }
 
-const mark: Record<Kind, string> = {
+const mark: Record<CampusDate['kind'], string> = {
   exam: 'border-primary bg-primary font-medium text-primary-foreground',
   off: 'border-secondary bg-secondary text-foreground',
   event: 'border-y border-edge text-foreground',
+  deadline: 'border-y border-edge text-foreground',
 }
 
 function Month({ month, today }: { month: string; today: string }) {

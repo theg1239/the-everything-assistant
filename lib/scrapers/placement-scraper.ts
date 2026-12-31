@@ -1,14 +1,7 @@
-import { taskPrompt } from '@/lib/prompts'
-import { generateText, Output } from 'ai'
 import fs from 'fs/promises'
 import path from 'path'
 import Papa from 'papaparse'
 import * as z from 'zod'
-import { languageModel, providerOptions } from '@/lib/ai'
-import { saveTokenUsage } from '@/lib/db'
-import { modelRegistry } from '@/lib/model-registry'
-import { normalizeTokenUsage } from '@/lib/token-usage'
-import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
 import { memoizeAsync, fetchAsset } from '@/lib/static-data'
 
 interface Company {
@@ -105,12 +98,21 @@ const loadOffers = memoizeAsync(async () => {
   return [...unique.values()]
 })
 
-export async function scrapePlacementInfo(
-  year?: string,
-  companyFilter?: string,
-  campus?: 'Vellore' | 'Chennai' | 'Amaravati' | 'Bhopal',
+type Wanted = {
+  year?: string
+  companyFilter?: string
+  campus?: 'Vellore' | 'Chennai' | 'Amaravati' | 'Bhopal'
+  branch?: string
   aboveLpa?: number
-): Promise<PlacementResponse> {
+}
+
+export async function scrapePlacementInfo({
+  year,
+  companyFilter,
+  campus,
+  branch,
+  aboveLpa,
+}: Wanted): Promise<PlacementResponse> {
   try {
     const all = await loadOffers()
     const filter = companyName(companyFilter ?? '').toLowerCase()
@@ -118,6 +120,7 @@ export async function scrapePlacementInfo(
       offer =>
         offer.Company.toLowerCase().includes(filter) &&
         (!campus || offer.Campus?.endsWith(' - ' + campus)) &&
+        (!branch || offer.Branch === branch) &&
         (!aboveLpa || parseFloat(offer.CTC) > aboveLpa)
     )
     const offers = year
@@ -135,7 +138,7 @@ export async function scrapePlacementInfo(
       return {
         success: true,
         year,
-        message: year ? `no placement data for ${year}` : 'no offers found',
+        message: ['no', branch, 'placement data', year && `for ${year}`].filter(Boolean).join(' '),
         data: { statistics: { 'Total Offers': '0' }, companies: [], recentOffers: [] },
       }
     }
@@ -154,6 +157,7 @@ export async function scrapePlacementInfo(
     const undated = offers.filter(o => !o.Month).length
     const years = [...new Set(offers.flatMap(o => o.Month?.slice(-4) ?? []))].sort()
     const coverage = [
+      branch,
       aboveLpa && `above ${aboveLpa} LPA`,
       year || years.join(', '),
       undated && `${undated} undated offers`,
@@ -166,6 +170,7 @@ export async function scrapePlacementInfo(
         'Distinct Students': String(students(offers)),
         ...(unknown && { 'Unknown Campus': String(unknown) }),
         Companies: String(companies.length),
+        ...(ctc.length < offers.length && { 'Offers With A Known CTC': String(ctc.length) }),
         ...(ctc.length && {
           'Highest CTC': ctc.at(-1)!.toFixed(2) + ' LPA',
           'Lowest CTC': ctc[0]!.toFixed(2) + ' LPA',
@@ -174,11 +179,14 @@ export async function scrapePlacementInfo(
         }),
       },
       companies: companies.slice(0, 50),
-      recentOffers: offers.slice(0, 20).map(offer => ({
-        company: offer.Company,
-        ctc: offer.CTC,
-        date: offer.Month || 'unknown',
-      })),
+      recentOffers:
+        companies.length > 3
+          ? []
+          : offers.slice(0, 20).map(offer => ({
+              company: offer.Company,
+              ctc: offer.CTC,
+              date: offer.Month || 'unknown',
+            })),
     }
 
     return {
@@ -195,48 +203,6 @@ export async function scrapePlacementInfo(
       success: false,
       error: err instanceof Error ? err.message : String(err),
       message: 'Unable to fetch placement information. Please try again later.',
-    }
-  }
-}
-
-const placementParseSchema = z.object({
-  success: z.boolean(),
-  formatted_content: z.string(),
-  summary: z.string(),
-})
-
-export type ParsedPlacementData = z.infer<typeof placementParseSchema> & { error?: string }
-
-export async function parsePlacementData(
-  rawData: Pick<PlacementResponse, 'data' | 'year'>,
-  userId: string,
-  userContext: string = '',
-  abortSignal?: AbortSignal
-): Promise<ParsedPlacementData> {
-  try {
-    await enforceUserRateLimit(userId)
-    const result = await generateText({
-      model: await languageModel('placementFormatter'),
-      providerOptions: await providerOptions('placementFormatter'),
-      output: Output.object({ schema: placementParseSchema }),
-      ...taskPrompt('placement', { ...rawData, user: userContext }),
-      abortSignal,
-    })
-
-    await saveTokenUsage({
-      userId,
-      model: modelRegistry.placementFormatter.modelId,
-      ...normalizeTokenUsage(result.usage),
-      meta: { type: 'placement' },
-    })
-    return result.output
-  } catch (error) {
-    console.error('Error parsing Placement data with AI SDK:', error)
-    return {
-      success: false,
-      error: 'Failed to parse Placement data',
-      formatted_content: 'Unable to parse the placement data at this time.',
-      summary: 'Parsing failed',
     }
   }
 }

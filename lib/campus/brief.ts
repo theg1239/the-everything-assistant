@@ -3,7 +3,7 @@ import { keyDates } from '@/lib/data/academic-calendar'
 import { campusFacts } from './facts'
 import { CAMPUS_PARTS, type Attendance, type CampusState } from './types'
 import { outdated } from './pace'
-import { dayMs, indiaDay, timeLabel } from './time'
+import { dayMs, indiaDay, slotLabel, timeLabel } from './time'
 
 const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 
@@ -71,7 +71,11 @@ export function campusBrief(state: CampusState, now: Date) {
     week: weekdays.flatMap((day, weekday) => {
       const classes = state.classes
         .filter(slot => slot.weekday === weekday)
-        .map(slot => [timeLabel(slot.start), slot.title, slot.room].filter(Boolean).join(' '))
+        .map(slot =>
+          [slotLabel(slot) + (slot.end === null ? ' (end not listed)' : ''), slot.title, slot.room]
+            .filter(Boolean)
+            .join(' ')
+        )
       return classes.length ? [{ day, classes }] : []
     }),
     courses: state.courses.map(course => ({

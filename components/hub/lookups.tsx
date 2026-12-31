@@ -6,7 +6,7 @@ import { loadPersonalHubState, refreshVTOPSnapshotAction } from '@/app/actions/h
 import type { HubVTOPCommand, PersonalHubSnapshot } from '@/types/hub'
 import { Finder } from './finder'
 import { Mess } from './mess'
-import VTOPPanel from './panels/vtop-panel'
+import VTOPPanel, { type Failed } from './panels/vtop-panel'
 import { ResultBottomSheet } from './result-bottom-sheet'
 
 const names = ['past papers', 'syllabi', 'faculty', 'mess menu', 'placements', 'VTOP'] as const
@@ -29,7 +29,8 @@ export default function Lookups({
 }) {
   const [saved, setSaved] = useState<PersonalHubSnapshot[]>([])
   const [viewer, show] = useState<PersonalHubSnapshot>()
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<HubVTOPCommand>()
+  const [failed, setFailed] = useState<Failed>()
   const [error, setError] = useState('')
   useEffect(() => {
     if (tool !== 'VTOP' || !linked) return
@@ -46,20 +47,20 @@ export default function Lookups({
     }
   }, [tool, linked])
   async function run(command: HubVTOPCommand) {
-    setBusy(true)
-    setError('')
+    setBusy(command)
+    setFailed(undefined)
     try {
       const result = await refreshVTOPSnapshotAction(command)
       if (!result.ok) {
         if (result.requiresCredentials) return link()
-        return setError('could not refresh this result')
+        return setFailed({ command, text: result.error })
       }
       setSaved(old => [result.snapshot, ...old.filter(row => row.command !== command)])
       show(result.snapshot)
     } catch {
-      setError('could not refresh this result')
+      setFailed({ command, text: 'could not refresh this result' })
     } finally {
-      setBusy(false)
+      setBusy(undefined)
     }
   }
   if (!tool)
@@ -92,6 +93,7 @@ export default function Lookups({
           linked={linked}
           onLink={link}
           busy={busy}
+          failed={failed}
           run={run}
           snapshots={saved}
           show={show}

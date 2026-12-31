@@ -1,4 +1,4 @@
-import { dayMs, indiaClock, timeLabel } from './time'
+import { dayMs, indiaClock, slotLabel, timeLabel } from './time'
 import { keyDates } from '@/lib/data/academic-calendar'
 import type { CampusState, Fact } from './types'
 
@@ -64,7 +64,7 @@ export function campusFacts(state: CampusState, now: Date, calendar = keyDates):
     return days === 0 ? 'today' : duration(days * 1440)
   }
   const holidays = new Set(state.daysOff.map(item => Date.parse(item.day) / dayMs))
-  const breaks = calendar.filter(date => /vacation|holidays/.test(date.name))
+  const breaks = calendar.filter(date => date.kind === 'off')
   for (const { from, to } of breaks)
     for (let day = Date.parse(from); day <= Date.parse(to); day += dayMs) holidays.add(day / dayMs)
   const resting = breaks.find(
@@ -96,10 +96,9 @@ export function campusFacts(state: CampusState, now: Date, calendar = keyDates):
       'next teaching date for ' + name + ', including today'
     )
     for (const slot of slots) {
-      const range = timeLabel(slot.start) + (slot.end === null ? '' : ' to ' + timeLabel(slot.end))
       add(
         prefix + '_' + shortId(slot.course),
-        slot.title + ' at ' + range + (slot.room ? ' in ' + slot.room : ''),
+        slot.title + ' at ' + slotLabel(slot) + (slot.room ? ' in ' + slot.room : ''),
         name + ' weekly timetable'
       )
     }

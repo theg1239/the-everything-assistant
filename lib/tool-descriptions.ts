@@ -67,7 +67,7 @@ export const descriptions = {
       'Exact count of days between two dates, in total, on weekdays, by month and by day of the week. Use it before stating how many days, weeks, classes or labs are left until something, then give its numbers. It knows the holidays and exam dates of the semester. Say what was left out, and name any event whose dates are not known.',
     from: 'First day counted, YYYY-MM-DD.',
     to: 'Last day counted, YYYY-MM-DD.',
-    without: 'Calendar entries to leave out. For days with classes leave out all of them.',
+    without: 'Calendar entries to leave out. For days with classes leave out all of them except riviera, an event whose weekday classes are not cancelled, and say so.',
     otherDays: 'Further dates to leave out, only if the student gave them.',
   },
   searchCourseCatalog: {
@@ -109,12 +109,7 @@ export const descriptions = {
     includeCourses: 'Include FFCS courses when requested.',
   },
   getPlacementInfo: {
-    description:
-      'Retrieve VIT placement statistics and company offers, distinct from external jobs. A year label alone does not verify the season. Keep CTC distinct from take-home pay.',
-    year: 'Requested year label only. Does not filter rows.',
     companyFilter: 'Part of a company name.',
-    combineWitch: 'Include WITCH offers. Campus filtering also includes them.',
-    campus: 'Campus filter, also retains rows without a campus.',
   },
   getSyllabus: {
     description:

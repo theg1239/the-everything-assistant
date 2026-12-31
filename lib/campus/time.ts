@@ -9,6 +9,9 @@ export function timeLabel(time: number) {
   return `${hour % 12 || 12}:${String(time % 60).padStart(2, '0')} ${hour >= 12 ? 'pm' : 'am'}`
 }
 
+export const slotLabel = ({ start, end }: { start: number; end: number | null }) =>
+  timeLabel(start) + (end === null ? '' : ' to ' + timeLabel(end))
+
 export function soonLabel(at: number, now = Date.now()) {
   const clock = indiaClock(new Date(at))
   const time = timeLabel(clock.getUTCHours() * 60 + clock.getUTCMinutes())

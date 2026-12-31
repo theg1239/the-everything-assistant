@@ -30,8 +30,6 @@ const roles = [
   'chatTitle',
   'chatAutocomplete',
   'followUps',
-  'placementFormatter',
-  'hubVtop',
 ] as const satisfies readonly LanguageRole[]
 
 export const featureNames = [

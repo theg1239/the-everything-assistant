@@ -44,36 +44,50 @@ function Row({ row }: { row: RecordRow }) {
   )
 }
 
+const firstRows = 8
+
 function ResultTable({ table }: { table: Table }) {
+  const [all, setAll] = useState(table.rows.length <= firstRows + 4)
   return (
-    <div
-      className="overflow-x-auto py-2"
-      role="region"
-      aria-label={table.heading || 'results'}
-      tabIndex={0}
-    >
-      <table className="w-full text-left text-sm [&_td]:py-2 [&_th]:py-2 [&_td:not(:last-child)]:pr-4 [&_th:not(:last-child)]:pr-4 [&_th]:font-medium">
-        {table.heading && <caption className="text-left font-semibold">{table.heading}</caption>}
-        <thead className="text-muted-foreground">
-          <tr>
-            {table.headers.map((h, i) => (
-              <th key={i} scope="col" className="min-w-[5em]">
-                {h.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {table.rows.map((row, i) => (
-            <tr key={i}>
-              {row.map((cell, j) => (
-                <td key={j}>{cell}</td>
+    <>
+      <div
+        className="overflow-x-auto py-2"
+        role="region"
+        aria-label={table.heading || 'results'}
+        tabIndex={0}
+      >
+        <table className="w-full text-left text-sm [&_td]:py-2 [&_th]:py-2 [&_td:not(:last-child)]:pr-4 [&_th:not(:last-child)]:pr-4 [&_th]:font-medium">
+          {table.heading && <caption className="text-left font-semibold">{table.heading}</caption>}
+          <thead className="text-muted-foreground">
+            <tr>
+              {table.headers.map((h, i) => (
+                <th key={i} scope="col" className="min-w-[5em]">
+                  {h.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {(all ? table.rows : table.rows.slice(0, firstRows)).map((row, i) => (
+              <tr key={i}>
+                {row.map((cell, j) => (
+                  <td key={j}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!all && (
+        <button
+          type="button"
+          className="min-h-12 w-full text-left text-sm text-primary"
+          onClick={() => setAll(true)}
+        >
+          show all {table.rows.length}
+        </button>
+      )}
+    </>
   )
 }
 

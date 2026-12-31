@@ -11,7 +11,7 @@ test('the refresh list offers one choice for each command with aliases', () => {
   const html = renderToStaticMarkup(
     createElement(VTOPPanel, {
       linked: true,
-      busy: false,
+      busy: undefined,
       snapshots: [],
       run: assert.fail,
       show: () => assert.fail(),

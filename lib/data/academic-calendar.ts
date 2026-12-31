@@ -19,26 +19,35 @@ const tentative = [
   { name: 'fall semester 2027-28', from: '2027-07-05', to: '2027-07-05' },
 ]
 
-export const keyDates = [
-  { name: 'winter vacation', from: '2026-12-20', to: '2027-01-03' },
-  { name: 'pongal holidays', from: '2027-01-15', to: '2027-01-17' },
-  { name: 'CAT 1', from: '2027-01-24', to: '2027-01-31' },
-  { name: 'riviera', from: '2027-02-11', to: '2027-02-14' },
-  { name: 'course withdrawal', from: '2027-02-22', to: '2027-02-24' },
-  { name: 'CAT 2', from: '2027-03-07', to: '2027-03-14' },
-  { name: 'last theory class', from: '2027-04-16', to: '2027-04-16' },
-  { name: 'theory FAT begins', from: '2027-04-19', to: '2027-04-19' },
+export type CampusDate = {
+  name: string
+  from: string
+  to: string
+  kind: 'off' | 'exam' | 'event' | 'deadline'
+}
+
+export const keyDates: CampusDate[] = [
+  { name: 'winter vacation', from: '2026-12-20', to: '2027-01-03', kind: 'off' },
+  { name: 'pongal holidays', from: '2027-01-15', to: '2027-01-17', kind: 'off' },
+  { name: 'CAT 1', from: '2027-01-24', to: '2027-01-31', kind: 'exam' },
+  { name: 'riviera', from: '2027-02-11', to: '2027-02-14', kind: 'event' },
+  { name: 'course withdrawal', from: '2027-02-22', to: '2027-02-24', kind: 'deadline' },
+  { name: 'CAT 2', from: '2027-03-07', to: '2027-03-14', kind: 'exam' },
+  { name: 'last theory class', from: '2027-04-16', to: '2027-04-16', kind: 'deadline' },
+  { name: 'theory FAT begins', from: '2027-04-19', to: '2027-04-19', kind: 'exam' },
 ]
 
-export const daysOff = [
-  { name: 'republic day', from: '2027-01-26', to: '2027-01-26' },
-  { name: 'holi', from: '2027-03-22', to: '2027-03-22' },
-  { name: 'good friday', from: '2027-03-26', to: '2027-03-26' },
-  { name: 'telugu new year', from: '2027-04-08', to: '2027-04-08' },
-  { name: 'tamil new year', from: '2027-04-14', to: '2027-04-14' },
+export const daysOff: CampusDate[] = [
+  { name: 'republic day', from: '2027-01-26', to: '2027-01-26', kind: 'off' },
+  { name: 'holi', from: '2027-03-22', to: '2027-03-22', kind: 'off' },
+  { name: 'good friday', from: '2027-03-26', to: '2027-03-26', kind: 'off' },
+  { name: 'telugu new year', from: '2027-04-08', to: '2027-04-08', kind: 'off' },
+  { name: 'tamil new year', from: '2027-04-14', to: '2027-04-14', kind: 'off' },
 ]
 
-const breaks = [...keyDates, ...daysOff].filter(({ name }) => !/withdrawal|theory/.test(name))
+const breaks = [...keyDates, ...daysOff].filter(
+  ({ kind, name }) => kind !== 'deadline' && !name.startsWith('theory FAT')
+)
 export const breakNames = breaks.map(({ name }) => name)
 
 const DAY = 86_400_000
@@ -97,7 +106,9 @@ export function termNow(today: string) {
   const dates = [...keyDates, ...daysOff].sort((a, b) => a.from.localeCompare(b.from))
   const current = dates.filter(({ from, to }) => from <= today && today <= to)
   const next = dates.filter(({ from }) => from > today)
-  const resting = current.find(({ name }) => /vacation|holidays/.test(name))
+  const resting = current.find(({ kind, from, to }) => kind === 'off' && from !== to)
+  const off = next.filter(({ kind }) => kind === 'off')
+  const rest = next.filter(({ kind }) => kind !== 'off')
   return [
     `current semester: ${term.name}, which began ${longDay(term.from)}.`,
     before &&
@@ -105,7 +116,10 @@ export function termNow(today: string) {
     current.length && `right now: ${current.map(span).join(', ')}.`,
     resting &&
       `no timetable classes meet until ${longDay(dayAfter(resting.to))}, so days before then are free.`,
-    next.length && `coming up: ${next.map(span).join(', ')}.`,
+    off.length && `days off coming up: ${off.map(span).join(', ')}.`,
+    rest.length && `other dates coming up: ${rest.map(span).join(', ')}.`,
+    rest.some(({ kind }) => kind === 'event') &&
+      'riviera is an event, not a holiday: the calendar does not cancel its weekday classes, so never list it as a day off, and say to wait for a notice before booking travel.',
     `after this semester, tentative in the official calendar: ${tentative.map(span).join(', ')}.`,
   ]
     .filter(Boolean)

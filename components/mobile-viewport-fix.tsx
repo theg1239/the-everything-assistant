@@ -17,10 +17,10 @@ export default function MobileViewportFix() {
       style.setProperty('--app-top', (typing ? viewport.offsetTop : 0) + 'px')
       if (document.documentElement.scrollHeight <= window.innerHeight) window.scrollTo(0, 0)
     }
-    function follow() {
-      fit()
+    function follow(event: Event) {
+      if (event.type !== 'focusout') fit()
       settle.forEach(clearTimeout)
-      settle = [350, 1000].map(wait => window.setTimeout(fit, wait))
+      settle = [100, 350, 1000].map(wait => window.setTimeout(fit, wait))
     }
     fit()
     const leave = new AbortController()

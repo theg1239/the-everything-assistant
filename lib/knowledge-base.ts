@@ -178,7 +178,8 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 - make-up exam after results, only under version 5.0 (joined 2025-26 or later): for f and n1. one chance, and the best grade it can give is e
 - registering again in a later fall, winter, summer or weekend semester, with a re-registration fee. before the final semester this is the only way under version 4.0. with an n, parts already cleared need not be repeated. with an f, the whole course is repeated
 - an arrear exam after the final semester, for f, n1 and n3. under version 4.0 it covers every f and n
-- an f or n in one course does not stop a student from taking the next level course. grade improvement: once per course, one course a semester, whole course again, and the fee applies
+- taking the next level course: allowed with an f in the earlier course. with an n, allowed only if the theory part is cleared
+- grade improvement: once per course, one course a semester, whole course again, and the fee applies
 - the amounts of the re-registration, arrear exam and grade improvement fees are not published. they are in the registration notice or the payment page on VTOP
 
 ### withdrawing, dropping and auditing
@@ -401,6 +402,18 @@ ladies hostel, postgraduate:
 - s block 3 bed deluxe: veg ₹1,96,600, non-veg ₹2,06,800, special ₹2,19,500
 - s block 2 bed deluxe: veg ₹2,11,900, non-veg ₹2,22,100, special ₹2,34,800
 
+### hostel refunds
+for 2026-27, from https://vit.ac.in/wp-content/uploads/2026/05/Hostel-Refund-Policy-26-27.pdf. the admission fee is never refunded.
+- first years can leave the hostel only if they also leave the programme. before the programme starts the hostel fee is refunded in full, after that 10% is kept
+- leaving within 4 months: 10% of the hostel fee is kept for each month of stay, and part of a month counts as a month
+- leaving after 4 months: a refund for each complete month left in the academic year, ₹8,000 with veg mess, ₹9,000 non-veg, ₹10,300 special
+- away for a full semester on a project or internship after paying for the year: 50% back. leaving mid semester: 10% for each complete month left in it
+- a senior who paid for an allotted room and did not join: refund after 10% is kept, within 45 days of the vacating form
+- the caution deposit comes back after the programme ends. refunds go to the bank account saved on VTOP, after the hostel vacating form
+
+### fee payment help
+a missed hostel fee or a payment option that is gone from VTOP: the finance office handles hostel, mess and course payments. main building ground floor, room g-10, 0416 220 2080, fo@vit.ac.in. no late fee or grace period is published, so ask them before paying anywhere else.
+
 ### dining facilities
 mess facilities in almost every hostel
 main canteen, food court, and multiple cafes around the campus
@@ -412,8 +425,15 @@ periyar evr central library, counts of 8 october 2026:
 - area: 7,770 sq m
 - books: 2,55,853. e-books: 3,75,431
 - 412 print journals and magazines, 17,252 online databases and e-journals
-- hours are on the display boards in the library
 - special collections: rare books, thesis collection
+
+library hours and rules, from https://vit.ac.in/wp-content/uploads/2024/11/library-policy-2024.pdf. the display boards in the library show any change:
+- open monday to friday 7:30 am to 12:30 am, saturday and sunday 9 am to 8 pm, weekends during exams 9 am to 12:30 am, university holidays 9 am to 6 pm
+- borrowing: weekdays 7:30 am to 8 pm, weekends and holidays 9 am to 6 pm. ug students 4 books, pg students and research scholars 5
+- a book can be renewed online once, before its due date
+- late return, per book per day: ₹1 in the first week, ₹2 in the second, ₹3, ₹4, ₹5, then ₹10 in the sixth week. dues are paid on VTOP, and borrowing locks at ₹100
+- not allowed inside: bags, helmets, water bottles, food, raincoats. leave them at the cloakroom at the entrance and keep your phone and wallet with you
+- group study is in the discussion rooms, with permission first
 
 digital resources:
 - ieee xplore digital library
@@ -450,7 +470,7 @@ health centre, in alm block:
 - autos around the campus (they extort you though)
 
 other transport:
-- railway station: katpadi (5km)
+- railway station: katpadi junction, about 3 km from the campus. share autos and buses run between them, so agree the fare before getting in. the 10 rupee shuttle stays inside the campus
 - airport: chennai (140km), bangalore (200km)
 - local transport: auto-rickshaws, taxis
 - buses and private buses, new bus stand nearby

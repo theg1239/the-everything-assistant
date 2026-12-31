@@ -1,26 +1,24 @@
 import { asArray, asRecord, asText, getRawText, isRecord } from '@/lib/hub/guards'
 import { stripAnsiCodes } from '@/lib/hub/parsers/utils'
-import { timeLabel } from './time'
+import { slotLabel } from './time'
 import { campusPart, normalizePart, snapshotCommand, snapshotData } from './normalize'
 import type { CampusPart } from './types'
+
+export function savedResult(command: string, title: string, raw: unknown, at: Date) {
+  return {
+    command,
+    title,
+    summary: getRawText(raw) || title,
+    structured_data: asRecord(asRecord(raw)?.structured_data) ?? {},
+    meta: { fetchedAt: at.toISOString() },
+  }
+}
 
 export function campusSnapshot(part: CampusPart, raw: unknown, at: Date) {
   const parsed = normalizePart(part, raw, at)
   if (!parsed) return null
   const title = part === 'da' ? 'digital assignments' : part.replace('-', ' ')
-  const structured = asRecord(asRecord(raw)?.structured_data) ?? {}
-  const output = getRawText(raw)
-  return {
-    parsed,
-    snapshot: {
-      command: snapshotCommand(part),
-      title,
-      summary: output || title,
-      formatted_content: '',
-      structured_data: structured,
-      meta: { fetchedAt: at.toISOString() },
-    },
-  }
+  return { parsed, snapshot: savedResult(snapshotCommand(part), title, raw, at) }
 }
 
 type RecordRow = { heading?: string; title: string; details: string[] }
@@ -39,10 +37,7 @@ export function snapshotRows(result: {
       return parsed.classes.map(slot => ({
         heading: days[slot.weekday],
         title: slot.title,
-        details: [
-          timeLabel(slot.start) + (slot.end === null ? '' : ' to ' + timeLabel(slot.end)),
-          ...(slot.room ? ['room ' + slot.room] : []),
-        ],
+        details: [slotLabel(slot), ...(slot.room ? ['room ' + slot.room] : [])],
       }))
     }
     if (parsed?.courses) {

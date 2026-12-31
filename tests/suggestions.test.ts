@@ -119,3 +119,11 @@ test('a suggestion to look up what was already asked for or shown is dropped', (
     ['what if i miss that lab?']
   )
 })
+
+test('no menu is suggested for days after the last published one', () => {
+  const shown = 'getMessMenu {"availableDateRange":{"start":"2026-12-01","end":"2026-12-31"}}'
+  const lines =
+    'what’s for dinner tomorrow?\nshow the veg menu for January 4\nwhen was paneer last served?'
+  assert.deepEqual(followUpLines(lines, [shown], '2026-12-31'), ['when was paneer last served?'])
+  assert.equal(followUpLines(lines, [shown], '2026-12-20').length, 3)
+})

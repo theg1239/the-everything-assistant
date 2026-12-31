@@ -9,16 +9,19 @@ const commands = listHubCapabilities().filter(
   item => !['sync', 'syllabus'].includes(item.command) && item.command === item.cliCommand
 )
 
+export type Failed = { command: HubVTOPCommand; text: string }
+
 interface Props {
   linked: boolean
-  busy: boolean
+  busy?: HubVTOPCommand
+  failed?: Failed
   onLink: () => void
   run: (command: HubVTOPCommand) => void
   snapshots: PersonalHubSnapshot[]
   show: (snapshot: PersonalHubSnapshot) => void
 }
 
-export default function VTOPPanel({ linked, busy, onLink, run, snapshots, show }: Props) {
+export default function VTOPPanel({ linked, busy, failed, onLink, run, snapshots, show }: Props) {
   if (!linked)
     return (
       <button className={primary} onClick={onLink}>
@@ -41,13 +44,23 @@ export default function VTOPPanel({ linked, busy, onLink, run, snapshots, show }
           </Entry>
         ))}
       </div>
-      <h2 className="mb-2 mt-6 text-lg font-semibold">
-        {busy ? <Thinking>refreshing from VTOP</Thinking> : 'refresh from VTOP'}
-      </h2>
+      <h2 className="mb-2 mt-6 text-lg font-semibold">refresh from VTOP</h2>
       <div className="divide-y divide-border">
         {commands.map(({ command: key, title }) => (
-          <Entry key={key} disabled={busy} onClick={() => run(key)}>
-            {title.toLowerCase()}
+          <Entry key={key} disabled={!!busy} onClick={() => run(key)}>
+            <span>
+              {title.toLowerCase()}
+              {busy === key && (
+                <small className="block">
+                  <Thinking>reading from VTOP</Thinking>
+                </small>
+              )}
+              {failed?.command === key && (
+                <small role="alert" className="block text-muted-foreground">
+                  {failed.text}
+                </small>
+              )}
+            </span>
           </Entry>
         ))}
       </div>

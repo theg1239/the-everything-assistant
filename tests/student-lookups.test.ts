@@ -43,6 +43,17 @@ test('TCS campus counts plus unknown match the offer count, separately from stud
   assert.equal(all.rows.find(row => row.title === 'distinct students')?.value, '3263')
 })
 
+test('a branch gets its own numbers, and long lists of companies do not add an offer list', async () => {
+  const all = await placement({ year: '2025' })
+  const core = await placement({ year: '2025', branch: 'BCE' })
+  const total = (data: typeof all) =>
+    Number(data.rows.find(row => row.title === 'total offers')?.value)
+  assert.ok(total(core) > 0 && total(core) < total(all))
+  assert.match(core.rows[0]!.title, /^BCE/)
+  assert.equal(core.tables?.length, 1)
+  assert.match((await placement({ year: '2025', branch: 'QQQ' })).rows[0]!.title, /no QQQ/)
+})
+
 test('employer names use consistent spaces for grouping and matching', async () => {
   for (const companyFilter of ['Bajaj', 'bajaj finserv health']) {
     const { tables } = await placement({ companyFilter })

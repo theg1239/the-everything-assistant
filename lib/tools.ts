@@ -7,7 +7,7 @@ import { searchPapers } from './papers/search'
 import { heldWithin, paperKinds } from './papers/held-in'
 import { breakNames, countDays } from './data/academic-calendar'
 import { EXAM_TYPES } from './scrapers/exam-type'
-import { parsePlacementData, scrapePlacementInfo } from './scrapers/placement-scraper'
+import { scrapePlacementInfo } from './scrapers/placement-scraper'
 import { getMessMenu, formatMenuItems, organizeMenuByMealType } from './scrapers/mess-menu-scraper'
 import {
   MAX_COURSE_SEARCH_LIMIT,
@@ -750,7 +750,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
 
     getPlacementInfo: tool({
       description:
-        'Count placement offers and distinct students. Always pass the requested year. If there is no data for it, say that first and do not substitute other years. CTC is not take-home pay.',
+        'Count placement offers and distinct students. Always pass the requested year, and the branch when one is asked about, so the numbers are only theirs. Without a branch the numbers cover every branch: never give them as one branch’s average. Offers with an unknown campus may be from any campus, so say that in a few words when it matters. If there is no data for a year, say that first and do not substitute other years. CTC is not take-home pay.',
       inputSchema: z.object({
         year: z
           .string()
@@ -764,26 +764,26 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           .enum(['Vellore', 'Chennai', 'Amaravati', 'Bhopal'])
           .optional()
           .describe('Only offers with this campus on record.'),
+        branch: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^[A-Z]{3}$/)
+          .optional()
+          .describe(
+            'Three letters of the registration number. BCE is CSE core, BCI information security, BCT IoT, BDS data science, BAI AI and ML, BKT blockchain, BBS business systems, BIT IT, BEC ECE, BEE EEE, BEI EIE, BME mechanical, BCL civil, BCM chemical, BBT biotechnology.'
+          ),
         aboveLpa: z
           .number()
           .positive()
           .optional()
           .describe('Only offers paying more than this, e.g. 15 for “above 15 LPA”.'),
       }),
-      execute: async ({ year, companyFilter, campus, aboveLpa }, { abortSignal }) => {
-        const raw = await scrapePlacementInfo(year, companyFilter, campus, aboveLpa)
-        if (!raw.data?.companies.length || !userId) return { ...raw, campus }
-        abortSignal?.throwIfAborted()
-        const parsed = await parsePlacementData(raw, userId, companyFilter, abortSignal)
-        if (!parsed.success) return { ...raw, campus }
-        return {
-          ...raw,
-          campus,
-          formatted_content: parsed.formatted_content,
-          summary: parsed.summary,
-          message: parsed.summary || parsed.formatted_content,
-        }
-      },
+      execute: async wanted => ({
+        ...(await scrapePlacementInfo(wanted)),
+        campus: wanted.campus,
+        branch: wanted.branch,
+      }),
     }),
 
     getSyllabus: tool({

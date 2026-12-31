@@ -20,14 +20,14 @@ The chat uses the AI SDK's own message shape everywhere. `lib/chat-message.ts` i
 
 `lib/model-registry.ts` has the defaults. The control room can change each one after a test call.
 
-| Job                                                        | Default                     |
-| ---------------------------------------------------------- | --------------------------- |
-| Chat, and guest chat                                       | `gpt-6.1-terra`             |
-| Think harder                                               | `gpt-6.2-sol`, medium       |
-| Study hub pages                                            | `claude-sonnet-5-6`, medium |
-| Titles, autocomplete, follow-ups, placement and VTOP cards | `gpt-6-luna`                |
-| Picking one of several options                             | `gpt-6-luna`                |
-| Embeddings                                                 | `text-embedding-3-large`    |
+| Job                                 | Default                     |
+| ----------------------------------- | --------------------------- |
+| Chat, and guest chat                | `gpt-6.1-terra`             |
+| Think harder                        | `gpt-6.2-sol`, medium       |
+| Study hub pages                     | `claude-sonnet-5-6`, medium |
+| Titles, autocomplete and follow-ups | `gpt-6-luna`                |
+| Picking one of several options      | `gpt-6-luna`                |
+| Embeddings                          | `text-embedding-3-large`    |
 
 ## Prompts
 

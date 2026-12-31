@@ -12,7 +12,7 @@ export function Answers({ of }: { of: readonly Answer[] }) {
               {question}
             </h2>
           </dt>
-          <dd className="mt-3 max-w-[34rem] text-pretty leading-relaxed text-muted-foreground">
+          <dd className="mt-3 max-w-[34rem] text-pretty leading-relaxed text-muted-foreground [&_a]:text-foreground [&_a]:underline [&_a]:decoration-muted-foreground/50 [&_a]:underline-offset-4 hover:[&_a]:decoration-foreground">
             {answer}
           </dd>
         </div>

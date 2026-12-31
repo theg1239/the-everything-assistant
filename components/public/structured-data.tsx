@@ -3,7 +3,10 @@ import { site } from '@/lib/link-preview'
 type Page = readonly [name: string, path: string]
 
 export function StructuredData({ of }: { of: Record<string, unknown> }) {
-  const json = JSON.stringify({ '@context': 'https://schema.org', ...of }).replaceAll('<', '\\u003c')
+  const json = JSON.stringify({ '@context': 'https://schema.org', ...of }).replaceAll(
+    '<',
+    '\\u003c'
+  )
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />
 }
 

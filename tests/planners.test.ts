@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { plan } from '../components/public/attendance-planner'
-import { gpa } from '../components/public/gpa-planner'
+import { semesterGpa as gpa } from '../lib/campus/grades'
 
 test('missing the spare classes keeps 75% and one more loses it', () => {
   for (const [attended, missed] of [

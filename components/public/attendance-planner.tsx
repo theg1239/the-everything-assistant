@@ -39,10 +39,10 @@ export function AttendancePlanner() {
           {!held
             ? 'no classes yet'
             : owed
-            ? `attend ${classes(owed)} to reach 75%`
-            : spare
-              ? `you can miss ${classes(spare)}`
-              : 'you can’t miss the next one'}
+              ? `attend ${classes(owed)} to reach 75%`
+              : spare
+                ? `you can miss ${classes(spare)}`
+                : 'you can’t miss the next one'}
         </span>
       </output>
       <div aria-hidden className="my-8 flex h-12 gap-px overflow-hidden sm:gap-0.5">

@@ -1,9 +1,10 @@
 import { Planner } from '@/components/planner/planner'
 import { linkPreview } from '@/lib/link-preview'
+import { listedSemester } from '@/lib/planner/offered'
 
 export const metadata = linkPreview('planner', {
-  title: 'course planner',
-  description: 'pick your courses and faculty. see every timetable that fits.',
+  title: 'FFCS timetable planner for VIT Vellore',
+  description: `pick your courses, faculty and free hours for ${listedSemester} at VIT Vellore and see every timetable without a clash.`,
   path: '/planner',
 })
 

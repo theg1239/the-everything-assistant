@@ -1,9 +1,18 @@
-import { semesterDates, type CampusDate } from '@/lib/data/academic-calendar'
+import { semesterDates, tentative, type CampusDate } from '@/lib/data/academic-calendar'
 import { dayMs, indiaDay } from '@/lib/campus/time'
+import { inWords } from './calendar-answers'
 
 const at = (day: string) => Date.parse(day)
 const show = (day: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(at(day)).toLowerCase()
+
+const labels = {
+  exam: 'exam',
+  off: 'holiday',
+  event: 'event',
+  deadline: 'deadline',
+  next: 'tentative',
+}
 
 export function nextExam(now: Date) {
   const today = indiaDay(now)
@@ -24,7 +33,7 @@ function Month({ month, today }: { month: string; today: string }) {
   const lead = (start.getUTCDay() + 6) % 7
   return (
     <div>
-      <h2 className="mb-2 pl-2 text-[.9375rem] font-medium">
+      <h2 className="mb-2 pl-2 text-[.9375rem] font-light">
         {show(month + '-01', { month: 'long' })}
       </h2>
       <div className="grid grid-cols-7 gap-y-1 text-center text-[.8125rem] tabular-nums text-muted-foreground">
@@ -59,14 +68,21 @@ function Month({ month, today }: { month: string; today: string }) {
 
 export function Semester({ now }: { now: Date }) {
   const today = indiaDay(now)
-  const left = semesterDates.filter(entry => entry.to >= today)
+  const upcoming = [
+    ...semesterDates.filter(entry => entry.to >= today),
+    ...tentative
+      .filter(term => term.from > today)
+      .map(term => ({ ...term, kind: 'next' as const })),
+  ]
   const exam = nextExam(now)
   const months = [...new Set(semesterDates.flatMap(({ from, to }) => [from, to]))]
     .map(day => day.slice(0, 7))
     .filter((month, i, all) => month >= today.slice(0, 7) && all.indexOf(month) === i)
     .slice(-4)
-  if (!left.length)
-    return <p className="py-10 text-center text-muted-foreground">the next calendar isn’t out yet</p>
+  if (!upcoming.length)
+    return (
+      <p className="py-10 text-center text-muted-foreground">the next calendar isn’t out yet</p>
+    )
   return (
     <>
       {exam && (
@@ -81,20 +97,36 @@ export function Semester({ now }: { now: Date }) {
           </span>
         </p>
       )}
-      <div className="grid gap-x-10 gap-y-7 sm:grid-cols-2">
-        {months.map(month => (
-          <Month key={month} month={month} today={today} />
-        ))}
-      </div>
-      <dl className="mt-8 divide-y divide-border border-t">
-        {left.map(({ name, from, to, kind }) => (
-          <div key={name} className="flex min-h-12 items-center gap-3 py-2">
-            <span aria-hidden className={'size-2.5 shrink-0 rounded-full ' + (kind === 'event' ? 'border border-muted-foreground' : kind === 'off' ? 'bg-muted-foreground/50' : 'bg-primary')} />
-            <dt className={'flex-1 ' + (kind === 'exam' ? 'font-medium' : '')}>{name}</dt>
-            <dd className="text-right tabular-nums text-muted-foreground">
-              {from === to
-                ? show(from, { weekday: 'short', day: 'numeric', month: 'short' })
-                : `${show(from, { day: 'numeric', month: from.slice(0, 7) === to.slice(0, 7) ? undefined : 'short' })} to ${show(to, { day: 'numeric', month: 'short' })}`}
+      {months.length > 0 && (
+        <div className="grid gap-x-10 gap-y-7 sm:grid-cols-2">
+          {months.map(month => (
+            <Month key={month} month={month} today={today} />
+          ))}
+        </div>
+      )}
+      <dl className="mt-8 space-y-4">
+        {upcoming.map(({ name, from, to, kind }) => (
+          <div
+            key={`${name}-${from}`}
+            className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+          >
+            <dt className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              <span
+                aria-hidden
+                className={
+                  'size-2 shrink-0 rounded-full ' +
+                  (kind === 'next' || kind === 'event'
+                    ? 'border border-muted-foreground'
+                    : kind === 'off'
+                      ? 'bg-muted-foreground/50'
+                      : 'bg-primary')
+                }
+              />
+              <span className={kind === 'exam' ? 'font-medium' : ''}>{name}</span>
+              <span className="text-xs text-muted-foreground">{labels[kind]}</span>
+            </dt>
+            <dd className="pl-[1.125rem] text-sm tabular-nums text-muted-foreground sm:pl-0 sm:text-right">
+              {inWords({ from, to })}
             </dd>
           </div>
         ))}

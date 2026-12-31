@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { calendarAnswers } from '../components/public/calendar-answers'
 import { breakNames, countDays, termNow } from '../lib/data/academic-calendar'
 
 test('the semester and what comes next follow the day', () => {
@@ -35,4 +36,18 @@ test('days left are counted once each, whatever is left out', () => {
   )
   const trip = { from: '2027-01-04', to: '2027-01-05' }
   assert.equal(countDays({ ...trip, otherDays: [trip, trip] }).days, 0)
+})
+
+test('the public calendar answers follow the dates that are left', () => {
+  const answers = (day: string) =>
+    calendarAnswers(new Date(day + 'T06:00:00Z'))
+      .map(String)
+      .join('\n')
+  const newYear = answers('2026-12-31')
+  assert.match(newYear, /CAT 1 is sunday,? 24 january to sunday,? 31 january 2027/)
+  assert.match(newYear, /good friday, friday,? 26 march 2027/)
+  assert.match(newYear, /winter vacation, sunday,? 20 december 2026 to sunday,? 3 january 2027/)
+  const april = answers('2027-04-15')
+  assert.doesNotMatch(april, /holidays are left/)
+  assert.match(april, /fall semester 2027-28 on monday,? 5 july 2027/)
 })

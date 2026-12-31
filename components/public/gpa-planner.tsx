@@ -2,9 +2,14 @@
 
 import { useState } from 'react'
 import { Plus, X } from '@/components/icons'
+import {
+  GRADE_POINTS,
+  cgpaToPercentage,
+  cumulativeCgpa,
+  semesterGpa,
+  type Grade,
+} from '@/lib/campus/grades'
 
-const points = { S: 10, A: 9, B: 8, C: 7, D: 6, E: 5, F: 0 } as const
-type Grade = keyof typeof points
 type Course = { id: number; credits: number; grade: Grade }
 
 const start: Course[] = [
@@ -15,39 +20,40 @@ const start: Course[] = [
   { id: 5, credits: 1, grade: 'S' },
 ]
 
-export function gpa(courses: Pick<Course, 'credits' | 'grade'>[]) {
-  const credits = courses.reduce((sum, course) => sum + course.credits, 0)
-  const earned = courses.reduce((sum, course) => sum + course.credits * points[course.grade], 0)
-  return { credits, earned, value: credits ? earned / credits : 0 }
-}
-
 const field = 'min-h-11 rounded-xl bg-well text-center tabular-nums shadow-press'
 
 export function GpaPlanner() {
   const [courses, setCourses] = useState(start)
   const [before, setBefore] = useState({ cgpa: '', credits: '' })
-  const term = gpa(courses)
+  const term = semesterGpa(courses)
   const cgpa = Number(before.cgpa)
   const done = Number(before.credits)
-  const known = cgpa > 0 && cgpa <= 10 && done > 0
-  const overall = known ? (cgpa * done + term.earned) / (done + term.credits) : undefined
+  const overall = cumulativeCgpa(cgpa, done, term.earned, term.credits)
+  const known = overall !== undefined
   const wrong = before.cgpa !== '' && !(cgpa >= 0 && cgpa <= 10)
   const change = (id: number, part: Partial<Course>) =>
     setCourses(courses.map(course => (course.id === id ? { ...course, ...part } : course)))
   return (
     <>
       <output className="flex items-end justify-between gap-4">
-        <span>
+        <span className="min-w-0">
           <span className="block text-[clamp(4.5rem,11vw,7.5rem)] font-light leading-none tracking-[-0.06em] tabular-nums">
             {term.value.toFixed(2)}
           </span>
-          <span className="mt-3 block text-muted-foreground">this semester</span>
+          <span className="mt-3 block whitespace-nowrap text-sm text-muted-foreground tabular-nums sm:text-base">
+            this semester, {cgpaToPercentage(term.value).toFixed(1)}%
+          </span>
         </span>
-        <span className={known ? 'text-right' : 'invisible'}>
-          <span className="block text-4xl font-light tracking-[-0.04em] tabular-nums">
+        <span
+          className={known ? 'min-w-0 text-right' : 'invisible min-w-0 text-right'}
+          aria-hidden={!known || undefined}
+        >
+          <span className="block text-3xl font-light tracking-[-0.04em] tabular-nums sm:text-4xl">
             {(overall ?? 0).toFixed(2)}
           </span>
-          <span className="mt-3 block text-muted-foreground">cgpa</span>
+          <span className="mt-3 block whitespace-nowrap text-sm text-muted-foreground tabular-nums sm:text-base">
+            CGPA, {cgpaToPercentage(overall ?? 0).toFixed(1)}%
+          </span>
         </span>
       </output>
       <ul className="mt-8 grid gap-2">
@@ -60,7 +66,9 @@ export function GpaPlanner() {
               aria-label={`credits, course ${i + 1}`}
               value={course.credits}
               onChange={event => change(course.id, { credits: Number(event.target.value) })}
-              className={field + ' w-[4.25rem] shrink-0 cursor-pointer border-0 pl-2 text-[.9375rem]'}
+              className={
+                field + ' w-[4.25rem] shrink-0 cursor-pointer border-0 pl-2 text-[.9375rem]'
+              }
             >
               {[1, 1.5, 2, 3, 4, 5].map(n => (
                 <option key={n} value={n}>
@@ -73,7 +81,7 @@ export function GpaPlanner() {
               aria-label={`grade, course ${i + 1}`}
               className="grid min-w-0 flex-1 grid-cols-7 rounded-xl bg-well p-1 shadow-press max-sm:order-1 max-sm:basis-full"
             >
-              {(Object.keys(points) as Grade[]).map(grade => (
+              {(Object.keys(GRADE_POINTS) as Grade[]).map(grade => (
                 <button
                   key={grade}
                   type="button"
@@ -114,7 +122,7 @@ export function GpaPlanner() {
       <div className="mt-5 grid grid-cols-2 gap-3 border-t pt-5">
         {(
           [
-            ['cgpa', 'cgpa before', 10],
+            ['cgpa', 'CGPA before', 10],
             ['credits', 'credits done', 300],
           ] as const
         ).map(([key, label, max]) => (
@@ -135,7 +143,7 @@ export function GpaPlanner() {
           </label>
         ))}
         <p id="cgpa-range" role="status" className="col-span-2 min-h-5 text-sm text-warning">
-          {wrong && 'cgpa goes from 0 to 10'}
+          {wrong && 'CGPA goes from 0 to 10'}
         </p>
       </div>
     </>

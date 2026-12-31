@@ -13,6 +13,11 @@ const minutes = (time: string) => {
   return (hour % 12) * 60 + minute + (/PM/.test(time) ? 720 : 0)
 }
 const full = (time: string) => time.replace(/^0/, '').toLowerCase()
+const period = (start: string, end: string) => {
+  const from = full(start)
+  const to = full(end)
+  return from.slice(-2) === to.slice(-2) ? `${from.slice(0, -3)} to ${to}` : `${from} to ${to}`
+}
 
 export function SlotWeek({ slots }: { slots: Record<Kind, SlotRow[]> }) {
   const [kind, setKind] = useState<Kind>('theory')
@@ -34,7 +39,9 @@ export function SlotWeek({ slots }: { slots: Record<Kind, SlotRow[]> }) {
     )
   const clash = mine.includes(last) ? clashes(last) : []
   const times = days.flatMap(day =>
-    slots[kind].filter(row => row.days[day] === last).map(row => `${day} ${full(row.start)}`)
+    slots[kind]
+      .filter(row => row.days[day] === last)
+      .map(row => `${day} ${period(row.start, row.end)}`)
   )
   return (
     <>
@@ -59,7 +66,7 @@ export function SlotWeek({ slots }: { slots: Record<Kind, SlotRow[]> }) {
           clear
         </button>
       </div>
-      <p aria-live="polite" className="mb-5 mt-6 min-h-[3.25rem] text-lg leading-7">
+      <p aria-live="polite" className="mb-5 mt-6 min-h-[3.5rem] text-lg leading-7">
         <strong className="mr-3 font-medium text-primary">{last}</strong>
         {times.join(', ')}
         {clash.length > 0 && (
@@ -89,7 +96,7 @@ export function SlotWeek({ slots }: { slots: Record<Kind, SlotRow[]> }) {
                 type="button"
                 aria-pressed={mine.includes(slot)}
                 data-clash={(mine.includes(slot) && clashes(slot).length > 0) || undefined}
-                aria-label={`${slot}, ${day} ${full(row.start)}`}
+                aria-label={`${slot}, ${day} ${period(row.start, row.end)}`}
                 onClick={() => {
                   setLast(slot)
                   setMine(mine.includes(slot) ? mine.filter(s => s !== slot) : [...mine, slot])

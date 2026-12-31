@@ -1,24 +1,32 @@
-import { linkPreview } from '@/lib/link-preview'
+import type { Metadata } from 'next'
+import { calendarAnswers, calendarTerm } from '@/components/public/calendar-answers'
 import { FeaturePage } from '@/components/public/feature-page'
 import { Semester } from '@/components/public/semester'
+import { linkPreview } from '@/lib/link-preview'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata = linkPreview('calendar', {
-  title: 'calendar',
-  description: 'exam dates, holidays and the semester schedule.',
-  path: '/features/vtop/calendar',
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const { name, year } = calendarTerm(new Date())
+  return linkPreview('calendar', {
+    title: `VIT Vellore academic calendar ${year}`,
+    description: `CAT 1, CAT 2 and FAT dates, holidays, course withdrawal and the last class day at VIT Vellore for ${name}, with how many days are left.`,
+    path: '/features/vtop/calendar',
+  })
+}
 
 export default async function CalendarPage() {
+  const now = new Date()
+  const { name, year } = calendarTerm(now)
   return (
     <FeaturePage
       path="/features/vtop/calendar"
-      title="academic calendar"
-      note="every exam and day off left this semester."
-      questions={['help me plan for cat 1', 'when does the semester end']}
+      title={`academic calendar ${year}`}
+      note={`every exam, holiday and deadline left at VIT Vellore in ${name}.`}
+      questions={['help me plan for CAT 1', 'when does the semester end']}
+      answers={calendarAnswers(now)}
     >
-      <Semester now={new Date()} />
+      <Semester now={now} />
     </FeaturePage>
   )
 }

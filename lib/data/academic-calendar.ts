@@ -14,7 +14,7 @@ const terms = [
   { name: 'Winter 2026-27', from: winterStart, to: '2027-05-09', ended: '' },
 ]
 
-const tentative = [
+export const tentative = [
   { name: 'summer term 2026-27', from: summerBoundary, to: summerBoundary },
   { name: 'fall semester 2027-28', from: '2027-07-05', to: '2027-07-05' },
 ]
@@ -99,6 +99,9 @@ const longDay = (day: string) =>
 const dayAfter = (day: string) => new Date(Date.parse(day) + DAY).toISOString().slice(0, 10)
 const span = ({ name, from, to }: { name: string; from: string; to: string }) =>
   `${name} ${from === to ? longDay(from) : `${longDay(from)} to ${longDay(to)}`}`
+
+export const termOn = (day: string) =>
+  terms.find(({ from, to }) => from <= day && day <= to) ?? terms.at(-1)!
 
 export function termNow(today: string) {
   const index = terms.findIndex(({ from, to }) => from <= today && today <= to)

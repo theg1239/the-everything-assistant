@@ -52,7 +52,10 @@ function Papers() {
       {['CAT 1', 'CAT 2', 'FAT'].map((exam, i) => (
         <div
           key={exam}
-          style={{ rotate: (i - 1) * 7 + 'deg', translate: `${(1 - i) * 11}% ${i === 1 ? 0 : 10}px` }}
+          style={{
+            rotate: (i - 1) * 7 + 'deg',
+            translate: `${(1 - i) * 11}% ${i === 1 ? 0 : 10}px`,
+          }}
           className={
             'h-52 w-[36%] max-w-40 shrink-0 rounded-md border bg-popover p-4 shadow-lift transition-transform duration-300 group-hover:-translate-y-2 motion-reduce:transition-none ' +
             (i === 1 ? 'z-10' : '')

@@ -13,6 +13,7 @@ import { findSong, videoId } from '@/lib/listen/song'
 import { songList, toSong, useMiniPlayerStore, type Track } from '@/lib/stores/useMiniPlayerStore'
 import { plainName } from '@/lib/utils'
 import { Bars } from './music-row'
+import { Select } from '@/components/ui/select'
 
 const isLink = (text: string) => !!videoId(text) && /[./]/.test(text)
 const stopTyping = () => {
@@ -207,19 +208,16 @@ export function Songs() {
       />
       {playlists.length > 0 && (
         <div className="flex items-center pt-1">
-          <select
-            aria-label="playlist"
+          <Select
+            label="playlist"
             value={activePlaylistId ?? ''}
-            onChange={event => selectPlaylist(event.target.value || null)}
-            className="min-h-11 min-w-0 flex-1 bg-transparent pl-1 text-sm text-muted-foreground"
-          >
-            <option value="">all songs</option>
-            {playlists.map(list => (
-              <option key={list.id} value={list.id}>
-                {list.name}
-              </option>
-            ))}
-          </select>
+            onChange={id => selectPlaylist(id || null)}
+            className="mr-auto pl-1 text-muted-foreground"
+            options={[
+              { value: '', label: 'all songs' },
+              ...playlists.map(list => ({ value: list.id, label: list.name })),
+            ]}
+          />
           {activePlaylistId && (
             <button
               className="chat-icon"

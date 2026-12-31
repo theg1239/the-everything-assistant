@@ -131,6 +131,9 @@ importers:
       papaparse:
         specifier: ^5.7.2
         version: 5.7.2
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
       pdf-parse:
         specifier: ^2.4.5
         version: 2.4.5
@@ -216,9 +219,6 @@ importers:
       oxlint:
         specifier: ^1.100.0
         version: 1.100.0
-      pdf-lib:
-        specifier: 1.17.1
-        version: 1.17.1
       prettier:
         specifier: ^3.10.3
         version: 3.10.3

@@ -8,6 +8,7 @@ import { field, primary, row, Sheet } from '@/components/settings/controls'
 import { Busy } from '@/components/ui/pending'
 import type { LanguageRole, ModelConfig, ModelProvider } from '@/lib/model-registry'
 import { Block, card, Choice } from './parts'
+import { Select } from '@/components/ui/select'
 
 const roles: readonly (readonly [string, readonly (readonly [LanguageRole, string])[]])[] = [
   [
@@ -117,16 +118,14 @@ function ModelSheet({
       )}
       <label className="block">
         model
-        <select
-          className={field + ' mt-1 min-h-11 w-full'}
+        <Select
+          label="model"
+          className={field + ' mt-1 w-full justify-between'}
           value={draft.modelId}
           disabled={busy}
-          onChange={event => setDraft(configOf(draft.provider, event.target.value, draft.effort))}
-        >
-          {choices.map(id => (
-            <option key={id}>{id}</option>
-          ))}
-        </select>
+          onChange={modelId => setDraft(configOf(draft.provider, modelId, draft.effort))}
+          options={choices.map(id => ({ value: id, label: id }))}
+        />
       </label>
       <div>
         <p className="mb-1">thinking</p>

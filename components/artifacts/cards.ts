@@ -20,6 +20,7 @@ const silent = new Set([
   'contributeKnowledge',
 ])
 const unlisted = ['not_enrolled', 'not_listed']
+const dismissed = ['cancelled', 'stopped']
 
 const taskOf = (tool: ToolCall) => readString(asRecord(tool.result)?.taskId)
 
@@ -62,6 +63,7 @@ const hasFiles = (result: Result) => 'downloads' in result && !!result.downloads
 function nothingToShow({ toolName, result: raw }: ToolCall, result: Result) {
   const record = asRecord(raw)
   if (record?.found === false) return true
+  if (record?.status === 'cancelled') return dismissed.includes(readString(record.message) ?? '')
   if (toolName === 'queryVTOP' && record?.taskId)
     return (
       record.status === 'completed' &&

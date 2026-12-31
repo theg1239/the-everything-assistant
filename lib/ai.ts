@@ -2,13 +2,14 @@ import { wrapLanguageModel, type LanguageModelMiddleware } from 'ai'
 import { auth } from './auth'
 import { isUpload, modelUploadUrl } from './upload-access'
 import { readSettings } from './settings'
+import { smallerFiles } from './smaller-files'
 import { WORD } from './word-type'
 import { wordParts } from './word-upload'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageRole, ModelConfig } from './model-registry'
 
-export const openai = createOpenAI()
+export const openai = createOpenAI({ fetch: smallerFiles })
 const anthropic = createAnthropic()
 
 const isUploadUrl = (part: { data: { type: string; url?: URL } }) =>

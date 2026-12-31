@@ -4,6 +4,7 @@ import { Steady } from '@/components/ui/steady'
 import { PaperRow } from '../paper-row'
 import type { Papers } from './papers'
 import { join, type RecordRow } from './records'
+import { Select } from '@/components/ui/select'
 
 export function Syllabi({ items }: { items: RecordRow[] }) {
   return (
@@ -14,8 +15,6 @@ export function Syllabi({ items }: { items: RecordRow[] }) {
     </div>
   )
 }
-
-const select = 'min-h-11 max-w-full bg-card text-sm text-muted-foreground'
 
 export function PaperList({ data }: { data: Papers }) {
   const { items, title, code, total } = data
@@ -49,40 +48,41 @@ export function PaperList({ data }: { data: Papers }) {
             </span>
           </p>
         </div>
-        <div className="-ml-1 flex max-w-full flex-wrap gap-x-3">
+        <div className="flex max-w-full flex-wrap gap-x-5">
           {counts.size > 1 && (
-            <select
-              aria-label="paper course"
+            <Select
+              label="paper course"
+              align="end"
               value={course}
-              onChange={e => {
-                setCourse(e.target.value)
+              onChange={next => {
+                setCourse(next)
                 setPage(0)
               }}
-              className={select}
-            >
-              <option value="">all courses</option>
-              {Array.from(counts, ([code, papers]) => (
-                <option key={code} value={code}>
-                  {code} · {papers.length}
-                </option>
-              ))}
-            </select>
+              className="text-muted-foreground"
+              options={[
+                { value: '', label: 'all courses' },
+                ...Array.from(counts, ([code, papers]) => ({
+                  value: code,
+                  label: `${code} · ${papers.length}`,
+                })),
+              ]}
+            />
           )}
           {years.length > 1 && (
-            <select
-              aria-label="paper year"
-              value={year}
-              onChange={e => {
-                setYear(e.target.value)
+            <Select
+              label="paper year"
+              align="end"
+              value={year ?? ''}
+              onChange={next => {
+                setYear(next)
                 setPage(0)
               }}
-              className={select}
-            >
-              <option value="">all years</option>
-              {years.map(y => (
-                <option key={y}>{y}</option>
-              ))}
-            </select>
+              className="text-muted-foreground"
+              options={[
+                { value: '', label: 'all years' },
+                ...years.map(y => ({ value: y, label: y })),
+              ]}
+            />
           )}
         </div>
       </div>

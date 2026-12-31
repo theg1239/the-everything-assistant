@@ -5,6 +5,7 @@ import * as z from 'zod'
 import { searchPapers } from './papers/search'
 import { heldWithin, paperKinds } from './papers/held-in'
 import { spread } from './papers/spread'
+import { documentsTool } from './papers/documents-tool'
 import { sumTools } from './sum-tools'
 import { EXAM_TYPES, examName, isPractice } from './scrapers/exam-type'
 import { scrapePlacementInfo } from './scrapers/placement-scraper'
@@ -456,39 +457,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       inputSchema: z.object({}),
       execute: async () => ({ success: true }),
     }),
-    readDocuments: tool({
-      description: descriptions.readDocuments.description,
-      inputSchema: z.object({
-        urls: z.array(z.string().max(500)).min(1).max(4).describe(descriptions.readDocuments.urls),
-      }),
-      execute: async ({ urls }, { abortSignal }) => {
-        const { readPaper, Unreadable } = await import('./papers/read')
-        const signal = AbortSignal.any([
-          AbortSignal.timeout(60_000),
-          ...(abortSignal ? [abortSignal] : []),
-        ])
-        const papers = await Promise.all(
-          [...new Set(urls)].map(async url => {
-            try {
-              return { url, questions: await readPaper(url, userId, signal) }
-            } catch (error) {
-              abortSignal?.throwIfAborted()
-              if (error instanceof Unreadable) return { url, reason: error.message }
-              console.error('[readDocuments] failed', error)
-              return {
-                url,
-                reason: signal.aborted
-                  ? 'it did not open in time'
-                  : 'it could not be read. the file may be damaged, empty or locked',
-              }
-            }
-          })
-        )
-        const read = papers.filter(paper => 'questions' in paper)
-        const missed = papers.filter(paper => 'reason' in paper)
-        return { success: read.length > 0, papers: read, ...(missed.length && { missed }) }
-      },
-    }),
+    readDocuments: documentsTool(userId),
     ...sumTools,
     searchCourseCatalog: tool({
       description: descriptions.searchCourseCatalog.description,

@@ -30,6 +30,7 @@ import type { Meeting } from '@/lib/planner/slots'
 import { AddCourse } from './add-course'
 import { CourseChoices } from './course-choices'
 import { WeekGrid } from './week-grid'
+import { Select } from '@/components/ui/select'
 
 const storeKey = 'course-planner'
 const nothing: SavedPlan = { list: 'scope-25', courses: [], hours: anyHours }
@@ -244,24 +245,21 @@ export function Planner() {
         </div>
 
         <section className="plan-courses" aria-label="courses">
-          <select
-            aria-label="your school and the year you joined"
+          <Select
+            label="your school and the year you joined"
             value={current.list}
             className="plan-field"
-            onChange={event => change({ ...current, list: event.target.value })}
-          >
-            {schools.map(school => (
-              <optgroup key={school} label={school.toUpperCase()}>
-                {courseLists
-                  .filter(list => list.school === school)
-                  .map(({ id, intake }) => (
-                    <option key={id} value={id}>
-                      {school.toUpperCase()}, {intake}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
+            onChange={list => change({ ...current, list })}
+            options={schools.map(school => ({
+              title: school.toUpperCase(),
+              options: courseLists
+                .filter(list => list.school === school)
+                .map(({ id, intake }) => ({
+                  value: id,
+                  label: `${school.toUpperCase()}, ${intake}`,
+                })),
+            }))}
+          />
           <AddCourse
             key={current.list}
             offered={loaded.lists.get(current.list)}
@@ -370,32 +368,18 @@ export function Planner() {
             )}
             {current.courses.length > 0 && (
               <div className="plan-hours">
-                <select
-                  aria-label="earliest class"
+                <Select
+                  label="earliest class"
                   value={hours.from}
-                  onChange={event =>
-                    change({ ...current, hours: { ...hours, from: Number(event.target.value) } })
-                  }
-                >
-                  {hoursFrom.map(time => (
-                    <option key={time} value={time}>
-                      from {hour(time)}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="latest class"
+                  onChange={from => change({ ...current, hours: { ...hours, from } })}
+                  options={hoursFrom.map(time => ({ value: time, label: `from ${hour(time)}` }))}
+                />
+                <Select
+                  label="latest class"
                   value={hours.until}
-                  onChange={event =>
-                    change({ ...current, hours: { ...hours, until: Number(event.target.value) } })
-                  }
-                >
-                  {hoursUntil.map(time => (
-                    <option key={time} value={time}>
-                      to {hour(time)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={until => change({ ...current, hours: { ...hours, until } })}
+                  options={hoursUntil.map(time => ({ value: time, label: `to ${hour(time)}` }))}
+                />
               </div>
             )}
             {week && (

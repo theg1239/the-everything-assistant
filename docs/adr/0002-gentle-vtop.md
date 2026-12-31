@@ -50,6 +50,7 @@ VTOP is the university's own portal. It locks an account after repeated wrong pa
 **In the proxy**
 
 - One run at a time per student, because logins for one account race each other. More requests wait in line (`services/proxy-service/src/scheduler.js`).
+- A card keeps each list VTOP showed it. Changing the course or teacher opens that saved list, so VTOP is asked only once something is picked. Stopping or cancelling a change brings back the files that were there before (`lib/vtop-task.ts`).
 
 ## What follows
 

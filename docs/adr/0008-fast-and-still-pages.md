@@ -57,3 +57,4 @@ Most students use a phone on a shared network. Two things make the site feel slo
 - A course name inside a sentence is not a native button, because a button does not wrap.
 - The native date picker covers its pill, so the date can be written the way people say it.
 - Private windows refuse storage. Every use of it is allowed to fail, and the page works until it is closed.
+- Every dropdown is `components/ui/select.tsx`. A native select is as wide as its longest option, which left the arrow far from a short label. The leave form keeps a native one, because the browser checks its required fields.

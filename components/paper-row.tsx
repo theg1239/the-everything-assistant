@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { FileLink } from './file-link'
 import { fileNumbers } from './artifacts/paper-files'
 import { Steady } from '@/components/ui/steady'
+import { Select } from '@/components/ui/select'
 
 export interface PaperRowItem {
   title: string
@@ -272,19 +273,17 @@ export function PaperCard({
         </div>
 
         {years.length > 0 && (
-          <select
-            aria-label="year"
+          <Select
+            label="year"
+            align="end"
             value={activeYear ?? ''}
-            onChange={event => updateYear(event.target.value || null)}
-            className="min-h-[2.75rem] rounded-[10px] border-0 bg-transparent px-2 text-[0.875rem] text-muted-foreground hover:bg-secondary/60 hover:text-foreground cursor-pointer tabular-nums"
-          >
-            <option value="">all years</option>
-            {years.map(year => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
+            onChange={year => updateYear(year || null)}
+            className="text-muted-foreground"
+            options={[
+              { value: '', label: 'all years' },
+              ...years.map(year => ({ value: year, label: year })),
+            ]}
+          />
         )}
       </div>
 

@@ -9,7 +9,14 @@ import { listVTOPSnapshots } from './vtop-snapshots'
 import { attendanceAdvice, codeOf, overallAttendance } from './campus/brief'
 import { campusPart, normalizePart, timetableSections } from './campus/normalize'
 import { dayMs, indiaDay } from './campus/time'
-import { intent, taskCard, type Intent, type TaskCard, type StudentAction } from './vtop-contract'
+import {
+  intent,
+  taskCard,
+  type Choice,
+  type Intent,
+  type TaskCard,
+  type StudentAction,
+} from './vtop-contract'
 import { vtopOptionSchema, type VtopCommand, type VtopProxyResult } from './vtop-schema'
 import { callTaskProxy, type VtopRunRequest } from './vtop-proxy'
 import { AUTH_REJECTED_ERROR_KINDS } from './vtop-errors'
@@ -24,6 +31,9 @@ const stored = z.object({
   account: z.string().optional(),
   gradeTerms: z.array(z.string()).optional(),
   chosen: z.record(z.string(), z.array(vtopOptionSchema)),
+  before: z
+    .object({ card: taskCard, chosen: z.record(z.string(), z.array(vtopOptionSchema)) })
+    .optional(),
   attempted: z.boolean().default(false),
 })
 type State = z.infer<typeof stored>
@@ -39,6 +49,24 @@ type Run = (
   body: Omit<VtopRunRequest, 'username' | 'password' | 'sessionId'>
 ) => Promise<VtopProxyResult>
 type View = Omit<TaskCard, 'taskId' | 'command' | 'revision'>
+type Picked = State['chosen'][string]
+const labelOf = (picked: Picked) =>
+  picked.length > 1 ? picked.length + ' files' : picked[0]!.label
+const choiceOf = (field: string, picked: Picked, list: Pick<Choice, 'options' | 'multiple'>) => ({
+  field,
+  label: labelOf(picked),
+  picked: picked.map(option => option.id),
+  options: list.options,
+  multiple: list.multiple,
+})
+function takeBack(state: State) {
+  if (!state.before) return false
+  const { taskId, revision, command } = state.card
+  state.card = { ...state.before.card, taskId, revision, command }
+  state.chosen = state.before.chosen
+  delete state.before
+  return true
+}
 const files = {
   materials: 'course-page',
   archive: 'course-page-archive',
@@ -177,13 +205,13 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
   const courses =
     'kind' in input || ('course' in input && input.course) ? await theirCourses(ctx.userId) : []
   const choices = (state.card.choices ?? []).filter(c => chosen[c.field])
-  function apply(field: string, picked: State['chosen'][string]) {
+  function apply(field: string, picked: Picked) {
     flags[field] = field === 'materials' ? picked.map(p => p.id).join(',') : Number(picked[0]!.id)
-    const label = picked.length > 1 ? picked.length + ' files' : picked[0]!.label
-    if (!choices.some(c => c.field === field)) choices.push({ field, label })
-    return label
   }
-  for (const [field, picked] of Object.entries(chosen)) apply(field, picked)
+  for (const [field, picked] of Object.entries(chosen)) {
+    apply(field, picked)
+    if (!choices.some(c => c.field === field)) choices.push(choiceOf(field, picked, {}))
+  }
 
   for (let n = 0; n < 7; n++) {
     const download = !!(
@@ -243,7 +271,7 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
             wanted: {
               message: ctx.request,
               understood: input,
-              picked: choices,
+              picked: choices.map(({ field, label }) => ({ field, label })),
               today: indiaDay(new Date()),
               courses,
             },
@@ -269,7 +297,9 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
       }
     }
     chosen[field] = picked
-    const label = apply(field, picked)
+    apply(field, picked)
+    choices.push(choiceOf(field, picked, { options, multiple: step.multiple }))
+    const label = labelOf(picked)
     ctx.progress?.(
       (field === 'materials' ? 'downloading ' + label : 'opening ' + label)
         .replace(/[—–]/g, '·')
@@ -549,6 +579,9 @@ export async function changeTask(ctx: Context, id: string, revision: number, eve
   if (card.revision !== revision || ['cancelled', 'submitted', 'refused'].includes(card.status))
     return card
   if (state.attempted && event.action !== 'resume') return card
+  if (event.action === 'cancel' && card.status === 'completed') return card
+  if ((event.action === 'select' || event.action === 'change') && card.status === 'completed')
+    state.before = structuredClone({ card, chosen: state.chosen })
   if (event.action === 'submit') {
     if (card.status !== 'review' || !card.fields?.length || formError(card.fields)) return card
     if (Date.now() - row.updatedAt.getTime() > 10 * 60000) event = { action: 'edit' }
@@ -556,12 +589,17 @@ export async function changeTask(ctx: Context, id: string, revision: number, eve
   } else if (event.action === 'review' || event.action === 'update') {
     if (card.status !== 'form' && card.status !== 'review') return card
   } else if (event.action === 'select') {
-    if (card.status !== 'select' || !card.field || (!card.multiple && event.ids.length !== 1))
-      return card
-    const { ids } = event
-    const picked = card.options?.filter(o => ids.includes(o.id))
-    if (!picked || picked.length !== event.ids.length) return card
-    state.chosen[card.field] = picked
+    const { ids, field = card.field } = event
+    const earlier = card.choices ?? []
+    const place = earlier.findIndex(choice => choice.field === field)
+    const list = place >= 0 ? earlier[place] : card.status === 'select' ? card : undefined
+    const picked = list?.options?.filter(o => ids.includes(o.id))
+    if (!field || !picked || picked.length !== ids.length) return card
+    if (!list?.multiple && picked.length !== 1) return card
+    const kept = place >= 0 ? earlier.slice(0, place) : earlier
+    for (const choice of earlier.slice(kept.length)) delete state.chosen[choice.field]
+    state.chosen[field] = picked
+    card.choices = [...kept, choiceOf(field, picked, list!)]
   } else if (event.action === 'change') {
     const keys = card.choices?.map(c => c.field) ?? []
     if (!keys.includes(event.field)) return card
@@ -582,12 +620,13 @@ export async function changeTask(ctx: Context, id: string, revision: number, eve
             ? 'VTOP isn’t linked. you can link it in settings.'
             : 'cancelled'
         : 'opening vtop'
+  if (event.action === 'cancel') takeBack(state)
   const claim = await prisma.vtopTask.updateMany({
     where: { id, userId: ctx.userId, revision },
     data: { state, revision: card.revision },
   })
   if (!claim.count) return (await getTask(ctx.userId, id))?.state.card ?? null
-  if (event.action === 'cancel') return card
+  if (event.action === 'cancel') return state.card
   return finish(ctx, state, event)
 }
 
@@ -606,6 +645,8 @@ async function finish(ctx: Context, state: State, event?: StudentAction) {
         : failure()
   }
   state.card = { taskId, revision: revision + 1, command, ...view }
+  if (view.status === 'completed') delete state.before
+  else if (view.status === 'cancelled') takeBack(state)
   const saved = await prisma.vtopTask.updateMany({
     where: { id: taskId, userId: ctx.userId, revision },
     data: { state, revision: revision + 1 },

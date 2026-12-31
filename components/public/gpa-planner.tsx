@@ -9,6 +9,7 @@ import {
   semesterGpa,
   type Grade,
 } from '@/lib/campus/grades'
+import { Select } from '@/components/ui/select'
 
 type Course = { id: number; credits: number; grade: Grade }
 
@@ -62,20 +63,16 @@ export function GpaPlanner() {
             key={course.id}
             className="flex flex-wrap items-center justify-between gap-2 max-sm:pb-3 sm:flex-nowrap"
           >
-            <select
-              aria-label={`credits, course ${i + 1}`}
+            <Select
+              label={`credits, course ${i + 1}`}
               value={course.credits}
-              onChange={event => change(course.id, { credits: Number(event.target.value) })}
-              className={
-                field + ' w-[4.25rem] shrink-0 cursor-pointer border-0 pl-2 text-[.9375rem]'
-              }
-            >
-              {[1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20].map(n => (
-                <option key={n} value={n}>
-                  {n} cr
-                </option>
-              ))}
-            </select>
+              onChange={credits => change(course.id, { credits })}
+              className={field + ' w-[5rem] shrink-0 justify-between border-0 px-3 text-[.9375rem]'}
+              options={[1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20].map(n => ({
+                value: n,
+                label: `${n} cr`,
+              }))}
+            />
             <div
               role="radiogroup"
               aria-label={`grade, course ${i + 1}`}

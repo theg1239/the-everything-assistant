@@ -65,7 +65,11 @@ export const intent = z.union([recordInput, fileInput, requestInput])
 export type Intent = z.infer<typeof intent>
 
 export const studentAction = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('select'), ids: z.array(words).min(1).max(500) }),
+  z.object({
+    action: z.literal('select'),
+    ids: z.array(words).min(1).max(500),
+    field: words.optional(),
+  }),
   z.object({ action: z.literal('change'), field: words }),
   z.object({
     action: z.enum(['review', 'update']),
@@ -79,6 +83,14 @@ export const taskAction = z.object({
   event: studentAction,
 })
 export type StudentAction = z.infer<typeof studentAction>
+const choice = z.object({
+  field: z.string(),
+  label: z.string(),
+  picked: z.array(z.string()).optional(),
+  options: z.array(vtopOptionSchema).optional(),
+  multiple: z.boolean().optional(),
+})
+export type Choice = z.infer<typeof choice>
 export const taskCard = z.object({
   taskId,
   revision: z.number(),
@@ -101,7 +113,7 @@ export const taskCard = z.object({
   field: z.string().optional(),
   multiple: z.boolean().optional(),
   options: z.array(vtopOptionSchema).optional(),
-  choices: z.array(z.object({ field: z.string(), label: z.string() })).optional(),
+  choices: z.array(choice).optional(),
   fields: z
     .array(
       z.object({

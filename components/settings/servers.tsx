@@ -10,6 +10,7 @@ import {
 } from '@/lib/mcp-config'
 import { checkMCPServerUrl } from '@/lib/mcp-url-policy'
 import { Confirm, Entry, field, iconButton, primary, Sheet, Toggle } from './controls'
+import { SelectField } from '@/components/ui/select'
 
 export function MCPServers() {
   const [servers, setServers] = useState(getMCPConfigs)
@@ -113,10 +114,16 @@ export function MCPServers() {
             </label>
             <label>
               transport
-              <select className={field} name="transport" defaultValue={server?.transportType}>
-                <option value="http">HTTP</option>
-                <option value="sse">SSE</option>
-              </select>
+              <SelectField
+                className={field}
+                label="transport"
+                name="transport"
+                start={server?.transportType ?? 'http'}
+                options={[
+                  { value: 'http', label: 'HTTP' },
+                  { value: 'sse', label: 'SSE' },
+                ]}
+              />
             </label>
             <label>
               URL

@@ -1,157 +1,39 @@
 'use client'
 
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, Download, Paper, Search, X } from '@/components/icons'
+import { Check, Download, Paper, X } from '@/components/icons'
 import { useReplaced, useVtopOutput } from '@/contexts/vtop-context'
 import { taskCard, type StudentAction, type TaskCard } from '@/lib/vtop-contract'
-import { formatBytes, type VtopOption, vtopStepSchema } from '@/lib/vtop-schema'
+import { formatBytes, vtopStepSchema } from '@/lib/vtop-schema'
+import { cardTitle } from '@/lib/activity'
 import { webUrl } from '@/lib/output-url'
 import { asRecord, readString } from './narrow'
-import { Steady } from './ui/steady'
+import { Thinking } from './ui/pending'
 import { OpenFile } from './file-link'
 import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
+import { Picker } from './vtop-picker'
 import { focusRing, plain, primary, RequestForm, RequestPass, secondary } from './vtop-request'
 
 const icon =
   'grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[.08] hover:text-foreground ' +
   focusRing
 type Send = (event: StudentAction) => void
-type Body = { card: TaskCard; send: Send }
 
-const Window = ({ children }: { children: ReactNode }) => (
-  <div className="overflow-hidden">{children}</div>
-)
+const line =
+  'flex min-h-[3.25rem] items-center border-t border-foreground/[.07] px-5 text-[.9375rem]'
 const Tray = ({ children }: { children: ReactNode }) => (
   <div className="flex min-h-16 flex-wrap items-center gap-2 border-t border-foreground/[.07] px-4 py-2.5">
     {children}
   </div>
 )
 
-function Choices({ card, send }: Body) {
-  const [query, search] = useState('')
-  const [picked, set] = useState<string[]>([])
-  const options = card.options ?? []
-  const visible = options.filter(o =>
-    [o.label, o.description, ...Object.values(o.values ?? {})]
-      .join(' ')
-      .toLowerCase()
-      .includes(query.toLowerCase().trim())
-  )
-  const groups = new Map<string, VtopOption[]>()
-  for (const option of visible) {
-    const unit = option.values?.MODULE
-    const group = unit ? 'module ' + unit.replace(/^module\s*/i, '') : ''
-    groups.set(group, [...(groups.get(group) ?? []), option])
-  }
-  const all = !!visible.length && visible.every(o => picked.includes(o.id))
-  return (
-    <>
-      <Window>
-        {!!card.choices?.length && <Trail card={card} send={send} />}
-        {options.length > 6 && (
-          <label className="flex items-center gap-3 border-b border-foreground/[.07] px-5 text-muted-foreground">
-            <Search size={18} className="shrink-0" />
-            <input
-              type="search"
-              aria-label="search choices"
-              placeholder="search"
-              className="min-h-[3.25rem] w-full min-w-0 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
-              value={query}
-              onChange={e => search(e.target.value)}
-            />
-          </label>
-        )}
-        <Steady className="max-h-[min(50dvh,26rem)] overflow-y-auto overscroll-contain px-2 pb-2">
-          {!visible.length && (
-            <p role="status" className="px-3 py-4 text-[.9375rem] text-muted-foreground">
-              no matches. try another name.
-            </p>
-          )}
-          {Array.from(groups, ([title, items]) => (
-            <fieldset key={title} className="min-w-0">
-              {title && (
-                <legend className="px-3 pb-1 pt-4 text-[.8125rem] text-muted-foreground">
-                  {title}
-                </legend>
-              )}
-              {items.map(o => {
-                const selected = picked.includes(o.id)
-                const detail = o.values?.DATE ?? o.description
-                return (
-                  <button
-                    type="button"
-                    key={o.id}
-                    aria-pressed={card.multiple ? selected : undefined}
-                    className="flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-[.9375rem] hover:bg-foreground/[.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-                    onClick={() =>
-                      card.multiple
-                        ? set(selected ? picked.filter(id => id !== o.id) : [...picked, o.id])
-                        : send({ action: 'select', ids: [o.id] })
-                    }
-                  >
-                    {card.multiple && (
-                      <span
-                        aria-hidden
-                        className={
-                          'grid size-[1.375rem] shrink-0 place-items-center rounded-full ' +
-                          (selected
-                            ? 'bg-primary text-primary-foreground'
-                            : 'shadow-[inset_0_0_0_1.5px_hsl(var(--muted-foreground)/.5)]')
-                        }
-                      >
-                        {selected && <Check size={14} strokeWidth={2} />}
-                      </span>
-                    )}
-                    <span className="min-w-0 flex-1">{plain(o.label)}</span>
-                    {detail && (
-                      <span className="max-w-[45%] shrink-0 text-right text-[.8125rem] text-muted-foreground">
-                        {plain(detail)}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </fieldset>
-          ))}
-        </Steady>
-      </Window>
-      {card.multiple && (
-        <Tray>
-          <button
-            className={secondary}
-            type="button"
-            disabled={!visible.length}
-            onClick={() =>
-              set(
-                all
-                  ? picked.filter(id => !visible.some(o => o.id === id))
-                  : Array.from(new Set([...picked, ...visible.map(o => o.id)]))
-              )
-            }
-          >
-            {all ? 'clear' : 'select all'}
-          </button>
-          <button
-            className={primary + ' ml-auto'}
-            type="button"
-            disabled={!picked.length}
-            onClick={() => send({ action: 'select', ids: picked })}
-          >
-            get {picked.length || ''} {picked.length === 1 ? 'file' : 'files'}
-          </button>
-        </Tray>
-      )}
-    </>
-  )
-}
-
-function Lines({ text }: { text: string }) {
+function Lines({ text, ruled }: { text: string; ruled: boolean }) {
   const [all, setAll] = useState(false)
   const lines = text.split('\n')
   const rest = lines.length - 10
   const cut = !all && rest > 2
   return (
-    <div className="px-5 pb-5">
+    <div className={'px-5 pb-5 ' + (ruled ? 'border-t border-foreground/[.07] pt-4' : '')}>
       <p className="whitespace-pre-wrap text-[.9375rem] leading-relaxed">
         {cut ? lines.slice(0, 10).join('\n') : text}
       </p>
@@ -164,25 +46,16 @@ function Lines({ text }: { text: string }) {
   )
 }
 
-function Trail({ card, send }: { card: TaskCard; send: Send }) {
+function Pickers({ card, send, asked }: { card: TaskCard; send: Send; asked: boolean }) {
+  const { choices = [], field, options, multiple, status } = card
+  const open = status === 'select' && field ? { field, label: '', options, multiple } : undefined
   return (
-    <div className="flex flex-wrap gap-1.5 px-4 pb-4">
-      {card.choices?.map(c => (
-        <button
-          type="button"
-          className={
-            'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-foreground/[.07] px-4 text-left text-sm hover:bg-foreground/[.11] ' +
-            focusRing
-          }
-          key={c.field}
-          onClick={() => send({ action: 'change', field: c.field })}
-          aria-label={'change ' + c.field + ', ' + plain(c.label)}
-        >
-          {plain(c.label)}
-          <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
-        </button>
+    <>
+      {choices.map(choice => (
+        <Picker key={choice.field} choice={choice} send={send} />
       ))}
-    </div>
+      {open && <Picker key={open.field} choice={open} send={send} startOpen={asked} />}
+    </>
   )
 }
 
@@ -240,6 +113,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
   const [error, fail] = useState('')
   const [link, open] = useState(false)
   const [sending, setSending] = useState(false)
+  const [asked, ask] = useState(false)
   const controller = useRef<AbortController | null>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const form = useId()
@@ -284,6 +158,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
     const abort = new AbortController()
     controller.current = abort
     setSending(event.action === 'submit')
+    ask(event.action === 'select' || event.action === 'change')
     fail('')
     show(event.action === 'submit' ? 'sending your request' : 'opening vtop')
     try {
@@ -317,19 +192,17 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       }
     } catch {
       if (abort.signal.aborted) {
-        void fetch(path, {
+        const event: StudentAction = { action: 'cancel' }
+        const back = await fetch(path, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            taskId: card.taskId,
-            revision: card.revision + 1,
-            event: { action: 'cancel' } satisfies StudentAction,
-          }),
+          body: JSON.stringify({ taskId: card.taskId, revision: card.revision + 1, event }),
           keepalive: true,
-        }).catch(() => {})
-        const stopped = { ...card, status: 'cancelled' as const, message: 'stopped' }
-        set(stopped)
-        output?.(tool, callId, stopped)
+        })
+          .then(async response => taskCard.parse(JSON.parse(await response.text()).card))
+          .catch(() => ({ ...card, status: 'cancelled' as const, message: 'stopped' }))
+        set(back)
+        output?.(tool, callId, back)
         return
       }
       if (event.action === 'submit') set({ ...card, status: 'checking', message: 'checking vtop' })
@@ -365,16 +238,26 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       stop
     </button>
   )
+  const lookup =
+    !card.fields && (['select', 'completed'].includes(card.status) || !!card.choices?.length)
   const head = (
     <div className="flex min-h-[3.75rem] items-center gap-3 py-2 pl-5 pr-2">
       {request ? (
         <p className="flex-1 text-sm text-muted-foreground">
           {card.command === 'nightslip' ? 'night slip' : plain(card.command)}
         </p>
+      ) : lookup ? (
+        <h3
+          ref={title}
+          tabIndex={-1}
+          className="min-w-0 flex-1 text-[1.3125rem] font-semibold leading-tight tracking-tight outline-none"
+        >
+          {cardTitle(tool, card.command) ?? plain(card.command)}
+        </h3>
       ) : (
         message('text-[.9375rem] font-medium')
       )}
-      {card.status === 'select' && stop}
+      {lookup && stop}
       {active && !progress && (
         <button
           type="button"
@@ -406,22 +289,29 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
       <fieldset
         disabled={!!progress || !output}
         className={
-          'min-w-0 transition-opacity motion-reduce:transition-none ' +
-          (progress && !request ? 'opacity-60' : '')
+          'min-w-0 overflow-hidden transition-opacity motion-reduce:transition-none ' +
+          (progress && !request && !lookup ? 'opacity-60' : '')
         }
       >
-        {card.status === 'select' ? (
-          <Choices key={card.revision} card={card} send={send} />
+        {lookup && <Pickers key={card.revision} card={card} send={send} asked={asked} />}
+        {lookup && progress ? (
+          <p className={line}>
+            <Thinking>{progress}</Thinking>
+          </p>
         ) : (
-          <Window>
-            {!!card.choices?.length && <Trail card={card} send={send} />}
+          <>
+            {lookup && !['select', 'completed'].includes(card.status) && (
+              <p role="status" className={line}>
+                {plain(card.message)}
+              </p>
+            )}
             {card.status === 'form' && (
               <RequestForm key={card.revision} id={form} card={card} send={send} />
             )}
             {request && <RequestPass fields={card.fields!} />}
-            {card.data && !request && <Lines text={card.data} />}
+            {card.data && !request && <Lines text={card.data} ruled={!!card.choices?.length} />}
             {!!card.files?.length && <Documents card={card} send={send} />}
-          </Window>
+          </>
         )}
       </fieldset>
       {error && (
@@ -460,7 +350,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
             </>
           )}
         </Tray>
-      ) : progress && card.status !== 'select' ? (
+      ) : progress && !lookup ? (
         <Tray>
           <div className="ml-auto">{stop}</div>
         </Tray>

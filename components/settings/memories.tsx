@@ -8,6 +8,7 @@ import { useMemorySettings } from '@/hooks/use-memories'
 import { readJson } from '@/lib/http'
 import { memoriesResponseSchema, type MemoryResponse } from '@/types/api/memory'
 import { Confirm, field, primary, Sheet, Toggle } from './controls'
+import { SelectField } from '@/components/ui/select'
 
 export function useSavedMemories(id?: string) {
   return useInfiniteQuery({
@@ -159,13 +160,16 @@ export default function Memories({
             </label>
             <label>
               importance
-              <select className={field} name="importance" defaultValue={current?.importance ?? 3}>
-                {['very low', 'low', 'medium', 'high', 'very high'].map((text, i) => (
-                  <option key={text} value={i + 1}>
-                    {i + 1} · {text}
-                  </option>
-                ))}
-              </select>
+              <SelectField
+                className={field}
+                label="importance"
+                name="importance"
+                start={current?.importance ?? 3}
+                options={['very low', 'low', 'medium', 'high', 'very high'].map((label, i) => ({
+                  value: i + 1,
+                  label,
+                }))}
+              />
             </label>
             <button className={primary} disabled={busy}>
               <Busy on={busy}>save</Busy>

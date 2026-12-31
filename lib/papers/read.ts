@@ -1,10 +1,6 @@
-import { generateText } from 'ai'
-import { activeModel, languageModel, providerOptions } from '@/lib/ai'
-import { saveTokenUsage } from '@/lib/db'
+import type { ToolResultPart } from 'ai'
 import { fetchDirect } from '@/lib/fetch-direct'
 import { papersPath } from '@/lib/output-url'
-import { transcribePaper } from '@/lib/prompts'
-import { normalizeTokenUsage } from '@/lib/token-usage'
 import { uploadKey, uploadPath } from '@/lib/upload-access'
 import { readUpload } from '@/lib/upload-storage'
 import { openPaper } from './files'
@@ -50,23 +46,30 @@ async function bytesOf(body: ReadableStream<Uint8Array>) {
   return Buffer.concat(chunks)
 }
 
-export async function readPaper(url: string, userId: string, signal: AbortSignal) {
+export type FilePart = Extract<ToolResultPart['output'], { type: 'content' }>['value'][number]
+
+export async function openFile(
+  url: string,
+  userId: string,
+  signal: AbortSignal
+): Promise<FilePart[]> {
   const data = await bytesOf(await openAny(url, userId, signal))
   if (!data.subarray(0, 1024).includes('%PDF-')) throw new Unreadable('the file is not a PDF')
-  const { text, usage } = await generateText({
-    model: await languageModel('chat'),
-    providerOptions: await providerOptions('chat'),
-    instructions: transcribePaper,
-    messages: [{ role: 'user', content: [{ type: 'file', data, mediaType: 'application/pdf' }] }],
-    maxOutputTokens: 5000,
-    abortSignal: signal,
-  })
-  await saveTokenUsage({
-    userId,
-    model: (await activeModel('chat')).modelId,
-    ...normalizeTokenUsage(usage),
-    meta: { type: 'paper' },
-  })
-  if (!text.trim()) throw new Unreadable('nothing in it could be read')
-  return text.trim()
+  const { scannedPages } = await import('./scan')
+  const pages = await scannedPages(data)
+  if (!pages)
+    return [
+      {
+        type: 'file',
+        mediaType: 'application/pdf',
+        filename: 'file.pdf',
+        data: { type: 'data', data },
+      },
+    ]
+  return pages.map(page => ({
+    type: 'file',
+    mediaType: 'image/jpeg',
+    data: { type: 'data', data: page },
+    providerOptions: { openai: { imageDetail: 'high' } },
+  }))
 }

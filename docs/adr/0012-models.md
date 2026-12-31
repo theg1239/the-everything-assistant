@@ -19,6 +19,9 @@
 - Sums go through the `calculate` tool. Without it the model wrote one figure and worked out another in the same answer.
 - Forgetting is its own tool and deletes the note. With only a tool that saves, the model wrote a new note about what to forget and said it was gone.
 - A table whose second line has the wrong number of cells is repaired before it is drawn (`lib/markdown-table.ts`).
+- Files go to the chat model as they are. Another model used to type each one out first, which took 7 to 37 seconds before the answer began.
+- OpenAI needs about three seconds to turn a PDF into pictures, and less than one to look at a picture. Most past papers are one photo a page, so those photos are taken out of the PDF and sent instead (`lib/papers/scan.ts`). This is done only when a photo fills the page or is the only thing on it, and for up to 20 pages. Anything else goes as a PDF.
+- PDFs a lookup opened are sent at low detail (`lib/smaller-files.ts`). A dense scanned paper came back word for word the same, for a tenth of the tokens. The AI SDK has no setting for this yet, so the request is changed on its way out. A photo at low detail did lose a line, so photos keep high detail.
 - A reply has one order: a single live line while it works, then the words, then the cards, then the sources (`components/message-bubble.tsx`). Cards used to appear as each tool finished, with a “checked” line over each and “thinking” below, so the answer came last and everything moved. The words of the live line change in place (`lib/activity.ts`), and the answer starts where it was.
 - Results of the same kind share one card. An empty result, or a failed one the reply explains, has none (`components/artifacts/cards.ts`).
 - Markdown eats the backslashes in TeX before the maths plugin sees them, so `lib/markdown-math.ts` rewrites them first and keeps the indent inside numbered steps and the marks of a quote.

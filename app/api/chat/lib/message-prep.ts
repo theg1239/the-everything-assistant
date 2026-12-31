@@ -1,6 +1,6 @@
 import { convertToModelMessages, type ModelMessage, type ToolSet } from 'ai'
 import { answerText } from '@/lib/answers/parse'
-import { fromStored, type StoredMessage } from '@/lib/chat-message'
+import { fromStored, type StoredMessage, type ToolCall } from '@/lib/chat-message'
 import { isRecord } from '@/lib/json'
 import { WORD } from '@/lib/word-type'
 import { isUpload } from '@/lib/upload-access'
@@ -46,6 +46,7 @@ function keepLatestResults(messages: ModelMessage[], room: number) {
       if (message.role !== 'tool') return message
       const content = message.content.map(part => {
         if (part.type !== 'tool-result' || !('value' in part.output)) return part
+        if (part.output.type === 'content') return part
         const { value } = part.output
         const text = typeof value === 'string' ? value : JSON.stringify(value)
         const kept = text.slice(0, room)
@@ -59,12 +60,31 @@ function keepLatestResults(messages: ModelMessage[], room: number) {
     .reverse()
 }
 
+const opened = (call: ToolCall) =>
+  call.toolName === 'readDocuments' && isRecord(call.result) && 'files' in call.result
+
+function keepLatestOpen(history: StoredMessage[]) {
+  const latest = history.findLastIndex(message => message.toolInvocations?.some(opened))
+  return history.map((message, i) =>
+    i >= latest
+      ? message
+      : {
+          ...message,
+          toolInvocations: message.toolInvocations?.map(call =>
+            opened(call) && isRecord(call.result)
+              ? { ...call, result: { ...call.result, closed: true } }
+              : call
+          ),
+        }
+  )
+}
+
 export async function prepareFinalMessages(
   history: StoredMessage[],
   tools: ToolSet = {},
   room = ROOM_FOR_RESULTS
 ) {
-  const messages = history.flatMap(forModel).map(fromStored)
+  const messages = keepLatestOpen(history).flatMap(forModel).map(fromStored)
   return keepLatestResults(
     await convertToModelMessages(messages, { tools, ignoreIncompleteToolCalls: true }),
     room

@@ -232,6 +232,23 @@ test(
     )
     assert.match(failed!.message, /file couldn’t be saved/)
     assert.deepEqual(visits.slice(1), [visits[0]])
+    const keep = { ...ctx, saveFiles: async () => files!.files! }
+    const picked = await changeTask(keep, failed!.taskId, failed!.revision, {
+      action: 'select',
+      field: 'materials',
+      ids: ['2'],
+    })
+    assert.equal(picked?.status, 'completed')
+    assert.equal(visits.length, 3)
+    assert.equal(visits[2]?.flags.materials, '2')
+    assert.deepEqual(picked?.choices?.at(-1)?.picked, ['2'])
+    const asking = await changeTask(keep, picked!.taskId, picked!.revision, {
+      action: 'change',
+      field: 'materials',
+    })
+    assert.equal(asking?.status, 'select')
+    const back = await changeTask(keep, asking!.taskId, asking!.revision, { action: 'cancel' })
+    assert.deepEqual({ ...back, revision: 0 }, { ...picked, revision: 0 })
     await prisma.vTOPSnapshot.create({
       data: {
         userId,

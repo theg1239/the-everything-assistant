@@ -40,7 +40,10 @@ export function modelView(card: TaskCard) {
     fields:
       card.fields &&
       Object.fromEntries(
-        card.fields.map(f => [f.label, f.options?.find(o => o.id === f.value)?.label ?? f.value])
+        card.fields.map(({ label, value, options }) => {
+          const option = options?.find(o => o.id === value)
+          return [label, option ? describeOption(option) : value]
+        })
       ),
     choices:
       card.fields &&

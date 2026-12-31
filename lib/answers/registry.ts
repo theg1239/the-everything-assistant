@@ -111,18 +111,26 @@ export const registry = {
     'rows={[["A",3],["B","x/40*100"]]} unit="%" /> numbers or formulas',
     (p, inputs) =>
       p.rows
-        .map(([name, v]) => `${name}: ${figure(typeof v === 'string' ? evaluate(v, inputs) : v, p.unit)}`)
+        .map(
+          ([name, v]) =>
+            `${name}: ${figure(typeof v === 'string' ? evaluate(v, inputs) : v, p.unit)}`
+        )
         .join('\n')
   ),
   Checklist: part(views.Checklist, schemas.Checklist, 'items={["task"]} />', p =>
     p.items.map(s => `[ ] ${s}`).join('\n')
   ),
-  Steps: part(views.Steps, schemas.Steps, 'items={[["step","detail"]]} />', rowsText),
+  Steps: part(
+    views.Steps,
+    schemas.Steps,
+    'items={[["step","detail"]]} /> (the card adds numbers)',
+    rowsText
+  ),
   Schedule: part(views.Schedule, schemas.Schedule, 'items={[["time","task"]]} />', rowsText),
   Quiz: part(
     views.Quiz,
     schemas.Quiz,
-    'items={[["question",["A","B"],0,"reason"]]} /> (correct index from 0)',
+    'items={[["question",["A","B"],0,"reason"]]} /> (correct index from 0, the card adds question numbers and letters)',
     p =>
       p.items
         .map(([q, choices, i, why]) => `${q}\n${choices.join(' / ')}\n${choices[i]}: ${why}`)

@@ -184,7 +184,7 @@ labs, soft skills, projects and classes of 10 or fewer use fixed marks: s 90, a 
 - registering again in a later fall, winter, summer or weekend semester, with a re-registration fee. before the final semester this is the only way under version 4.0. with an n, parts already cleared need not be repeated. with an f, the whole course is repeated
 - an arrear exam after the final semester, for f, n1 and n3. under version 4.0 it covers every f and n
 - taking the next level course: allowed with an f in the earlier course. with an n, allowed only if the theory part is cleared
-- grade improvement: once per course, one course a semester, whole course again, and the fee applies
+- grade improvement: for a course already passed. no minimum or maximum grade is listed. once per course, one course a semester, more in the final year. the whole course is taken again, counts in the credit limit of that semester and needs the course fee. not for swayam nptel courses, and it ends eligibility for a university rank. the regulations do not say which grade counts if the new one is lower, so ask the school before registering
 - the amounts of the re-registration, arrear exam and grade improvement fees are not published. they are in the registration notice or the payment page on VTOP
 
 ### withdrawing, dropping and auditing
@@ -352,6 +352,13 @@ from the 2026-27 freshers' hostel sheet.
 - report one day before orientation, between 9 am and 6 pm
 - bring a mattress, pillow, bed sheets, bucket, mug, a cupboard lock and a room lock with a key for each roommate. shops nearby sell these
 - hand in the hostel joint affidavit from the hostels page: typed on ₹200 non-judicial stamp paper, signed by student and parent, with the witness and attestation fields filled. men give it to the ug admission office, women to their block supervisor
+
+### hostel rooms from second year
+no rules for 2026-27 are published, so confirm them with the men's or ladies hostel office. the last published policy, for 2020-21, worked like this:
+- counselling was by year of study, and each group was called in order of ncgpa, the normalised cgpa the university works out. nobody can tell from a cgpa alone which room or block is left at a turn
+- roommates came from the same group. a group's turn followed the highest ncgpa in it, and it had to fill the whole room
+- rank and slot time appeared in the student login one day before
+- it is not published which results count this year, only the first semester or the whole first year
 
 ### hostel rules
 from the men's and ladies hostel forms on the hostels page. a block notice can be newer, so check it if times differ.

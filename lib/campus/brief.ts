@@ -1,5 +1,5 @@
 import { searchCourseCatalog } from '@/lib/course-map'
-import { keyDates } from '@/lib/data/academic-calendar'
+import { semesterDates } from '@/lib/data/academic-calendar'
 import { campusFacts } from './facts'
 import { CAMPUS_PARTS, type Attendance, type CampusState } from './types'
 import { outdated } from './pace'
@@ -36,7 +36,7 @@ export function attendanceAdvice(a: Attendance) {
   const limit = a.mustAttend
     ? '. attend ' + sessions(a.mustAttend) + ' in a row to reach 75%'
     : ' and stay at or above 75%'
-  return `${a.attended}/${a.total} hours (${a.percent}%), ${unit}. can miss ${sessions(a.canMiss)}${limit}`
+  return `${a.attended}/${a.total} hours (${a.percent}%), ${unit}. counting only classes held so far, can miss ${sessions(a.canMiss)}${limit}`
 }
 
 export function overallAttendance(courses: readonly { attendance: Attendance | null }[]) {
@@ -117,7 +117,7 @@ export function campusBrief(state: CampusState, now: Date) {
       }))
     ),
     daysOff: some(ranges(state.daysOff.filter(item => item.day >= today)).slice(0, 8)),
-    calendar: keyDates.filter(date => date.to >= today).slice(0, 6),
+    calendar: semesterDates.filter(date => date.to >= today),
     messages: some(
       state.messages.slice(0, 5).map(({ course, text }) => ({ course, text: text.slice(0, 300) }))
     ),

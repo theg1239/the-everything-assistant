@@ -401,3 +401,21 @@ test('overall attendance adds the hours, and credits come with the cgpa', () => 
     { cgpa: 8.12, credits }
   )
 })
+
+test('an official holiday has no classes even when VTOP does not list it', () => {
+  const slot = {
+    weekday: 1,
+    start: 600,
+    end: 650,
+    title: 'Networks',
+    course: 'CSE1004',
+    room: '401',
+  }
+  const state = joinCampus([]) as CampusState
+  const count = (day: string) =>
+    campusFacts({ ...state, classes: [slot] } as unknown as CampusState, new Date(day)).find(
+      fact => fact.name === 'today_count'
+    )?.value
+  assert.equal(count('2027-03-15T02:00:00Z'), 1)
+  assert.equal(count('2027-03-22T02:00:00Z'), 0)
+})

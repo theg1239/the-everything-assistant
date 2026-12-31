@@ -1,11 +1,10 @@
 import { descriptions } from './tool-descriptions'
-import { evaluate } from './answers/formula'
 import { tool, type Tool, type ToolExecutionOptions } from 'ai'
 import { searchTool, extractTool } from '@parallel-web/ai-sdk-tools'
 import * as z from 'zod'
 import { searchPapers } from './papers/search'
 import { heldWithin, paperKinds } from './papers/held-in'
-import { breakNames, countDays } from './data/academic-calendar'
+import { sumTools } from './sum-tools'
 import { EXAM_TYPES, examName, isPractice } from './scrapers/exam-type'
 import { scrapePlacementInfo } from './scrapers/placement-scraper'
 import { getMessMenu, formatMenuItems, organizeMenuByMealType } from './scrapers/mess-menu-scraper'
@@ -215,8 +214,6 @@ function limitedLookup<I, O>(lookup: Tool<I, O>) {
     },
   }
 }
-
-const dayRange = z.object({ from: z.iso.date(), to: z.iso.date() })
 
 export function createVITTools(userId: string, options: VITToolsOptions = {}) {
   const sessionUser = options.sessionUser
@@ -480,35 +477,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         return { success: read.length > 0, papers: read, ...(missed.length && { missed }) }
       },
     }),
-    calculate: tool({
-      description: descriptions.calculate.description,
-      inputSchema: z.object({
-        sums: z
-          .array(z.string().trim().min(1).max(256))
-          .min(1)
-          .max(12)
-          .describe(descriptions.calculate.sums),
-      }),
-      execute: async ({ sums }) => ({
-        results: sums.map(sum => {
-          const value = evaluate(sum, new Map())
-          return { sum, value: value === undefined ? 'not a valid sum' : +value.toPrecision(12) }
-        }),
-      }),
-    }),
-    countDays: tool({
-      description: descriptions.countDays.description,
-      inputSchema: dayRange.extend({
-        from: dayRange.shape.from.describe(descriptions.countDays.from),
-        to: dayRange.shape.to.describe(descriptions.countDays.to),
-        without: z.array(z.enum(breakNames)).optional().describe(descriptions.countDays.without),
-        otherDays: z.array(dayRange).max(20).optional().describe(descriptions.countDays.otherDays),
-      }),
-      execute: async range =>
-        range.to < range.from || Date.parse(range.to) - Date.parse(range.from) > 800 * 86_400_000
-          ? { error: 'Give a range of at most two years, first day first.' }
-          : countDays(range),
-    }),
+    ...sumTools,
     searchCourseCatalog: tool({
       description: descriptions.searchCourseCatalog.description,
       inputSchema: z.object({

@@ -26,7 +26,7 @@ export type CampusDate = {
   kind: 'off' | 'exam' | 'event' | 'deadline'
 }
 
-export const keyDates: CampusDate[] = [
+const keyDates: CampusDate[] = [
   { name: 'winter vacation', from: '2026-12-20', to: '2027-01-03', kind: 'off' },
   { name: 'pongal holidays', from: '2027-01-15', to: '2027-01-17', kind: 'off' },
   { name: 'CAT 1', from: '2027-01-24', to: '2027-01-31', kind: 'exam' },
@@ -37,7 +37,7 @@ export const keyDates: CampusDate[] = [
   { name: 'theory FAT begins', from: '2027-04-19', to: '2027-04-19', kind: 'exam' },
 ]
 
-export const daysOff: CampusDate[] = [
+const daysOff: CampusDate[] = [
   { name: 'republic day', from: '2027-01-26', to: '2027-01-26', kind: 'off' },
   { name: 'holi', from: '2027-03-22', to: '2027-03-22', kind: 'off' },
   { name: 'good friday', from: '2027-03-26', to: '2027-03-26', kind: 'off' },
@@ -45,7 +45,9 @@ export const daysOff: CampusDate[] = [
   { name: 'tamil new year', from: '2027-04-14', to: '2027-04-14', kind: 'off' },
 ]
 
-const breaks = [...keyDates, ...daysOff].filter(
+export const semesterDates = [...keyDates, ...daysOff].sort((a, b) => a.from.localeCompare(b.from))
+
+const breaks = semesterDates.filter(
   ({ kind, name }) => kind !== 'deadline' && !name.startsWith('theory FAT')
 )
 export const breakNames = breaks.map(({ name }) => name)
@@ -103,9 +105,8 @@ export function termNow(today: string) {
   const term = terms[index]
   if (!term) return ''
   const before = terms[index - 1]
-  const dates = [...keyDates, ...daysOff].sort((a, b) => a.from.localeCompare(b.from))
-  const current = dates.filter(({ from, to }) => from <= today && today <= to)
-  const next = dates.filter(({ from }) => from > today)
+  const current = semesterDates.filter(({ from, to }) => from <= today && today <= to)
+  const next = semesterDates.filter(({ from }) => from > today)
   const resting = current.find(({ kind, from, to }) => kind === 'off' && from !== to)
   const off = next.filter(({ kind }) => kind === 'off')
   const rest = next.filter(({ kind }) => kind !== 'off')

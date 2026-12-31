@@ -81,5 +81,6 @@ export function evaluate(source: string, inputs: ReadonlyMap<string, number>): n
 
 export function figure(value: string | number | undefined, unit = '') {
   if (value === undefined) return 'not available'
-  return (typeof value === 'number' ? Number(value.toFixed(2)) : value) + unit
+  const gap = /^[\p{L}\d]/u.test(unit) ? ' ' : ''
+  return (typeof value === 'number' ? Number(value.toFixed(2)) : value) + gap + unit
 }

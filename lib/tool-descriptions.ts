@@ -77,7 +77,7 @@ export const descriptions = {
   },
   countDays: {
     description:
-      'Exact count of days between two dates, in total, on weekdays, by month and by day of the week. It knows the holidays and exam dates of the semester.',
+      'Exact count of days between two dates, in total, on weekdays, by month and by day of the week. It knows the holidays and exam dates of the semester. For how many classes they can miss before an exam or a date, in any language, first count the classes still to come: the can miss in their records only covers classes held so far.',
     from: 'First day counted, YYYY-MM-DD.',
     to: 'Last day counted, YYYY-MM-DD.',
     without: 'Calendar entries to leave out. For days with classes leave out all of them except riviera, an event whose weekday classes are not cancelled, and say so.',
@@ -146,7 +146,7 @@ export const descriptions = {
   },
   queryVTOP: {
     description:
-      'Open VTOP for a record the saved ones do not have, an earlier semester, or a refresh the student asked for. da is assignment deadlines, msg is class messages, cgpa also has the credits of all semesters together, exams is the date, time, venue and seat of each exam, which is all there is since VIT exams have no hall tickets, so answer a question about a hall ticket with those, facility lists the gym, pool and courts, and course-allocation lists who teaches the courses on offer with slots and rooms, never what the student is registered for.',
+      'Open VTOP for a record the saved ones do not have, an earlier semester, or a refresh the student asked for. da is assignment deadlines, msg is class messages, cgpa also has the credits of all semesters together, grades has the credits and grade of each course in one semester, attendance names who taught each course that semester, exams is the date, time, venue and seat of each exam, which is all there is since VIT exams have no hall tickets, so answer a question about a hall ticket with those, facility lists the gym, pool and courts, and course-allocation lists who teaches the courses on offer with slots and rooms, never what the student is registered for.',
   },
   getVTOPFiles: {
     description:

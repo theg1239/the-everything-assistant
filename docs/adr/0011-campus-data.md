@@ -28,7 +28,9 @@
 **Calendar** (`lib/data/academic-calendar.ts`)
 
 - Terms start on the dates in the circulars. The list ends where the next date is only tentative. The tentative dates are given to the chat apart, with that word.
-- Days left are counted in code (`countDays`). The model counted the same range four ways.
+- Days left are counted in code (`countDays`). The model counted the same range four ways. The study hub counts with the same tool.
+- `semesterDates` is the one list of dates, holidays included. The study hub once got a shorter list without them and said students could miss more classes than they could.
+- How many classes can be missed is worked out from classes held so far, and says so. An earlier semester shows only what was attended.
 
 **Menus** (`lib/scrapers/mess-menu-scraper.ts`)
 

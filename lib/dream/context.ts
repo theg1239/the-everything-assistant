@@ -4,7 +4,7 @@ import { indiaDay } from '../campus/time'
 import { prisma } from '../prisma'
 import { campusFacts } from '../campus/facts'
 import { CAMPUS_PARTS, type CampusState } from '../campus/types'
-import { keyDates } from '../data/academic-calendar'
+import { semesterDates } from '../data/academic-calendar'
 import { memoryService } from '../memory/memory-service'
 import { getMessMenu } from '../scrapers/mess-menu-scraper'
 import { searchPapers } from '../papers/search'
@@ -145,7 +145,7 @@ export async function context(
       .slice(0, 16)
       .map(message => ({ ...message, text: message.text.slice(0, 600) })),
     daysOff: state.daysOff.filter(d => d.day >= indiaDay(now)).slice(0, 12),
-    calendar: keyDates.filter(date => date.to >= indiaDay(now)).slice(0, 6),
+    calendar: semesterDates.filter(date => date.to >= indiaDay(now)),
     notRead: CAMPUS_PARTS.filter(part => !state.sync.parts[part].syncedAt),
     outOfDate: CAMPUS_PARTS.flatMap(part => {
       const { syncedAt, stale } = state.sync.parts[part]

@@ -35,7 +35,7 @@ export async function generateFollowUpSuggestions(
       ...taskPrompt('followUp', {
         earlier: conversationHistory?.slice(-6).map(({ role, content }) => ({
           role,
-          content: (role === 'assistant' ? answerText(content, false) : content).slice(0, 500),
+          content: (role === 'assistant' ? answerText(content, false) : content).slice(0, 1500),
         })),
         student: userMessage,
         answer: answerText(assistantMessage, false),

@@ -1,5 +1,5 @@
 import { dayMs, indiaClock, slotLabel, timeLabel } from './time'
-import { keyDates } from '@/lib/data/academic-calendar'
+import { semesterDates } from '@/lib/data/academic-calendar'
 import type { CampusState, Fact } from './types'
 
 function duration(minutes: number): string {
@@ -41,7 +41,7 @@ function itemName(course: string, name: string, id: string) {
   return id === course + '/' + name && readable && readable.length <= 10 ? readable : shortId(id)
 }
 
-export function campusFacts(state: CampusState, now: Date, calendar = keyDates): Fact[] {
+export function campusFacts(state: CampusState, now: Date, calendar = semesterDates): Fact[] {
   const facts: Fact[] = []
   const names = new Set<string>()
   function add(name: string, value: Fact['value'] | null | undefined, about: string) {

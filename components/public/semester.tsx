@@ -1,7 +1,5 @@
-import { daysOff, keyDates, type CampusDate } from '@/lib/data/academic-calendar'
+import { semesterDates, type CampusDate } from '@/lib/data/academic-calendar'
 import { dayMs, indiaDay } from '@/lib/campus/time'
-
-const entries = [...keyDates, ...daysOff].sort((a, b) => a.from.localeCompare(b.from))
 
 const at = (day: string) => Date.parse(day)
 const show = (day: string, options: Intl.DateTimeFormatOptions) =>
@@ -9,7 +7,7 @@ const show = (day: string, options: Intl.DateTimeFormatOptions) =>
 
 export function nextExam(now: Date) {
   const today = indiaDay(now)
-  const exam = entries.find(entry => entry.kind === 'exam' && entry.to >= today)
+  const exam = semesterDates.find(entry => entry.kind === 'exam' && entry.to >= today)
   return exam && { ...exam, days: Math.max(0, (at(exam.from) - at(today)) / dayMs) }
 }
 
@@ -32,7 +30,7 @@ function Month({ month, today }: { month: string; today: string }) {
       <div className="grid grid-cols-7 gap-y-1 text-center text-[.8125rem] tabular-nums text-muted-foreground">
         {Array.from({ length }, (_, i) => {
           const day = `${month}-${String(i + 1).padStart(2, '0')}`
-          const entry = entries.find(({ from, to }) => day >= from && day <= to)
+          const entry = semesterDates.find(({ from, to }) => day >= from && day <= to)
           const weekday = (lead + i) % 7
           const opens = entry && (entry.from === day || weekday === 0 || i === 0)
           const closes = entry && (entry.to === day || weekday === 6 || i === length - 1)
@@ -61,9 +59,9 @@ function Month({ month, today }: { month: string; today: string }) {
 
 export function Semester({ now }: { now: Date }) {
   const today = indiaDay(now)
-  const left = entries.filter(entry => entry.to >= today)
+  const left = semesterDates.filter(entry => entry.to >= today)
   const exam = nextExam(now)
-  const months = [...new Set(entries.flatMap(({ from, to }) => [from, to]))]
+  const months = [...new Set(semesterDates.flatMap(({ from, to }) => [from, to]))]
     .map(day => day.slice(0, 7))
     .filter((month, i, all) => month >= today.slice(0, 7) && all.indexOf(month) === i)
     .slice(-4)

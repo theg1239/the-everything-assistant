@@ -145,6 +145,25 @@ function Choices({ card, send }: Body) {
   )
 }
 
+function Lines({ text }: { text: string }) {
+  const [all, setAll] = useState(false)
+  const lines = text.split('\n')
+  const rest = lines.length - 10
+  const cut = !all && rest > 2
+  return (
+    <div className="px-5 pb-5">
+      <p className="whitespace-pre-wrap text-[.9375rem] leading-relaxed">
+        {cut ? lines.slice(0, 10).join('\n') : text}
+      </p>
+      {cut && (
+        <button type="button" className={secondary + ' mt-3'} onClick={() => setAll(true)}>
+          show {rest} more
+        </button>
+      )}
+    </div>
+  )
+}
+
 function Trail({ card, send }: { card: TaskCard; send: Send }) {
   return (
     <div className="flex flex-wrap gap-1.5 px-4 pb-4">
@@ -400,11 +419,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
               <RequestForm key={card.revision} id={form} card={card} send={send} />
             )}
             {request && <RequestPass fields={card.fields!} />}
-            {card.data && card.status !== 'submitted' && (
-              <p className="max-h-72 overflow-auto whitespace-pre-wrap px-5 pb-5 text-[.9375rem] leading-relaxed">
-                {card.data}
-              </p>
-            )}
+            {card.data && card.status !== 'submitted' && <Lines text={card.data} />}
             {!!card.files?.length && <Documents card={card} send={send} />}
           </Window>
         )}

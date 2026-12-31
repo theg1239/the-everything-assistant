@@ -86,14 +86,24 @@ const unknown: View = {
 const fieldsOf = (card: TaskCard) =>
   Object.fromEntries((card.fields ?? []).map(f => [f.name, f.value]))
 
-function records(command: string, result: VtopProxyResult): View {
+function records(command: string, result: VtopProxyResult, earlier = false): View {
   const message = result.message?.startsWith('not refreshed') ? result.message : 'records ready'
   if (command === 'attendance') {
     const courses = normalizePart('attendance', result, new Date())?.courses
     if (!courses) return { status: 'error', message: 'couldn’t read attendance. try again later.' }
     const data = [
-      ...courses.map(c => c.title + ' · ' + attendanceAdvice(c.attendance!)),
       ...(courses.length ? ['all courses together · ' + overallAttendance(courses)] : []),
+      ...courses.map(({ title, faculty, attendance }) =>
+        [
+          title,
+          faculty,
+          earlier
+            ? `${attendance!.attended}/${attendance!.total} hours (${attendance!.percent}%)`
+            : attendanceAdvice(attendance!),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      ),
     ].join('\n')
     return { status: 'completed', message, data: data || 'no attendance listed yet' }
   }
@@ -113,7 +123,13 @@ function records(command: string, result: VtopProxyResult): View {
           )
           .join('\n') || 'no marks listed yet'
   } else if (command === 'grades' && result.tables?.length) {
-    data = result.tables.flatMap(table => table.rows.map(row => row.join(' · '))).join('\n') || data
+    data =
+      result.tables
+        .flatMap(table =>
+          table.rows.length ? [table.headers, ...table.rows].filter(row => row.length) : []
+        )
+        .map(row => row.join(' · '))
+        .join('\n') || data
   }
   return {
     status: 'completed',
@@ -181,7 +197,7 @@ async function resolveRead(ctx: Context, state: State, run: Run, change?: string
       if (!result.files?.length)
         return 'kind' in input
           ? { ...failure('not_found'), choices }
-          : { ...records(command, result), choices }
+          : { ...records(command, result, !!chosen.semester), choices }
       try {
         const saved = await (ctx.saveFiles ?? keepFiles)(
           ctx.userId,

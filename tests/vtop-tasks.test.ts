@@ -112,6 +112,11 @@ test('a lookup completed after linking shows the records in the original turn', 
     assert.ok(markup.includes(data))
     assert.doesNotMatch(markup, /link account/)
   }
+  const long = Array.from({ length: 14 }, (_, i) => `course ${i + 1}.`).join('\n')
+  const markup = await display('queryVTOP', { command: 'attendance', data: long, revision: 1 })
+  assert.match(markup, /course 10\./)
+  assert.doesNotMatch(markup, /course 11\./)
+  assert.match(markup, /show (<!-- -->)?4(<!-- -->)? more/)
 })
 
 test('unavailable forms show cancel and only temporary failures offer retry', async () => {

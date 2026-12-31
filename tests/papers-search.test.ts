@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Pool } from 'pg'
 import { searchPapers } from '../lib/papers/search'
+import { yearsHeld } from '../lib/papers/held-in'
 
 process.env.PAPERS_DATABASE_URL = 'postgres://fixture@127.0.0.1:1/fixture'
 process.env.EXAMCOOKER_API_KEY = 'fixture'
@@ -148,6 +149,37 @@ test('a source that ignores cancellation cannot hold the search open', async t =
   const result = await pending
   assert.equal(result.papers.length, 1)
   assert.deepEqual(result.unavailable, ['Shared', 'ExamCooker'])
+})
+
+test('a paper from a winter term shows the year it was sat, and never one still to come', async t => {
+  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [] }))
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.startsWith('https://shared.test/')
+      ? shared()
+      : examCooker({
+          course: course('BITE402L'),
+          fileUrl: archived.url,
+          title: 'Distributed Computing CAT-1 2025-2026',
+          semester: 'WINTER',
+          year: 2025,
+        })
+  )
+  assert.equal((await searchPapers('BITE402L')).papers[0]?.year, '2026')
+  assert.deepEqual(yearsHeld('2098-2099 winter'), [])
+})
+
+test('one unanswered word search keeps what the others found and says so', async t => {
+  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [] }))
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.startsWith('https://shared.test/')
+      ? shared()
+      : url.includes('q=BGER101L')
+        ? examCooker({ course: course('BGER101L'), fileUrl: archived.url })
+        : new Response(null, { status: 503 })
+  )
+  const { papers, unavailable } = await searchPapers(['BGER101L', 'UGER101L'])
+  assert.equal(papers.length, 1)
+  assert.deepEqual(unavailable, ['ExamCooker'])
 })
 
 test('a code typed beside a course name finds that course', () => {

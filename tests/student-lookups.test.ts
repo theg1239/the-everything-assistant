@@ -198,9 +198,11 @@ test('at the end of a month a dish is looked for in the whole menu that is out',
   const found = await card('getMessMenu', {
     hostelType: 'ladies',
     messType: 'special',
+    date: '2026-11-30',
     dish: 'paneer',
   })
   assert.match(JSON.stringify(found), /3 november/i)
+  assert.match(JSON.stringify(found), /ladies’ hostel · special mess/)
 })
 
 test(

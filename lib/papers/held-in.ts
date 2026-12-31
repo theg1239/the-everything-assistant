@@ -13,8 +13,8 @@ export function yearsHeld(...labels: (string | undefined)[]) {
   const first = Number(session?.[1])
   if (!session || Number(session[2]) !== (first + 1) % 100)
     return possible(text.match(/(?<![A-Za-z\d])20\d\d(?!\d)/g) ?? [])
-  if (/\bfall\b/i.test(text)) return [String(first)]
-  if (/\b(?:winter|summer)\b/i.test(text)) return [String(first + 1)]
+  if (/\bfall\b/i.test(text)) return possible([String(first)])
+  if (/\b(?:winter|summer)\b/i.test(text)) return possible([String(first + 1)])
   return possible([String(first), String(first + 1)])
 }
 

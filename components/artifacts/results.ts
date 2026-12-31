@@ -31,15 +31,16 @@ const menuDay = (day: unknown) =>
     : ''
 const meals = (r: unknown) => fields(r, mealNames).map(row => ({ ...row, stacked: true }))
 const menu = (r: UnknownRecord) => {
+  const data = asRecord(r.data) ?? r
+  const place = join(data.hostelType, data.messType).toLowerCase().replaceAll("'", '’')
   if (Array.isArray(r.matches)) {
     const rows = readRecords(r.matches).map(match => ({
       title: join(menuDay(match.date), match.meal),
       detail: Array.isArray(match.items) ? match.items.map(text).join(', ') : '',
     }))
-    return records(rows.length ? rows : [{ title: text(r.message) }])
+    if (!rows.length) return records([{ title: text(r.message), detail: place }])
+    return records(place ? [{ title: place }, ...rows] : rows)
   }
-  const data = asRecord(r.data) ?? r
-  const place = join(data.hostelType, data.messType).toLowerCase().replaceAll("'", '’')
   if (Array.isArray(data.days))
     return records(
       readRecords(data.days).flatMap(day => [

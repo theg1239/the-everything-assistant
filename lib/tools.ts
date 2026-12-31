@@ -12,6 +12,7 @@ import { getMessMenu, formatMenuItems, organizeMenuByMealType } from './scrapers
 import {
   MAX_COURSE_SEARCH_LIMIT,
   getCourseByCode,
+  isCourseCodeFormat,
   normalizeCourseCode,
   searchCourseCatalog,
 } from './course-map'
@@ -294,6 +295,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       .optional()
       .describe(descriptions.findPastPapers.term),
     model: z.boolean().optional().describe(descriptions.findPastPapers.model),
+    answers: z.boolean().optional().describe(descriptions.findPastPapers.answers),
   })
 
   const sendIssue = async (input: unknown, message: string, signal?: AbortSignal) => {
@@ -357,28 +359,36 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
       description: descriptions.findPastPapers.description,
       inputSchema: findPastPapersInputSchema,
       execute: async (
-        { course, examType, year, lastYear, term, model = false },
+        { course, examType, year, lastYear, term, model = false, answers = false },
         { abortSignal }
       ) => {
         try {
-          const {
-            codes,
-            papers: found,
-            unavailable,
-          } = await searchPapers(course, model ? undefined : examType, undefined, abortSignal)
+          const search = (wanted: string | string[], exam = model ? undefined : examType) =>
+            searchPapers(wanted, exam, undefined, abortSignal)
+          const code = isCourseCodeFormat(course) ? normalizeCourseCode(course) : undefined
+          let result = code ? await search(code) : undefined
+          const unlisted = code && !result!.papers.length && !getCourseByCode(code)
+          if (!result || unlisted) {
+            const { coursesMeant } = await import('./papers/courses')
+            const meant = await coursesMeant(course, userId, abortSignal)
+            if (!result || meant.length) result = await search(meant)
+          }
+          const { codes, papers: found, unavailable } = result
+          const nearest = unlisted && codes[0] !== code
           const papers = found.filter(
             paper =>
               isPractice(paper.examType, paper.title) === model &&
               heldWithin(paper, { year, lastYear, term }) &&
+              (!answers || !!paper.note) &&
               (!model || !examType || examName(paper.examType).includes(examType))
           )
           const instead =
             papers.length || !codes.length
               ? undefined
               : paperKinds(
-                  found.length
+                  found.length || model || !examType
                     ? found
-                    : (await searchPapers(course, undefined, undefined, abortSignal)).papers
+                    : (await searchPapers(codes, undefined, undefined, abortSignal)).papers
                 )
           const byCourse = Map.groupBy(papers, paper => paper.courseCode)
           const shown = codes.filter(code => byCourse.has(code))
@@ -390,7 +400,9 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             }))
             .sort((a, b) => b.total - a.total)
           const years = year && lastYear && lastYear !== year ? `${year} to ${lastYear}` : year
-          const filters = [examType?.toUpperCase(), term, years].filter(Boolean).join(' ')
+          const filters = [answers && 'answered', examType?.toUpperCase(), term, years]
+            .filter(Boolean)
+            .join(' ')
           return {
             success: true,
             ...(!courses.length && { found: false }),
@@ -401,11 +413,14 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             totalFound: papers.length,
             unavailable,
             ...(instead?.length && { instead }),
+            ...(nearest && {
+              nearest: `${code} is not a listed course. These are the closest codes, so say which one you mean.`,
+            }),
             message: courses.length
               ? `Found ${papers.length} papers.`
               : codes.length
                 ? `No ${filters ? `${filters} ` : ''}papers found for ${codes.slice(0, 5).join(', ')}.`
-                : `No course matches "${course}". Try other words from its title.`,
+                : `No course in the catalogue fits "${course}".`,
           }
         } catch (error) {
           console.error('[findPastPapers] failed', error)
@@ -451,7 +466,12 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
               abortSignal?.throwIfAborted()
               if (error instanceof Unreadable) return { url, reason: error.message }
               console.error('[readDocuments] failed', error)
-              return { url, reason: 'it did not open in time' }
+              return {
+                url,
+                reason: signal.aborted
+                  ? 'it did not open in time'
+                  : 'it could not be read. the file may be damaged, empty or locked',
+              }
             }
           })
         )
@@ -831,18 +851,22 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           .min(1, 'Provide a course code or part of the course title.')
           .describe(descriptions.getSyllabus.query),
       }),
-      execute: async ({ query }) => {
+      execute: async ({ query }, { abortSignal }) => {
         try {
           const syllabi = await loadSyllabi()
           const needle = query.toLowerCase()
           const exact = syllabi.filter(({ code }) => code.toLowerCase() === needle)
-          const matches = (
-            exact.length
-              ? exact
-              : syllabi.filter(entry =>
-                  Object.values(entry).some(value => containsText(value, needle))
-                )
-          ).map(({ code, title, file }) => ({
+          let near = exact.length
+            ? exact
+            : syllabi.filter(entry =>
+                Object.values(entry).some(value => containsText(value, needle))
+              )
+          if (!near.length) {
+            const { coursesMeant } = await import('./papers/courses')
+            const codes = await coursesMeant(query, userId, abortSignal)
+            near = codes.flatMap(code => syllabi.filter(entry => entry.code === code))
+          }
+          const matches = near.map(({ code, title, file }) => ({
             filename: file,
             code,
             title,
@@ -874,7 +898,6 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
             found: false,
             query,
             message: `no syllabus listed for ${query}`,
-            next: 'Try the exact course code from searchCourseCatalog or a different part of the title.',
           }
         } catch (error) {
           console.error('[getSyllabus] error', error)
@@ -916,7 +939,15 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           .describe(descriptions.getMessMenu.mealType),
       }),
       execute: async ({ hostelType, messType, date, mealType, dish, week }, { abortSignal }) => {
-        const result = await getMessMenu(hostelType, messType, date, mealType, abortSignal, dish)
+        const { availableDateRange, ...found } = await getMessMenu(
+          hostelType,
+          messType,
+          date,
+          mealType,
+          abortSignal,
+          dish
+        )
+        const result = { availableDateRange, ...found }
 
         if (week && result.success && result.data?.weekMenu) {
           const { hostelType, messType, weekMenu } = result.data

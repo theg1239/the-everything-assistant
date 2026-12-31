@@ -118,7 +118,8 @@ export async function POST(req: Request) {
               delete tools.forgetMemories
             }
             const messages = await prepareFinalMessages(history, tools)
-            messages.splice(messages.length - 1, 0, ...memory.notes, ...quizNote(payload.quizPicks))
+            messages.splice(messages.length - 1, 0, ...quizNote(payload.quizPicks))
+            messages.unshift(...memory.notes)
             const role = payload.thinkHarder && features.thinkHarder ? 'thinkHarder' : 'chat'
             const [model, options, deeper] = await Promise.all([
               languageModel(role),

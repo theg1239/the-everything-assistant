@@ -1,7 +1,7 @@
 import { Pool } from 'pg'
 import { requestResource } from '@/lib/request-resource'
 import { databaseUrl } from '@/lib/runtime'
-import type { Paper, PaperQuery } from './search'
+import type { Found, Paper, PaperQuery } from './search'
 
 const archivePool = requestResource(
   () => {
@@ -18,7 +18,7 @@ const archivePool = requestResource(
   pool => pool.end()
 )
 
-export async function searchArchive({ codes, examType, year }: PaperQuery): Promise<Paper[]> {
+export async function searchArchive({ codes, examType, year }: PaperQuery): Promise<Found> {
   const { rows } = await archivePool().query<Omit<Paper, 'source'>>(
     `SELECT upper(replace(course_code, ' ', '')) AS "courseCode", title, file_url AS url,
             trim(slot || ' ' || semester) AS metadata, exam_type AS "examType", year::text AS year
@@ -32,5 +32,5 @@ export async function searchArchive({ codes, examType, year }: PaperQuery): Prom
       LIMIT 100`,
     [codes, examType || null, year || null]
   )
-  return rows.map(row => ({ ...row, source: 'Archive' }))
+  return { papers: rows.map(row => ({ ...row, source: 'Archive' })), whole: true }
 }

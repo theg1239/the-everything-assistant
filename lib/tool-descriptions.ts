@@ -51,12 +51,13 @@ export const descriptions = {
   },
   findPastPapers: {
     description:
-      'Find previous exam papers by course code or name. A name covers every likely course. The card shows whatever this returns, so pass each exam, term and year they named, on follow-ups too. With no match, `instead` lists what does exist. `unavailable` means a source did not answer, so there may be more. Model papers come only with model.',
+      'Find previous exam papers by course code or name. A name covers every likely course, so search once for each course they named and never also for another guess. The card shows whatever this returns, so pass each exam, term and year they named, on follow-ups about the same course too, but not on to another course. It shows only on this reply, so search again when they ask for the papers again. A paper opens beside the chat, and a button there opens it in its own tab to copy its link or download it. With no match, `instead` lists what does exist. `unavailable` means a source did not answer, so there may be more. Model papers come only with model.',
     course:
-      'Course code, or words from the official title. Spell out nicknames, e.g. operating systems for OS.',
+      'Course code or name. Keep a nickname, short form or mistyped code as they wrote it unless you are sure what it means.',
     examType: 'Requested exam only. Omit for all types.',
     model: 'True only when they ask for model, mock or sample papers.',
-    year: 'Four-digit calendar year the exam was held in, or the first of several. Fall 2025-26 is year 2025 with term fall, winter 2025-26 is year 2026 with term winter. Omit only when they name no year or semester.',
+    answers: 'True only when they want papers that come with answers.',
+    year: 'Four-digit calendar year the exam was held in, or the first of several. Fall 2025-26 is year 2025 with term fall, winter 2025-26 is year 2026 with term winter. Omit it when they name none. Previous year papers and pyqs mean papers of every past year.',
     lastYear: 'Last calendar year when they give a range such as 2019 to 2023.',
     term: 'Only when they name a term.',
   },
@@ -126,7 +127,7 @@ export const descriptions = {
   },
   getSyllabus: {
     description:
-      'Find the syllabus PDF of any course by title or code.',
+      'Find the syllabus PDF of any course by title or code. Fetch and read it before planning or teaching a course they named module by module.',
     query: 'Exact course code or part of the title or filename.',
   },
   getCampusInfo: {
@@ -145,11 +146,11 @@ export const descriptions = {
   },
   queryVTOP: {
     description:
-      'Open VTOP for a record the saved ones do not have, an earlier semester, or a refresh the student asked for. da is assignment deadlines, msg is class messages, cgpa also has the credits of all semesters together, facility lists the gym, pool and courts, and course-allocation lists who teaches the courses on offer with slots and rooms, never what the student is registered for.',
+      'Open VTOP for a record the saved ones do not have, an earlier semester, or a refresh the student asked for. da is assignment deadlines, msg is class messages, cgpa also has the credits of all semesters together, exams is the date, time, venue and seat of each exam, which is all there is since VIT exams have no hall tickets, so answer a question about a hall ticket with those, facility lists the gym, pool and courts, and course-allocation lists who teaches the courses on offer with slots and rooms, never what the student is registered for.',
   },
   getVTOPFiles: {
     description:
-      'Get lecture files or assignment question papers for a course the student takes or took. The card handles choices and files.',
+      'Get lecture files or assignment question papers for a course the student takes or took. The card handles choices and files. Files from earlier in this chat still open, so point to those or read them when they mean some of the same ones.',
   },
   requestVTOP: {
     description:

@@ -59,6 +59,8 @@ export function campusBrief(state: CampusState, now: Date) {
     readAt: Object.fromEntries(read.map(part => [part, parts[part].syncedAt])),
     outOfDate: some(read.filter(part => outdated(part, new Date(parts[part].syncedAt!), +now))),
     notRead: some(CAMPUS_PARTS.filter(part => !parts[part].syncedAt)),
+    programme: state.profile?.['Program & Branch'],
+    school: state.profile?.['School Name'],
     today: facts.get('today_classes'),
     nextClass: facts.has('next_class')
       ? {

@@ -121,7 +121,11 @@ export function formFields(
       label: labels[name]!,
       type,
       options: list,
-      value: type === 'select' ? (selected?.id ?? (list?.length === 1 ? list[0]!.id : '')) : value,
+      value:
+        type === 'select'
+          ? (selected?.id ??
+            (name !== 'facility' && !value && list?.length === 1 ? list[0]!.id : ''))
+          : value,
     }
   })
 }

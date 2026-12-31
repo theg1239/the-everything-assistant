@@ -19,9 +19,11 @@ const select = 'min-h-11 max-w-full bg-card text-sm text-muted-foreground'
 
 export function PaperList({ data }: { data: Papers }) {
   const { items, title, code, total } = data
-  const [exam, setExam] = useState(data.exam)
+  const [pickedExam, setExam] = useState<string>()
+  const exam = pickedExam ?? data.exam
   const [course, setCourse] = useState('')
-  const [year, setYear] = useState(data.year)
+  const [pickedYear, setYear] = useState<string>()
+  const year = pickedYear ?? data.year
   const [page, setPage] = useState(0)
   const exams = [...new Set(items.flatMap(p => p.exam.split(' + ')).filter(Boolean))].sort()
   const years = [...new Set(items.flatMap(p => p.years))].sort().reverse()

@@ -5,6 +5,7 @@ export const GUEST_TOOLS: ReadonlySet<string> = new Set([
   'searchCourseCatalog',
   'lookupCourseCode',
   'getFacultyInfo',
+  'getPlacementInfo',
   'getSyllabus',
   'planTimetable',
   'getCampusInfo',

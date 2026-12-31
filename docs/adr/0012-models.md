@@ -12,8 +12,9 @@
 - Course lookups without a filter visit every school. The lists load together first.
 - What text means is the model's decision, never a word list, a pattern or a score. Code keeps to exact facts: permissions, limits, dates, sums, and confirming before anything is sent. Every list of words we tried let the next wording through.
 - When VTOP shows a list, the model gets the student's message, their courses and every row, and says which rows it could be and whether it is sure (`lib/vtop-resolve.ts`). Unsure, or a failed call, means the student chooses, with the likely rows first. The same question, asked of their saved courses, stops a visit for a course they do not take.
-- For follow-up suggestions the model writes six, each with the reply it would get, and marks the ones whose reply holds nothing new (`lib/follow-up-generator.ts`). Only the rest show. Writing the reply first is what makes the mark right. The smallest model marked too many wrongly.
+- For follow-up suggestions the model writes six, each with the reply it would get, and marks the ones whose reply holds nothing new (`lib/follow-up-generator.ts`). Only the rest show. Writing the reply first is what makes the mark right. The smallest model marked too many wrongly. It sees which cards came earlier in the chat, and a quiz without its answers, since a suggestion once gave one away.
 - The grey suggestion in the composer repeats the last typed word before going on, and code removes that word. Asked for the tail alone, the small model often forgot the space.
+- Suggestions, both grey and below a reply, have their own limit of six for each message a student may send (`lib/user-rate-limiter.ts`). They used to count as messages, so someone who paused while typing was stopped after three.
 - Sums go through the `calculate` tool. Without it the model wrote one figure and worked out another in the same answer.
 - Forgetting is its own tool and deletes the note. With only a tool that saves, the model wrote a new note about what to forget and said it was gone.
 - A table whose second line has the wrong number of cells is repaired before it is drawn (`lib/markdown-table.ts`).

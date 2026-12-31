@@ -7,7 +7,6 @@ import {
   consumeStream,
   streamText,
   tool,
-  type ModelMessage,
   type ToolSet,
 } from 'ai'
 import * as z from 'zod'
@@ -15,7 +14,8 @@ import { cookies } from 'next/headers'
 import { languageModel, openai, providerOptions } from '@/lib/ai'
 import { parseChatRequestPayload } from '@/app/api/chat/lib/request'
 import { toToolSet } from '@/app/api/chat/lib/tool-helpers'
-import { messageText } from '@/lib/chat-message'
+import { prepareFinalMessages } from '@/app/api/chat/lib/message-prep'
+import { toStored } from '@/lib/chat-message'
 import { chatInstructions } from '@/lib/prompts'
 import { createBackgroundTasks } from '@/app/api/chat/lib/background'
 import { readSettings } from '@/lib/settings'
@@ -48,6 +48,7 @@ import { quizNote } from '@/lib/quiz-picks'
 
 const GUEST_MAX_HISTORY_MESSAGES = 12
 const GUEST_MAX_MESSAGE_CHARS = 16_000
+const GUEST_ROOM_FOR_RESULTS = 12_000
 
 const GUEST_COOKIE = 'tea_guest'
 const PROOF_COOKIE = 'tea_guest_proof'
@@ -126,20 +127,18 @@ export async function POST(req: Request) {
 
     const uiMessages = payload.messages ?? []
 
-    const messages: ModelMessage[] = []
-    for (const m of uiMessages.slice(-GUEST_MAX_HISTORY_MESSAGES)) {
-      const text = messageText(m)
-      const content = (m.role === 'assistant' ? answerText(text) : text)
+    const history = uiMessages.slice(-GUEST_MAX_HISTORY_MESSAGES).flatMap(message => {
+      const { id, role, content, toolInvocations } = toStored(message)
+      const words = (role === 'assistant' ? answerText(content) : content)
         .trim()
         .slice(0, GUEST_MAX_MESSAGE_CHARS)
-      if (!content || m.role === 'system') continue
-      messages.push({ role: m.role, content })
-    }
+      if (!words || role === 'system') return []
+      const calls = toolInvocations?.filter(call => GUEST_TOOLS.has(call.toolName))
+      return { id, role, content: words, toolInvocations: calls }
+    })
 
-    messages.splice(messages.length - 1, 0, ...quizNote(payload.quizPicks))
-
-    const question = messages.at(-1)
-    if (question?.role !== 'user' || typeof question.content !== 'string') {
+    const question = history.at(-1)
+    if (question?.role !== 'user') {
       return Response.json({ error: 'EMPTY' }, { status: 400 })
     }
 
@@ -194,11 +193,14 @@ export async function POST(req: Request) {
     const askedQuestion = question.content
     tools.askToSignIn = tool({
       description:
-        "Shows a sign-in button under your reply. Call it when the answer depends on this student's own attendance, marks, grades, timetable, fees, hostel or assignment records.",
+        "Shows a sign-in button under your reply. Call it when the answer depends on this student's own attendance, marks, grades, timetable, fees, hostel or assignment records. Linking works for the Vellore campus only, so for a student of another campus say that instead and point to the VTOP of their own.",
       inputSchema: z.object({}),
       execute: async () => ({ question: askedQuestion }),
     })
     if (search.allowed) tools.web_search = openai.tools.webSearch({ searchContextSize: 'low' })
+
+    const messages = await prepareFinalMessages(history, tools, GUEST_ROOM_FOR_RESULTS)
+    messages.splice(messages.length - 1, 0, ...quizNote(payload.quizPicks))
 
     let finalStepUsageSaved: Promise<boolean> = Promise.resolve(false)
     const options = await providerOptions('guestChat')

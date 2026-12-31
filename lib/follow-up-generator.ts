@@ -9,7 +9,7 @@ import { languageModel, providerOptions } from '@/lib/ai'
 import { saveTokenUsage } from '@/lib/db'
 import { modelRegistry } from '@/lib/model-registry'
 import { normalizeTokenUsage } from '@/lib/token-usage'
-import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
+import { enforceHintLimit } from '@/lib/user-rate-limiter'
 
 type ConversationMessage = {
   role: 'user' | 'assistant'
@@ -28,17 +28,17 @@ export async function generateFollowUpSuggestions(
   shown?: string
 ): Promise<string[]> {
   try {
-    await enforceUserRateLimit(userId)
+    await enforceHintLimit(userId)
     const { courses, linked } = await readCampus(userId)
     const result = await generateText({
       model: await languageModel('followUps'),
       ...taskPrompt('followUp', {
         earlier: conversationHistory?.slice(-6).map(({ role, content }) => ({
           role,
-          content: (role === 'assistant' ? answerText(content) : content).slice(0, 500),
+          content: (role === 'assistant' ? answerText(content, false) : content).slice(0, 500),
         })),
         student: userMessage,
-        answer: answerText(assistantMessage),
+        answer: answerText(assistantMessage, false),
         cards: shown || undefined,
         records: linked
           ? undefined

@@ -21,8 +21,8 @@ test('archive filters are literal, newest 100 come first and the year is exact',
         FROM generate_series(1, 102) AS n`)
     url.searchParams.set('options', '-c search_path=' + schema)
     process.env.PAPERS_DATABASE_URL = url.href
-    const search = (filters: { codes?: string[]; examType?: string; year?: string }) =>
-      searchArchive({ codes: ['BCSE302L'], terms: [], ...filters })
+    const search = async (filters: { codes?: string[]; examType?: string; year?: string }) =>
+      (await searchArchive({ codes: ['BCSE302L'], terms: [], ...filters })).papers
     const papers = await search({ examType: 'cat1' })
     assert.deepEqual(
       papers.map(p => p.title),

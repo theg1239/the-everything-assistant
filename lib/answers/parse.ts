@@ -121,13 +121,13 @@ export function parseAnswer(content: string) {
   return { blocks, inputs }
 }
 
-export function answerText(content: string) {
+export function answerText(content: string, showQuizAnswers = true) {
   if (!hasAnswerTag(content)) return content
   const { blocks, inputs } = parseAnswer(content)
   function plain(block: Block): string {
     if (block.kind !== 'part') return block.text
     if (block.tag === 'Columns') return block.children.map(plain).join('\n')
-    return block.plain(inputs)
+    return block.plain(inputs, showQuizAnswers)
   }
   return blocks.map(plain).filter(Boolean).join('\n').trim()
 }

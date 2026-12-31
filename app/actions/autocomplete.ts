@@ -5,7 +5,7 @@ import { taskPrompt } from '@/lib/prompts'
 import { auth } from '@/lib/auth'
 import { generateText } from 'ai'
 import { languageModel, providerOptions } from '@/lib/ai'
-import { enforceUserRateLimit } from '@/lib/user-rate-limiter'
+import { enforceHintLimit } from '@/lib/user-rate-limiter'
 
 type RecentMessage = { role: 'user' | 'assistant'; content: string }
 
@@ -42,7 +42,7 @@ export async function getAutocompleteSuggestion(
 
   try {
     signal.throwIfAborted()
-    await enforceUserRateLimit(userId)
+    await enforceHintLimit(userId)
     signal.throwIfAborted()
     const result = await generateText({
       model: await languageModel('chatAutocomplete'),

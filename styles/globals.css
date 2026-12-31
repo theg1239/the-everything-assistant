@@ -689,7 +689,8 @@
     border: solid hsl(var(--edge));
     border-width: 1px 0 0 1px;
     border-radius: 1.375rem 0 0 0;
-    background-color: hsl(var(--workspace));
+    --page: hsl(var(--workspace));
+    background-color: var(--page);
   }
   .chat-bar {min-height: 3.5rem; padding: 0 .75rem}
   .chat-bar h1 {padding-left: 6px}

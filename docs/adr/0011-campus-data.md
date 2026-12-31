@@ -9,6 +9,8 @@
 
 **Past papers** (`lib/papers`)
 
+- When a student names a course, the `matching` model reads the whole catalogue and picks every course they could mean (`lib/papers/courses.ts`). Comparing words missed DBMS, AWS and mistyped codes. A code that is in the catalogue, or that has papers, is used as it is. If the model does not answer, the words are compared.
+- A source is asked about several codes and titles at once. If some go unanswered, the rest are kept and the source is still named as incomplete.
 - A title is looked up by the codes it matches as well as its words. The collections spell titles differently, so words alone missed most papers for some courses.
 - ExamCooker says the course, exam, year, term, slot and campus of each paper itself, so its titles are read only when it left the course out, or for the academic year, since a winter paper is often filed under the year its session began (`lib/scrapers/examcooker.ts`). A paper that comes with answers says so on its card.
 - A model paper is never counted as a past paper (`lib/scrapers/exam-type.ts`). Chat finds one only when the student asks for model papers, and the public page lists them in a group of their own, and a paper whose exam nobody recorded is not given the one asked for.

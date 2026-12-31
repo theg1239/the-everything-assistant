@@ -22,6 +22,8 @@ const choose = async ({ rows, several, wanted }: Parameters<typeof chooseRows>[0
   return { sure: named.length === 1 || (!!several && named.length > 0), rows: named }
 }
 
+const fieldsOf = (card: TaskCard) => Object.fromEntries(card.fields!.map(f => [f.name, f.value]))
+
 test('the model sees a long choice as ids and labels, never the whole list', async () => {
   const { modelView } = await import('../lib/vtop-tool')
   const rows = Array.from({ length: 70 }, (_, i) => ({ id: String(i + 1), label: 'lecture ' + i }))
@@ -52,6 +54,13 @@ test('model inputs cannot authorize a write. impossible dates and incomplete dra
   assert.ok(formError(fields))
   assert.equal(fields[0]?.value, 'HT')
   assert.equal(requestInput.safeParse({ kind: 'leave', fromDate: '2027-02-30' }).success, false)
+  const open = {
+    success: true,
+    step: { options: [{ id: '3', label: 'Gym', description: 'Open' }] },
+  } as Parameters<typeof formFields>[1]
+  assert.equal(formFields({ kind: 'facility', type: 'gym' }, open)[0]?.value, '3')
+  assert.equal(formFields({ kind: 'facility', place: 'Swimming Pool' }, open)[0]?.value, '')
+  assert.equal(formFields({ kind: 'facility', type: 'Swimming Pool' }, open)[0]?.value, '')
 })
 
 test('a change asked for in chat touches only that field and needs a real option', () => {
@@ -296,6 +305,16 @@ test(
       revised = card
     assert.equal(revised?.status, 'review', JSON.stringify(revised))
     assert.equal(modelView(revised!).fields?.['return time'], '17:00')
+    const cleared = await changeTask(ctx, start.taskId, revised!.revision, {
+      action: 'update',
+      fields: { ...fieldsOf(revised!), leaveCode: '' },
+    })
+    assert.equal(cleared?.status, 'form', JSON.stringify(cleared))
+    assert.equal(fieldsOf(cleared!).leaveCode, '')
+    revised = await changeTask(ctx, start.taskId, cleared!.revision, {
+      action: 'review',
+      fields: fieldsOf(revised!),
+    })
     const confirm = () => changeTask(ctx, start.taskId, revised!.revision, { action: 'submit' })
     await Promise.all([confirm(), confirm()])
     const card = (await getTask(userId, start.taskId))?.state.card
@@ -306,6 +325,7 @@ test(
     for (const kind of ['nightslip', 'facility'] as const) {
       const task = await startTask(ctx, {
         kind,
+        type: 'gym (men)',
         place: 'SJT',
         reason: 'late lab',
         fromDate: '2030-09-01',

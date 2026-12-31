@@ -1,6 +1,7 @@
 import * as z from 'zod'
-import { heldIn } from '../papers/held-in'
-import type { Paper, PaperQuery } from '../papers/search'
+import { heldIn, yearsHeld } from '../papers/held-in'
+import { everyTerm } from '../papers/terms'
+import type { Found, PaperQuery } from '../papers/search'
 import { labelHasExamType } from './exam-type'
 
 const ENDPOINT = 'https://examcooker.acmvit.in/api/v2/papers'
@@ -36,11 +37,11 @@ const named = (value: string) => value[0]! + value.slice(1).toLowerCase()
 export async function searchExamCooker(
   { codes, terms, examType, year }: PaperQuery,
   signal: AbortSignal
-): Promise<Paper[]> {
+): Promise<Found> {
   const key = process.env.EXAMCOOKER_API_KEY?.trim()
   if (!key) throw new Error('EXAMCOOKER_API_KEY is not configured')
-  const pages = await Promise.all(terms.map(term => find(term, key, signal)))
-  return pages.flat().flatMap(paper => {
+  const { rows, whole } = await everyTerm(terms, term => find(term, key, signal))
+  const papers = rows.flatMap(paper => {
     const label = paper.course?.code ?? paper.title.toUpperCase()
     const courseCode = codes.find(code => (paper.course ? label === code : label.includes(code)))
     if (!courseCode) return []
@@ -49,6 +50,7 @@ export async function searchExamCooker(
     const semester = paper.semester && named(paper.semester)
     const held = paper.year ? String(paper.year) : ''
     if (year && !heldIn(year, held, semester ?? '', paper.title)) return []
+    const sat = yearsHeld(held, semester ?? '', paper.title)
     return {
       courseCode,
       title: paper.title,
@@ -58,8 +60,9 @@ export async function searchExamCooker(
         .filter(Boolean)
         .join(' '),
       examType: exam,
-      year: held,
+      year: sat.length === 1 ? sat[0]! : held,
       ...(paper.hasAnswerKey && { note: paper.questionPaper ? 'answer key' : 'with answers' }),
     }
   })
+  return { papers, whole }
 }

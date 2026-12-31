@@ -135,8 +135,20 @@ const hints: Record<string, string> = {
   details: 'what for',
 }
 
+type Typed = Record<string, { value: string; over: string }>
+const typing = new Map<string, Typed>()
+const withTyped = (card: TaskCard) =>
+  (card.fields ?? []).map(field => {
+    const typed = typing.get(card.taskId)?.[field.name]
+    return typed?.over === field.value ? { ...field, value: typed.value } : field
+  })
+
 export function RequestForm({ id, card, send }: { id: string; card: TaskCard; send: Send }) {
-  const fields = card.fields ?? []
+  const [fields] = useState(() => withTyped(card))
+  const hand = (event: StudentAction) => {
+    typing.delete(card.taskId)
+    send(event)
+  }
   const [values, set] = useState(() => Object.fromEntries(fields.map(f => [f.name, f.value])))
   const read = (form: HTMLFormElement) => {
     const data = new FormData(form)
@@ -155,7 +167,7 @@ export function RequestForm({ id, card, send }: { id: string; card: TaskCard; se
           disabled={!f.options?.length}
           onChange={e => {
             if (card.command === 'nightslip' && controls.includes(f.name) && e.target.form)
-              send({ action: 'update', fields: read(e.target.form) })
+              hand({ action: 'update', fields: read(e.target.form) })
           }}
           className={
             'min-h-11 w-full min-w-0 appearance-none truncate rounded-lg bg-transparent pr-6 [text-align-last:right] invalid:text-muted-foreground disabled:opacity-50 [&>option]:bg-popover ' +
@@ -205,10 +217,19 @@ export function RequestForm({ id, card, send }: { id: string; card: TaskCard; se
     <form
       id={id}
       method="dialog"
-      onInput={e => set(read(e.currentTarget))}
+      onInput={e => {
+        const next = read(e.currentTarget)
+        set(next)
+        typing.set(
+          card.taskId,
+          Object.fromEntries(
+            (card.fields ?? []).map(f => [f.name, { value: next[f.name] ?? '', over: f.value }])
+          )
+        )
+      }}
       onSubmit={e => {
         e.preventDefault()
-        send({ action: 'review', fields: read(e.currentTarget) })
+        hand({ action: 'review', fields: read(e.currentTarget) })
       }}
     >
       <Sky legs={legs} />

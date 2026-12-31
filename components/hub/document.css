@@ -97,6 +97,9 @@
   padding: 0.85em 1.25em 0.85em 0;
   text-align: start;
 }
+.study-document .study-prose thead {
+  background: none;
+}
 .study-document .study-prose th {
   color: hsl(var(--muted-foreground));
   font-weight: 400;
@@ -108,7 +111,7 @@
   position: sticky;
   left: 0;
   max-width: 40vw;
-  background: hsl(var(--background));
+  background: var(--page, hsl(var(--background)));
 }
 .study-document .study-prose a {
   color: hsl(var(--primary));

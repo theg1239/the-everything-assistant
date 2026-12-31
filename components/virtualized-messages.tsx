@@ -27,6 +27,17 @@ const shownBy = (message: AppUIMessage) =>
     .join('\n')
     .slice(0, 10_000)
 
+const shownEarlier = (messages: AppUIMessage[]) => {
+  const cards = messages
+    .slice(-12)
+    .flatMap(messageTools)
+    .filter(tool => tool.result && !unseen.includes(tool.toolName))
+    .map(({ toolName, args }) => [toolName, JSON.stringify(args)].join(' '))
+  return cards.length
+    ? '\nalready shown earlier in the chat:\n' + cards.join('\n').slice(0, 2000)
+    : ''
+}
+
 const awaitsChoice = (message: AppUIMessage) =>
   messageTools(message).some(({ result }) => isRecord(result) && result.status === 'select')
 
@@ -192,7 +203,10 @@ export const VirtualizedMessages = memo(
                   onSuggestionClick && (
                     <FollowUpSuggestions
                       lastAssistantMessage={lastAssistantMessage}
-                      shown={shownBy(visibleMessages[lastAssistantIndex]!)}
+                      shown={
+                        shownBy(visibleMessages[lastAssistantIndex]!).slice(0, 7900) +
+                        shownEarlier(visibleMessages.slice(0, lastAssistantIndex))
+                      }
                       lastUserMessage={lastUserMessage}
                       conversationHistory={conversationHistory}
                       onSuggestionClick={onSuggestionClick}

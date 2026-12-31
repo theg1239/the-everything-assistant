@@ -39,8 +39,7 @@ function forModel(message: StoredMessage): StoredMessage | [] {
   }
 }
 
-function keepLatestResults(messages: ModelMessage[]) {
-  let room = ROOM_FOR_RESULTS
+function keepLatestResults(messages: ModelMessage[], room: number) {
   return messages
     .toReversed()
     .map(message => {
@@ -60,9 +59,14 @@ function keepLatestResults(messages: ModelMessage[]) {
     .reverse()
 }
 
-export async function prepareFinalMessages(history: StoredMessage[], tools: ToolSet = {}) {
+export async function prepareFinalMessages(
+  history: StoredMessage[],
+  tools: ToolSet = {},
+  room = ROOM_FOR_RESULTS
+) {
   const messages = history.flatMap(forModel).map(fromStored)
   return keepLatestResults(
-    await convertToModelMessages(messages, { tools, ignoreIncompleteToolCalls: true })
+    await convertToModelMessages(messages, { tools, ignoreIncompleteToolCalls: true }),
+    room
   )
 }

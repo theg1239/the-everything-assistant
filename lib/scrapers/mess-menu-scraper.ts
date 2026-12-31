@@ -32,6 +32,8 @@ export type MessMenuErrorKind = 'menu_unavailable' | 'menu_fetch_failed'
 
 export interface MessMenuResponse {
   success: boolean
+  hostelType?: string
+  messType?: string
   data?: {
     hostelType: string
     messType: string
@@ -133,7 +135,8 @@ export async function getMessMenu(
     if (!menuData) {
       throw new Error('Invalid menu data structure received')
     }
-    const today = requestedDate || indiaDay(new Date())
+    const today = indiaDay(new Date())
+    const wantedDate = requestedDate || today
     const days = menuData.menu.toSorted((a, b) => a.date.localeCompare(b.date))
     const start = days[0]?.date
     const end = days.at(-1)?.date
@@ -142,10 +145,13 @@ export async function getMessMenu(
       start && end
         ? `menu runs from ${shortDay(start)} to ${shortDay(end)}`
         : 'no menu published yet'
+    const messTypeName = lookupName(MESS_TYPES, menuData.mess) || 'Unknown Mess'
+    const hostelTypeName = lookupName(HOSTEL_TYPES, menuData.hostel) || 'Unknown Hostel'
+
     if (dish) {
       const needle = dish.toLowerCase()
-      const left = days.filter(day => day.date >= today).length
-      const from = requestedDate || left >= 7 || !start ? today : start
+      const left = days.filter(day => day.date >= wantedDate).length
+      const from = wantedDate !== today || left >= 7 || !start ? wantedDate : start
       const matches = days.flatMap(day => {
         if (day.date < from) return []
         return Object.entries(organizeMenuByMealType(day.menu)).flatMap(([meal, foods]) => {
@@ -156,6 +162,8 @@ export async function getMessMenu(
       })
       return {
         success: true,
+        hostelType: hostelTypeName,
+        messType: messTypeName,
         matches,
         availableDateRange,
         message:
@@ -164,17 +172,17 @@ export async function getMessMenu(
             : `no ${needle} listed from ${shortDay(from)} to ${shortDay(end)}`,
       }
     }
-    const todayMenu = days.find(day => day.date === today)
+    const todayMenu = days.find(day => day.date === wantedDate)
     if (!todayMenu) {
       return {
         success: false,
         availableDateRange,
         message: range,
-        error: `Menu not available for date: ${today}`,
+        error: `Menu not available for date: ${wantedDate}`,
         errorKind: 'menu_unavailable',
       }
     }
-    const weekMenu = getWeekMenu(menuData.menu, today)
+    const weekMenu = getWeekMenu(menuData.menu, wantedDate)
 
     const filteredTodayMenu = filterByMealType(todayMenu, mealType)
     const filteredWeekMenu = weekMenu.flatMap(day => {
@@ -182,10 +190,7 @@ export async function getMessMenu(
       return filtered ? [filtered] : []
     })
 
-    const messTypeName = lookupName(MESS_TYPES, menuData.mess) || 'Unknown Mess'
-    const hostelTypeName = lookupName(HOSTEL_TYPES, menuData.hostel) || 'Unknown Hostel'
-
-    const message = generateMenuMessage(filteredTodayMenu, messTypeName, mealType, today)
+    const message = generateMenuMessage(filteredTodayMenu, messTypeName, mealType, wantedDate)
 
     return {
       success: true,
@@ -195,7 +200,7 @@ export async function getMessMenu(
         messType: messTypeName,
         todayMenu: filteredTodayMenu,
         weekMenu: filteredWeekMenu,
-        requestedDate: today,
+        requestedDate: wantedDate,
         actualDate: todayMenu.date,
         isExactMatch: true,
       },

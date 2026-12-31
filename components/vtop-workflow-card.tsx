@@ -194,7 +194,7 @@ function Documents({ card, send }: { card: TaskCard; send: Send }) {
                 focusRing
               }
             >
-              {file.name}
+              {file.name.replaceAll('_', ' ')}
               <small className="block text-[.8125rem] text-muted-foreground">
                 {formatBytes(file.size)}
               </small>

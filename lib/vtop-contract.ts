@@ -46,9 +46,9 @@ export const fileInput = z.object({
 })
 export const requestInput = z.object({
   kind: z.enum(['leave', 'nightslip', 'facility']),
-  place: words.optional(),
+  place: words.optional().describe('Where they are going, or the venue of a night slip.'),
   reason: words.optional(),
-  type: words.optional(),
+  type: words.optional().describe('The kind of leave, or the facility they want to book.'),
   fromDate: z.iso.date().optional(),
   toDate: z.iso.date().optional(),
   fromTime: z.iso.time({ precision: -1 }).optional(),

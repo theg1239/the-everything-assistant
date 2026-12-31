@@ -81,11 +81,26 @@ export class UserPausedError extends UserRateLimitError {
   }
 }
 
+const HINTS_PER_MESSAGE = 6
+
+export async function enforceHintLimit(userId: string): Promise<void> {
+  const { requestsPerMinute, requestsPerHour, requestsPerDay, enabled } = await rateLimitConfig()
+  const limiter = new UserRateLimiter({
+    requestsPerMinute: requestsPerMinute * HINTS_PER_MESSAGE,
+    requestsPerHour: requestsPerHour * HINTS_PER_MESSAGE,
+    requestsPerDay: requestsPerDay * HINTS_PER_MESSAGE,
+    enabled,
+  })
+  await enforce(limiter, userId, `hints:${userId}`)
+}
+
 export async function enforceUserRateLimit(userId: string | null | undefined): Promise<void> {
-  if (!userId) return
+  if (userId) await enforce(await userRateLimiter(), userId, userId)
+}
+
+async function enforce(limiter: UserRateLimiter, userId: string, counter: string) {
   if ((await readSettings()).paused.includes(userId)) throw new UserPausedError()
-  const limiter = await userRateLimiter()
-  if (limiter.getConfig().enabled) assertUserRateLimit(await limiter.checkRateLimit(userId))
+  if (limiter.getConfig().enabled) assertUserRateLimit(await limiter.checkRateLimit(counter))
 }
 
 export function assertUserRateLimit(result: RateDecision) {

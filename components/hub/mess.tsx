@@ -110,11 +110,9 @@ export function Mess({ ready }: { ready?: { now: number; weeks: MessWeeks } }) {
           <Bones of="menu" widths={[88, 74, 92, 60, 82]} className="pt-5" />
         ) : (
           <p role="status" className="py-10 text-center text-muted-foreground">
-            {ready
-              ? !week
-              : error || data?.errorKind !== 'menu_unavailable'
-                ? 'could not load the menu'
-                : 'this menu isn’t out yet'}
+            {(ready ? !week : error || data?.errorKind !== 'menu_unavailable')
+              ? 'could not load the menu'
+              : 'this menu isn’t out yet'}
           </p>
         )}
       </Steady>

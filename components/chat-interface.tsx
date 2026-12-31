@@ -551,8 +551,15 @@ function PureChatInterfaceComponent({
         if (!replyId.current && !inputStore.getState().input) setInput(pendingQuestion.current)
         const problem = classifyChatError(err)
         if (problem.kind === 'session_expired') setExpired(true)
-        else if (problem.kind === 'rate_limit' || problem.kind === 'paused') setLimit(problem)
-        else {
+        else if (problem.kind === 'rate_limit' || problem.kind === 'paused') {
+          setLimit(problem)
+          const givenBack = !replyId.current && inputStore.getState().input
+          setMessages(prev => {
+            const last = prev.at(-1)
+            const sent = last?.role === 'user' && last.parts.every(part => part.type === 'text')
+            return sent && messageText(last) === givenBack ? prev.slice(0, -1) : prev
+          })
+        } else {
           setErrorMessage(navigator.onLine ? 'couldn’t send' : 'you’re offline')
         }
       },

@@ -53,7 +53,7 @@ export function modelView(card: TaskCard) {
         )
       ),
     next: card.fields
-      ? 'the card shows these values and is where they send it, so nothing has been sent. confirm only what they asked to change.'
+      ? 'the card shows these values and is where they send it, so nothing has been sent. confirm only what they asked to change. when they already named one of the choices in other words, set it with continueVTOP. what they typed into the card themselves is not here, so never call a field empty.'
       : card.status === 'select'
         ? 'the card lets them choose, and your text stays there after they have. nothing has been read yet. a few words on what this is about are enough, or say it if vtop does not list what they named.'
         : card.errorKind === 'not_enrolled'

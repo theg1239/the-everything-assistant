@@ -61,7 +61,7 @@ function part<T extends object>(
   View: ComponentType<views.Runtime & { data: NoInfer<T> }>,
   schema: z.ZodType<T>,
   description: string,
-  plain: (data: NoInfer<T>, inputs: ReadonlyMap<string, number>) => string
+  plain: (data: NoInfer<T>, inputs: ReadonlyMap<string, number>, showQuizAnswers: boolean) => string
 ) {
   function parse(raw: unknown) {
     const parsed = schema.safeParse(raw)
@@ -70,7 +70,8 @@ function part<T extends object>(
     return {
       data,
       render: (runtime: views.Runtime) => createElement(View, { ...runtime, data }),
-      plain: (inputs: ReadonlyMap<string, number>) => plain(data, inputs),
+      plain: (inputs: ReadonlyMap<string, number>, showQuizAnswers = true) =>
+        plain(data, inputs, showQuizAnswers),
     }
   }
   return { schema, description, parse }
@@ -131,9 +132,11 @@ export const registry = {
     views.Quiz,
     schemas.Quiz,
     'items={[["question",["A","B"],0,"reason"]]} /> (correct index from 0, the card adds question numbers and letters)',
-    p =>
+    (p, _, showQuizAnswers) =>
       p.items
-        .map(([q, choices, i, why]) => `${q}\n${choices.join(' / ')}\n${choices[i]}: ${why}`)
+        .map(([q, choices, i, why]) =>
+          [q, choices.join(' / '), ...(showQuizAnswers ? [`${choices[i]}: ${why}`] : [])].join('\n')
+        )
         .join('\n')
   ),
   Ask: part(views.Ask, schemas.Ask, '>one answer they can tap</Ask>', () => ''),

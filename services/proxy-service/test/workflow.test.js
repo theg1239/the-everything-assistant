@@ -323,7 +323,8 @@ describe('downloads', () => {
   it('rejects bad signatures, expired links and path tricks', async () => {
     const url = new URL(result.files[0].url)
     const badSig = new URL(url)
-    badSig.searchParams.set('sig', 'x' + url.searchParams.get('sig').slice(1))
+    const sig = url.searchParams.get('sig')
+    badSig.searchParams.set('sig', (sig[0] === 'x' ? 'y' : 'x') + sig.slice(1))
     assert.equal((await fetch(badSig)).status, 403)
     const expired = new URL(url)
     expired.searchParams.set('exp', '1600000000')

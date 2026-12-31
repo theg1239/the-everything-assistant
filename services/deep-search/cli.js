@@ -85,7 +85,6 @@ program
       console.log(`Total Subreddits: ${stats.total_subreddits}`)
       console.log(`Total Posts: ${stats.total_posts}`)
       console.log(`Total Comments: ${stats.total_comments}`)
-      console.log(`Total Chunks: ${stats.total_chunks}`)
       console.log(`Average Post Score: ${parseFloat(stats.avg_post_score || 0).toFixed(2)}`)
       console.log(`Latest Post: ${stats.latest_post || 'N/A'}`)
 
@@ -161,14 +160,6 @@ program
       `)
 
       console.log(`Deleted ${commentResult.rowCount} orphaned comments`)
-
-      const chunkResult = await kb.pool.query(`
-        DELETE FROM knowledge_chunks 
-        WHERE (source_type = 'post' AND source_id NOT IN (SELECT id FROM reddit_posts))
-           OR (source_type = 'comment' AND source_id NOT IN (SELECT id FROM reddit_comments))
-      `)
-
-      console.log(`Deleted ${chunkResult.rowCount} orphaned chunks`)
 
       console.log('Updating subreddit statistics...')
       let updatedCount = 0

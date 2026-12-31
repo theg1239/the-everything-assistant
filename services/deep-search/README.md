@@ -4,7 +4,7 @@ Saves threads from student forums to a PostgreSQL database. It runs on your own 
 
 ## Set up
 
-Needs Node.js 22.12 or newer and its own PostgreSQL database with `pgvector`.
+Needs Node.js 22.12 or newer and its own PostgreSQL database.
 
 ```bash
 cd services/deep-search
@@ -12,7 +12,7 @@ npm ci
 npm run init
 ```
 
-Set `REDDIT_DATABASE` and `OPENAI_API_KEY`. A database made before the `video` column and the `BIGINT` `source_id` needs `npm run migrate` once.
+Set `REDDIT_DATABASE` and `OPENAI_API_KEY`. A database made before the `video` column needs `npm run migrate` once.
 
 ## Commands
 
@@ -22,19 +22,24 @@ Set `REDDIT_DATABASE` and `OPENAI_API_KEY`. A database made before the `video` c
 | `npm run stats`                         | Counts what is saved                          |
 | `node cli.js clean --days 30 --confirm` | **Deletes** threads older than that many days |
 
+Afterwards, from the root of the repository, read the new threads into notes:
+
+```bash
+node --env-file=services/deep-search/.env --import tsx scripts/sync-student-notes.ts --confirm-sync
+```
+
+This also needs `DATABASE_URL2` in the same file.
+
 ## Settings
 
-| Variable                      | Default                  | Purpose                               |
-| ----------------------------- | ------------------------ | ------------------------------------- |
-| `REDDIT_DATABASE`             | required                 | Its own database                      |
-| `OPENAI_API_KEY`              | required                 | Embeddings and image reading          |
-| `TARGET_SUBREDDITS`           | `Vit`                    | Forums to read, separated by commas   |
-| `MAX_POSTS_PER_SUBREDDIT`     | `5000`                   | Most posts for each forum             |
-| `MAX_PAGES_PER_SUBREDDIT`     | `50`                     | Most pages of the list to open        |
-| `MIN_UPVOTES_THRESHOLD`       | `5`                      | Posts with a lower score are left out |
-| `IMAGE_ANALYSIS_ENABLED`      | `false`                  | Reads the text in pictures            |
-| `VIDEO_ANALYSIS_ENABLED`      | `false`                  | Reads videos                          |
-| `DEEP_SEARCH_EMBEDDING_MODEL` | `text-embedding-3-large` | Embedding model                       |
-| `DEEP_SEARCH_EMBEDDING_DIM`   | `768`                    | Embedding size                        |
+| Variable                  | Default  | Purpose                             |
+| ------------------------- | -------- | ----------------------------------- |
+| `REDDIT_DATABASE`         | required | Its own database                    |
+| `OPENAI_API_KEY`          | required | Reading pictures and videos         |
+| `TARGET_SUBREDDITS`       | `Vit`    | Forums to read, separated by commas |
+| `MAX_POSTS_PER_SUBREDDIT` | `5000`   | Most posts for each forum           |
+| `MAX_PAGES_PER_SUBREDDIT` | `50`     | Most pages of the list to open      |
+| `IMAGE_ANALYSIS_ENABLED`  | `false`  | Reads the text in pictures          |
+| `VIDEO_ANALYSIS_ENABLED`  | `false`  | Reads videos                        |
 
 `npm test` checks the page reader without a database or network.

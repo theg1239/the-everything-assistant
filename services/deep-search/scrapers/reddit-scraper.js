@@ -6,7 +6,7 @@ const { selectAll, selectOne } = require('css-select')
 const { getAttributeValue, getInnerHTML, getOuterHTML, textContent } = require('domutils')
 const logger = require('../utils/logger')
 const { mapWithConcurrency } = require('../utils/concurrency')
-const { generateText, Output, embed } = require('ai')
+const { generateText, Output } = require('ai')
 const { openai } = require('@ai-sdk/openai')
 const { z } = require('zod')
 const ImageAnalyzer = require('./image-analyzer')
@@ -26,8 +26,6 @@ class RedditScraper {
       timeout: 30000,
       headers: { 'User-Agent': this.userAgent },
     })
-    this.embeddingModel = openai.embeddingModel('text-embedding-3-large')
-    this.embeddingDim = 768
     this.imageAnalyzer = new ImageAnalyzer()
     this.imageAnalysisEnabled = process.env.IMAGE_ANALYSIS_ENABLED === 'true'
 
@@ -657,70 +655,6 @@ class RedditScraper {
     }
   }
 
-  async analyzeContent(content) {
-    try {
-      const contentAnalysisSchema = z.object({
-        topics: z.array(z.string()).describe('Key topics and themes'),
-        sentiment: z.enum(['positive', 'negative', 'neutral']).describe('Overall sentiment'),
-        keywords: z.array(z.string()).describe('Important keywords'),
-        summary: z.string().describe('Brief summary'),
-        relevance: z.enum(['high', 'medium', 'low']).describe('Relevance to students'),
-      })
-
-      const prompt = `Analyze this Reddit content and extract key topics, sentiment, and important information for a student knowledge base:
-
-Content: ${content}
-
-Please provide:
-1. Key topics and themes
-2. Sentiment (positive/negative/neutral)
-3. Important keywords
-4. Brief summary
-5. Relevance to students (high/medium/low)`
-
-      const { output: object } = await generateText({
-        model: openai('gpt-5.6-luna'),
-        prompt,
-        output: Output.object({ schema: contentAnalysisSchema }),
-        maxOutputTokens: 1000,
-        providerOptions: {
-          openai: {
-            reasoningEffort: 'none',
-          },
-        },
-      })
-
-      return object
-    } catch (error) {
-      logger.error('Error analyzing content:', error.message)
-
-      return {
-        topics: [],
-        sentiment: 'neutral',
-        keywords: [],
-        summary: 'Content analysis failed',
-        relevance: 'medium',
-      }
-    }
-  }
-
-  async generateEmbedding(text) {
-    if (!text || !text.trim()) {
-      return new Array(this.embeddingDim).fill(0)
-    }
-    try {
-      const { embedding } = await embed({
-        model: this.embeddingModel,
-        value: text.substring(0, 8000),
-        dimensions: this.embeddingDim,
-      })
-      return embedding
-    } catch (error) {
-      logger.error('Error generating embedding:', error.message)
-      return new Array(this.embeddingDim).fill(0)
-    }
-  }
-
   delay(ms) {
     return new Promise(r => setTimeout(r, ms))
   }
@@ -770,8 +704,6 @@ Please provide:
           }
         }
 
-        const minUpvotesThreshold = parseInt(process.env.MIN_UPVOTES_THRESHOLD) || 5
-        if (post.score < minUpvotesThreshold) continue
         const postData = {
           reddit_id: post.id,
           subreddit: subredditName,

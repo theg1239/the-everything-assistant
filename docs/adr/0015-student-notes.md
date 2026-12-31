@@ -13,3 +13,4 @@ The knowledge base says what is official. Students also want to know what a host
 - A thread is read again when its text, its comments or our instructions change. New votes alone do not count.
 - Each thread is saved in one transaction, so a run that stops carries on where it was. Writers often collide while the vector index splits, so a collision is tried again.
 - The app has no address for this and never contacts the forum. `services/deep-search` saves threads and only runs when someone starts it.
+- The saved threads have no embeddings and no lowest score. Only notes are searched, and the model decides what a quiet thread is worth.

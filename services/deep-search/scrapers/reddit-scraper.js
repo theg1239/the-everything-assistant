@@ -75,7 +75,7 @@ class RedditScraper {
 
       return posts
     } catch (error) {
-      logger.error('Error scraping subreddit:', error)
+      logger.error('Error scraping subreddit:', error.message)
       throw error
     }
   }
@@ -665,6 +665,7 @@ class RedditScraper {
       `Starting scraping of all target subreddits (${targetSubreddits.length} subreddits, max ${maxPostsPerSubreddit} posts each, max ${maxPagesPerSubreddit} pages each)`
     )
 
+    const failed = []
     for (const subreddit of targetSubreddits) {
       if (!subreddit) continue
       try {
@@ -679,9 +680,12 @@ class RedditScraper {
         logger.info(`Completed processing r/${subreddit}`)
         await this.delay(2000)
       } catch (error) {
-        logger.error(`Failed to scrape subreddit ${subreddit}:`, error)
+        const reason = error.response?.statusText || error.message
+        logger.error(`Failed to scrape subreddit ${subreddit}: ${reason}`)
+        failed.push(`r/${subreddit} (${reason})`)
       }
     }
+    if (failed.length) throw new Error(`could not read ${failed.join(', ')}`)
     logger.info('Completed scraping all target subreddits')
   }
 

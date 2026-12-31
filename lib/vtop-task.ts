@@ -297,6 +297,9 @@ async function draft(state: State, run: Run, event?: StudentAction): Promise<Vie
         return { status: 'form', fields: card.fields, message: 'check the choices and try again' }
       values[field.name] = value
     }
+    const filled = card.fields?.map(field => ({ ...field, value: values[field.name] ?? '' }))
+    const message = event.action === 'review' && filled && formError(filled)
+    if (message) return { status: 'form', fields: filled, message, data: card.data }
   }
   const discover = (current: Record<string, string>) =>
     run({

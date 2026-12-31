@@ -419,7 +419,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
               <RequestForm key={card.revision} id={form} card={card} send={send} />
             )}
             {request && <RequestPass fields={card.fields!} />}
-            {card.data && card.status !== 'submitted' && <Lines text={card.data} />}
+            {card.data && !request && <Lines text={card.data} />}
             {!!card.files?.length && <Documents card={card} send={send} />}
           </Window>
         )}
@@ -470,6 +470,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
             type="submit"
             form={form}
             disabled={!!progress || !output}
+            onMouseDown={event => event.preventDefault()}
             className={primary + ' ml-auto'}
           >
             review

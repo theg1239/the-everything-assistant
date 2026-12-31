@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import { snapshotRows } from '@/lib/campus/snapshot'
-import { Share } from '@/components/icons'
 import { SafeHtml } from '@/components/safe-html'
 import { Sheet } from '../settings/controls'
 import type { PersonalHubSnapshot } from '@/types/hub'
@@ -31,11 +30,10 @@ export function ResultBottomSheet({
         <button
           className="flex min-h-11 items-center gap-2"
           onClick={() =>
-            onShare(((result.title ? result.title + ' · ' : '') + text).slice(0, 2000))
+            onShare(((result.title ? result.title + ' · ' : '') + text).slice(0, 900))
           }
         >
-          <Share size={16} />
-          share
+          ask in chat
         </button>
       </div>
       {rows.length ? (

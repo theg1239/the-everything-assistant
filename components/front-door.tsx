@@ -27,7 +27,7 @@ export function FrontDoor({
         </h1>
         {children}
       </main>
-      <CampusTower className="pointer-events-none absolute bottom-0 left-1/2 h-[min(46dvh,max(27.5vw,40dvh))] w-auto max-w-none -translate-x-1/2 max-md:h-[34dvh] [@media(max-height:600px)]:hidden" />
+      <CampusTower className="pointer-events-none absolute bottom-0 left-1/2 h-[min(46dvh,max(27.5vw,40dvh))] w-auto max-w-none -translate-x-1/2 max-md:h-[34dvh] max-md:[.front-door:has(input:focus)_&]:hidden [@media(max-height:600px)]:hidden" />
     </div>
   )
 }

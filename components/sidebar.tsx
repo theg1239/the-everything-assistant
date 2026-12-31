@@ -482,6 +482,8 @@ export function Sidebar({ isOpen }: SidebarProps) {
         sessionStorage.setItem(pendingKey, chat.id)
       } catch {}
       setPending(chat)
+      if (phone && window.location.pathname === chat.path)
+        toast('chat deleted', { action: { label: 'undo', onClick: () => void undo(chat) } })
     } else toast('chat archived')
     if (window.location.pathname === chat.path) open('/')
   }

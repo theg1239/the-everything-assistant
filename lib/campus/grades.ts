@@ -36,7 +36,7 @@ export function cumulativeCgpa(
   termEarned: number,
   termCredits: number
 ): number | undefined {
-  if (!(previousCgpa > 0 && previousCgpa <= 10 && previousCredits > 0)) return undefined
+  if (!(previousCgpa >= 0 && previousCgpa <= 10 && previousCredits > 0)) return undefined
   const totalCredits = previousCredits + termCredits
   if (totalCredits <= 0) return undefined
   return roundUpTwo((previousCgpa * previousCredits + termEarned) / totalCredits)

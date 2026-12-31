@@ -1,4 +1,5 @@
 import { dayMs, indiaClock, slotLabel, timeLabel } from './time'
+import { canMissBy } from './attendance'
 import { semesterDates } from '@/lib/data/academic-calendar'
 import type { CampusState, Fact } from './types'
 
@@ -142,6 +143,31 @@ export function campusFacts(state: CampusState, now: Date, calendar = semesterDa
     add('next_in', duration(wait), 'time until the next class')
     add('next_minutes', wait, 'minutes until the next class')
   }
+  const last = calendar.find(date => date.name === 'last theory class')
+  const lastDay = last ? Date.parse(last.to) / dayMs : 0
+  const exams = calendar.filter(({ kind, name }) => kind === 'exam' && name.startsWith('CAT'))
+  const teaching: number[] = []
+  for (let day = today; day <= lastDay; day++)
+    if (
+      !holidays.has(day) &&
+      !exams.some(
+        ({ from, to }) => Date.parse(from) / dayMs <= day && day <= Date.parse(to) / dayMs
+      )
+    )
+      teaching.push(day)
+  const classesLeft = (code: string) =>
+    state.classes
+      .filter(slot => slot.course === code)
+      .reduce(
+        (sum, slot) =>
+          sum +
+          teaching.filter(
+            day =>
+              new Date(day * dayMs).getUTCDay() === slot.weekday &&
+              (day > today || slot.start > minute)
+          ).length,
+        0
+      )
   for (const course of state.courses) {
     const code = slug(course.code)
     const name = course.title
@@ -153,6 +179,16 @@ export function campusFacts(state: CampusState, now: Date, calendar = semesterDa
       add(code + '_total', a.total, name + ' hours held')
       add(code + '_percent', a.percent, name + ' attendance percentage')
       add(code + '_can_miss', a.canMiss, name + ' ' + unit + ' you can miss at 75%')
+      const left = a.hoursPerSession === 2 ? 0 : classesLeft(course.code)
+      if (left) {
+        const until = ' to the last theory class, holidays and CAT weeks left out'
+        add(code + '_left', left, name + ' classes still to come' + until)
+        add(
+          code + '_can_miss_of_left',
+          canMissBy(a.attended, a.total, left),
+          name + ' classes you can miss' + until
+        )
+      }
       add(code + '_must_attend', a.mustAttend, name + ' consecutive ' + unit + ' needed for 75%')
     }
     for (const mark of course.marks) {

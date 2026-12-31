@@ -135,8 +135,8 @@ export function formError(fields: Fields, today = indiaDay(new Date())) {
   for (const { type, name, label, value, options } of fields) {
     if (!value || /^-|[<>\u0000-\u001f\u007f]/.test(value)) return 'check ' + label
     if (type === 'select' && !options?.some(o => o.id === value)) return 'choose ' + label
-    if (type === 'date' && (!z.iso.date().safeParse(value).success || value < today))
-      return 'check the dates'
+    if (type === 'date' && !z.iso.date().safeParse(value).success) return 'check the dates'
+    if (type === 'date' && value < today) return 'choose a day from today on'
     if (type === 'time' && !z.iso.time({ precision: -1 }).safeParse(value).success)
       return 'check the times'
     if (

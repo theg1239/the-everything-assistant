@@ -35,6 +35,8 @@ VTOP is the university's own portal. It locks an account after repeated wrong pa
 
 - The interactive calendar and the holiday list are different commands and never share a row in `vtop_snapshots`.
 - VTOP rounds attendance up to the next whole percent, seen in all 45 saved records checked, so above 74% shows as 75% and counts as enough. The calculator, the chat card, the hub and the saved numbers share `lib/campus/attendance.ts`.
+- Classes left up to the last theory class are counted in code from the timetable, without holidays and CAT weeks (`lib/campus/facts.ts`). The hub's writer once counted them itself and missed four holidays. Labs are not counted, because the calendar has no last lab day.
+- Dates in a request are checked before VTOP is asked, so a day that has passed costs no visit.
 - A lab is two class hours, so what can be missed is counted in whole labs. Theory and lab share a name and each needs its own 75%.
 - "Nothing there yet" is an answer, not a failure.
 - Each streamed line is saved as it arrives. A broken line leaves only its own part pending.

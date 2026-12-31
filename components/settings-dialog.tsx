@@ -201,7 +201,7 @@ function Settings({
             e.preventDefault()
             if (opener.current instanceof HTMLElement) opener.current.focus()
           }}
-          className="fixed inset-0 z-[61] m-auto flex [container-type:inline-size] h-dvh w-full rounded-[28px] bg-background text-foreground [overflow-wrap:anywhere] min-[761px]:h-[min(730px,94dvh)] min-[761px]:w-[min(1020px,95vw)] max-[760px]:rounded-none"
+          className="fixed inset-0 z-[61] m-auto flex [container-type:inline-size] h-[var(--app-height,100dvh)] w-full rounded-[28px] max-[760px]:mt-0 bg-background text-foreground [overflow-wrap:anywhere] min-[761px]:h-[min(730px,94dvh)] min-[761px]:w-[min(1020px,95vw)] max-[760px]:rounded-none"
         >
           <Dialog.Title className="sr-only">settings</Dialog.Title>
           <aside
@@ -283,7 +283,7 @@ function Settings({
           </aside>
           <section
             hidden={index}
-            className="settings-page relative z-10 flex min-w-0 flex-1 flex-col rounded-[28px] bg-popover shadow-float dark:bg-card max-[760px]:absolute max-[760px]:inset-0 max-[760px]:top-[min(140px,19dvh)] max-[760px]:rounded-b-none [@container(max-width:19rem)]:!top-0 [@media(max-height:480px)]:!top-0 [&[hidden]]:hidden"
+            className="settings-page relative z-10 flex min-w-0 flex-1 flex-col rounded-[28px] bg-popover shadow-float dark:bg-card max-[760px]:absolute max-[760px]:inset-0 max-[760px]:top-[min(140px,19dvh)] max-[760px]:rounded-b-none max-[760px]:has-[:is(input,textarea):focus]:!top-0 [@container(max-width:19rem)]:!top-0 [@media(max-height:480px)]:!top-0 [&[hidden]]:hidden"
           >
             <div className="flex shrink-0 items-center gap-1 px-2 py-[.75rem] min-[761px]:gap-3 min-[761px]:pl-9 min-[761px]:pr-6 min-[761px]:pt-6">
               {canBack && (

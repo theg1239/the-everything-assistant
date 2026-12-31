@@ -39,7 +39,7 @@ export function usePreferenceEditor() {
       const queryKey = ['preferences', id]
       await client.cancelQueries({ queryKey })
       client.setQueryData(queryKey, preferences)
-      toast.success('Preferences saved successfully')
+      toast.success('preferences saved')
     },
     onError: () => toast.error('Failed to save preferences'),
   })

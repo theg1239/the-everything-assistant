@@ -703,7 +703,7 @@
   .chat-form .space-composer:focus-within {outline: 0; border-color: hsl(var(--primary))}
   .chat-form textarea {min-height: 3rem}
 }
-@media (max-height: 500px) {
+@media (max-height: 500px) and (min-width: 500px) {
   .chat-bar {min-height: 2.75rem}
   .chat-compose {padding: .25rem 0 max(.5rem, env(safe-area-inset-bottom))}
   .chat-form .space-composer {padding: .25rem .5rem}

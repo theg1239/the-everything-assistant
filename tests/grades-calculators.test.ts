@@ -47,7 +47,7 @@ test('semesterGpa and cumulativeCgpa round up to two decimals', () => {
 
   assert.equal(cumulativeCgpa(8.5, 40, term.earned, term.credits), 8.65)
   assert.equal(cumulativeCgpa(8.14, 20, 0, 0), 8.14)
-  assert.equal(cumulativeCgpa(0, 20, term.earned, term.credits), undefined)
+  assert.equal(cumulativeCgpa(0, 20, term.earned, term.credits), 3.74)
   assert.equal(cumulativeCgpa(8.5, 0, term.earned, term.credits), undefined)
   assert.equal(cumulativeCgpa(10.5, 20, term.earned, term.credits), undefined)
 })

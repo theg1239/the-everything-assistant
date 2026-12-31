@@ -72,7 +72,7 @@ export const descriptions = {
   },
   calculate: {
     description:
-      'Exact arithmetic for any gpa, cgpa, average, percentage, required mark or other sum. Send every sum at once. A cgpa covers registered credits, so points so far are cgpa x registered credits. A failed or debarred course is already in there at 0 points: clearing it adds its new points without adding its credits again.',
+      'Exact arithmetic for any gpa, cgpa, average, percentage, required mark or other sum. Send every sum at once. A cgpa covers registered credits, so points so far are cgpa x registered credits. A failed or debarred course is already in there at 0 points: clearing it adds its new points without adding its credits again. Gpa and cgpa are rounded up to two decimals, never to the nearest: ceil(x*100-0.000001)/100. The total of a course is rounded up to the next whole number before grading, so 79.1 counts as 80. The least FAT marks for a total of G with P already earned of 60 is floor((G-1-P)/0.4+0.000001)+1, and never under 40 in theory. A theory class of more than 10 is graded on its mean and spread, so a fixed total such as 80 for an A is only a guess there and has to be called one.',
     sums: 'Numbers with + - * / %, parentheses, and min max round floor ceil abs, such as (9*4+8*3)/7.',
   },
   countDays: {

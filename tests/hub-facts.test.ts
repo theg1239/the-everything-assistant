@@ -43,6 +43,30 @@ test('the full Monday timetable stays live across a room change and skips vacati
   assert.doesNotMatch(read(), /MB224/)
 })
 
+test('classes left skip the vacation, holidays and CAT weeks, and say how many can be missed', () => {
+  const attendance = normalizePart(
+    'attendance',
+    {
+      structured_data: {
+        tables: [
+          {
+            headers: ['SUBJECT', 'TYPE', 'CLASSES ATTENDED'],
+            rows: [
+              ['Lean Manufacturing', 'Theory', '6/9'],
+              ['Machine Drawing', 'Lab Only', '8/8'],
+            ],
+          },
+        ],
+      },
+    },
+    now
+  )!
+  const facts = campusFacts(joinCampus([timetable, attendance]) as CampusState, now)
+  const value = (end: string) => facts.filter(f => f.about.includes(end)).map(f => f.value)
+  assert.deepEqual(value('classes still to come'), [12])
+  assert.deepEqual(value('you can miss to the last theory class'), [2])
+})
+
 test('a date with no assignment title identifies the next pending work once', () => {
   const assignments = normalizePart(
     'da',

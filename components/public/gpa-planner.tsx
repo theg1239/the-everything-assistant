@@ -28,7 +28,7 @@ export function GpaPlanner() {
   const term = semesterGpa(courses)
   const cgpa = Number(before.cgpa)
   const done = Number(before.credits)
-  const overall = cumulativeCgpa(cgpa, done, term.earned, term.credits)
+  const overall = before.cgpa ? cumulativeCgpa(cgpa, done, term.earned, term.credits) : undefined
   const known = overall !== undefined
   const wrong = before.cgpa !== '' && !(cgpa >= 0 && cgpa <= 10)
   const change = (id: number, part: Partial<Course>) =>

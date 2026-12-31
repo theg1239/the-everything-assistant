@@ -5,8 +5,9 @@ import { timestamp } from '../schedule'
 
 import { listHubCapabilities } from '@/lib/hub/capabilities'
 
+const elsewhere = ['sync', 'syllabus', 'course-page', 'course-page-archive']
 const commands = listHubCapabilities().filter(
-  item => !['sync', 'syllabus'].includes(item.command) && item.command === item.cliCommand
+  item => !elsewhere.includes(item.command) && item.command === item.cliCommand
 )
 
 export type Failed = { command: HubVTOPCommand; text: string }

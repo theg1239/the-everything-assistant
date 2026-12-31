@@ -30,6 +30,13 @@ export function webUrl(value: unknown) {
   }
 }
 
+export function pagePath(value: unknown) {
+  if (typeof value !== 'string' || !/^\/(?![/\\])/.test(value)) return
+  const { origin, pathname, search, hash } = new URL(value, 'https://page.invalid')
+  const page = origin === 'https://page.invalid' && !/^\/(api|_next)(\/|$)/i.test(pathname)
+  return page ? pathname + search + hash : undefined
+}
+
 export function imageUrl(value: unknown) {
   const href = webUrl(value)
   if (!href) return

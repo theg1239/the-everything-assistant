@@ -1,7 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { FileLink } from './file-link'
-import { imageUrl, webUrl } from '@/lib/output-url'
+import { imageUrl, pagePath, webUrl } from '@/lib/output-url'
 import 'katex/dist/katex.min.css'
 import { memo, Suspense, use, useEffect, useSyncExternalStore } from 'react'
 import { normalizeMath } from '@/lib/markdown-math'
@@ -58,11 +59,15 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
       lineNumbers={false}
       codeBlockMaxHeight={0}
       urlTransform={(url, key) =>
-        key === 'href' ? webUrl(url) : key === 'src' ? imageUrl(url) : undefined
+        key === 'href' ? (webUrl(url) ?? pagePath(url)) : key === 'src' ? imageUrl(url) : undefined
       }
       components={{
         a: ({ children, href }) =>
-          href ? (
+          pagePath(href) ? (
+            <Link href={pagePath(href)!} prefetch={false} data-streamdown="link">
+              {children}
+            </Link>
+          ) : href ? (
             <FileLink
               href={href}
               title={typeof children === 'string' ? children : undefined}

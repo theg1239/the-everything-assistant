@@ -192,10 +192,8 @@
   [data-streamdown="table-header-cell"] {
     padding: 0.75rem 1rem;
     text-align: left;
-    font-weight: 600;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-weight: 500;
+    font-size: 0.8125rem;
     color: hsl(var(--muted-foreground));
     border-bottom: 1px solid hsl(var(--border) / 0.7);
     display: table-cell;
@@ -258,10 +256,8 @@
   .streamdown-content th {
     padding: 0.75rem 1rem;
     text-align: left;
-    font-weight: 600;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-weight: 500;
+    font-size: 0.8125rem;
     color: hsl(var(--muted-foreground));
     border-bottom: 1px solid hsl(var(--border) / 0.7);
   }
@@ -558,7 +554,7 @@
 .chat-question + .chat-answer {margin-top: .5rem}
 .question-editor {display: flex; min-width: 0; align-items: flex-start; justify-content: flex-end; gap: .25rem}
 .chat-scroll:has(.question-editor) {mask-image: none}
-@media (max-width: 767px) {.chat-panel:has(.question-editor) .chat-compose {display: none}}
+@media (max-width: 767px) {.chat-panel:has(.question-editor, .chat-thread :is(input, textarea, select):focus) .chat-compose {display: none}}
 .question-draft {
   scroll-margin: 1rem;
   position: relative;

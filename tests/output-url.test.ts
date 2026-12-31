@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { webUrl, documentUrl } from '../lib/output-url'
+import { webUrl, documentUrl, pagePath } from '../lib/output-url'
 
 test('model links must be absolute web URLs and PDF previews require known hosts', () => {
   for (const url of [
@@ -46,4 +46,20 @@ test('model links must be absolute web URLs and PDF previews require known hosts
     documentUrl('https://drive.google.com/file/d/abc/view?usp=sharing'),
     'https://drive.google.com/file/d/abc/preview'
   )
+})
+
+test('an answer can link to our own pages and nothing that only looks like one', () => {
+  assert.equal(pagePath('/planner'), '/planner')
+  assert.equal(pagePath('/guidelines/privacy#5'), '/guidelines/privacy#5')
+  for (const url of [
+    '//evil.test',
+    '/\\evil.test',
+    '/\t/evil.test',
+    '/api/auth/signout',
+    '/x/../api/chat',
+    'planner',
+    'javascript:alert(1)',
+    undefined,
+  ])
+    assert.equal(pagePath(url), undefined)
 })

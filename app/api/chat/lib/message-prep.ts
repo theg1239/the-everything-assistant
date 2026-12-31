@@ -1,8 +1,10 @@
 import { convertToModelMessages, type ModelMessage, type ToolSet } from 'ai'
 import { answerText } from '@/lib/answers/parse'
 import { fromStored, type StoredMessage } from '@/lib/chat-message'
+import { isRecord } from '@/lib/json'
 import { WORD } from '@/lib/word-type'
 import { isUpload } from './linked-files'
+import { stopped } from './turn'
 
 const ROOM_FOR_RESULTS = 60_000
 
@@ -23,17 +25,15 @@ function forModel(message: StoredMessage): StoredMessage | [] {
     return message.content.trim() || attachments?.length ? { ...message, attachments } : []
   }
   const calls = message.toolInvocations ?? []
-  if (
-    message.role !== 'assistant' ||
-    message.metadata?.retryable ||
-    calls.some(call => call.toolName === 'chatTurn')
-  )
+  const turn = calls.find(call => call.toolName === 'chatTurn')?.result
+  const cutShort = isRecord(turn) && turn.status === 'stopped' && message.content !== stopped
+  if (message.role !== 'assistant' || ((turn || message.metadata?.retryable) && !cutShort))
     return []
   return {
     ...message,
     content: answerText(message.content),
     toolInvocations: calls
-      .filter(call => call.toolName !== 'thinkFirst')
+      .filter(call => !['thinkFirst', 'chatTurn'].includes(call.toolName))
       .map(call => ({ ...call, args: call.args ?? {} })),
     attachments: [],
   }

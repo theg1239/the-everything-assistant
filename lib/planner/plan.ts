@@ -118,7 +118,7 @@ function problemOf(picks: Pick[], choices: Layout[][], hours: Hours): Plan['prob
     const anyTime = layoutsOf(pick!, anyHours).length > 0
     return {
       text: anyTime
-        ? `${pick!.title} has nothing within these hours.`
+        ? `${pick!.title} has nothing in the hours and days you left open.`
         : `${pick!.title} has no section with those choices.`,
       codes: [pick!.code],
     }
@@ -149,7 +149,7 @@ function problemOf(picks: Pick[], choices: Layout[][], hours: Hours): Plan['prob
           .join(' or ')}.`
       : hours === anyHours
         ? 'these do not all fit together.'
-        : 'these do not all fit within these hours.',
+        : 'these do not all fit in the hours and days you left open.',
     codes: without.map(pick => pick.code),
   }
 }

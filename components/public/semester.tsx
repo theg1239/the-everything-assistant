@@ -37,6 +37,11 @@ function Month({ month, today }: { month: string; today: string }) {
         {show(month + '-01', { month: 'long' })}
       </h2>
       <div className="grid grid-cols-7 gap-y-1 text-center text-[.8125rem] tabular-nums text-muted-foreground">
+        {[...'mtwtfss'].map((day, i) => (
+          <span key={i} aria-hidden className="pb-1 text-xs">
+            {day}
+          </span>
+        ))}
         {Array.from({ length }, (_, i) => {
           const day = `${month}-${String(i + 1).padStart(2, '0')}`
           const entry = semesterDates.find(({ from, to }) => day >= from && day <= to)

@@ -60,7 +60,10 @@ export function FollowUpSuggestions({
     const view = findScrollParent(box)
     if (!box || !view) return
     const hidden = view.scrollHeight - view.clientHeight - view.scrollTop
-    if (hidden > 0 && hidden <= box.offsetHeight + 48)
+    const question = view.querySelector('[data-latest]')?.getBoundingClientRect().top ?? -1
+    const above = question - view.getBoundingClientRect().top
+    const losesQuestion = above >= 0 && hidden > above
+    if (hidden > 0 && hidden <= box.offsetHeight + 48 && !losesQuestion)
       view.scrollBy({ top: hidden, behavior: still() ? 'auto' : 'smooth' })
   }, [suggestions])
 

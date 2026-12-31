@@ -121,6 +121,7 @@ export async function POST(req: Request) {
             messages.splice(messages.length - 1, 0, ...quizNote(payload.quizPicks))
             messages.unshift(...memory.notes)
             const role = payload.thinkHarder && features.thinkHarder ? 'thinkHarder' : 'chat'
+            if (role === 'thinkHarder') delete tools.thinkFirst
             const [model, options, deeper] = await Promise.all([
               languageModel(role),
               providerOptions(role),

@@ -50,7 +50,7 @@ export function WeekGrid({
   return (
     <>
       <p className="week-picked" aria-live="polite">
-        {picked.code && picked.code === active
+        {picked.code === active && courses.some(({ code }) => code === active)
           ? picked.label
           : courses.length > 0 && 'tap a class for its time and room'}
       </p>

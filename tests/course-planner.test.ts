@@ -62,7 +62,7 @@ test('people teaching at the same time share one timetable, favourite first', ()
 test('hours and days off are kept, and the reason is given when nothing fits', () => {
   const os = pick('os', [section('A1', 'Rao'), section('A2', 'Rao')])
   assert.deepEqual(slotsOf([os], { ...anyHours, from: 9 * 60 }), ['A2'])
-  assert.match(planWeeks([os], { ...anyHours, off: [0] }).problem!.text, /^os has nothing within/)
+  assert.match(planWeeks([os], { ...anyHours, off: [0] }).problem!.text, /^os has nothing in the hours and days/)
   const clash = planWeeks(
     [pick('os', [section('A1', 'Rao')]), pick('cn', [section('A1', 'Nair')])],
     anyHours

@@ -506,6 +506,7 @@ function PureChatInterfaceComponent({
       transport: chatTransport,
       onFinish: ({ message, messages: completed, isError }) => {
         if (isGuest || isError || message.role !== 'assistant') return
+        if (!message.metadata?.retryable) setThinkHarder(false)
         if (!shared && message.metadata?.parentId !== completed.at(-3)?.id) {
           void fetchPersistedChatMessages(resolvedChatId)
             .then(page => {
@@ -851,6 +852,7 @@ function PureChatInterfaceComponent({
   }
 
   const newChat = () => {
+    setThinkHarder(false)
     if (shared) return go('/')
     if (isGuest) guest.resetGuestConversation()
     else if (window.location.pathname !== '/') return go('/')

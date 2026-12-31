@@ -24,6 +24,19 @@ function asked(searches: Search[], name: 'examType' | 'year') {
   return values.size === 1 ? [...values][0] : undefined
 }
 
+const courseOf = (paper: unknown) => (isRecord(paper) ? paper.courseCode : undefined)
+
+function only(codes: string[], { tool, result, papers }: Search): Search {
+  const inside = (code: unknown) => typeof code === 'string' && codes.includes(code)
+  const courses = (result.courses as { code: string }[]).filter(({ code }) => inside(code))
+  return {
+    tool,
+    result: { ...result, courses },
+    papers: papers.filter(paper => inside(courseOf(paper))),
+    codes: courses.map(({ code }) => code),
+  }
+}
+
 function combine(searches: Search[]): ToolCall {
   const [first] = searches
   const narrowFirst = searches.toSorted((a, b) => a.papers.length - b.papers.length)
@@ -56,7 +69,13 @@ export function mergePapers(tools: ToolCall[]): ToolCall[] {
     if (!search) continue
     const group = groups.find(g => g.some(s => s.codes.some(code => search.codes.includes(code))))
     if (!group) groups.push([search])
-    else if (narrows(search, group)) group.splice(0, group.length, search)
+    else if (narrows(search, group))
+      group.splice(
+        0,
+        group.length,
+        ...group.map(s => only(search.codes, s)).filter(s => s.papers.length),
+        search
+      )
     else group.push(search)
   }
   if (!groups.length) return tools

@@ -63,7 +63,7 @@ export const descriptions = {
   },
   thinkFirst: {
     description:
-      'Think before answering. Worth the wait only for a problem where one early slip spoils the result, such as a derivation, a proof, a circuit or tracing an algorithm. Read what you need first.',
+      'Think before answering. Worth the wait only for a problem where one early slip spoils the result, such as a derivation, a proof, a circuit or tracing an algorithm. Read what you need first, and before you give the result put it back into the question to check it.',
   },
   readDocuments: {
     description:
@@ -105,7 +105,7 @@ export const descriptions = {
   },
   planTimetable: {
     description:
-      'Build clash-free timetables for FFCS course registration from this semester’s sections. The card shows the first one and opens the planner with the rest. `problem` and `notListed` say what did not work.',
+      'Build clash-free timetables for FFCS course registration from this semester’s sections. The card shows the first one and opens the planner with the rest. To plan by hand, or when they ask where the planner is, link them to /planner, which works without an account and is not always in the sidebar. `problem` and `notListed` say what did not work.',
     course: 'Course code or official title. Expand nicknames.',
     faculty: 'Faculty they want, favourite first.',
     school: 'Only if they said it.',
@@ -127,8 +127,8 @@ export const descriptions = {
   },
   getSyllabus: {
     description:
-      'Find the syllabus PDF of any course by title or code. Fetch and read it before planning or teaching a course they named module by module.',
-    query: 'Exact course code or part of the title or filename.',
+      'Find the syllabus PDF of a course by title or code. It has none for entrance, placement or induction tests. Fetch and read it before planning or teaching a course they named module by module.',
+    query: 'Course code or name, as they wrote it.',
   },
   getCampusInfo: {
     description:

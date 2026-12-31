@@ -94,3 +94,27 @@ test('the owner sees a saved downvote when reopening a page of answers', async t
   const chat = chatHistoryPageResponseSchema.parse(await response.json())
   assert.equal(chat.messages[0]?.metadata?.vote, false)
 })
+
+test('an answer they stopped is still known, and one that failed or never began is not', async () => {
+  const reply = (id: string, status: string, content: string) => ({
+    id,
+    role: 'assistant' as const,
+    content,
+    toolInvocations: [
+      { toolCallId: id, toolName: 'chatTurn', state: 'result' as const, result: { status } },
+    ],
+  })
+  const context = await prepareFinalMessages([
+    { ...question, id: 'q1' },
+    reply('1', 'stopped', 'module one is about'),
+    { ...question, id: 'q2' },
+    reply('2', 'stopped', 'stopped.'),
+    { ...question, id: 'q3' },
+    reply('3', 'failed', 'half'),
+    { ...question, id: 'q4' },
+  ])
+  assert.deepEqual(
+    context.filter(({ role }) => role === 'assistant').map(({ content }) => content),
+    [[{ type: 'text', text: 'module one is about' }]]
+  )
+})

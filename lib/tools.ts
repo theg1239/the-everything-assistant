@@ -4,6 +4,7 @@ import { searchTool, extractTool } from '@parallel-web/ai-sdk-tools'
 import * as z from 'zod'
 import { searchPapers } from './papers/search'
 import { heldWithin, paperKinds } from './papers/held-in'
+import { spread } from './papers/spread'
 import { sumTools } from './sum-tools'
 import { EXAM_TYPES, examName, isPractice } from './scrapers/exam-type'
 import { scrapePlacementInfo } from './scrapers/placement-scraper'
@@ -428,7 +429,7 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         const groups = Map.groupBy(output.papers, paper => paper.courseCode)
         const examples = [...groups.values()]
           .slice(0, 5)
-          .flatMap(group => group.slice(0, groups.size > 1 ? 5 : 20))
+          .flatMap((group, i) => spread(group, i ? 5 : 20))
         const { papers, ...summary } = output
         return {
           type: 'text',
@@ -824,12 +825,9 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         try {
           const syllabi = await loadSyllabi()
           const needle = query.toLowerCase()
-          const exact = syllabi.filter(({ code }) => code.toLowerCase() === needle)
-          let near = exact.length
-            ? exact
-            : syllabi.filter(entry =>
-                Object.values(entry).some(value => containsText(value, needle))
-              )
+          let near = syllabi.filter(({ code, title }) =>
+            [code.toLowerCase(), title.toLowerCase()].includes(needle)
+          )
           if (!near.length) {
             const { coursesMeant } = await import('./papers/courses')
             const codes = await coursesMeant(query, userId, abortSignal)

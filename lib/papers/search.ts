@@ -3,6 +3,7 @@ import { searchExamCooker } from '../scrapers/examcooker'
 import { searchSharedPapers } from '../scrapers/shared-papers'
 import { searchArchive } from './archive'
 import { ownPaperLinks } from './files'
+import { oncePerSitting } from './same-paper'
 
 export interface Paper {
   courseCode: string
@@ -77,7 +78,7 @@ export async function searchPapers(course: string | string[], examType?: string,
   }
   return {
     codes: query.codes,
-    papers: ownPaperLinks([...papers.values()]),
+    papers: ownPaperLinks(oncePerSitting([...papers.values()])),
     sources: results.flatMap(({ name, found }) => (found ? name : [])),
     unavailable: results.flatMap(({ name, found }) => (found?.whole ? [] : name)),
   }

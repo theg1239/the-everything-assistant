@@ -95,7 +95,7 @@ export default function Preferences() {
             <div className="divide-y divide-border">
               <Toggle
                 label="write my page overnight"
-                note="uses your chats, memories and vtop records"
+                note="needs VTOP linked. uses your records, chats and memories"
                 disabled={disabled}
                 checked={daily?.overnight ?? false}
                 onChange={overnight =>

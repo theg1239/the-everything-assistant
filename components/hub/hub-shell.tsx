@@ -124,6 +124,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
   async function submit() {
     const request = wish.trim()
     if (!request || writing) return
+    if (matchMedia('(pointer: coarse)').matches) input.current?.blur()
     const courses = unlinked && !page
     const ok = await book.write(
       courses

@@ -14,13 +14,13 @@ export function FrontDoor({
   children?: ReactNode
 }) {
   return (
-    <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-sidebar text-foreground">
+    <div className="relative flex min-h-[var(--app-height,100dvh)] flex-col overflow-hidden bg-sidebar text-foreground">
       <footer className="flex min-h-[3.25rem] justify-center gap-[1.375rem] px-4 pt-2 sm:justify-end sm:px-7 sm:pt-3.5">
         {links}
       </footer>
       <main
         id="main-content"
-        className="relative z-10 flex flex-col items-center px-5 pt-[max(1.5rem,13dvh)]"
+        className="relative z-10 flex flex-col items-center px-5 pt-[max(1.5rem,calc(var(--app-height,100dvh)*.13))]"
       >
         <h1 className="whitespace-nowrap text-center text-[clamp(1.5rem,7.75vw,3.75rem)] font-light leading-[1.15] tracking-[-0.03em]">
           {title}

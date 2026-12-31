@@ -4,6 +4,7 @@ import './planner.css'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { toast } from 'sonner'
 import { Choice } from '@/components/hub/choice'
@@ -83,6 +84,7 @@ function asText(courses: Placed[], titles: Map<string, string>) {
 
 export function Planner() {
   const { data: session } = useSession()
+  const router = useRouter()
   const [plan, setPlan] = useState<SavedPlan>()
   const [visiting, setVisiting] = useState(false)
   const [at, setAt] = useState(0)
@@ -204,7 +206,10 @@ export function Planner() {
 
   return (
     <Page>
-      <PageBar title="course planner">
+      <PageBar
+        title="course planner"
+        onNewChat={session?.user ? undefined : () => router.push('/')}
+      >
         {!session?.user && (
           <Link
             href="/login?callbackUrl=%2Fplanner"

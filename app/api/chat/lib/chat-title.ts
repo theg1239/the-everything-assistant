@@ -25,7 +25,10 @@ export async function generateChatTitle(
       maxOutputTokens: 50,
     })
 
-    const cleanTitle = result.text.trim().replace(/^['"]|['"]$/g, '')
+    const cleanTitle = result.text
+      .replace(/<\|\w+\|>/g, '')
+      .trim()
+      .replace(/^['"]|['"]$/g, '')
 
     if (cleanTitle && cleanTitle.length <= 60 && cleanTitle.length >= 3) {
       return cleanTitle

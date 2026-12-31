@@ -38,28 +38,27 @@ export function SelectionMenu({ containerRef, onQuote }: SelectionMenuProps) {
       }
 
       const rect = range.getBoundingClientRect()
-      setPosition({
-        x: Math.min(window.innerWidth - 62, Math.max(62, rect.left + rect.width / 2)),
-        y: Math.max(52, rect.top - 4),
-      })
+      const composer = document.querySelector('.chat-compose')?.getBoundingClientRect()
+      if (composer && matchMedia('(pointer: coarse)').matches)
+        setPosition({ x: window.innerWidth / 2, y: composer.top - 8 })
+      else if (rect.bottom < 60 || rect.top > window.innerHeight) setPosition(null)
+      else
+        setPosition({
+          x: Math.min(window.innerWidth - 62, Math.max(62, rect.left + rect.width / 2)),
+          y: Math.max(52, rect.top - 4),
+        })
       setSelectedText(text)
     }
 
     document.addEventListener('selectionchange', handleSelectionChange)
 
-    const handleScroll = () => {
-      if (position) {
-        setPosition(null)
-        window.getSelection()?.removeAllRanges()
-      }
-    }
-    window.addEventListener('scroll', handleScroll, { capture: true })
+    window.addEventListener('scroll', handleSelectionChange, { capture: true, passive: true })
 
     return () => {
       document.removeEventListener('selectionchange', handleSelectionChange)
-      window.removeEventListener('scroll', handleScroll, { capture: true })
+      window.removeEventListener('scroll', handleSelectionChange, { capture: true })
     }
-  }, [containerRef, position])
+  }, [containerRef])
 
   if (!position) return null
 

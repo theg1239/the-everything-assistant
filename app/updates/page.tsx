@@ -41,15 +41,15 @@ export default async function UpdatesPage() {
                 className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
               >
                 <div className="space-y-1">
-                  <time
-                    dateTime={createdDate.toISOString()}
-                    className="block text-[0.8125rem] text-muted-foreground tabular-nums"
-                  >
-                    {dateFormatter.format(createdDate)}
-                  </time>
                   <h2 className="text-pretty text-2xl font-light leading-snug tracking-[-0.03em]">
                     {firstSlide.title}
                   </h2>
+                  <time
+                    dateTime={createdDate.toISOString()}
+                    className="block text-[.9375rem] text-muted-foreground tabular-nums"
+                  >
+                    {dateFormatter.format(createdDate)}
+                  </time>
                 </div>
 
                 <div className="grid max-w-[42rem] gap-5">

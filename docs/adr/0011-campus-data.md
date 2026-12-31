@@ -54,6 +54,7 @@
 
 - Every campus fact needs a source: an official page, a circular, the regulations or a student's own VTOP record. A fact without one is removed, not softened. Member counts, partner universities and the best club were in the file for a year with nothing behind them. Where practice differs from the printed rule, such as OD, the practice is stated once someone on campus confirms it.
 - What only students have told us, such as the shuttle price, says so. When a gate time is different in practice, the official time comes first.
+- Advice from seniors is kept too, such as whether a club is worth the time, because no official page will say it. It sits in its own section, is given as an opinion, and never names one club as good or bad.
 - Figures come from the official pages and circulars, with their year. A figure nobody published, such as a closing rank for a category, is said to be unpublished.
 - Grades, passing, attendance, backlogs and credits come from the academic regulations. The full text of the current version is embedded section by section (`scripts/sync-regulations.ts`), and a new version replaces the old one. Two copies of version 5.0 exist and they differ, for example 18 or 20 credits for a minor. The one on `vit.ac.in/academic-regulations` is used, because this campus publishes it. Where a curriculum asks for more than the regulations, both numbers are given. The summary in the file names the rules that were different in version 4.0, for students who joined before 2025-26.
 

@@ -383,6 +383,14 @@ sports club, cycling club, trekking club, skating club, yoga club, fitness n bey
 - design and architecture: ixda, idsa, adi, nasa india (architecture students)
 - general: iste, institution of engineers (india), toastmasters (public speaking), oikos (sustainable business)
 
+### are clubs, chapters and technical teams worth it
+this is honest advice from a senior student, not a university statement. when someone asks whether to join, which to pick, or whether to apply for the board, give it plainly as what seniors say, and let them decide.
+- most chapters are not worth the time they take. a lot of it is meetings, publicity and event work that gives little back
+- the technical teams are mostly unpaid labour too, but the work is real, so you can come out having learnt something useful
+- being a board member is usually not worth it. it is the most work for the least return
+- so do not commit too much to any of them. be a little selfish: take what is useful to you, such as skills, projects and contacts, and step back when it stops giving you anything
+- what they are good for is people. they are one of the easiest ways to make friends and find a community, and that alone is a fair reason to join one or two
+
 ### major events
 riviera (cultural fest), from https://riviera.vit.ac.in, read on 31 december 2026:
 - riviera'27 is 11 to 14 february 2027. the winter 2026-27 calendar lists it as an event, not a holiday, so wait for a notice about classes
@@ -397,6 +405,11 @@ gravitas (technical fest):
 - it is a three-day fest. in 2026 it had 227 events, 76 of them held before the main days, with hackathons and technology exhibitions
 - more than 40,000 students from over 300 institutions were expected in 2026, and prizes were about ₹25 lakh in cash and ₹1.5 crore in kind, as reported by the hindu on 16 september 2026
 - site: https://gravitas.vit.ac.in
+
+yantra (smaller technical fest), from the university's 2025-26 event list, https://vit.ac.in/wp-content/uploads/2026/10/Events-AY-2025-2026.pdf:
+- a winter semester fest made of hackathons, coding contests and workshops, most of them run by clubs and chapters
+- yantra'26 was 7 to 15 february 2026, with more than 60 events. the 2027 dates are not out
+- its main hackathon is central hack: https://central-hack.vit.ac.in
 
 ## PLACEMENTS
 from the career development centre charts on https://vit.ac.in/cdc-tracker and https://vit.ac.in/cdc-highlights, read on 31 december 2026.

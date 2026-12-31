@@ -1,6 +1,6 @@
 import { extractTool, searchTool } from '@parallel-web/ai-sdk-tools'
 import { readCampusDocument } from '@/lib/campus/documents'
-import { indiaDay } from '../campus/time'
+import { dayMs, indiaDay } from '../campus/time'
 import { prisma } from '../prisma'
 import { campusFacts } from '../campus/facts'
 import { CAMPUS_PARTS, type CampusState } from '../campus/types'
@@ -15,6 +15,22 @@ import type { Evidence, Reader } from './agent'
 
 export { indiaDay }
 export const atTime = (day: string, time: string) => new Date(day + 'T' + time + ':00+05:30')
+
+async function forecast(day: string, abortSignal: AbortSignal) {
+  const url = new URL('https://api.open-meteo.com/v1/forecast')
+  url.search = new URLSearchParams({
+    latitude: '12.97',
+    longitude: '79.16',
+    timezone: 'Asia/Kolkata',
+    start_date: day,
+    end_date: new Date(Date.parse(day) + 2 * dayMs).toISOString().slice(0, 10),
+    daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum',
+  }).toString()
+  const response = await fetch(url, { signal: abortSignal })
+  if (!response.ok) return null
+  const { daily, daily_units: units } = await response.json()
+  return { source: 'open-meteo.com', units, daily }
+}
 
 export function reader(userId: string, day: string): Reader {
   return async (query, abortSignal) => {
@@ -41,10 +57,15 @@ export function reader(userId: string, day: string): Reader {
       case 'menu':
         return (await getMessMenu(query.hostel, query.mess, day, undefined, abortSignal)).data
           ?.todayMenu
-      case 'knowledge':
-        return (await searchKnowledgeBase({ query: query.name }, { abortSignal })).chunks
+      case 'campus':
+        return (await searchKnowledgeBase({ query: query.question }, { abortSignal })).chunks
+      case 'weather':
+        return forecast(day, abortSignal)
       case 'web':
-        return searchTool.execute!({ search_queries: [query.name], mode: 'fast' }, tools)
+        return searchTool.execute!(
+          { search_queries: [query.name + ' ' + query.about], mode: 'fast' },
+          tools
+        )
       case 'syllabus': {
         const file = (await loadSyllabi()).find(({ code }) => code === query.code)?.file
         if (!file) return null

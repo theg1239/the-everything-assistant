@@ -9,7 +9,7 @@ const issue =
 export const descriptions = {
   knowledgeBase: {
     description:
-      'The campus knowledge base: rules, dates, admissions, hostels, clubs, fees and other public facts. The first place to look for any of them.',
+      'The campus knowledge base: rules, dates, admissions, hostels, clubs, fees and other public facts, and what seniors honestly advise. The first place to look for any of them.',
     query: 'Focused VIT question with topic, campus and relevant year. Exclude personal data.',
     max_chunks: 'Passages to retrieve, 1 to 8. Default 4.',
   },

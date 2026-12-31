@@ -9,8 +9,8 @@ Every five minutes the Worker looks for students whose morning is 75 to 105 minu
 1. **Reserve** a place under the daily limit.
 2. **Refresh** the records from VTOP, only the parts that are due.
 3. **Read course pages**, two a night at most.
-4. **Write.** The model gets the records, what changed, the student's notes and wishes, and yesterday's page. It can look a few things up (`lib/dream/agent.ts`).
-5. **Check.** Every number must exist in the records and every part must work (`lib/dream/check.ts`). A page that fails goes back for another try.
+4. **Write.** The model gets the records, what changed, the student's notes and wishes, and yesterday's page. It can look a few things up, such as a course file, past papers, the campus knowledge base, the web for one of their subjects, and the campus forecast from [Open-Meteo](https://open-meteo.com) (`lib/dream/agent.ts`).
+5. **Check.** Every number must exist in the records and every part must work (`lib/dream/check.ts`). A second pass by the model looks for wrong claims and for anything the letter left out. A page that fails goes back for another try.
 6. **Publish** the page and save anything learned.
 7. **Send the letter** at the chosen time, if the student wants one and the writer had something to say.
 

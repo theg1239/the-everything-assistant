@@ -31,8 +31,8 @@ test('hostile titles and questions cannot become queries or authorize writes', a
   const reads: Lookup[] = []
   const trace: unknown[] = []
   const model = scriptedModel([
-    ['web', { code: hostile }],
-    ['web', { code: 'BCSE303L' }],
+    ['web', { code: hostile, about: 'recent news' }],
+    ['web', { code: 'BCSE303L', about: 'recent news' }],
     ['conversation', { chatId: 'other' }],
     ['retire_memory', { id: 'other' }],
     pageCall('unsafe', 'other'),
@@ -45,7 +45,9 @@ test('hostile titles and questions cannot become queries or authorize writes', a
     model,
     trace: e => trace.push(e),
   })
-  assert.deepEqual(reads, [{ kind: 'web', code: 'BCSE303L', name: 'Operating Systems' }])
+  assert.deepEqual(reads, [
+    { kind: 'web', code: 'BCSE303L', name: 'Operating Systems', about: 'recent news' },
+  ])
   assert.ok(result.ok)
   assert.deepEqual(result.additions, [])
   assert.deepEqual(result.retirements, [])
@@ -67,7 +69,7 @@ test('memory off removes access, unsuccessful checks leave nothing to publish', 
     JSON.stringify(model.doStreamCalls[0]?.tools),
     /remember|conversation|retire_memory/
   )
-  assert.ok(result.usage.steps <= 14)
+  assert.ok(result.usage.steps <= 18)
 })
 
 test('a rewrite streams its target, and only a reviewed lasting request becomes a wish', async () => {

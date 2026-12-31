@@ -43,6 +43,7 @@ export function scriptedModel(calls: [string, object][], verdict = {}) {
             wrongAnswers: [],
             gradedSolutions: [],
             unclear: [],
+            missing: [],
             inventedCloseness: [],
             approvedAdditions: [0],
             approvedRetirements: [],

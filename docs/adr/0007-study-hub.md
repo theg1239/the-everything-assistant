@@ -20,6 +20,9 @@ The hub should say what matters to one student today. Fixed sections cannot, so 
 - A changing number typed by hand is refused, even if it appears nowhere in the records.
 - A letter is read hours later, so it uses dates, not "in 4 days 2 hr".
 - Code checks only what is exact: names of facts, formulas, links, images and HTML. Whether a claim, note or sentence is right is the reviewing model's decision, never a word list.
+- The letter is the whole day, not one problem. It used to be held to one subject and 60 words, so a night with low attendance left out two assignments. The reviewer now lists what the student needs and the letter leaves out, and that earns one more try.
+- The writer knows when the letter is read. In the afternoon it is about tonight and tomorrow.
+- A letter also gives something that is not in the records, such as the forecast, an event or an idea from a course. The writer picks it. Web searches are still built from the course name and one of three topics, so nothing personal can reach a search engine. The campus question goes only to our own knowledge base, and the forecast is for a fixed place.
 - A run stops at a limit of tokens the model has not seen before. Repeated input comes from the provider's cache, and counting it threw good pages away after one correction. A review does not use up a step.
 - Unclear wording gets one more try and never costs the student the page (`lib/dream/agent.ts`).
 

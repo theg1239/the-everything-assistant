@@ -1026,7 +1026,7 @@ export const GUIDES: readonly Guide[] = [
           {
             type: 'paragraph',
             content:
-              'VIT Vellore holds two major annual fests: riviera, a 4-day cultural fest on 11 to 14 february 2027, and gravitas, a 3-day technical fest in the fall semester.',
+              'the two big ones are riviera, a 4-day cultural fest on 11 to 14 february 2027, and gravitas, a 3-day technical fest in the fall semester. yantra is a smaller technical fest in the winter semester, with hackathons and workshops run by clubs. the last one was 7 to 15 february 2026, and the 2027 dates are not out.',
           },
         ],
       },

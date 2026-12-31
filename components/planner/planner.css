@@ -7,7 +7,7 @@
   overflow: hidden auto;
   padding: .5rem 1rem 2rem;
 }
-.plan-courses {display: grid; align-content: start; gap: .75rem; min-width: 0}
+.plan-courses {display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: .75rem; min-width: 0}
 .plan-week {display: flex; flex-direction: column; min-width: 0}
 .plan-sides {display: flex}
 .plan-sides > * {flex: 1}
@@ -64,8 +64,9 @@ select.plan-field, .plan-hours select {
 .plan-results[data-in-place] button {padding-inline: .875rem}
 .plan-results button {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: .625rem;
+  gap: 0 .625rem;
   width: 100%;
   min-height: 2.75rem;
   padding: .5rem .75rem;
@@ -156,6 +157,7 @@ select.plan-field, .plan-hours select {
 .plan-chip:hover {color: hsl(var(--foreground))}
 .plan-chip[aria-pressed=true] {color: hsl(var(--foreground)); background-color: hsl(var(--primary) / .24)}
 .plan-chip[data-closed] {opacity: .5; text-decoration: line-through}
+.plan-faculty[data-closed] {opacity: .6}
 
 .plan-bar {display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; min-height: 2.75rem; margin-bottom: .75rem}
 .plan-said {flex: 1 1 14rem; color: hsl(var(--muted-foreground))}
@@ -234,7 +236,7 @@ button.week-day:hover {color: hsl(var(--foreground)); background-color: hsl(var(
 .week-class strong {display: -webkit-box; overflow: hidden; font-weight: 500; -webkit-box-orient: vertical; -webkit-line-clamp: 2}
 .week-class span {overflow: hidden; opacity: .8; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap}
 .week-class strong[aria-hidden] {display: none}
-@media (max-width: 1023px) {
+@media (width < 64rem) {
   .week-class strong {display: none}
   .week-class strong[aria-hidden] {display: block}
 }
@@ -244,14 +246,14 @@ button.week-day:hover {color: hsl(var(--foreground)); background-color: hsl(var(
 .week-class:is(:hover,:focus-visible) {filter: brightness(1.12)}
 .week-try {border: 1.5px dashed hsl(var(--primary)); pointer-events: none}
 
-@media (max-width: 1023px) {
+@media (width < 64rem) {
   .week-grid {grid-template-columns: 2.25rem repeat(5, minmax(0, 1fr)); gap: 0 .1875rem}
   .week-hours span {font-size: .6875rem}
   .week-class {inset-inline: 2px; padding: .25rem .3125rem; font-size: .75rem}
   .week-class span {font-size: .625rem}
   .week-class[data-lab] strong::after {content: none}
 }
-@media (min-width: 1024px) {
+@media (width >= 64rem) {
   .planner {
     grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
     gap: 0 1.5rem;

@@ -9,7 +9,7 @@ VTOP is the university's own portal. It locks an account after repeated wrong pa
 **Pace** (`lib/campus/pace.ts`)
 
 - Nothing is read again while it is still likely to be right.
-- Opening the app never starts a second visit within three hours, unless a record was never read at all. Pressing refresh reads at most once every ten minutes.
+- Opening the app never starts a second visit within three hours, unless a record was never read at all. Pressing refresh reads at most once every ten minutes, or three when the last visit left a part unread.
 - A question about something never read, or too old to trust, is read at once even if VTOP was just opened for something else. If that same read just failed, it waits three minutes and says so, or shows the older record with its time.
 - The chat is told which saved records are out of date, so it reads those again only when a question is about them. Files for a course the student does not take are refused without a visit.
 - A question that needs VTOP reads that record first and answers. The same sign in then reads whatever else is due (`lib/campus/query.ts`), so the next question needs no visit. It stops after 25 seconds, because a Worker gets about 30 once the reply ends. What it did not reach is not marked as failed.

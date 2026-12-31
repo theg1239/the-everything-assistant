@@ -603,6 +603,10 @@
   background-color: hsl(var(--popover));
   box-shadow: var(--shadow-lift);
 }
+@media (pointer: coarse) {
+  .chat-latest {transition: opacity 200ms, visibility 200ms}
+  .chat-latest[data-still] {visibility: hidden; opacity: 0}
+}
 .chat-form {width: 100%}
 .home-composer {
   position: relative;

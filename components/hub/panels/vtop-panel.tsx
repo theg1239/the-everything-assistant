@@ -6,7 +6,7 @@ import { timestamp } from '../schedule'
 import { listHubCapabilities } from '@/lib/hub/capabilities'
 
 const commands = listHubCapabilities().filter(
-  item => item.command !== 'sync' && item.command === item.cliCommand
+  item => !['sync', 'syllabus'].includes(item.command) && item.command === item.cliCommand
 )
 
 interface Props {

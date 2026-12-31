@@ -109,6 +109,8 @@ function combine(choices: Layout[][], max: number) {
   return { found, more: found.length >= max || steps > maxSteps }
 }
 
+const freely = (pick: Pick) => layoutsOf({ ...pick, slots: [], labs: [] }, anyHours)
+
 function problemOf(picks: Pick[], choices: Layout[][], hours: Hours): Plan['problem'] {
   const none = picks.filter((_, i) => !choices[i]!.length)
   if (none.length) {
@@ -125,7 +127,11 @@ function problemOf(picks: Pick[], choices: Layout[][], hours: Hours): Plan['prob
     for (let j = i + 1; j < picks.length; j++)
       if (!combine([choices[i]!, choices[j]!], 1).found.length)
         return {
-          text: `${picks[i]!.title} and ${picks[j]!.title} always clash.`,
+          text: `${picks[i]!.title} and ${picks[j]!.title} ${
+            combine([freely(picks[i]!), freely(picks[j]!)], 1).found.length
+              ? 'clash with these hours or choices.'
+              : 'always clash.'
+          }`,
           codes: [picks[i]!.code, picks[j]!.code],
         }
   const without = picks.filter(
@@ -148,19 +154,23 @@ function problemOf(picks: Pick[], choices: Layout[][], hours: Hours): Plan['prob
   }
 }
 
-export function openSlots(picks: Pick[], hours: Hours, code: string) {
-  const at = picks.findIndex(pick => pick.code === code)
-  if (at < 0) return new Set<string>()
-  const others = picks.filter((_, i) => i !== at).map(pick => layoutsOf(pick, hours))
+export function openChoices(picks: Pick[], hours: Hours, code: string) {
   const open = new Set<string>()
+  const faculty = new Set<string>()
+  const at = picks.findIndex(pick => pick.code === code)
+  if (at < 0) return { open, faculty }
+  const others = picks.filter((_, i) => i !== at).map(pick => layoutsOf(pick, hours))
   for (const layout of layoutsOf({ ...picks[at]!, slots: [], labs: [] }, hours)) {
-    const { slot, lab } = layout.placed.sections[0]!
-    if (open.has(slot) && (!lab || open.has(lab.slot))) continue
+    const { sections } = layout.placed
+    const { slot, lab } = sections[0]!
+    const known = open.has(slot) && (!lab || open.has(lab.slot))
+    if (known && sections.every(section => faculty.has(section.faculty))) continue
     if (!combine([[layout], ...others], 1).found.length) continue
     open.add(slot)
     if (lab) open.add(lab.slot)
+    for (const section of sections) faculty.add(section.faculty)
   }
-  return open
+  return { open, faculty }
 }
 
 export function planWeeks(picks: Pick[], hours: Hours): Plan {

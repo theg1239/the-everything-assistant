@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import type { Segment } from './interactive-answer'
 import { ChatMarkdown } from './chat-markdown'
+import { PartBoundary } from './part-boundary'
 import { SourceUrlPart } from './message-parts/source-url-part'
 import { AnswerMusic } from './music/answer-music'
 import { MessageActions } from './message-actions'
@@ -156,13 +157,19 @@ const PureMessageBubble = ({
 
             if (segment.type === 'tools' && segment.toolCalls && segment.toolCalls.length > 0) {
               return (
-                <ToolCallDisplay
+                <PartBoundary
                   key={`tools-${idx}-${segment.toolCalls[0]?.toolCallId || idx}`}
-                  toolCalls={segment.toolCalls}
-                  onLoginClick={onLoginClick}
-                  onPlacementSearch={onPlacementSearch}
-                  maximizedItem={maximizedItem}
-                />
+                  fallback={
+                    <p className="text-sm text-muted-foreground">reload to see this card</p>
+                  }
+                >
+                  <ToolCallDisplay
+                    toolCalls={segment.toolCalls}
+                    onLoginClick={onLoginClick}
+                    onPlacementSearch={onPlacementSearch}
+                    maximizedItem={maximizedItem}
+                  />
+                </PartBoundary>
               )
             }
 
@@ -206,14 +213,16 @@ const PureMessageBubble = ({
               )
             )
             return (
-              <Suspense fallback={prefix}>
-                <InteractiveAnswer
-                  id={message.id}
-                  segments={segments}
-                  render={render}
-                  ask={message.metadata?.sharedHistory ? undefined : onAsk}
-                />
-              </Suspense>
+              <PartBoundary fallback={prefix}>
+                <Suspense fallback={prefix}>
+                  <InteractiveAnswer
+                    id={message.id}
+                    segments={segments}
+                    render={render}
+                    ask={message.metadata?.sharedHistory ? undefined : onAsk}
+                  />
+                </Suspense>
+              </PartBoundary>
             )
           }
           return segments.map(render)

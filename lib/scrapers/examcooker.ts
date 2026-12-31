@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import type { Paper, PaperQuery } from '../papers/search'
+import { heldIn } from '../papers/held-in'
 import { examsIn, labelHasExamType } from './exam-type'
 
 const SOURCE = 'ExamCooker'
@@ -379,11 +380,7 @@ function filterByRequestedParams(papers: Paper[], examType?: string, year?: stri
   }
 
   if (year) {
-    const desiredYear = year.trim()
-    filtered = filtered.filter(paper => {
-      const fields = [paper.year, paper.metadata, paper.title]
-      return fields.some(field => field && field.includes(desiredYear))
-    })
+    filtered = filtered.filter(paper => heldIn(year, paper.title, paper.metadata, paper.year))
   }
 
   return filtered

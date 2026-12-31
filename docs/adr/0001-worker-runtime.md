@@ -19,6 +19,7 @@ The site moved from a Node host to Cloudflare Workers. One isolate serves many r
 **Node only pieces**
 
 - The Worker has no `public/` folder on disk. `lib/scrapers/placement-scraper.ts` reads the file on Node and fetches it elsewhere.
+- A Worker refuses the fetch option `redirect: 'error'` and throws. `lib/fetch-direct.ts` asks for `manual` and refuses the redirect itself. Use it wherever a file must come from the address we checked.
 - `lib/mcp-server.ts` reaches `node:dns` with `getBuiltinModule`, so bundlers do not try to resolve it.
 - Zod's compiler tries `Function()`, which the page's policy blocks. `instrumentation-client.ts` turns it off.
 - React Compiler is switched on in `vite.config.mts`. The Next option does nothing in this build.

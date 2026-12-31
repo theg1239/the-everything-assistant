@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { planHash, readPlanHash } from '../lib/planner/link'
-import { courseLists, readOffered, type Section } from '../lib/planner/offered'
-import { anyHours, openSlots, planWeeks, type Pick } from '../lib/planner/plan'
+import { courseLists, isListed, readOffered, type Section } from '../lib/planner/offered'
+import { anyHours, openChoices, planWeeks, type Pick } from '../lib/planner/plan'
 import { planFromRequest } from '../lib/planner/request'
 import { isSlot, meetingsOf, slotNames } from '../lib/planner/slots'
 
@@ -68,14 +68,28 @@ test('hours and days off are kept, and the reason is given when nothing fits', (
     anyHours
   )
   assert.deepEqual(clash.problem, { text: 'os and cn always clash.', codes: ['os', 'cn'] })
+  const late = planWeeks([os, pick('cn', [section('A1', 'Nair'), section('A2', 'Nair')])], {
+    ...anyHours,
+    from: 9 * 60,
+  })
+  assert.equal(late.problem!.text, 'os and cn clash with these hours or choices.')
 })
 
-test('slots that leave no whole timetable are closed', () => {
+test('slots and people that leave no whole timetable are closed', () => {
   const picks = [
-    pick('os', [section('A1', 'Rao'), section('B1', 'Rao')]),
+    pick('os', [section('A1', 'Rao'), section('B1', 'Iyer')]),
     pick('cn', [section('A1', 'Nair')]),
   ]
-  assert.deepEqual([...openSlots(picks, anyHours, 'os')], ['B1'])
+  const { open, faculty } = openChoices(picks, anyHours, 'os')
+  assert.deepEqual([...open], ['B1'])
+  assert.deepEqual([...faculty], ['Iyer'])
+})
+
+test('only the published semester has sections', () => {
+  for (const asked of ['winter', 'winter 2026-27', 'winter 2027', '2026-27'])
+    assert.ok(isListed(asked), asked)
+  for (const asked of ['fall', 'upcoming fall 2027', 'winter 2025-26', 'summer 2027'])
+    assert.ok(!isListed(asked), asked)
 })
 
 test('every published section has known slots and no course appears twice', () => {

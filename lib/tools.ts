@@ -13,7 +13,7 @@ import {
   searchCourseCatalog,
 } from './course-map'
 import { getCourseData, loadOffered, School } from './ffcs-tool'
-import { courseLists, listedSemester } from './planner/offered'
+import { courseLists, isListed, listedSemester } from './planner/offered'
 import { planFromRequest } from './planner/request'
 import { weekdays } from './planner/slots'
 import { createKnowledgeTools } from './knowledge-tools'
@@ -435,8 +435,16 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
         school: z.enum(SCHOOL_VALUES).describe(descriptions.getCourseInfo.school),
         courseQuery: z.string().trim().min(1).describe(descriptions.getCourseInfo.courseQuery),
         slot: z.string().optional().describe(descriptions.getCourseInfo.slot),
+        semester: z.string().max(40).optional().describe(descriptions.getCourseInfo.semester),
       }),
-      execute: async ({ school, courseQuery, slot }) => {
+      execute: async ({ school, courseQuery, slot, semester }) => {
+        if (semester && !isListed(semester))
+          return {
+            success: true,
+            found: false,
+            message: `Sections for ${semester} are not published. Only ${listedSemester} is listed, so offer that instead of showing it.`,
+            results: [],
+          }
         try {
           const { allCourses } = await getCourseData(school)
           const needle = courseQuery.toLowerCase()
@@ -493,6 +501,8 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           return {
             success: true,
             message: `Found ${results.length} matching ${listedSemester} section(s).`,
+            school: school.toUpperCase(),
+            semester: listedSemester,
             results,
           }
         } catch (error) {

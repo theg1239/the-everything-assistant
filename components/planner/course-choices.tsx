@@ -10,11 +10,13 @@ const toggled = (list: string[], value: string) =>
 export function CourseChoices({
   pick,
   open,
+  faculty,
   onChange,
   onPreview,
 }: {
   pick: Pick
   open: Set<string>
+  faculty: Set<string>
   onChange: (part: Partial<Record<Part, string[]>>) => void
   onPreview: (meetings: Meeting[]) => void
 }) {
@@ -75,9 +77,18 @@ export function CourseChoices({
                     type="button"
                     className="plan-faculty"
                     aria-pressed={place > 0}
+                    data-closed={!faculty.has(name) || undefined}
+                    title={faculty.has(name) ? undefined : 'clashes with your other courses'}
                     onClick={() => onChange({ faculty: toggled(pick.faculty, name) })}
                   >
-                    <span className="min-w-0 flex-1">{name}</span>
+                    <span className="min-w-0 flex-1">
+                      {name}
+                      {place > 0 && !faculty.has(name) && (
+                        <small className="block text-muted-foreground">
+                          clashes with your other courses
+                        </small>
+                      )}
+                    </span>
                     <span className="plan-times">{times.join(', ')}</span>
                     <span className="plan-place">{place || ''}</span>
                   </button>

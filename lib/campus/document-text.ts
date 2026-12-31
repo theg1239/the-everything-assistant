@@ -1,4 +1,5 @@
 import { type VtopFile } from '@/lib/vtop-schema'
+import { fetchDirect } from '@/lib/fetch-direct'
 import { vtopProxyBaseUrl } from '@/lib/vtop-proxy'
 
 const maxBytes = 3 * 1024 * 1024
@@ -48,7 +49,7 @@ export async function documentText(file: VtopFile, signal: AbortSignal) {
     !url.pathname.startsWith('/files/' + encodeURIComponent(file.id) + '/')
   )
     return null
-  const response = await fetch(url, { redirect: 'error', signal })
+  const response = await fetchDirect(url, { signal })
   if (!response.ok || !response.body || Number(response.headers.get('content-length')) > maxBytes) {
     await response.body?.cancel()
     return null

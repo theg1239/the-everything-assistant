@@ -135,7 +135,7 @@ const hints: Record<string, string> = {
   details: 'what for',
 }
 
-export function RequestForm({ card, send }: { card: TaskCard; send: Send }) {
+export function RequestForm({ id, card, send }: { id: string; card: TaskCard; send: Send }) {
   const fields = card.fields ?? []
   const [values, set] = useState(() => Object.fromEntries(fields.map(f => [f.name, f.value])))
   const read = (form: HTMLFormElement) => {
@@ -203,7 +203,7 @@ export function RequestForm({ card, send }: { card: TaskCard; send: Send }) {
 
   return (
     <form
-      id={'request-' + card.taskId}
+      id={id}
       method="dialog"
       onInput={e => set(read(e.currentTarget))}
       onSubmit={e => {

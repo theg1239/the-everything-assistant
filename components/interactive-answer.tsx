@@ -1,6 +1,7 @@
 'use client'
 
-import { Component, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { PartBoundary } from './part-boundary'
 import { parseAnswer, type Block } from '@/lib/answers/parse'
 import type { ToolCall } from '@/lib/chat-message'
 
@@ -17,16 +18,6 @@ type Props = {
   segments: Segment[]
   render: (segment: Segment, index: number) => ReactNode
   ask?: (text: string) => void
-}
-
-export class PartBoundary extends Component<{ children: ReactNode; fallback: string }> {
-  override state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  override render() {
-    return this.state.failed ? this.props.fallback : this.props.children
-  }
 }
 
 export default function InteractiveAnswer({ id, segments, render, ask }: Props) {

@@ -53,7 +53,12 @@ export const requestInput = z.object({
   toTime: z.iso.time({ precision: -1 }).optional(),
 })
 const taskId = z.string().regex(/^[\w-]{16}$/)
-export const continueInput = z.object({ taskId, answer: words.optional() })
+export const requestChanges = requestInput.omit({ kind: true })
+export const continueInput = z.object({
+  taskId,
+  answer: words.optional(),
+  changes: requestChanges.optional(),
+})
 export const intent = z.union([recordInput, fileInput, requestInput])
 export type Intent = z.infer<typeof intent>
 

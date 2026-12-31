@@ -7,8 +7,8 @@ import { ToolCallDisplay } from '../components/tool-call-display'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveOptions } from '../lib/vtop-resolve'
-import { formError, formFields } from '../lib/vtop-forms'
-import { continueInput, requestInput } from '../lib/vtop-contract'
+import { changedFields, formError, formFields } from '../lib/vtop-forms'
+import { continueInput, requestInput, type TaskCard } from '../lib/vtop-contract'
 import { modelView } from '../lib/vtop-tool'
 
 test('ambiguous names wait, exact timetable names win, and module filters keep every match', async () => {
@@ -60,6 +60,29 @@ test('model inputs cannot authorize a write. impossible dates and incomplete dra
   assert.ok(formError(fields))
   assert.equal(fields[0]?.value, 'HT')
   assert.equal(requestInput.safeParse({ kind: 'leave', fromDate: '2027-02-30' }).success, false)
+})
+
+test('a change asked for in chat touches only that field and needs a real option', () => {
+  const fields = formFields(
+    { kind: 'leave', place: 'home', reason: 'visit', type: 'ht', toTime: '19:00' },
+    {
+      success: true,
+      tables: [
+        {
+          headers: [],
+          rows: [
+            ['leaveCode', 'HT', 'HOME TOWN'],
+            ['leaveCode', 'EL', 'EMERGENCY'],
+          ],
+        },
+      ],
+    }
+  )
+  const before = Object.fromEntries(fields.map(f => [f.name, f.value]))
+  assert.equal(before.leaveCode, 'HT')
+  assert.deepEqual(changedFields(fields, { toTime: '17:00' }), { ...before, toTime: '17:00' })
+  assert.equal(changedFields(fields, { type: 'emergency' }).leaveCode, 'EL')
+  assert.equal(changedFields(fields, { type: 'holiday' }).leaveCode, '')
 })
 
 async function display(toolName: string, result: Record<string, unknown>) {
@@ -273,7 +296,17 @@ test(
       action: 'review',
       fields: { ...fields, reason: 'family visit' },
     })
-    const confirm = () => changeTask(ctx, start.taskId, final!.revision, { action: 'submit' })
+    const { vtopTools } = await import('../lib/vtop-tool')
+    const { continueVTOP } = vtopTools(userId)
+    let revised
+    for await (const card of continueVTOP.execute!(
+      { taskId: start.taskId, changes: { toTime: '17:00' } },
+      { toolCallId: 'change', messages: [], context: {} }
+    ) as AsyncIterable<TaskCard>)
+      revised = card
+    assert.equal(revised?.status, 'review', JSON.stringify(revised))
+    assert.equal(modelView(revised!).fields?.['return time'], '17:00')
+    const confirm = () => changeTask(ctx, start.taskId, revised!.revision, { action: 'submit' })
     await Promise.all([confirm(), confirm()])
     const card = (await getTask(userId, start.taskId))?.state.card
     assert.equal(card?.status, 'submitted', JSON.stringify(card))

@@ -2,7 +2,7 @@ import { Busy, Thinking } from '@/components/ui/pending'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronUp } from '@/components/icons'
 import { MessageBubble, type MaximizedItem } from '@/components/message-bubble'
-import type { AppUIMessage } from '@/lib/chat-message'
+import { messageTools, type AppUIMessage } from '@/lib/chat-message'
 import { FollowUpSuggestions } from '@/components/follow-up-suggestions'
 import { Button } from '@/components/ui/button'
 
@@ -21,6 +21,14 @@ type ScrollAnchor = { container: HTMLElement; fromBottom: number }
 const restoreScrollAnchor = ({ container, fromBottom }: ScrollAnchor) => {
   container.scrollTop = container.scrollHeight - fromBottom
 }
+
+const unseen = ['knowledgeBase', 'saveMemory', 'webSearch', 'web_search', 'webExtract']
+const shownBy = (message: AppUIMessage) =>
+  messageTools(message)
+    .filter(tool => tool.result && !unseen.includes(tool.toolName))
+    .map(tool => tool.toolName + ' ' + JSON.stringify(tool.result).slice(0, 2500))
+    .join('\n')
+    .slice(0, 5000)
 
 interface VirtualizedMessagesProps {
   messages: AppUIMessage[]
@@ -183,6 +191,7 @@ export const VirtualizedMessages = memo(
                   onSuggestionClick && (
                     <FollowUpSuggestions
                       lastAssistantMessage={lastAssistantMessage}
+                      shown={shownBy(visibleMessages[lastAssistantIndex]!)}
                       lastUserMessage={lastUserMessage}
                       conversationHistory={conversationHistory}
                       onSuggestionClick={onSuggestionClick}

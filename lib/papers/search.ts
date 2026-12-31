@@ -66,7 +66,8 @@ export async function searchPapers(course: string, examType?: string, year?: str
   )
   const papers = new Map<string, Paper>()
   for (const paper of results.flatMap(result => result.papers ?? [])) {
-    if (isWebUrl(paper.url) && !papers.has(paper.url)) papers.set(paper.url, paper)
+    if (isWebUrl(paper.url) && !papers.has(paper.url)) 
+      papers.set(paper.url, { ...paper, examType: paper.examType.replace(/^unknown$/i, '') })
   }
   return {
     codes: query.codes,

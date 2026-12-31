@@ -4,6 +4,17 @@ import lists from '@/public/ffcs/lists.json'
 export const courseLists = lists.lists
 export const listedSemester = lists.semester
 
+export function isListed(semester: string) {
+  const asked = semester.toLowerCase()
+  const season = /\b(fall|winter|summer)\b/.exec(asked)?.[0]
+  const years = asked.match(/\b20\d\d\b/g)
+  const [first] = listedSemester.match(/20\d\d/)!
+  return (
+    (!season || listedSemester.includes(season)) &&
+    (!years || years.some(year => year === first || Number(year) === Number(first) + 1))
+  )
+}
+
 export type Section = {
   faculty: string
   slot: string

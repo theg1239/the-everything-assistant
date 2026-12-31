@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { shouldRead } from '../lib/campus/pace'
+import { askWait, shouldRead } from '../lib/campus/pace'
 
 const now = Date.parse('2026-12-30T12:00:00Z')
 const ago = (minutes: number) => new Date(now - minutes * 60_000)
@@ -32,4 +32,10 @@ test('asking about a second thing right after the first still gets an answer', (
     shouldRead('marks', { at: ago(1500), visited: ago(1), asked: true, failed: true }, now),
     false
   )
+})
+
+test('refresh opens again sooner when a part failed', () => {
+  assert.equal(askWait(ago(4).toISOString(), true, now), 0)
+  assert.ok(askWait(ago(2).toISOString(), true, now) > 0)
+  assert.ok(askWait(ago(4).toISOString(), false, now) > 0)
 })

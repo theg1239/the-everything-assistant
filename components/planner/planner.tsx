@@ -19,7 +19,7 @@ import {
 import { courseLists, readOffered, type Offered } from '@/lib/planner/offered'
 import {
   anyHours,
-  openSlots,
+  openChoices,
   planWeeks,
   type Hours,
   type Pick,
@@ -142,10 +142,7 @@ export function Planner() {
   const wanted = useDeferredValue(picks)
   const hours: Hours = current.hours
   const { weeks, more, problem } = useMemo(() => planWeeks(wanted, hours), [wanted, hours])
-  const open = useMemo(
-    () => (active ? openSlots(wanted, hours, active) : new Set<string>()),
-    [wanted, hours, active]
-  )
+  const open = useMemo(() => openChoices(wanted, hours, active ?? ''), [wanted, hours, active])
   const titles = useMemo(() => new Map(picks.map(pick => [pick.code, pick.title])), [picks])
   const shown = Math.min(at, Math.max(0, weeks.length - 1))
   const week = weeks[shown]
@@ -331,7 +328,7 @@ export function Planner() {
                   {on && pick && !course.slot && (
                     <CourseChoices
                       pick={pick}
-                      open={open}
+                      {...open}
                       onChange={part => changeCourse(course.code, part)}
                       onPreview={setPreview}
                     />

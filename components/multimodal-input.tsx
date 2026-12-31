@@ -104,7 +104,11 @@ const PureMultimodalInput = ({
       if (textareaRef.current === document.activeElement || inputStore.getState().input) {
         warmChatMarkdown()
       }
-      if (autoFocus && window.innerWidth >= 768) {
+      if (
+        autoFocus &&
+        window.innerWidth >= 768 &&
+        !document.querySelector('a:focus-visible, button:focus-visible')
+      ) {
         autoFocusing.current = true
         textareaRef.current.focus()
         autoFocusing.current = false

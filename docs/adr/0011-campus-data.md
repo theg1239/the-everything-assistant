@@ -11,6 +11,7 @@
 
 - A title is looked up by the codes it matches as well as its words. The collections spell titles differently, so words alone missed most papers for some courses.
 - One file can hold several exams. It is listed under each of them.
+- A collection may file a paper under a whole academic year. A search for 2025 finds the winter of 2024-25 and not its fall (`lib/papers/held-in.ts`). When the term is unknown, either year finds it.
 - All sources are searched at once. One that fails is named and the others still answer.
 - People often leave out the last letter of a code, so `BCSE302` finds `BCSE302L`.
 - Our own uploads are stored as `CAT-1`, callers send `cat1`. Labels are compared by letters and digits.
@@ -31,6 +32,14 @@
 - The same offer can appear in several monthly files and is counted once.
 - One file has no dates, so it is used only when no year was asked for.
 - The files are UTF-8 with ordinary spaces. Convert a new sheet before adding it.
+
+**Fees and admission** (`lib/knowledge-base.ts`)
+
+- Figures come from the official pages and circulars, with their year. A figure nobody published, such as a closing rank for a category, is said to be unpublished.
+
+**Sections**
+
+- Section lists exist for one semester at a time. Asked about another, the lookup says they are not out instead of showing the wrong ones (`isListed` in `lib/planner/offered.ts`).
 
 **Faculty**
 

@@ -1,5 +1,6 @@
 import type { experimental_MCPClient as MCPClient } from '@ai-sdk/mcp'
 import type { ToolSet } from 'ai'
+import { fetchDirect } from './fetch-direct'
 import type { MCPClientConfig, MCPTransportType } from './mcp-config'
 import {
   MAX_MCP_SERVERS_PER_REQUEST,
@@ -49,7 +50,7 @@ function createGuardedFetch(origin: string): typeof fetch {
       ? AbortSignal.any([init.signal, controller.signal])
       : controller.signal
     try {
-      return await fetch(input, { ...init, signal, redirect: 'error' })
+      return await fetchDirect(input, { ...init, signal })
     } finally {
       clearTimeout(timer)
     }

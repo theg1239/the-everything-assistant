@@ -45,7 +45,13 @@ export function SyncBuilding({
   now: number
 }) {
   const { parts, visitedAt } = state.sync
-  const wait = Math.ceil(askWait(visitedAt, now) / 60_000)
+  const wait = Math.ceil(
+    askWait(
+      visitedAt,
+      Object.values(parts).some(part => part.error),
+      now
+    ) / 60_000
+  )
   return (
     <div className="sync-building">
       <i aria-hidden className="roof" />

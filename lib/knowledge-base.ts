@@ -86,48 +86,32 @@ faculty: 60+ members
 accreditations: aacsb member, nba accredited
 international partnerships: 50+ universities
 
-## ADMISSION PROCESS 2024-25 (DETAILED)
+## ADMISSION PROCESS
 
-### viteee (vit engineering entrance examination)
-- exam mode: computer-based test (cbt)
-- duration: 2 hours 30 minutes
-- total questions: 125 (physics: 40, chemistry: 40, mathematics: 40, english: 5)
-- marking scheme: +1 for correct, -1 for incorrect, 0 for unanswered
-- exam dates in 2024: april 15 - may 15, 2024
-- application period: october 2023 - february 2024
-- application fee: ₹1,150 (general), ₹575 (sc/st/pwd)
-- admit card: march 2024
-- results: may 2024
-- counseling: june-july 2024
+### viteee 2027 (b.tech entrance exam)
+from the official site, https://viteee.vit.ac.in, read on 31 december 2026. dates are tentative.
+- exam: 27 april to 2 may 2027, computer-based, in english, 2 hours
+- applications: until about the end of march 2027. the fee is not refundable
+- 100 questions: mathematics or biology 40, physics 25, chemistry 25, english 5, aptitude 5
+- time per section: mathematics or biology 50 minutes, physics 30, chemistry 30, english and aptitude 10
+- marking: +4 for a right answer, -1 for a wrong one, 0 if left blank
 
-### eligibility criteria
-- qualification: 12th standard or equivalent
-- subjects: physics, chemistry, mathematics (english mandatory)
-- minimum marks: 60% aggregate in pcm (55% for sc/st/pwd)
-- age limit: born on or after july 1, 2003
-- attempts: no limit on attempts
-- improvement candidates: eligible
+### b.tech eligibility for 2027
+- born on or after 1 july 2004
+- 60% overall in physics, chemistry and mathematics or biology in class 12, and at least 50% in mathematics or biology itself
+- 50% overall for sc/st applicants and for applicants from jammu and kashmir, ladakh and the northeastern states
+- mathematics applicants can take every b.tech programme. biology applicants can take only biology-related ones, such as biotechnology and bioinformatics
+- no management quota and no lateral entry
 
-### admission categories & fee structure 2024-25
-category 1 (viteee rank 1-20,000), 2024-25 figures:
-- tuition fee: ₹2,05,000/year
-- total program cost: ₹8,20,000 (4 years)
-- seats: 40% of total intake
+### viteee rank, cutoffs and categories
+counselling goes strictly by viteee rank. a student picks campus, programme and fee category from what is still open at their turn. the rank needed differs every year by branch, campus and category, and no official cutoff or rank range is published. nobody can promise a branch or category for a rank before counselling. the category changes only the fee. once allotted, branch, campus and category cannot be changed.
 
-category 2 (viteee rank 20,001-50,000), 2024-25 figures:
-- tuition fee: ₹3,25,000/year  
-- total program cost: ₹13,00,000 (4 years)
-- seats: 35% of total intake
-
-category 3 (viteee rank 50,001+), 2024-25 figures:
-- tuition fee: ₹4,95,000/year
-- total program cost: ₹19,80,000 (4 years)
-- seats: 20% of total intake
-
-category 4 (management quota), 2024-25 figures:
-- tuition fee: ₹5,50,000/year
-- total program cost: ₹22,00,000 (4 years)
-- seats: 5% of total intake
+### b.tech tuition fee 2026-27, vellore campus
+per year, from https://vit.ac.in/admission/ug/fee-structure. a refundable caution deposit of ₹5,000 is added in the first year.
+- group a (bioengineering, biotechnology, chemical, civil): category 1 ₹1,73,000, category 2 ₹2,32,000, category 3 ₹3,40,000, category 4 ₹3,65,000, category 5 ₹3,95,000
+- group b (all cse, it, ece, eee, eie, mechanical, mechatronics, aerospace and similar branches): category 1 ₹1,95,000, category 2 ₹3,04,000, category 3 ₹4,02,000, category 4 ₹4,45,000, category 5 ₹4,90,000
+- group c (civil with l&t): category 1 ₹2,07,000, category 2 ₹2,66,000, category 3 ₹3,74,000, category 4 ₹3,99,000, category 5 ₹4,29,000
+categories 1 to 4 count as scholarship categories, category 5 is the full fee, and category 0 pays no tuition. students who joined earlier pay the fee set for their own year.
 
 ## FFCS (FULLY FLEXIBLE CREDIT SYSTEM) - DETAILED
 
@@ -290,11 +274,6 @@ asia-pacific (100+):
 ### hostels & accommodation
 total hostels: 32 blocks
 capacity: 28,000 students
-room types, with prices from an older year (check VTOP or the hostel office for this year's):
-- ac rooms: ₹2,85,000/year (single), ₹2,25,000/year (twin sharing)
-- non-ac rooms: ₹1,65,000/year (single), ₹1,35,000/year (twin sharing)
-- special ac: ₹3,50,000/year (premium single rooms)
-
 facilities per hostel:
 - wi-fi connectivity (100 mbps)
 - common rooms with tv
@@ -303,6 +282,49 @@ facilities per hostel:
 - 24/7 security
 - housekeeping services
 - recreational facilities
+
+### men's hostel and mess fee 2026-27, first year
+from https://vit.ac.in/wp-content/uploads/2026/06/MH-First-Year-FEE-structure-Indian-NRI-FOREIGN-Category-2026-27.pdf, indian category. these are room and mess for the whole year. everyone also pays ₹15,000 admission fee (not refundable) and ₹15,000 caution deposit (refundable). laundry is included, up to 44 washes. mess type can change monthly. moving to a costlier mess costs the full difference in the fall semester and half of it in the winter semester. moving down gives no refund. fees rise a little every year. later years and nri fees differ, so check VTOP or the hostel office for those.
+
+regular blocks n and p:
+- 6 bed non-ac: veg ₹1,20,700, non-veg ₹1,30,900, special ₹1,43,600
+- 6 bed ac: veg ₹1,47,100, non-veg ₹1,57,300, special ₹1,70,000
+- 4 bed non-ac: veg ₹1,26,200, non-veg ₹1,36,400, special ₹1,49,100
+- 4 bed ac: veg ₹1,56,300, non-veg ₹1,66,500, special ₹1,79,200
+- 3 bed non-ac: veg ₹1,33,400, non-veg ₹1,43,600, special ₹1,56,300
+- 3 bed ac: veg ₹1,70,200, non-veg ₹1,80,400, special ₹1,93,100
+- 2 bed non-ac: veg ₹1,40,900, non-veg ₹1,51,100, special ₹1,63,800
+- 2 bed ac: veg ₹1,77,500, non-veg ₹1,87,700, special ₹2,00,400
+
+deluxe block q, all ac:
+- 8 bed: veg ₹1,57,800, non-veg ₹1,68,000, special ₹1,80,700
+- 6 bed: veg ₹1,68,300, non-veg ₹1,78,500, special ₹1,91,200
+- 4 bed: veg ₹1,80,000, non-veg ₹1,90,200, special ₹2,02,900
+- 3 bed: veg ₹1,96,600, non-veg ₹2,06,800, special ₹2,19,500
+- 2 bed: veg ₹2,11,900, non-veg ₹2,22,100, special ₹2,34,800
+
+### ladies hostel and mess fee 2026-27, first year
+from https://vit.ac.in/wp-content/uploads/2026/05/First-year-2026-27.pdf, indian category. these are room and mess for the whole year. everyone also pays ₹15,000 admission fee (not refundable) and ₹15,000 caution deposit (refundable). laundry is included, up to 44 washes. mess type can change monthly. moving to a costlier mess costs the full difference in the fall semester and half of it in the winter semester. moving down gives no refund. fees rise a little every year. later years and nri fees differ, so check VTOP or the hostel office for those.
+
+undergraduate:
+- b block 4 bed non-ac: veg ₹1,26,200, non-veg ₹1,36,400, special ₹1,49,100
+- f block 6 bed ac, bunk beds: veg ₹1,47,100, non-veg ₹1,57,300, special ₹1,70,000
+- f block 4 bed ac, bunk beds: veg ₹1,56,300, non-veg ₹1,66,500, special ₹1,79,200
+- g block 6 bed non-apartment: veg ₹1,93,200, non-veg ₹2,03,400, special ₹2,16,100
+- g block 4 bed non-apartment: veg ₹2,05,700, non-veg ₹2,15,900, special ₹2,28,600
+- g block 3 bed non-apartment: veg ₹2,19,500, non-veg ₹2,29,700, special ₹2,42,400
+- g block 4 bed apartment: veg ₹2,15,200, non-veg ₹2,25,400, special ₹2,38,100
+- g block 3 bed apartment: veg ₹2,26,500, non-veg ₹2,36,700, special ₹2,49,400
+
+postgraduate:
+- b block 4 bed non-ac: veg ₹1,26,200, non-veg ₹1,36,400, special ₹1,49,100
+- b block 2 bed non-ac: veg ₹1,40,900, non-veg ₹1,51,100, special ₹1,63,800
+- b block 1 bed non-ac: veg ₹1,60,400, non-veg ₹1,70,600, special ₹1,83,300
+- d and f block 4 bed ac, bunk beds: veg ₹1,56,300, non-veg ₹1,66,500, special ₹1,79,200
+- d and f block 1 bed ac: veg ₹2,14,200, non-veg ₹2,24,400, special ₹2,37,100
+- s block 4 bed deluxe: veg ₹1,80,000, non-veg ₹1,90,200, special ₹2,02,900
+- s block 3 bed deluxe: veg ₹1,96,600, non-veg ₹2,06,800, special ₹2,19,500
+- s block 2 bed deluxe: veg ₹2,11,900, non-veg ₹2,22,100, special ₹2,34,800
 
 ### dining facilities
 mess facilities in almost every hostel

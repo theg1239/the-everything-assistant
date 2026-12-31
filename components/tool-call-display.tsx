@@ -203,6 +203,10 @@ export const ToolCallDisplay = memo(function ToolCallDisplay({
     if (current && (current.result !== undefined || tool.result === undefined)) continue
     calls.set(key, tool)
   }
+  const taskOf = (tool: ToolCallInput) => readString(asRecord(tool.result)?.taskId)
+  const lastOf = new Map([...calls].map(([key, tool]) => [taskOf(tool), key]))
+  for (const [key, tool] of calls)
+    if (taskOf(tool) && lastOf.get(taskOf(tool)) !== key) calls.delete(key)
   if (!calls.size) return null
   const quiet = [...calls.values()].filter(readQuietly)
   const labelOf = (tool: ToolCallInput) => lookupLabel(tool.toolName ?? '', commandOf(tool))

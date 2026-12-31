@@ -1,5 +1,6 @@
 import { temporaryId, uploadKey, uploadPath } from './upload-access'
 import { storeUpload } from '@/lib/upload-storage'
+import { fetchDirect } from './fetch-direct'
 import { type VtopFile } from './vtop-schema'
 import { vtopProxyBaseUrl } from './vtop-proxy'
 
@@ -26,7 +27,7 @@ export async function keepFiles(
     bytes += file.size
     if (file.size <= 0 || file.size > 25 * 1024 * 1024 || bytes > 100 * 1024 * 1024)
       throw Error('download too large')
-    const response = await fetch(url, { signal, redirect: 'error' })
+    const response = await fetchDirect(url, { signal })
     if (!response.ok || Number(response.headers.get('content-length')) !== file.size)
       throw Error('download unavailable')
     const data = await response.arrayBuffer()

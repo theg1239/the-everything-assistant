@@ -339,7 +339,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
                   change={book.change}
                   facts={facts}
                   ask={ask}
-                  inspect={fact => setLayer({ fact })}
+                  inspect={fact => setLayer(facts.has(fact) ? { fact } : 'sync')}
                   streaming={!!book.draft}
                 />
               </div>
@@ -523,7 +523,15 @@ export function StudyHub({ initial }: { initial: Initial }) {
           <SyncBuilding state={state} reading={reading} now={now} />
           <button
             className={primary}
-            disabled={paused || busy || askWait(state.sync.visitedAt, now) > 0}
+            disabled={
+              paused ||
+              busy ||
+              askWait(
+                state.sync.visitedAt,
+                ages.some(p => p.error),
+                now
+              ) > 0
+            }
             onClick={() => sync(true)}
           >
             <Busy on={busy}>refresh</Busy>

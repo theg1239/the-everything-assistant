@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import type { Paper, PaperQuery } from '../papers/search'
+import { heldIn } from '../papers/held-in'
 import { labelHasExamType } from './exam-type'
 
 
@@ -39,7 +40,7 @@ export async function searchSharedPapers(
     const courseCode = code.trim().toUpperCase()
     if (!codes.includes(courseCode)) return []
     if (examType && !labelHasExamType(paper.exam, examType)) return []
-    if (year && !paper.year.includes(year)) return []
+    if (year && !heldIn(year, paper.year, paper.semester)) return []
     return {
       courseCode,
       title: title.trim(),

@@ -11,6 +11,7 @@ const messageSchema = z.object({
 const suggestionRequestSchema = z.object({
   assistantMessage: z.string().min(1).max(4000),
   userMessage: z.string().max(4000).optional(),
+  shown: z.string().max(5000).optional(),
   conversationHistory: z.array(messageSchema).max(6).optional(),
 })
 
@@ -33,13 +34,14 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
-    const { assistantMessage, userMessage, conversationHistory } = parsedBody.data
+    const { assistantMessage, userMessage, conversationHistory, shown } = parsedBody.data
 
     const suggestions = await generateFollowUpSuggestions(
       session.user.id,
       assistantMessage,
       userMessage,
-      conversationHistory
+      conversationHistory,
+      shown
     )
 
     return NextResponse.json({ suggestions })

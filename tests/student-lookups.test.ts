@@ -75,7 +75,9 @@ test('a slot matches its class and tutorial together and shows the room', async 
     const result = await card('getCourseInfo', { school, courseQuery, slot })
     assert.equal(result.type, 'records')
     assert.ok(result.data.rows.some(row => row.detail?.includes(room)))
-    assert.ok(result.data.rows.every(row => row.value?.split('+').includes(slot.toUpperCase())))
+    const sections = result.data.rows.filter(row => row.value)
+    assert.ok(sections.every(row => row.value!.split('+').includes(slot.toUpperCase())))
+    assert.match(result.data.rows[0]!.detail!, /^for students who joined /)
   }
 })
 

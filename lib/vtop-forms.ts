@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { TaskCard, requestInput } from './vtop-contract'
+import type { TaskCard, requestChanges, requestInput } from './vtop-contract'
 import type { VtopOption, VtopProxyResult } from './vtop-schema'
 import { indiaDay } from './campus/time'
 
@@ -21,6 +21,42 @@ const labels: Record<string, string> = {
   venue: 'venue',
   eventId: 'event',
   facility: 'facility',
+}
+
+const asked = (input: z.infer<typeof requestChanges>): Record<string, string | undefined> => ({
+  leaveCode: input.type,
+  facility: input.type,
+  visitingPlace: input.place,
+  venue: input.place,
+  reason: input.reason,
+  details: input.reason,
+  fromDate: input.fromDate,
+  fromTime: input.fromTime,
+  toDate: input.toDate,
+  toTime: input.toTime,
+})
+
+const clock = (time: string) =>
+  time.replace(
+    /^(\d{1,2}):(\d{2}) (AM|PM)$/i,
+    (_, h, m, period) =>
+      String((Number(h) % 12) + (period.toUpperCase() === 'PM' ? 12 : 0)).padStart(2, '0') + ':' + m
+  )
+
+const optionFor = (options: VtopOption[], value: string) =>
+  options.find(({ id, label }) =>
+    [id, label, clock(id), clock(label)].some(text => text.toLowerCase() === value.toLowerCase())
+  )
+
+export function changedFields(fields: Fields, changes: z.infer<typeof requestChanges>) {
+  const wanted = asked(changes)
+  return Object.fromEntries(
+    fields.map(({ name, value, options }) => {
+      const next = wanted[name]
+      if (next === undefined) return [name, value]
+      return [name, options ? (optionFor(options, next)?.id ?? '') : next]
+    })
+  )
 }
 
 export function formFields(
@@ -64,18 +100,7 @@ export function formFields(
           'toDate',
           'toTime',
         ]
-  const preset: Record<string, string | undefined> = {
-    leaveCode: input.type,
-    facility: input.type,
-    visitingPlace: input.place,
-    venue: input.place,
-    reason: input.reason,
-    details: input.reason,
-    fromDate: input.fromDate,
-    fromTime: input.fromTime,
-    toDate: input.toDate,
-    toTime: input.toTime,
-  }
+  const preset = asked(input)
   return fields.map(name => {
     const list = options.get(name)
     const value = previous[name] ?? preset[name] ?? ''
@@ -88,9 +113,7 @@ export function formFields(
           : ['reason', 'details', 'visitingPlace', 'venue'].includes(name)
             ? 'text'
             : 'select'
-    const selected = list?.find(
-      o => o.id === value || o.label.toLowerCase() === value.toLowerCase()
-    )
+    const selected = list && optionFor(list, value)
     return {
       name,
       label: labels[name]!,
@@ -170,14 +193,6 @@ export function receipt(command: string, fields: Fields, result: VtopProxyResult
         !row.includes(label('venue') ?? values.venue!)
       )
         return false
-      const clock = (time: string) =>
-        time.replace(
-          /^(\d{1,2}):(\d{2}) (AM|PM)$/i,
-          (_, h, m, period) =>
-            String((Number(h) % 12) + (period.toUpperCase() === 'PM' ? 12 : 0)).padStart(2, '0') +
-            ':' +
-            m
-        )
       if (!row.includes(clock(values.fromTime!) + ' to ' + clock(values.toTime!))) return false
     }
     const from = command === 'leave' ? 3 : 4

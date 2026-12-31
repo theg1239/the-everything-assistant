@@ -49,6 +49,7 @@ import { GuestTurnstile } from '@/components/guest-turnstile'
 import { useVTOPCredentialBootstrap } from '@/lib/vtop-credentials'
 import { useGuestSession } from '@/hooks/use-guest-session'
 import { useChatStore } from '@/hooks/use-chat-store'
+import { useOnline } from '@/hooks/use-online'
 import { musicPlayerState } from '@/lib/listen/now-playing'
 import type { Attachment } from '@/types/attachment'
 import { getEnabledMCPConfigs } from '@/lib/mcp-config'
@@ -110,6 +111,8 @@ interface ChatInterfaceProps {
   homeQuestions?: Promise<string[] | null>
   own?: boolean
 }
+
+const readingAt = new Map<string, number>()
 
 const jumpToBottom = (container: HTMLElement) => {
   container.scrollTop = container.scrollHeight
@@ -275,6 +278,7 @@ function PureChatInterfaceComponent({
   const [lastAssistantMessage, setLastAssistantMessage] = useState<string>('')
   const { data: userPreferences = {} } = usePreferences()
   const [isAtBottom, setIsAtBottom] = useState(true)
+  const [scrolling, setScrolling] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [canInstall, setCanInstall] = useState(false)
   const [isInstalled, setIsInstalled] = useState(false)
@@ -600,6 +604,8 @@ function PureChatInterfaceComponent({
       ? latest.id
       : null
   const isLoading = streaming || !!resumeId
+  const untouched = shared && !!latest?.metadata?.sharedHistory
+  const online = useOnline()
   useEffect(() => {
     if (!resumeId) return
     let cancelled = false
@@ -658,16 +664,27 @@ function PureChatInterfaceComponent({
     const content = contentRef.current
     const view = content?.parentElement
     if (!content || !view) return
-    const check = () => setIsAtBottom(view.scrollHeight - view.clientHeight - view.scrollTop <= 120)
+    let still: ReturnType<typeof setTimeout>
+    const atBottom = () => view.scrollHeight - view.clientHeight - view.scrollTop <= 120
+    const check = () => setIsAtBottom(atBottom())
+    const scrolled = () => {
+      check()
+      if (atBottom()) readingAt.delete(resolvedChatId)
+      else readingAt.set(resolvedChatId, view.scrollTop)
+      setScrolling(true)
+      clearTimeout(still)
+      still = setTimeout(() => setScrolling(false), 1500)
+    }
     const observer = new ResizeObserver(check)
     observer.observe(view)
     observer.observe(content)
-    view.addEventListener('scroll', check, { passive: true })
+    view.addEventListener('scroll', scrolled, { passive: true })
     return () => {
       observer.disconnect()
-      view.removeEventListener('scroll', check)
+      clearTimeout(still)
+      view.removeEventListener('scroll', scrolled)
     }
-  }, [showFullChat])
+  }, [showFullChat, resolvedChatId])
   const anchorQuestion =
     revision > 0 ||
     lastQuestion?.id !== initialMessages.findLast(m => m.role === 'user')?.id ||
@@ -679,8 +696,12 @@ function PureChatInterfaceComponent({
     const turn = content.querySelector('[data-latest]')
     if (turn && anchorQuestion)
       view.scrollBy(0, turn.getBoundingClientRect().top - view.getBoundingClientRect().top - 16)
-    else jumpToBottom(view)
-  }, [showFullChat, lastQuestion?.id, revision, anchorQuestion])
+    else if (!untouched) {
+      const place = readingAt.get(resolvedChatId)
+      if (place === undefined) jumpToBottom(view)
+      else view.scrollTop = place
+    }
+  }, [showFullChat, lastQuestion?.id, revision, anchorQuestion, untouched, resolvedChatId])
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -902,6 +923,13 @@ function PureChatInterfaceComponent({
     [earlierMessages, messages]
   )
   const conversationHistory = useMemo(() => toConversationHistory(messages), [messages])
+  const vtopCalls = transcriptMessages
+    .flatMap(message => message.parts)
+    .flatMap(part => {
+      if (!isToolUIPart(part) || !isRecord(part.output) || !part.output.taskId) return []
+      return part.output.taskId + '=' + part.toolCallId
+    })
+    .join(' ')
 
   const handleQuote = useCallback((text: string) => {
     setQuotedText(text)
@@ -1042,38 +1070,43 @@ function PureChatInterfaceComponent({
   return (
     <>
       <VTOPProvider
-        output={(tool, toolCallId, output) => {
-          const replacesPrompt = (value: unknown) =>
-            isRecord(value) &&
-            value.taskId === output.taskId &&
-            ['link', 'working'].includes(String(value.status)) &&
-            output.status !== value.status
-          const dropPrompt = (message: AppUIMessage) =>
-            output.status !== 'cancelled' &&
-            messageTools(message).some(
-              call => call.toolCallId === toolCallId && replacesPrompt(call.result)
-            )
-              ? { ...message, parts: message.parts.filter(part => part.type !== 'text') }
-              : message
-          const isThisCall = (part: AppUIMessage['parts'][number]) =>
-            isToolUIPart(part) && part.toolCallId === toolCallId
-          setMessages(current => current.map(dropPrompt))
-          void addToolOutput({ tool, toolCallId, output })
-          if (earlierMessages.length)
-            setEarlierMessages(current =>
-              current.map(message =>
-                message.parts.some(isThisCall)
-                  ? {
-                      ...message,
-                      parts: dropPrompt(message).parts.map(part =>
-                        isThisCall(part) ? ({ ...part, output } as typeof part) : part
-                      ),
-                    }
-                  : message
-              )
-            )
-          if (latest?.parts.some(isThisCall)) setShowFollowUpSuggestions(false)
-        }}
+        calls={vtopCalls}
+        output={
+          isGuest || untouched
+            ? undefined
+            : (tool, toolCallId, output) => {
+                const replacesPrompt = (value: unknown) =>
+                  isRecord(value) &&
+                  value.taskId === output.taskId &&
+                  ['link', 'working'].includes(String(value.status)) &&
+                  output.status !== value.status
+                const dropPrompt = (message: AppUIMessage) =>
+                  output.status !== 'cancelled' &&
+                  messageTools(message).some(
+                    call => call.toolCallId === toolCallId && replacesPrompt(call.result)
+                  )
+                    ? { ...message, parts: message.parts.filter(part => part.type !== 'text') }
+                    : message
+                const isThisCall = (part: AppUIMessage['parts'][number]) =>
+                  isToolUIPart(part) && part.toolCallId === toolCallId
+                setMessages(current => current.map(dropPrompt))
+                void addToolOutput({ tool, toolCallId, output })
+                if (earlierMessages.length)
+                  setEarlierMessages(current =>
+                    current.map(message =>
+                      message.parts.some(isThisCall)
+                        ? {
+                            ...message,
+                            parts: dropPrompt(message).parts.map(part =>
+                              isThisCall(part) ? ({ ...part, output } as typeof part) : part
+                            ),
+                          }
+                        : message
+                    )
+                  )
+                if (latest?.parts.some(isThisCall)) setShowFollowUpSuggestions(false)
+              }
+        }
       >
         <VTOPCredentialsDialog
           isOpen={linkOpen}
@@ -1111,7 +1144,7 @@ function PureChatInterfaceComponent({
           ) : (
             <>
               <PageBar
-                title={isGuest ? 'guest chat' : currentChatTitle}
+                title={isGuest && !shared ? 'guest chat' : currentChatTitle}
                 onNewChat={guestLimitReached ? undefined : newChat}
                 busy={isGuest && isLoading}
               >
@@ -1164,11 +1197,13 @@ function PureChatInterfaceComponent({
                     onRevise={isGuest || isLoading || expired ? undefined : revise}
                     firstEditableId={messages[0]?.id}
                     working={
-                      resumeId
-                        ? 'catching up'
-                        : isLoading && !hasStreamingText
-                          ? 'thinking'
-                          : undefined
+                      isLoading && !online
+                        ? 'offline, waiting for a connection'
+                        : resumeId
+                          ? 'catching up'
+                          : isLoading && !hasStreamingText
+                            ? 'thinking'
+                            : undefined
                     }
                     hasEarlier={hasMoreEarlier}
                     loadingEarlier={loadingEarlier}
@@ -1180,6 +1215,7 @@ function PureChatInterfaceComponent({
                 {!isAtBottom && (
                   <button
                     className="chat-latest"
+                    data-still={!scrolling || undefined}
                     onClick={scrollToBottom}
                     aria-label="scroll to latest message"
                   >

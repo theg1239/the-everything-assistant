@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Fact } from '@/lib/campus/types'
-import { checkPage, fillFacts, parsePage } from '@/lib/pages/page'
+import { checkPage, fillFacts, knownText, parsePage } from '@/lib/pages/page'
 
 const facts = new Map<string, Fact>(
   [
@@ -61,7 +61,27 @@ test('the writer is told exactly what to fix', () => {
 
 test('ordinary numbers and subject matter are left to the writer', () => {
   assert.deepEqual(
-    checkPage('# three things\nfifo gives 9 faults with 3 frames and 10 with 4. spend 20 minutes.', facts),
+    checkPage(
+      '# three things\nfifo gives 9 faults with 3 frames and 10 with 4. spend 20 minutes.',
+      facts
+    ),
     []
+  )
+})
+
+test('sentences, rows and lonely headings about a missing record are left out', () => {
+  const page = [
+    '# {gone_class} is first',
+    'attendance is {os_percent}%',
+    '- room {os_room}\n- room {gone_room}',
+    '## later',
+    'starts at {gone_time}',
+    '## bring',
+    'your notes',
+    '| a |\n| - |\n| {gone_room} |',
+  ].join('\n\n')
+  assert.equal(
+    knownText(page, facts),
+    'attendance is {os_percent}%\n\n- room {os_room}\n\n## bring\n\nyour notes'
   )
 })

@@ -9,6 +9,7 @@ const suggestionsResponseSchema = z.object({ suggestions: z.array(z.string()) })
 
 interface FollowUpSuggestionsProps {
   lastAssistantMessage: string
+  shown: string
   lastUserMessage: string
   conversationHistory?: { role: 'user' | 'assistant'; content: string }[]
   onSuggestionClick: (suggestion: string) => void
@@ -16,6 +17,7 @@ interface FollowUpSuggestionsProps {
 
 export function FollowUpSuggestions({
   lastAssistantMessage,
+  shown,
   lastUserMessage,
   conversationHistory,
   onSuggestionClick,
@@ -30,6 +32,7 @@ export function FollowUpSuggestions({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           assistantMessage: lastAssistantMessage.slice(0, 4000),
+          shown,
           userMessage: lastUserMessage.slice(0, 4000),
           conversationHistory: conversationHistory?.slice(-6).map(m => ({
             role: m.role,
@@ -43,7 +46,7 @@ export function FollowUpSuggestions({
     }
     void load().catch(() => setSuggestions([]))
     return () => controller.abort()
-  }, [lastAssistantMessage, lastUserMessage, conversationHistory])
+  }, [lastAssistantMessage, shown, lastUserMessage, conversationHistory])
 
   if (!suggestions.length) return null
   return <Suggestions className="follow-ups" items={suggestions} onPick={onSuggestionClick} />

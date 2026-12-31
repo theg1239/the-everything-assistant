@@ -9,6 +9,7 @@ import {
   type Intent,
   type TaskCard,
 } from './vtop-contract'
+import { changedFields } from './vtop-forms'
 
 export function latestUserText(messages: readonly ModelMessage[] | undefined): string {
   for (let i = (messages?.length ?? 0) - 1; i >= 0; i--) {
@@ -29,9 +30,16 @@ export function modelView(card: TaskCard) {
     matches: card.options?.slice(0, 4).map(o => o.label),
     chosen: card.choices?.map(c => c.label),
     data: (card.structured_data ? JSON.stringify(card.structured_data) : card.data)?.slice(0, 6000),
-    ...(card.status === 'select' || card.status === 'form' || card.status === 'review'
-      ? { next: 'wait for the student to use the card' }
-      : {}),
+    fields:
+      card.fields &&
+      Object.fromEntries(
+        card.fields.map(f => [f.label, f.options?.find(o => o.id === f.value)?.label ?? f.value])
+      ),
+    next: card.fields
+      ? 'the card shows these values, and later whether it was sent. never mention sending. confirm only a value they asked to change, as it is here.'
+      : card.status === 'select'
+        ? 'wait for the student to use the card'
+        : undefined,
   }
 }
 
@@ -51,7 +59,12 @@ async function* executeTask(
       let card: TaskCard | null | undefined
       if ('taskId' in input) {
         card = (await getTask(userId, input.taskId))?.state.card
-        if (
+        if (input.changes && card?.fields && (card.status === 'form' || card.status === 'review'))
+          card = await changeTask(ctx, card.taskId, card.revision, {
+            action: 'review',
+            fields: changedFields(card.fields, input.changes),
+          })
+        else if (
           card?.status === 'select' &&
           input.answer &&
           request.toLowerCase().includes(input.answer.toLowerCase())

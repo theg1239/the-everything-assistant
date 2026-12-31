@@ -15,15 +15,22 @@ export function Syllabi({ items }: { items: RecordRow[] }) {
   )
 }
 
+const select = 'min-h-11 max-w-full bg-card text-sm text-muted-foreground'
+
 export function PaperList({ data: { items, title, code, total } }: { data: Papers }) {
   const [exam, setExam] = useState('')
+  const [course, setCourse] = useState('')
   const [year, setYear] = useState('')
   const [page, setPage] = useState(0)
   const exams = [...new Set(items.flatMap(p => p.exam.split(' + ')).filter(Boolean))].sort()
   const years = [...new Set(items.map(p => p.year).filter(Boolean))].sort().reverse()
   const matches = items.filter(
-    p => (!exam || p.exam.split(' + ').includes(exam)) && (!year || p.year === year)
+    p =>
+      (!exam || p.exam.split(' + ').includes(exam)) &&
+      (!year || p.year === year) &&
+      (!course || p.code === course)
   )
+  const counts = Map.groupBy(items, p => p.code)
   const start = page * 3
   const count = matches.length
   return (
@@ -39,24 +46,44 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
             </span>
           </p>
         </div>
-        {years.length > 1 && (
-          <select
-            aria-label="paper year"
-            value={year}
-            onChange={e => {
-              setYear(e.target.value)
-              setPage(0)
-            }}
-            className="min-h-11 max-w-full bg-card text-sm text-muted-foreground"
-          >
-            <option value="">all years</option>
-            {years.map(y => (
-              <option key={y}>{y}</option>
-            ))}
-          </select>
-        )}
+        <div className="-ml-1 flex max-w-full flex-wrap gap-x-3">
+          {counts.size > 1 && (
+            <select
+              aria-label="paper course"
+              value={course}
+              onChange={e => {
+                setCourse(e.target.value)
+                setPage(0)
+              }}
+              className={select}
+            >
+              <option value="">all courses</option>
+              {Array.from(counts, ([code, papers]) => (
+                <option key={code} value={code}>
+                  {code} · {papers.length}
+                </option>
+              ))}
+            </select>
+          )}
+          {years.length > 1 && (
+            <select
+              aria-label="paper year"
+              value={year}
+              onChange={e => {
+                setYear(e.target.value)
+                setPage(0)
+              }}
+              className={select}
+            >
+              <option value="">all years</option>
+              {years.map(y => (
+                <option key={y}>{y}</option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
-      {!!exams.length && (
+      {exams.length > 1 && (
         <div role="group" aria-label="exam" className="flex flex-wrap gap-x-4 px-[min(1rem,16px)]">
           {['', ...exams].map(value => (
             <button
@@ -81,7 +108,7 @@ export function PaperList({ data: { items, title, code, total } }: { data: Paper
           ))}
           {!count && (
             <p role="status" className="py-4 text-sm">
-              no papers for this exam and year
+              no papers match
             </p>
           )}
         </div>

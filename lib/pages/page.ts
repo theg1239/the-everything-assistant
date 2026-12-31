@@ -39,6 +39,27 @@ export function fillFacts(body: string, facts: Facts) {
   )
 }
 
+export function knownText(text: string, facts: Facts) {
+  const unknown = (part: string) => [...part.matchAll(FACT)].some(([, name]) => !facts.has(name!))
+  if (!unknown(text)) return text
+  const isRow = (line: string) => /^\s*(?:[-*+]|\d+[.)]|\|)\s?/.test(line)
+  const isHeading = (part: string | undefined) => !!part && /^#{1,6}\s/.test(part)
+  const kept = text.split(/\n\s*\n/).map(part => {
+    if (!unknown(part)) return part
+    const lines = part.split('\n')
+    if (!lines.every(isRow)) return ''
+    const rows = lines.filter(line => !unknown(line))
+    return rows.some(row => !/^\s*\|/.test(row)) || rows.length > 2 ? rows.join('\n') : ''
+  })
+  return kept
+    .filter((part, i) => {
+      if (!part || !isHeading(part) || kept[i + 1] !== '') return part
+      const next = kept.slice(i + 1).find(Boolean)
+      return next && !isHeading(next)
+    })
+    .join('\n\n')
+}
+
 export function parsePage(body: string, facts: Facts) {
   const { blocks, inputs } = parseAnswer(fillFacts(body, facts))
   const values = new Map(inputs)
@@ -70,7 +91,8 @@ export function checkPage(body: string, facts: Facts, links: ReadonlySet<string>
 
   const { blocks, inputs } = parsePage(body, facts)
   function visit(block: Block) {
-    if (block.kind === 'literal') problems.add(`a part near "${block.text}" is not written correctly`)
+    if (block.kind === 'literal')
+      problems.add(`a part near "${block.text}" is not written correctly`)
     if (block.kind === 'sketch') {
       if (!block.alt) problems.add('a sketch needs alt="what it shows"')
       if (block.html.length > SKETCH_LIMIT) problems.add('a sketch is too long, simplify it')
@@ -80,11 +102,7 @@ export function checkPage(body: string, facts: Facts, links: ReadonlySet<string>
     if ('name' in data && facts.has(data.name))
       problems.add(`"${data.name}" is already a fact, rename the control`)
     const formulas =
-      'rows' in data
-        ? data.rows.map(([, value]) => value)
-        : 'formula' in data
-          ? [data.formula]
-          : []
+      'rows' in data ? data.rows.map(([, value]) => value) : 'formula' in data ? [data.formula] : []
     for (const formula of formulas)
       if (typeof formula === 'string' && evaluate(formula, inputs) === undefined)
         problems.add(`the formula ${formula} does not work out`)

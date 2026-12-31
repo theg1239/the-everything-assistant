@@ -4,11 +4,11 @@ import { createContext, lazy, Suspense, useContext, useMemo, type ReactNode } fr
 import { Streamdown, type Components } from 'streamdown/core'
 import { registry } from '@/lib/answers/registry'
 import { parseAnswer, type Block } from '@/lib/answers/parse'
-import { parsePage, type Facts } from '@/lib/pages/page'
+import { knownText, parsePage, type Facts } from '@/lib/pages/page'
 import type { PageMarks } from '@/lib/campus/types'
 import { webUrl } from '@/lib/output-url'
 import { FileLink } from '../file-link'
-import { PartBoundary } from '../interactive-answer'
+import { PartBoundary } from '../part-boundary'
 import './document.css'
 
 const Sketch = lazy(() => import('./sketch'))
@@ -26,7 +26,7 @@ const Live = createContext<Pick<Props, 'facts' | 'inspect'> | null>(null)
 function Fact({ name }: { name: string }) {
   const live = useContext(Live)!
   const fact = live.facts.get(name)
-  if (!fact) return <span className="text-muted-foreground">unavailable</span>
+  if (!fact) return null
   return (
     <span
       className="study-fact"
@@ -90,6 +90,14 @@ const components: Components = {
 export function StudyDocument({ body, facts, marks, change, ask, inspect, streaming }: Props) {
   const source = useMemo(() => parseAnswer(body), [body])
   const page = useMemo(() => parsePage(body, facts), [body, facts])
+  const partial = useMemo(
+    () =>
+      !streaming &&
+      source.blocks.some(
+        block => block.kind === 'markdown' && knownText(block.text, facts) !== block.text
+      ),
+    [source, facts, streaming]
+  )
   const inputs = new Map(page.inputs)
   for (const [name, value] of Object.entries(marks.inputs)) {
     if (source.inputs.has(name) && !facts.has(name)) inputs.set(name, value)
@@ -97,6 +105,8 @@ export function StudyDocument({ body, facts, marks, change, ask, inspect, stream
   function render(block: Block, index: number, original: Block[]): ReactNode {
     const raw = original[index]
     if (block.kind === 'markdown') {
+      const text = knownText(raw?.kind === 'markdown' ? raw.text : block.text, facts)
+      if (!text.trim()) return null
       return (
         <Streamdown
           key={index}
@@ -107,7 +117,7 @@ export function StudyDocument({ body, facts, marks, change, ask, inspect, stream
           components={components}
           rehypePlugins={[]}
         >
-          {raw?.kind === 'markdown' ? raw.text : block.text}
+          {text}
         </Streamdown>
       )
     }
@@ -168,6 +178,11 @@ export function StudyDocument({ body, facts, marks, change, ask, inspect, stream
   return (
     <Live value={{ facts, inspect }}>
       <article className="study-document" aria-busy={streaming}>
+        {partial && (
+          <button type="button" className="study-partial" onClick={() => inspect('')}>
+            part of this page needs a record that has not been read
+          </button>
+        )}
         {groups.map(({ start, blocks, card }) => {
           const content = blocks.map((block, i) => render(block, start + i, source.blocks))
           return card ? (

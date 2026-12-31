@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { FileLink } from '@/components/file-link'
 import type { Records, RecordRow, Table } from './records'
 
@@ -76,7 +77,48 @@ function ResultTable({ table }: { table: Table }) {
   )
 }
 
-export function GeneralCard({ data: { rows, tables, empty } }: { data: Records }) {
+function LongList({ rows }: { rows: Records['rows'] }) {
+  const [query, setQuery] = useState('')
+  const [shown, setShown] = useState(6)
+  const wanted = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const matches = rows.filter(({ title, detail, value }) => {
+    const text = [title, detail, value].join(' ').toLowerCase()
+    return wanted.every(word => text.includes(word))
+  })
+  const left = matches.length - shown
+  return (
+    <div className="divide-y divide-border px-4">
+      <input
+        type="search"
+        aria-label="search this list"
+        placeholder={'search ' + rows.length}
+        className="min-h-12 w-full bg-transparent text-base placeholder:text-muted-foreground focus:outline-none"
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+      />
+      {matches.slice(0, shown).map((row, i) => (
+        <Row row={row} key={i} />
+      ))}
+      {!matches.length && (
+        <p role="status" className="py-3 text-sm text-muted-foreground">
+          no matches
+        </p>
+      )}
+      {left > 0 && (
+        <button
+          type="button"
+          className="min-h-12 w-full text-left text-sm text-primary"
+          onClick={() => setShown(shown + 24)}
+        >
+          {left > 24 ? 'show 24 more of ' + left : 'show ' + left + ' more'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function GeneralCard({ data: { rows, tables, empty, long } }: { data: Records }) {
+  if (long && rows.length > 10) return <LongList rows={rows} />
   if (!rows.length && !tables?.length)
     return (
       <p data-empty={empty} className="px-4 py-3 text-sm text-muted-foreground">

@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Download, Paper, Search, X } from '@/components/icons'
-import { useVtopOutput } from '@/contexts/vtop-context'
+import { useReplaced, useVtopOutput } from '@/contexts/vtop-context'
 import { taskCard, type StudentAction, type TaskCard } from '@/lib/vtop-contract'
 import { formatBytes, type VtopOption, vtopStepSchema } from '@/lib/vtop-schema'
 import { webUrl } from '@/lib/output-url'
@@ -223,6 +223,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
   const [sending, setSending] = useState(false)
   const controller = useRef<AbortController | null>(null)
   const title = useRef<HTMLHeadingElement>(null)
+  const form = useId()
   const output = useVtopOutput()
   const path = '/api/vtop/tasks'
   const enabled = !!output
@@ -397,7 +398,9 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
         ) : (
           <Window>
             {!!card.choices?.length && <Trail card={card} send={send} />}
-            {card.status === 'form' && <RequestForm key={card.revision} card={card} send={send} />}
+            {card.status === 'form' && (
+              <RequestForm key={card.revision} id={form} card={card} send={send} />
+            )}
             {request && <RequestPass fields={card.fields!} />}
             {card.data && card.status !== 'submitted' && (
               <p className="max-h-72 overflow-auto whitespace-pre-wrap px-5 pb-5 text-[.9375rem] leading-relaxed">
@@ -452,7 +455,7 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
         <Tray>
           <button
             type="submit"
-            form={'request-' + card.taskId}
+            form={form}
             disabled={!!progress || !output}
             className={primary + ' ml-auto'}
           >
@@ -485,13 +488,17 @@ function Task({ initial, tool, callId }: { initial: TaskCard; tool: string; call
 export function VTOPWorkflowCard({ data }: { data: unknown }) {
   const raw = asRecord(data)
   const parsed = taskCard.safeParse(data)
+  const callId = readString(raw?.toolCallId) ?? ''
+  const replaced = useReplaced(parsed.data?.taskId ?? '', callId)
+  if (parsed.success && replaced)
+    return <p className="px-5 py-4 text-sm text-muted-foreground">continued below</p>
   if (parsed.success)
     return (
       <Task
         key={parsed.data.taskId}
         initial={parsed.data}
         tool={readString(raw?.toolName) ?? 'queryVTOP'}
-        callId={readString(raw?.toolCallId) ?? ''}
+        callId={callId}
       />
     )
   const old = vtopStepSchema.safeParse(raw?.step)

@@ -128,7 +128,7 @@ export const registry = {
         .map(([q, choices, i, why]) => `${q}\n${choices.join(' / ')}\n${choices[i]}: ${why}`)
         .join('\n')
   ),
-  Ask: part(views.Ask, schemas.Ask, '>short follow-up</Ask>', () => ''),
+  Ask: part(views.Ask, schemas.Ask, '>one answer they can tap</Ask>', () => ''),
   Result: part(
     views.Result,
     schemas.Result,

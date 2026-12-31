@@ -67,6 +67,32 @@ test('a course name also finds papers the collections file under another spellin
   )
 })
 
+test('a calendar year keeps the term held in it, not the whole academic year', async t => {
+  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [] }))
+  const paper = (semester: string) => ({
+    subject: 'Linear Algebra [BMAT201L]',
+    file_url: 'https://example.test/' + semester.split(' ')[0],
+    year: '2024-2025',
+    exam: 'UNKNOWN',
+    semester,
+  })
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.startsWith('https://shared.test/')
+      ? shared(paper('Fall Semester'), paper('Winter Semester'))
+      : examCooker()
+  )
+  for (const [year, term] of [
+    ['2024', 'Fall'],
+    ['2025', 'Winter'],
+  ] as const) {
+    const { papers } = await searchPapers('BMAT201L', undefined, year)
+    assert.deepEqual(
+      papers.map(paper => [paper.metadata, paper.examType]),
+      [[term, '']]
+    )
+  }
+})
+
 test('failed sources are named, never mistaken for "no papers", and leak no error text', async t => {
   t.mock.method(Pool.prototype, 'query', async () => {
     throw new Error('private db error')

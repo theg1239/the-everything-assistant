@@ -154,7 +154,7 @@ export function Sheet({
             if (opener.current instanceof HTMLElement) opener.current.focus()
           }}
           className={
-            'fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[30rem] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 [--ground:hsl(var(--popover))] dark:bg-card dark:[--ground:hsl(var(--card))] pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] sm:bottom-auto sm:rounded-3xl ' +
+            'fixed inset-x-0 bottom-0 z-[66] mx-auto max-h-[85dvh] max-w-[30rem] space-y-4 overflow-auto overscroll-contain rounded-t-[26px] bg-popover px-5 [--ground:hsl(var(--popover))] dark:bg-card dark:[--ground:hsl(var(--card))] pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-popover-foreground shadow-float [overflow-wrap:anywhere] [&_:is(h2,h3,th)]:[overflow-wrap:break-word] sm:bottom-auto sm:rounded-3xl ' +
             (pinned
               ? 'sm:top-[10dvh]' + (art ? ' max-sm:h-[85dvh]' : '')
               : 'sm:top-1/2 sm:-translate-y-1/2')

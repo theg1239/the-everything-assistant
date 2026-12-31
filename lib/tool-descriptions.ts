@@ -63,10 +63,11 @@ export const descriptions = {
   },
   getCourseInfo: {
     description:
-      'Find this semester’s FFCS sections by school, course and optional slot. For a whole timetable use planTimetable. `joined` says which students a section is for. Use personal records for a student’s timetable. Report listed faculty and slots without assuming current enrollment. When asked who to pick, compare only the faculty listed here, and say so when nothing reliable separates them.',
+      'Find this semester’s FFCS sections by school, course and optional slot. For a whole timetable use planTimetable. Each school and joining year has its own list, even for the same code, so say whose list you used, and call a second school’s list another list, not a correction. Pass the semester whenever they name one. Use personal records for a student’s timetable. Report listed faculty and slots without assuming current enrollment. When asked who to pick, compare only the faculty listed here, and say so when nothing reliable separates them.',
     school,
     courseQuery,
     slot: 'Exact slot, e.g. A1 or L1+L2.',
+    semester: 'Semester they asked about, e.g. fall 2027.',
   },
   planTimetable: {
     description:
@@ -123,11 +124,11 @@ export const descriptions = {
   },
   requestVTOP: {
     description:
-      'Draft a leave, night slip or facility request, only when they want to apply. A bare “nightslip” or “leave” asks for the status of theirs. Fill only known details. Resolve dates in IST. The student reviews and submits in the card. Never claim submission or ask for fields separately.',
+      'Draft a leave, night slip or facility request, only when they want to apply. A bare “nightslip” or “leave” asks for the status of theirs. Fill only known details. Resolve dates in IST. To change one that is already open, use continueVTOP instead. The student reviews and submits in the card. Never claim submission or ask for fields separately.',
   },
   continueVTOP: {
     description:
-      'Read a task or pass the student’s own answer to an open file or record choice. Cannot submit. Leave forms and confirmation to the card.',
+      'Read a task, pass the student’s own answer to an open file or record choice, or change an open leave, night slip or facility draft. For a draft pass only what they want different in changes. Cannot submit.',
   },
   musicPlayer: {
     description:

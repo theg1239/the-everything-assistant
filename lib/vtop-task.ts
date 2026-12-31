@@ -514,7 +514,8 @@ export async function changeTask(ctx: Context, id: string, revision: number, eve
     if (Date.now() - row.updatedAt.getTime() > 10 * 60000) event = { action: 'edit' }
     else state.attempted = true
   } else if (event.action === 'review' || event.action === 'update') {
-    if (card.status !== 'form') return card
+    if (card.status !== 'form' && !(card.status === 'review' && event.action === 'review'))
+      return card
   } else if (event.action === 'select') {
     if (card.status !== 'select' || !card.field || (!card.multiple && event.ids.length !== 1))
       return card

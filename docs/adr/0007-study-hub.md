@@ -9,6 +9,7 @@ The hub should say what matters to one student today. Fixed sections cannot, so 
 **A page is a document** (`lib/campus/types.ts`, `lib/pages/page.ts`)
 
 - Markdown, answer parts, facts and sketches. Nothing around it decides what it may talk about.
+- When a record behind a page is gone, the sentences and rows that use it are left out, and one line offers to read it (`knownText` in `lib/pages/page.ts`).
 - Numbers that change are written as `{os_percent}` and filled in when the page is shown. Formulas use the same names. Values are data and never act as markup.
 - Rewriting adds a version, so any version can come back. `today` is the daily page. Pages a student keeps have a stable id.
 - What a student ticked or set is stored apart from the text. If they answered while the page was being rewritten, the answers stay.

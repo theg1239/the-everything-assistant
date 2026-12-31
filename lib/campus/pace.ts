@@ -22,8 +22,8 @@ export const visitGap = 3 * hour
 export const askGap = 10 * 60_000
 const retryGap = 3 * 60_000
 
-export const askWait = (visited: string | null, now: number) =>
-  visited ? Math.max(0, Date.parse(visited) + askGap - now) : 0
+export const askWait = (visited: string | null, failed: boolean, now: number) =>
+  visited ? Math.max(0, Date.parse(visited) + (failed ? retryGap : askGap) - now) : 0
 
 export function outdated(part: CampusPart, at: Date | null | undefined, now: number) {
   return !at || now - +at >= keepFor[part]

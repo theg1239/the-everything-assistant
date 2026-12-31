@@ -17,7 +17,8 @@ export async function generateFollowUpSuggestions(
   userId: string,
   assistantMessage: string,
   userMessage?: string,
-  conversationHistory?: ConversationMessage[]
+  conversationHistory?: ConversationMessage[],
+  shown?: string
 ): Promise<string[]> {
   try {
     await enforceUserRateLimit(userId)
@@ -30,6 +31,7 @@ export async function generateFollowUpSuggestions(
         })),
         student: userMessage,
         answer: answerText(assistantMessage),
+        cards: shown || undefined,
       }),
       maxOutputTokens: 250,
       providerOptions: await providerOptions('followUps'),

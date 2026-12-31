@@ -124,7 +124,7 @@ export function AddCourse({
                   setLooking(false)
                 }}
               >
-                <span className="min-w-0 flex-1">{course.title}</span>
+                <span className="min-w-[min(12rem,100%)] flex-1">{course.title}</span>
                 <span className="text-sm text-muted-foreground">
                   {taken.has(course.code) ? 'added' : course.code}
                 </span>

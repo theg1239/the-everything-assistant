@@ -121,6 +121,13 @@
 .study-document .study-fact:hover {
   color: hsl(var(--primary));
 }
+.study-document .study-partial {
+  min-height: 2.75rem;
+  padding: 0;
+  text-align: left;
+  font-size: .875rem;
+  color: hsl(var(--primary));
+}
 .study-document .study-stage {
   margin: 0;
   padding: 1.5rem;

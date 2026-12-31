@@ -2,7 +2,7 @@
   {
     "command": "attendance",
     "cliCommand": "attendance",
-    "title": "attendance autopilot",
+    "title": "attendance",
     "description": "Slot-wise attendance with 75% guardrails.",
     "group": "academics",
     "autoSync": true,
@@ -29,7 +29,7 @@
   {
     "command": "timetable",
     "cliCommand": "timetable",
-    "title": "timetable pulse",
+    "title": "timetable",
     "description": "Weekly class timetable with slots, venues and working Saturdays.",
     "group": "academics",
     "autoSync": true,
@@ -101,7 +101,7 @@
   {
     "command": "marks",
     "cliCommand": "marks",
-    "title": "marks ledger",
+    "title": "marks",
     "description": "Continuous assessment per semester.",
     "group": "academics",
     "autoSync": false,
@@ -116,7 +116,7 @@
   {
     "command": "grades",
     "cliCommand": "grades",
-    "title": "grade history",
+    "title": "grades",
     "description": "Grade cards with deltas.",
     "group": "academics",
     "autoSync": false,
@@ -131,7 +131,7 @@
   {
     "command": "cgpa",
     "cliCommand": "cgpa",
-    "title": "cgpa trend",
+    "title": "cgpa",
     "description": "Cumulative GPA across semesters.",
     "group": "academics",
     "autoSync": false,
@@ -334,7 +334,7 @@
   {
     "command": "da",
     "cliCommand": "da",
-    "title": "digital assignments",
+    "title": "assignments",
     "description": "DA deadlines and status per subject; pick a subject and DA to download its question paper.",
     "group": "documents",
     "autoSync": false,
@@ -378,7 +378,7 @@
   {
     "command": "syllabus",
     "cliCommand": "syllabus",
-    "title": "syllabus vault",
+    "title": "syllabus",
     "description": "Download a course syllabus PDF: pick the course from the list VTOP returns.",
     "group": "documents",
     "autoSync": false,

@@ -9,6 +9,10 @@ import { fields, general, join, recordTable, text, type Records, type RecordRow 
 
 const records = (rows: RecordRow[], tables?: Records['tables']) =>
   ({ type: 'records', data: { rows, tables } }) as const
+const directory = (rows: RecordRow[]): { type: 'records'; data: Records } => ({
+  type: 'records',
+  data: { rows, long: true },
+})
 const fallback = (raw: unknown, name?: string) =>
   ({ type: 'general', data: general(raw, name) }) as const
 const course = (r: UnknownRecord) => join(r.code, r.title, r.slot, r.venue)
@@ -181,19 +185,26 @@ const tools = {
   getSyllabus: ['syllabus', syllabus],
   getCourseInfo: [
     'courses',
-    r =>
-      records(
-        readRecords(r.results).map(c => ({
-          title: text(c.title) || text(c.code),
-          detail: join(c.code, c.type, c.faculty, c.venue),
-          value: text(c.slot),
-        }))
-      ),
+    r => {
+      const lists = Map.groupBy(readRecords(r.results), c => text(c.joined))
+      return directory(
+        [...lists].flatMap(([joined, sections]) => [
+          ...(joined
+            ? [{ title: join(r.school, r.semester), detail: 'for students who joined ' + joined }]
+            : []),
+          ...sections.map(c => ({
+            title: text(c.title) || text(c.code),
+            detail: join(c.code, c.type, c.faculty, c.venue),
+            value: text(c.slot),
+          })),
+        ])
+      )
+    },
   ],
   getFacultyInfo: [
     'faculty',
     r =>
-      records(
+      directory(
         readRecords(r.faculty).map(person => ({
           title: text(person.name) || 'faculty',
           detail: join(

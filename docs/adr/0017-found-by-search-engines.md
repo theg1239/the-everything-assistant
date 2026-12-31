@@ -13,3 +13,4 @@ The public pages are written for what students at VIT Vellore type into Google: 
 - **Private pages say "noindex" themselves.** Blocking them in `robots.txt` would stop Google from reading that. Only `/api/` and the room socket are blocked there.
 - **Structured data says only what the page shows.** The sign-in page, chats, hubs, shared chats and rooms are never listed.
 - **Campus facts come from the knowledge base or the data files.** Dates on a page are worked out from the data and never typed.
+- **Bing hears about new pages from us.** `scripts/index-now.mjs` sends the sitemap's addresses to IndexNow. The key is a public file, because that is how it proves the site is ours.

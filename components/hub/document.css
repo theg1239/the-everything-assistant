@@ -45,6 +45,11 @@
 .study-document > .study-prose:first-child > h1:first-child + * {
   margin-block-start: 1.25rem;
 }
+@media (max-height: 500px) {
+  .study-document > .study-prose:first-child > h1:first-child {
+    font-size: 1.625rem;
+  }
+}
 @container (max-width: 18rem) {
   .study-document > .study-prose:first-child > h1:first-child,
   .study-document > .study-prose:only-child > p:only-child {

@@ -10,14 +10,19 @@ export default function MobileViewportFix() {
     if (!viewport) return
     const { style } = document.documentElement
     let settle: number[] = []
+    let height = 0
     function fit() {
       if (!viewport) return
-      if (!document.activeElement?.matches(typable)) {
+      const field = document.activeElement
+      if (!field?.matches(typable)) {
+        height = 0
         style.removeProperty('--app-height')
         style.removeProperty('--app-top')
       } else if (viewport.scale === 1) {
         style.setProperty('--app-height', viewport.height + 'px')
         style.setProperty('--app-top', viewport.offsetTop + 'px')
+        if (height !== viewport.height) field.scrollIntoView({ block: 'nearest' })
+        height = viewport.height
       }
       if (document.documentElement.scrollHeight <= window.innerHeight) window.scrollTo(0, 0)
     }

@@ -11,4 +11,4 @@ const told = await fetch('https://api.indexnow.org/indexnow', {
   signal: AbortSignal.timeout(20_000),
 })
 console.log(urlList.length + ' pages sent, answered ' + told.status)
-if (!told.ok) process.exit(1)
+if (!told.ok) throw new Error((await told.text()) || 'refused')

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Block } from '@/lib/answers/parse'
 import type { Facts } from '@/lib/pages/page'
+import { SketchSpace } from './sketch-space'
 
 const failed = new Set<string>()
 let font: Promise<ArrayBuffer | undefined> | undefined
@@ -44,6 +45,9 @@ export default function Sketch({
   const [enabled, enable] = useState(false)
   const [broken, fail] = useState(false)
   const [loaded, load] = useState(false)
+  const [shown, show] = useState(false)
+  const [missing, miss] = useState('')
+  const unable = broken || (missing !== '' && !facts.has(missing))
   useEffect(() => {
     let active = true
     let timer: number
@@ -53,16 +57,26 @@ export default function Sketch({
       failed.add(key)
       fail(true)
     }
+    function settle() {
+      clearTimeout(timer)
+      sessionStorage.removeItem(key)
+    }
     function receive(event: MessageEvent) {
       if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== 'null')
         return
       if (event.data === 'failed') stop()
       if (event.data === 'ready') {
-        clearTimeout(timer)
-        sessionStorage.removeItem(key)
+        settle()
+        show(true)
+      }
+      if (typeof event.data?.missing === 'string') {
+        settle()
+        load(false)
+        show(false)
+        miss(event.data.missing)
       }
       if (typeof event.data === 'number' && Number.isFinite(event.data))
-        resize(Math.min(1600, Math.max(44, event.data)))
+        resize(Math.min(1600, Math.max(block.height, event.data)))
     }
     window.addEventListener('message', receive)
     crypto.subtle
@@ -82,9 +96,9 @@ export default function Sketch({
       if (key) sessionStorage.removeItem(key)
       window.removeEventListener('message', receive)
     }
-  }, [block.html])
+  }, [block.html, block.height])
   useEffect(() => {
-    if (!loaded || broken) return
+    if (!loaded || unable) return
     font ??= readFont().catch(() => undefined)
     async function send() {
       const bytes = await font
@@ -105,13 +119,9 @@ export default function Sketch({
       attributeFilter: ['class', 'style'],
     })
     return () => observer.disconnect()
-  }, [loaded, broken, block.html, facts])
-  if (broken || !enabled)
-    return (
-      <p className="study-stage" style={broken ? undefined : { minHeight: height + 48 }}>
-        {block.alt}
-      </p>
-    )
+  }, [loaded, unable, block.html, facts])
+  if (unable) return <p className="study-stage">{block.alt}</p>
+  if (!enabled) return <SketchSpace alt={block.alt} height={height} />
   return (
     <div className="study-stage">
       <iframe
@@ -120,7 +130,9 @@ export default function Sketch({
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         src="/hub/sketch"
-        className="block w-full border-0"
+        className={
+          'block w-full border-0 transition-opacity duration-150 ' + (shown ? '' : 'opacity-0')
+        }
         height={height}
         onLoad={() => load(true)}
       />

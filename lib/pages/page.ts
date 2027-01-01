@@ -95,6 +95,8 @@ export function checkPage(body: string, facts: Facts, links: ReadonlySet<string>
       problems.add(`a part near "${block.text}" is not written correctly`)
     if (block.kind === 'sketch') {
       if (!block.alt) problems.add('a sketch needs alt="what it shows"')
+      for (const [, name] of block.html.matchAll(/\bfacts\.([a-z][a-z0-9_]*)/g))
+        if (!facts.has(name!)) problems.add(`there is no fact called facts.${name}`)
       if (block.html.length > SKETCH_LIMIT) problems.add('a sketch is too long, simplify it')
     }
     if (block.kind !== 'part') return

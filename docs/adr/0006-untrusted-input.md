@@ -25,6 +25,8 @@ Answers contain text from models, web pages, VTOP and other students. Chats can 
 - A sketch runs in a frame with its own origin and no network, and the page around it stops it from going elsewhere. If it freezes the tab, a reload shows its description.
 - The page hands the sketch its font as bytes, because the sketch cannot fetch one. The sketch starts once the font is ready, so its height is right the first time. Without a font it uses the system's.
 - It also says its height once by itself. The browser pauses size watching in a frame that is off screen, so the page used to jump when someone scrolled to it.
+- A sketch that asks for a number the student no longer has shows its description, and returns when the number does. It used to print NaN.
+- The card starts at the height the writer guessed and only grows. A shorter drawing sits in the middle, because shrinking the card moved everything under it. Nothing is shown in the card until the drawing is ready, then it fades in.
 
 **Answers with parts** (`lib/answers`)
 

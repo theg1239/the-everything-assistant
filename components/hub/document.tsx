@@ -10,6 +10,7 @@ import { webUrl } from '@/lib/output-url'
 import { FileLink } from '../file-link'
 import { PartBoundary } from '../part-boundary'
 import { Thinking } from '../ui/pending'
+import { SketchSpace } from './sketch-space'
 import './document.css'
 
 const Sketch = lazy(() => import('./sketch'))
@@ -128,11 +129,7 @@ export function StudyDocument(props: Props) {
     }
     if (block.kind === 'literal') return <span key={index}>{block.text}</span>
     if (block.kind === 'sketch') {
-      const fallback = (
-        <p className="study-stage" style={{ minHeight: block.height + 48 }}>
-          {block.alt}
-        </p>
-      )
+      const fallback = <SketchSpace alt={block.alt} height={block.height} />
       return streaming ? (
         <div key={block.key}>{fallback}</div>
       ) : (

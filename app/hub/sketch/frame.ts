@@ -4,6 +4,7 @@ export const frame = `<!doctype html><html><head><meta charset="utf-8">
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{font:1rem/1.6 site,system-ui,sans-serif;color:var(--fg);accent-color:var(--accent);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+body{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh;align-content:center}
 main{overflow-x:auto;padding:3px}
 button,input,select,textarea{font:inherit;font-size:.9375rem;max-width:100%;color:inherit;min-height:44px}
 button,select{border:0;border-radius:99px;padding:.5em 1.25em;background:var(--soft)}
@@ -23,8 +24,17 @@ p{margin:0 0 .75em}
 pre{overflow:auto}
 </style></head><body><main></main>
 <script>
-const facts = {}
 const say = message => parent.postMessage(message, '*')
+let missing = false
+const facts = new Proxy({}, {
+  get(known, name) {
+    if (typeof name === 'string' && /^[a-z][a-z0-9_]*$/.test(name) && !(name in known)) {
+      if (!missing) say({ missing: name })
+      missing = true
+    }
+    return known[name]
+  },
+})
 // WebRTC is the one way out that the policy does not cover.
 delete window.RTCPeerConnection
 delete window.webkitRTCPeerConnection
@@ -49,6 +59,7 @@ addEventListener('message', async event => {
   const root = document.querySelector('main')
   // Scripts in a contextual fragment run in order as they are inserted.
   root.append(document.createRange().createContextualFragment(html))
+  if (missing) return
   if (broken) return say('failed')
   say('ready')
   const measure = () => say(Math.ceil(root.getBoundingClientRect().height))

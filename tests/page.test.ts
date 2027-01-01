@@ -52,11 +52,19 @@ test('the writer is told exactly what to fix', () => {
   const found = checkPage(
     'os is at 72.4% in {os_hall}. [read](https://evil.example)\n' +
       '<Value label="x" formula="nope*2" />\n' +
-      '```sketch height=200\n<p>hi</p>\n```',
+      '```sketch height=200\n<p>hi</p><script>facts.os_total + facts.os_gone</script>\n```',
     facts
   ).join('\n')
-  for (const part of ['{os_percent}', '{os_hall}', 'evil.example', 'nope*2', 'alt='])
+  for (const part of [
+    '{os_percent}',
+    '{os_hall}',
+    'evil.example',
+    'nope*2',
+    'alt=',
+    'facts.os_gone',
+  ])
     assert.ok(found.includes(part), part)
+  assert.ok(!found.includes('facts.os_total'))
 })
 
 test('ordinary numbers and subject matter are left to the writer', () => {

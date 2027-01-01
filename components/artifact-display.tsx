@@ -1,23 +1,16 @@
 'use client'
 
-import { Bones } from '@/components/ui/pending'
 import { useReplaced } from '@/contexts/vtop-context'
 import { asRecord, readString } from './narrow'
-import { lazy, Suspense } from 'react'
 import { useHydrationSafeField } from '@/lib/hydration-safe'
+import { Attendance } from './artifacts/attendance'
+import Downloads from './artifacts/downloads'
 import { GeneralCard } from './artifacts/general-card'
+import PlannedWeek from './artifacts/planned-week'
 import { Placements } from './artifacts/placements'
 import { PaperList, Syllabi } from './artifacts/paper-list'
 import type { Result } from './artifacts/results'
-
-const Workflow = lazy(() =>
-  import('./vtop-workflow-card').then(m => ({ default: m.VTOPWorkflowCard }))
-)
-const PlannedWeek = lazy(() => import('./artifacts/planned-week'))
-const Downloads = lazy(() => import('./artifacts/downloads'))
-const Attendance = lazy(() =>
-  import('./artifacts/attendance').then(m => ({ default: m.Attendance }))
-)
+import { VTOPWorkflowCard } from './vtop-workflow-card'
 
 export type ArtifactDisplayProps = {
   result: Result
@@ -61,7 +54,7 @@ export function ArtifactContent({ result, onLoginClick, onPlacementSearch }: Art
     case 'attendance':
       return <Attendance courses={result.data} />
     case 'workflow':
-      return <Workflow data={result.data} />
+      return <VTOPWorkflowCard data={result.data} />
     case 'planner':
       return <PlannedWeek plan={result.data} />
     case 'placements':
@@ -140,15 +133,13 @@ export function ArtifactDisplay(props: ArtifactDisplayProps) {
         (result.type === 'workflow' ? 'max-w-[30rem] rounded-[26px]' : 'rounded-[20px]')
       }
     >
-      <Suspense fallback={<Bones of="result" widths={[46, 88, 74]} className="p-5" />}>
-        {title && needsTitle(result) && (
-          <h3 className="px-4 pt-4 pb-1 text-[1.3125rem] leading-tight font-semibold tracking-tight">
-            {title}
-          </h3>
-        )}
-        {!filesOnly && <ArtifactContent {...props} />}
-        {downloads && <Downloads data={downloads} />}
-      </Suspense>
+      {title && needsTitle(result) && (
+        <h3 className="px-4 pt-4 pb-1 text-[1.3125rem] leading-tight font-semibold tracking-tight">
+          {title}
+        </h3>
+      )}
+      {!filesOnly && <ArtifactContent {...props} />}
+      {downloads && <Downloads data={downloads} />}
     </div>
   )
 }

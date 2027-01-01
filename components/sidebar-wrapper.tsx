@@ -8,7 +8,7 @@ import { useSidebar } from '@/contexts/sidebar-context'
 import { useMFA } from '@/contexts/mfa-context'
 
 export const SidebarWrapper = memo(function SidebarWrapper() {
-  const { isOpen, setIsOpen, pdfOpen } = useSidebar()
+  const { isOpen, setIsOpen } = useSidebar()
   const { data: session, status } = useSession()
   const pathname = usePathname()
   const { requiresMFA, isMFAVerified } = useMFA()
@@ -29,5 +29,5 @@ export const SidebarWrapper = memo(function SidebarWrapper() {
   }
 
   const beside = /^\/($|hub$|planner$|mgmt|chat\/|share\/|listen\/)/.test(pathname)
-  return <Sidebar isOpen={isOpen && !pdfOpen && beside} />
+  return <Sidebar isOpen={isOpen && beside} />
 })

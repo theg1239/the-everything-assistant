@@ -1,8 +1,8 @@
 'use client'
 
 import type { ComponentProps, ReactNode } from 'react'
-import { usePdfDock } from '@/contexts/pdf-dock-context'
 import { documentUrl, webUrl } from '@/lib/output-url'
+import { openPaper } from '@/lib/stores/pdf-dock'
 
 export function FileLink({
   href,
@@ -10,7 +10,6 @@ export function FileLink({
   children,
   ...props
 }: Omit<ComponentProps<'a'>, 'href' | 'title' | 'onClick'> & { href: string; title?: string }) {
-  const { open } = usePdfDock()
   return (
     <a
       {...props}
@@ -19,7 +18,7 @@ export function FileLink({
       rel="noopener noreferrer"
       onClick={event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-        if (open({ url: href, title })) event.preventDefault()
+        if (openPaper({ url: href, title })) event.preventDefault()
       }}
     >
       {children}

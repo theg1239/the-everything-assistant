@@ -5,7 +5,7 @@ import { useTheme } from 'next-themes'
 import { FileLink } from './file-link'
 import { imageUrl, pagePath, webUrl } from '@/lib/output-url'
 import 'katex/dist/katex.min.css'
-import { memo, Suspense, use, useEffect, useSyncExternalStore } from 'react'
+import { memo, use, useEffect, useSyncExternalStore } from 'react'
 import { normalizeMath } from '@/lib/markdown-math'
 import { mendTables } from '@/lib/markdown-table'
 import { Streamdown } from 'streamdown'
@@ -104,13 +104,7 @@ function MarkdownBody({ id, content, isAnimating = false }: OptimizedMarkdownPro
 }
 
 export const OptimizedMarkdown = memo(
-  function PureOptimizedMarkdown(props: OptimizedMarkdownProps) {
-    return (
-      <Suspense fallback={null}>
-        <MarkdownBody {...props} />
-      </Suspense>
-    )
-  },
+  MarkdownBody,
   (prev, next) =>
     prev.content === next.content && prev.id === next.id && prev.isAnimating === next.isAnimating
 )

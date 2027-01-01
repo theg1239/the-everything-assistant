@@ -1,9 +1,11 @@
 'use client'
 
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Attributes, Tag } from '@/lib/answers/registry'
 import { evaluate, figure } from '@/lib/answers/formula'
 import { readPicks, savePicks } from '@/lib/quiz-picks'
+import Bars from './hub/chart'
+import TipCard from './still-true'
 
 export type Runtime = {
   id: string
@@ -123,25 +125,13 @@ export function Columns({ children }: Runtime) {
   )
 }
 
-const TipCard = lazy(() => import('./still-true'))
-
 export function StillTrue({ id, data, ask }: Props<'StillTrue'>) {
   if (!ask) return null
-  return (
-    <Suspense fallback={<div className="min-h-[8.5rem]" />}>
-      <TipCard id={id} claim={data.claim} />
-    </Suspense>
-  )
+  return <TipCard id={id} claim={data.claim} />
 }
 
-const Bars = lazy(() => import('./hub/chart'))
-
 export function Chart(props: Props<'Chart'>) {
-  return (
-    <Suspense fallback={<div style={{ minHeight: props.data.rows.length * 52 }} />}>
-      <Bars {...props} panel={panel} />
-    </Suspense>
-  )
+  return <Bars {...props} panel={panel} />
 }
 
 export function Steps({ data }: Props<'Steps'>) {

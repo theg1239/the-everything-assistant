@@ -1,11 +1,13 @@
+import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { StudyHub } from '@/components/hub/hub-shell'
+import { PagePending } from '@/components/page-pending'
 import { Page, PageBar } from '@/components/space'
 import { openStudyHub } from '@/app/hub/actions'
 
 export const metadata = { robots: { index: false } }
 
-export default async function HubPage() {
+async function Hub() {
   const result = await openStudyHub()
   if (!result.ok) {
     if (result.code === 'unauthorized') redirect('/login?callbackUrl=%2Fhub')
@@ -22,4 +24,12 @@ export default async function HubPage() {
     )
   }
   return <StudyHub initial={result.data} />
+}
+
+export default function HubPage() {
+  return (
+    <Suspense fallback={<PagePending title="study hub" />}>
+      <Hub />
+    </Suspense>
+  )
 }

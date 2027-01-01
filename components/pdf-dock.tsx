@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { ArrowLeft, OpenOut, Paper, X } from '@/components/icons'
-import { usePdfDock } from '@/contexts/pdf-dock-context'
+import {
+  closePaper,
+  forgetPaper,
+  openPaper,
+  restorePapers,
+  usePdfDock,
+} from '@/lib/stores/pdf-dock'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 
 const ownStep = { capture: true, once: true }
@@ -14,17 +20,19 @@ function swallow(event: Event) {
 }
 
 export default function PdfDock() {
-  const { current, close } = usePdfDock()
+  const current = usePdfDock(dock => dock.current)
   const phone = useMediaQuery('(max-width: 999px)')
   const opener = useRef<HTMLElement | null>(null)
   const active = !!current
+
+  useEffect(restorePapers, [])
 
   useEffect(() => {
     if (!active || !phone) return
     window.history.pushState({ ...window.history.state, paperOpen: true }, '', location.href)
     const back = (event: Event) => {
       swallow(event)
-      close()
+      closePaper()
     }
     window.addEventListener('popstate', back, ownStep)
     return () => {
@@ -33,7 +41,7 @@ export default function PdfDock() {
       window.addEventListener('popstate', swallow, ownStep)
       window.history.back()
     }
-  }, [active, phone, close])
+  }, [active, phone])
 
   if (!current) return null
   const name = current.title || 'paper'
@@ -42,7 +50,7 @@ export default function PdfDock() {
       open
       modal={phone}
       onOpenChange={open => {
-        if (!open) close()
+        if (!open) closePaper()
       }}
     >
       <Dialog.Portal>
@@ -96,7 +104,7 @@ export default function PdfDock() {
 }
 
 export function PdfDockButton() {
-  const { files, open: read, forget } = usePdfDock()
+  const files = usePdfDock(dock => dock.files)
   const [open, setOpen] = useState(false)
   if (!files.length) return null
   return (
@@ -114,7 +122,7 @@ export function PdfDockButton() {
               className="min-h-11 min-w-0 flex-1 truncate text-left text-sm"
               onClick={() => {
                 setOpen(false)
-                read(file)
+                openPaper(file)
               }}
             >
               {file.title || 'paper'}
@@ -122,7 +130,7 @@ export function PdfDockButton() {
             <button
               className="chat-icon"
               aria-label={`remove ${file.title || 'paper'}`}
-              onClick={() => forget(file.url)}
+              onClick={() => forgetPaper(file.url)}
             >
               <X size={16} />
             </button>

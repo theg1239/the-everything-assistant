@@ -4,14 +4,14 @@ import { answerStart, hasAnswerTag } from '@/lib/answers/detect'
 import { webUrl } from '@/lib/output-url'
 import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
-import type { Segment } from './interactive-answer'
+import InteractiveAnswer, { type Segment } from './interactive-answer'
 import { ChatMarkdown } from './chat-markdown'
 import { PartBoundary } from './part-boundary'
 import { SourceUrlPart } from './message-parts/source-url-part'
 import { AnswerMusic } from './music/answer-music'
 import { MessageActions } from './message-actions'
 import { QuestionEditor } from './question-editor'
-import { lazy, Suspense, memo, useMemo, useState, useId } from 'react'
+import { memo, useMemo, useState, useId } from 'react'
 import {
   messageFiles,
   messageText,
@@ -25,7 +25,6 @@ import { quietTools } from '@/lib/quiet-tools'
 import { FileTile } from '@/components/file-tile'
 import { Book, Pencil, Retry } from '@/components/icons'
 
-const InteractiveAnswer = lazy(() => import('./interactive-answer'))
 const ToolCallDisplay = dynamic(() =>
   import('./tool-call-display').then(mod => mod.ToolCallDisplay)
 )
@@ -198,15 +197,13 @@ const PureMessageBubble = ({
             )
             return (
               <PartBoundary fallback={prefix}>
-                <Suspense fallback={prefix}>
-                  <InteractiveAnswer
-                    id={message.id}
-                    segments={segments}
-                    writing={!!isLoading}
-                    render={render}
-                    ask={message.metadata?.sharedHistory ? undefined : onAsk}
-                  />
-                </Suspense>
+                <InteractiveAnswer
+                  id={message.id}
+                  segments={segments}
+                  writing={!!isLoading}
+                  render={render}
+                  ask={message.metadata?.sharedHistory ? undefined : onAsk}
+                />
               </PartBoundary>
             )
           }

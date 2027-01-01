@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { geistSans } from './font'
 import '@/styles/globals.css'
@@ -12,7 +12,6 @@ import { MFAGate } from '@/components/mfa-gate'
 import { Toaster } from 'sonner'
 import MobileViewportFix from '@/components/mobile-viewport-fix'
 import ScrollToTop from '@/components/scroll-to-top'
-import { PdfDockProvider } from '@/contexts/pdf-dock-context'
 import PdfDock from '@/components/pdf-dock'
 import { FlagsProvider } from '@/contexts/flags-context'
 import { NOTICE_COOKIE, noticeId } from '@/lib/notice'
@@ -103,11 +102,10 @@ const reloadWhenStale = `(() => {
   addEventListener('error', e => e.target.tagName === 'SCRIPT' && e.target.src.includes('/_next/static/') && fresh(), true)
 })()`
 
-async function LatestBroadcast() {
+async function recentBroadcast() {
   try {
     const latest = await getLatestBroadcast()
-    const recent = latest && Date.now() - Date.parse(latest.createdAt) < 14 * 86_400_000
-    return recent && <GlobalBroadcastDialog latestBroadcast={latest} />
+    return latest && Date.now() - Date.parse(latest.createdAt) < 14 * 86_400_000 ? latest : null
   } catch (error) {
     console.error('failed to load latest broadcast', error)
     return null
@@ -186,12 +184,10 @@ export default async function RootLayout({
               <FlagsProvider value={flags}>
                 <SidebarProvider initialOpen={initialSidebarOpen} initialChats={initialChats}>
                   <MFAGate>
-                    <PdfDockProvider>
-                      <SidebarWrapper />
-                      {children}
-                      <PdfDock />
-                      <MusicDock />
-                    </PdfDockProvider>
+                    <SidebarWrapper />
+                    {children}
+                    <PdfDock />
+                    <MusicDock />
                   </MFAGate>
                 </SidebarProvider>
               </FlagsProvider>
@@ -201,11 +197,7 @@ export default async function RootLayout({
               mobileOffset={{ top: 64 }}
               toastOptions={{ unstyled: true, className: 'toast' }}
             />
-            {isFullySignedIn && (
-              <Suspense fallback={null}>
-                <LatestBroadcast />
-              </Suspense>
-            )}
+            {isFullySignedIn && <GlobalBroadcastDialog latest={recentBroadcast()} />}
             <PWAInstallDialog />
           </ThemeProvider>
         </SessionProvider>

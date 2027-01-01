@@ -40,6 +40,8 @@ import { extractTitleFromContent, generateUUID } from '@/lib/utils'
 import { classifyChatError } from '@/lib/chat-errors'
 import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
 import { VTOPProvider } from '@/contexts/vtop-context'
+import type { TaskCard } from '@/lib/vtop-contract'
+import { useSteady } from '@/hooks/use-steady'
 import { useFlags } from '@/contexts/flags-context'
 import { LimitSheet, type Limit } from '@/components/limit-sheet'
 import { toast } from 'sonner'
@@ -1028,6 +1030,41 @@ function PureChatInterfaceComponent({
     [sendMessage, regenerate, setLastUserMessage, setLimit]
   )
 
+  const ask = useSteady((text: string) => void submitQuestion(text))
+
+  const showVtopOutput = useSteady((tool: string, toolCallId: string, output: TaskCard) => {
+    const replacesPrompt = (value: unknown) =>
+      isRecord(value) &&
+      value.taskId === output.taskId &&
+      ['link', 'working'].includes(String(value.status)) &&
+      output.status !== value.status
+    const dropPrompt = (message: AppUIMessage) =>
+      output.status !== 'cancelled' &&
+      messageTools(message).some(
+        call => call.toolCallId === toolCallId && replacesPrompt(call.result)
+      )
+        ? { ...message, parts: message.parts.filter(part => part.type !== 'text') }
+        : message
+    const isThisCall = (part: AppUIMessage['parts'][number]) =>
+      isToolUIPart(part) && part.toolCallId === toolCallId
+    setMessages(current => current.map(dropPrompt))
+    void addToolOutput({ tool, toolCallId, output })
+    if (earlierMessages.length)
+      setEarlierMessages(current =>
+        current.map(message =>
+          message.parts.some(isThisCall)
+            ? {
+                ...message,
+                parts: dropPrompt(message).parts.map(part =>
+                  isThisCall(part) ? ({ ...part, output } as typeof part) : part
+                ),
+              }
+            : message
+        )
+      )
+    if (latest?.parts.some(isThisCall)) setShowFollowUpSuggestions(false)
+  })
+
   const composer = expired ? (
     <button
       className="mx-auto block min-h-11 text-primary"
@@ -1114,45 +1151,7 @@ function PureChatInterfaceComponent({
 
   return (
     <>
-      <VTOPProvider
-        calls={vtopCalls}
-        output={
-          isGuest || untouched
-            ? undefined
-            : (tool, toolCallId, output) => {
-                const replacesPrompt = (value: unknown) =>
-                  isRecord(value) &&
-                  value.taskId === output.taskId &&
-                  ['link', 'working'].includes(String(value.status)) &&
-                  output.status !== value.status
-                const dropPrompt = (message: AppUIMessage) =>
-                  output.status !== 'cancelled' &&
-                  messageTools(message).some(
-                    call => call.toolCallId === toolCallId && replacesPrompt(call.result)
-                  )
-                    ? { ...message, parts: message.parts.filter(part => part.type !== 'text') }
-                    : message
-                const isThisCall = (part: AppUIMessage['parts'][number]) =>
-                  isToolUIPart(part) && part.toolCallId === toolCallId
-                setMessages(current => current.map(dropPrompt))
-                void addToolOutput({ tool, toolCallId, output })
-                if (earlierMessages.length)
-                  setEarlierMessages(current =>
-                    current.map(message =>
-                      message.parts.some(isThisCall)
-                        ? {
-                            ...message,
-                            parts: dropPrompt(message).parts.map(part =>
-                              isThisCall(part) ? ({ ...part, output } as typeof part) : part
-                            ),
-                          }
-                        : message
-                    )
-                  )
-                if (latest?.parts.some(isThisCall)) setShowFollowUpSuggestions(false)
-              }
-        }
-      >
+      <VTOPProvider calls={vtopCalls} output={isGuest || untouched ? undefined : showVtopOutput}>
         <VTOPCredentialsDialog
           isOpen={linkOpen}
           onClose={() => setLinkOpen(false)}
@@ -1234,7 +1233,7 @@ function PureChatInterfaceComponent({
                     lastAssistantMessage={lastAssistantMessage}
                     lastUserMessage={lastUserMessage}
                     conversationHistory={conversationHistory}
-                    onSuggestionClick={submitQuestion}
+                    onSuggestionClick={ask}
                     onRevise={isGuest || isLoading || expired ? undefined : revise}
                     firstEditableId={messages[0]?.id}
                     working={

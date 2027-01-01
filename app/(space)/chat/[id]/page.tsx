@@ -13,21 +13,19 @@ interface ChatPageProps {
   }>
 }
 
+async function ownChat(id: string) {
+  const session = await auth()
+  if (!session?.user) redirect('/login')
+  return getChat(id, session.user.id)
+}
+
 export default async function ChatPage({ params }: ChatPageProps) {
-  const [session, { id }] = await Promise.all([auth(), params])
-
-  if (!session?.user) {
-    redirect('/login')
-  }
-
+  const { id } = await params
   const [chat, history] = await Promise.all([
-    getChat(id, session.user.id),
+    ownChat(id),
     getMessagesPage(id, { limit: CHAT_HISTORY_PAGE_SIZE }),
   ])
-
-  if (!chat) {
-    redirect('/')
-  }
+  if (!chat) redirect('/')
   return (
     <ChatInterface
       initialMessages={history.messages.map(message => fromStored(toStoredMessage(message)))}

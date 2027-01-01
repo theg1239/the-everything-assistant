@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
+import { createContext, use, useEffect, useState, type ReactNode } from 'react'
+import { createStore, useStore, type StoreApi } from 'zustand'
 import { SIDEBAR_OPEN_COOKIE } from '@/contexts/sidebar-cookie'
 
 interface Chat {
@@ -11,112 +12,78 @@ interface Chat {
   updatedAt: string
 }
 
-interface SidebarContextType {
+interface SidebarState {
   isOpen: boolean
   setIsOpen: (open: boolean) => void
   toggle: () => void
-  isInitialized: boolean
-  pdfOpen: boolean
   chats: Chat[]
   setChats: (chats: Chat[] | ((prev: Chat[]) => Chat[])) => void
   chatsLoaded: boolean
   setChatsLoaded: (loaded: boolean) => void
 }
 
-const SidebarContext = createContext<SidebarContextType | undefined>(undefined)
+const SidebarContext = createContext<StoreApi<SidebarState> | undefined>(undefined)
 
 const drawer = () => matchMedia('(max-width: 760px)')
 
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
+
+const createSidebar = (isOpen: boolean, chats?: Chat[]) =>
+  createStore<SidebarState>(set => ({
+    isOpen,
+    setIsOpen: isOpen => set({ isOpen }),
+    toggle: () => set(({ isOpen }) => ({ isOpen: !isOpen })),
+    chats: chats ?? [],
+    setChats: next =>
+      set(({ chats }) => ({ chats: typeof next === 'function' ? next(chats) : next })),
+    chatsLoaded: !!chats,
+    setChatsLoaded: chatsLoaded => set({ chatsLoaded }),
+  }))
+
+function remember(isOpen: boolean) {
+  const keep = String(isOpen && !drawer().matches)
+  localStorage.setItem(SIDEBAR_OPEN_COOKIE, keep)
+  document.cookie = `${SIDEBAR_OPEN_COOKIE}=${keep}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; samesite=lax`
+}
 
 export function SidebarProvider({
   children,
   initialOpen,
   initialChats,
 }: {
-  children: React.ReactNode
+  children: ReactNode
   initialOpen?: boolean
   initialChats?: Chat[]
 }) {
-  const [isOpen, setIsOpenState] = useState(initialOpen ?? false)
-  const [pdfOpen, setPdfOpen] = useState(false)
-  const [isInitialized, setIsInitialized] = useState(false)
-  const [chats, setChats] = useState<Chat[]>(initialChats ?? [])
-  const [chatsLoaded, setChatsLoaded] = useState(!!initialChats)
+  const [sidebar] = useState(() => createSidebar(initialOpen ?? false, initialChats))
 
   useEffect(() => {
-    if (drawer().matches) setIsOpenState(false)
-    else if (initialOpen === undefined && localStorage.getItem(SIDEBAR_OPEN_COOKIE) === 'true') {
-      setIsOpenState(true)
-    }
-    setIsInitialized(true)
-  }, [initialOpen])
+    const { setIsOpen } = sidebar.getState()
+    setIsOpen(
+      !drawer().matches && (initialOpen ?? localStorage.getItem(SIDEBAR_OPEN_COOKIE) === 'true')
+    )
+    return sidebar.subscribe(({ isOpen }, before) => {
+      if (isOpen !== before.isOpen) remember(isOpen)
+    })
+  }, [sidebar, initialOpen])
 
-  useEffect(() => {
-    if (!isInitialized) return
-    const keep = String(isOpen && !drawer().matches)
-    localStorage.setItem(SIDEBAR_OPEN_COOKIE, keep)
-    document.cookie = `${SIDEBAR_OPEN_COOKIE}=${keep}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; samesite=lax`
-  }, [isOpen, isInitialized])
-
-  const beside = useRef(false)
   useEffect(() => {
     const media = drawer()
-    const change = () =>
-      setIsOpenState(open => {
-        if (media.matches) beside.current = open
-        return !media.matches && beside.current
-      })
+    let beside = false
+    const change = () => {
+      const { isOpen, setIsOpen } = sidebar.getState()
+      if (media.matches) beside = isOpen
+      setIsOpen(!media.matches && beside)
+    }
     media.addEventListener('change', change)
     return () => media.removeEventListener('change', change)
-  }, [])
+  }, [sidebar])
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const handlePdfOpen = () => {
-      setPdfOpen(true)
-      setIsOpenState(false)
-    }
-    const handlePdfClose = () => setPdfOpen(false)
-    window.addEventListener('pdfViewerOpen', handlePdfOpen)
-    window.addEventListener('pdfViewerClosed', handlePdfClose)
-    return () => {
-      window.removeEventListener('pdfViewerOpen', handlePdfOpen)
-      window.removeEventListener('pdfViewerClosed', handlePdfClose)
-    }
-  }, [])
-
-  const setIsOpen = useCallback((open: boolean) => {
-    setIsOpenState(open)
-  }, [])
-
-  const toggle = useCallback(() => {
-    setIsOpenState(prev => !prev)
-  }, [])
-
-  return (
-    <SidebarContext.Provider
-      value={{
-        isOpen,
-        setIsOpen,
-        toggle,
-        isInitialized,
-        pdfOpen,
-        chats,
-        setChats,
-        chatsLoaded,
-        setChatsLoaded,
-      }}
-    >
-      {children}
-    </SidebarContext.Provider>
-  )
+  return <SidebarContext value={sidebar}>{children}</SidebarContext>
 }
 
 export function useSidebar() {
-  const context = useContext(SidebarContext)
-  if (context === undefined) {
-    throw new Error('useSidebar must be used within a SidebarProvider')
-  }
-  return context
+  const sidebar = use(SidebarContext)
+  if (!sidebar) throw new Error('useSidebar must be used within a SidebarProvider')
+  return useStore(sidebar)
 }

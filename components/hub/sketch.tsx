@@ -5,6 +5,14 @@ import type { Block } from '@/lib/answers/parse'
 import type { Facts } from '@/lib/pages/page'
 
 const failed = new Set<string>()
+let font: Promise<ArrayBuffer | undefined> | undefined
+
+async function readFont() {
+  const link = document.querySelector<HTMLLinkElement>('link[rel=preload][as=font]')
+  if (!link) return
+  const response = await fetch(link.href, { signal: AbortSignal.timeout(1000) })
+  return response.ok ? response.arrayBuffer() : undefined
+}
 
 function theme() {
   const style = getComputedStyle(document.documentElement)
@@ -77,17 +85,20 @@ export default function Sketch({
   }, [block.html])
   useEffect(() => {
     if (!loaded || broken) return
-    function send() {
+    font ??= readFont().catch(() => undefined)
+    async function send() {
+      const bytes = await font
       frame.current?.contentWindow?.postMessage(
         {
           html: block.html,
+          font: bytes,
           theme: theme(),
           facts: Object.fromEntries(Array.from(facts, ([name, fact]) => [name, fact.value])),
         },
         '*'
       )
     }
-    send()
+    void send()
     const observer = new MutationObserver(send)
     observer.observe(document.documentElement, {
       attributes: true,

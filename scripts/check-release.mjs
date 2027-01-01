@@ -19,7 +19,7 @@ const files = await get('kept.json').then(answer => answer.json())
 const released = Math.max(...Object.values(files))
 const wanted = Object.keys(files).filter(file => files[file] === released)
 for (const page of pages) {
-  const answer = await get(page)
+  const answer = await get(page).catch(() => get(page))
   if (!answer.ok) throw new Error(`${page} answered ${answer.status}`)
   const html = await answer.text()
   for (const [, sheet] of html.matchAll(/data-rsc-css-href="([^"]+)"/g))

@@ -144,7 +144,7 @@ test(
     process.env.NEXTAUTH_URL = 'http://localhost:41837'
     const { prisma } = await import('../lib/prisma')
     const { saveVTOPCredentials } = await import('../lib/vtop-credential-store')
-    const { startTask, changeTask, getTask } = await import('../lib/vtop-task')
+    const { startTask, changeTask, getTask, withCurrentCards } = await import('../lib/vtop-task')
     const { startProxy } = require('../services/proxy-service/test/helpers')
     const settings = {
       BINARY_PATH: require.resolve('../services/proxy-service/test/fixtures/session'),
@@ -419,6 +419,17 @@ test(
       (await changeTask(ctx, draft.taskId, draft.revision, { action: 'resume' }))?.status,
       'cancelled'
     )
+    const opened = async (reader: string) => {
+      const calls = [draft, expired, { status: 'form' }].map(result => ({ result }))
+      const [message] = await withCurrentCards(reader, [{ toolInvocations: calls }])
+      return message!.toolInvocations!.map(call => call.result as Partial<TaskCard>)
+    }
+    const [stopped, gone, unrelated] = await opened(userId)
+    assert.ok(stopped!.revision! > draft.revision)
+    assert.equal(stopped!.status, 'cancelled')
+    assert.match(gone!.message!, /expired/)
+    assert.deepEqual(unrelated, { status: 'form' })
+    assert.match((await opened('another-user'))[0]!.message!, /expired/)
   }
 )
 

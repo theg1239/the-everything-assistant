@@ -577,6 +577,43 @@ export async function getTask(userId: string, id: string) {
   return row ? { state: stored.parse(row.state), updatedAt: row.updatedAt } : null
 }
 
+const closed = new Set<TaskCard['status']>(['cancelled', 'submitted', 'refused'])
+
+const shown = ({ result }: { result?: unknown }) => {
+  const card = taskCard.safeParse(result).data
+  return card && !closed.has(card.status) ? card : undefined
+}
+
+export async function withCurrentCards<M extends { toolInvocations?: { result?: unknown }[] }>(
+  userId: string,
+  messages: M[]
+): Promise<M[]> {
+  const ids = messages.flatMap(
+    message => message.toolInvocations?.flatMap(call => shown(call)?.taskId ?? []) ?? []
+  )
+  if (!ids.length) return messages
+  const rows = await prisma.vtopTask.findMany({
+    where: { id: { in: ids }, userId, expiresAt: { gt: new Date() } },
+    select: { id: true, state: true },
+  })
+  const cards = new Map(rows.map(row => [row.id, stored.parse(row.state).card]))
+  const current = (card: TaskCard): TaskCard => {
+    const { taskId, revision, command, status } = card
+    const kept = cards.get(taskId)
+    if (kept) return kept.revision > revision ? kept : card
+    if (status === 'completed') return card
+    const message = 'this request expired. ask again.'
+    return { taskId, revision, command, status: 'cancelled', message }
+  }
+  return messages.map(message => ({
+    ...message,
+    toolInvocations: message.toolInvocations?.map(call => {
+      const card = shown(call)
+      return card ? { ...call, result: current(card) } : call
+    }),
+  }))
+}
+
 export async function startTask(ctx: Context, input: Intent) {
   const taskId = nanoid(16)
   const state: State = {
@@ -604,8 +641,7 @@ export async function changeTask(ctx: Context, id: string, revision: number, eve
   if (!row) return null
   const { state } = row
   const { card } = state
-  if (card.revision !== revision || ['cancelled', 'submitted', 'refused'].includes(card.status))
-    return card
+  if (card.revision !== revision || closed.has(card.status)) return card
   if (state.attempted && event.action !== 'resume') return card
   if (event.action === 'cancel' && card.status === 'completed') return card
   if ((event.action === 'select' || event.action === 'change') && card.status === 'completed')

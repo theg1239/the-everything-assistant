@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth'
 import { getChat, getMessagesPage } from '@/lib/db'
+import { withCurrentCards } from '@/lib/vtop-task'
 import { CHAT_HISTORY_PAGE_SIZE, toStoredMessage } from '@/lib/chat-history'
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -27,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return Response.json(
       {
         title: chat.title,
-        messages: page.messages.map(toStoredMessage),
+        messages: (await withCurrentCards(session.user.id, page.messages)).map(toStoredMessage),
         hasMore: page.hasMore,
       },
       { headers: { 'Cache-Control': 'no-store' } }

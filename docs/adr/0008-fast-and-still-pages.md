@@ -22,6 +22,7 @@ Most students use a phone on a shared network. Two things make the site feel slo
 - That loading screen is a `Suspense` inside the page. The framework wraps the page in a `loading.tsx` twice, and the second wrap waits another 300 ms.
 - Nothing above the page may change while it starts. React throws away the server's words wherever a context above them changes too early, and shows the loading screen again. So the sidebar (`contexts/sidebar-context.tsx`) and the open papers (`lib/stores/pdf-dock.ts`) are stores that only their readers follow, and the chat hands down callbacks that stay the same (`hooks/use-steady.ts`).
 - News is passed down as a promise and read by the browser, because a boundary for it took the first turn and the chat waited behind it.
+- A chat keeps each VTOP card as it was when it was written. The server swaps in the current one before it sends the chat (`withCurrentCards` in `lib/vtop-task.ts`), because a card that checked for itself changed size under the reader. An expired request says so and nothing else.
 
 **Open sheets at their own size**
 

@@ -1,6 +1,5 @@
 'use client'
 
-import './planner.css'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -314,7 +313,7 @@ export function Planner() {
                         {placed
                           ? [slotLabel(placed), placed.sections[0]!.faculty]
                               .filter(Boolean)
-                              .join(' · ') + (others ? ` +${others}` : '')
+                              .join(' · ') + (others ? ` or ${others} more` : '')
                           : pick
                             ? 'not placed'
                             : loaded.ready
@@ -353,8 +352,8 @@ export function Planner() {
                   <ChevronLeft size={18} />
                 </button>
                 <p aria-live="polite">
-                  {(shown + 1).toLocaleString('en-IN')} of{' '}
-                  {more ? 'many' : weeks.length.toLocaleString('en-IN')}
+                  {(shown + 1).toLocaleString('en-IN')} of {weeks.length.toLocaleString('en-IN')}
+                  {more && '+'}
                 </p>
                 <button type="button" aria-label="next timetable" onClick={() => step(1)}>
                   <ChevronRight size={18} />

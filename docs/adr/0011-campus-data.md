@@ -39,7 +39,7 @@
 
 **Menus** (`lib/scrapers/mess-menu-scraper.ts`)
 
-- Menus change at most daily and are kept for an hour. A mess that cannot be reached is left out.
+- Menus change at most daily and are kept for an hour. A mess that cannot be reached is left out. One whose month is not published yet is kept as empty, so the page can say the menu isn't out yet and not that it failed.
 - With less than a week of menus left, a dish is looked for in everything that is out, so the end of a month does not hide it.
 
 **Placements** (`lib/scrapers/placement-scraper.ts`)

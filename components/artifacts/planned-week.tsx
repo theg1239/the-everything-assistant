@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { WeekGrid } from '@/components/planner/week-grid'
-import '@/components/planner/planner.css'
 import { busyBits, meetingsOf } from '@/lib/planner/slots'
 import type { PlannedWeek as Plan } from './results'
 

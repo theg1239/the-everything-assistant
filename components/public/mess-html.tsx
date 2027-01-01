@@ -41,13 +41,21 @@ function MealList({ menu, wide }: { menu: Meals; wide?: boolean }) {
   )
 }
 
-function Day({ menus, wide }: { menus: Record<HostelKey, Meals | undefined>; wide?: boolean }) {
+function Day({
+  menus,
+  none = '',
+  wide,
+}: {
+  menus: Record<HostelKey, Meals | undefined>
+  none?: string
+  wide?: boolean
+}) {
   if (sameMeals(menus.mens, menus.ladies)) return <MealList menu={menus.mens!} wide={wide} />
   const out = HOSTELS.flatMap(({ key, name }) => {
     const menu = menus[key]
     return menu ? [{ key, name, menu }] : []
   })
-  if (!out.length) return <p className="text-muted-foreground">this menu isn’t out yet</p>
+  if (!out.length) return <p className="text-muted-foreground">{none}</p>
   return (
     <div className="grid gap-7">
       {out.map(({ key, name, menu }) => (
@@ -65,10 +73,12 @@ export function MessWeekSchedule({
   weeks,
 }: {
   today: string
-  weeks: Record<HostelKey, Record<string, Meals>>
+  weeks: Record<HostelKey, Record<string, Meals> | undefined>
 }) {
-  const on = (day: string) => ({ mens: weeks.mens[day], ladies: weeks.ladies[day] })
-  const laterDays = [...new Set([...Object.keys(weeks.mens), ...Object.keys(weeks.ladies)])]
+  const on = (day: string) => ({ mens: weeks.mens?.[day], ladies: weeks.ladies?.[day] })
+  const laterDays = [
+    ...new Set([...Object.keys(weeks.mens ?? {}), ...Object.keys(weeks.ladies ?? {})]),
+  ]
     .filter(day => day > today)
     .sort()
 
@@ -77,7 +87,11 @@ export function MessWeekSchedule({
       <h2 className="mb-6 text-[1.75rem] font-light tracking-[-0.035em]">
         today, {formatDayLabel(today)}
       </h2>
-      <Day menus={on(today)} wide />
+      <Day
+        menus={on(today)}
+        none={weeks.mens || weeks.ladies ? 'today’s menu isn’t out yet' : 'could not load the menu'}
+        wide
+      />
       {laterDays.length > 0 ? (
         <div className="mt-14 grid gap-x-10 gap-y-12 sm:grid-cols-2">
           {laterDays.map(day => (
@@ -90,7 +104,9 @@ export function MessWeekSchedule({
           ))}
         </div>
       ) : (
-        <p className="mt-10 text-muted-foreground">the menu after today isn’t out yet</p>
+        (weeks.mens?.[today] || weeks.ladies?.[today]) && (
+          <p className="mt-10 text-muted-foreground">the menu after today isn’t out yet</p>
+        )
       )}
     </>
   )

@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useEffect, useRef } from 'react'
 
 const tabs = [
   ['/mgmt', 'overview'],
@@ -15,10 +16,18 @@ const tabs = [
 
 export function MgmtTabs() {
   const path = usePathname()
+  const row = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = row.current
+    const here = nav?.querySelector<HTMLElement>('[aria-current]')
+    if (nav && here)
+      nav.scrollTo({ left: here.offsetLeft - (nav.clientWidth - here.clientWidth) / 2 })
+  }, [path])
   return (
     <nav
+      ref={row}
       aria-label="control room"
-      className="mx-auto flex w-full max-w-[54rem] shrink-0 overflow-x-auto px-3.5 [scrollbar-width:none] md:px-7"
+      className="relative mx-auto flex w-full max-w-[54rem] shrink-0 overflow-x-auto px-3.5 [scrollbar-width:none] md:px-7"
     >
       {tabs.map(([href, name]) => (
         <Link

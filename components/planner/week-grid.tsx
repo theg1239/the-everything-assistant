@@ -18,6 +18,8 @@ export function initials(title: string) {
     : title
 }
 
+const nobody = { code: '', name: '', when: '' }
+
 export function WeekGrid({
   courses,
   titles,
@@ -37,8 +39,9 @@ export function WeekGrid({
   onDay?: (day: number) => void
   onPick?: (code: string) => void
 }) {
-  const [picked, setPicked] = useState({ code: '', label: '' })
+  const [picked, setPicked] = useState(nobody)
   const active = onPick ? chosen : picked.code
+  const told = picked.code === active && courses.some(({ code }) => code === active)
   const all = [...courses.flatMap(course => course.meetings), ...preview]
   const first = 8
   const last = Math.max(18, ...all.map(m => Math.ceil(m.end / 60)))
@@ -49,11 +52,11 @@ export function WeekGrid({
   })
   return (
     <>
-      <p className="week-picked" aria-live="polite">
-        {picked.code === active && courses.some(({ code }) => code === active)
-          ? picked.label
-          : courses.length > 0 && 'tap a class for its time and room'}
-      </p>
+      {!onPick && (
+        <p className="week-picked" aria-live="polite">
+          {told ? `${picked.name}, ${picked.when}` : 'tap a class for its time and room'}
+        </p>
+      )}
       <div className="week-grid" style={{ '--hours': last - first } as React.CSSProperties}>
         <span />
         {weekdays.map((day, i) =>
@@ -90,7 +93,8 @@ export function WeekGrid({
                   const room = m.lab
                     ? (sections[0]!.lab?.room ?? sections[0]!.room)
                     : sections[0]!.room
-                  const label = `${title}${m.lab ? ' lab' : ''}, ${day} ${clock(m.start)} to ${clock(m.end)}${room ? ', ' + room : ''}`
+                  const name = title + (m.lab ? ' lab' : '')
+                  const when = `${day} ${clock(m.start)} to ${clock(m.end)}${room ? ', ' + room : ''}`
                   return (
                     <button
                       key={code + m.slot}
@@ -100,16 +104,24 @@ export function WeekGrid({
                       data-lab={m.lab || undefined}
                       data-faded={(active && active !== code) || undefined}
                       style={place(m)}
-                      aria-label={label}
-                      onClick={() => {
-                        const again = active === code && picked.label === label
-                        setPicked(again ? { code: '', label: '' } : { code, label })
+                      aria-label={`${name}, ${when}`}
+                      onClick={event => {
+                        const again = told && picked.name === name && picked.when === when
+                        setPicked(again ? nobody : { code, name, when })
                         if (active !== code || again) onPick?.(code)
+                        if (!again)
+                          event.currentTarget.scrollIntoView({
+                            block: 'nearest',
+                            behavior: 'smooth',
+                          })
                       }}
                     >
                       <strong>{title}</strong>
                       <strong aria-hidden>{initials(title)}</strong>
-                      <span>{room || m.slot}</span>
+                      <span>
+                        <time>{clock(m.start)}, </time>
+                        {room || m.slot}
+                      </span>
                     </button>
                   )
                 })
@@ -122,6 +134,16 @@ export function WeekGrid({
           </div>
         ))}
       </div>
+      {onPick && (
+        <div className="week-told" aria-live="polite">
+          {told && (
+            <p>
+              <strong>{picked.name}</strong>
+              <span>{picked.when}</span>
+            </p>
+          )}
+        </div>
+      )}
     </>
   )
 }

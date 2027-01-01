@@ -363,10 +363,11 @@ export async function messWeeks(from: string): Promise<MessWeeks> {
   )
   const weeks = await Promise.all(
     messes.map(async ([hostel, mess]) => {
-      const { data } = await getMessMenu(hostel, mess, from)
+      const { data, errorKind } = await getMessMenu(hostel, mess, from)
+      if (errorKind === 'menu_fetch_failed') return []
       const days = (data?.weekMenu ?? []).map(day => [day.date, organizeMenuByMealType(day.menu)])
-      return [`${hostel}-${mess}`, Object.fromEntries(days)] as const
+      return [[`${hostel}-${mess}`, Object.fromEntries(days)] as const]
     })
   )
-  return Object.fromEntries(weeks.filter(([, days]) => Object.keys(days).length))
+  return Object.fromEntries(weeks.flat())
 }

@@ -34,7 +34,7 @@ const figure = 'text-[4.5rem] font-light leading-[.85] tracking-[-0.06em] tabula
 async function NextMeal({ now }: { now: Date }) {
   const day = indiaDay(now)
   const meal = mealAt(now.getTime())
-  const week = Object.values(await messWeeks(day))[0]
+  const week = Object.values(await messWeeks(day)).find(days => days[day])
   const dishes = week?.[day]?.[meal]?.slice(0, 7)
   return (
     <div>

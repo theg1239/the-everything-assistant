@@ -76,7 +76,7 @@ export function Announcements({ first }: { first: LatestBroadcastResponse[] }) {
               />
               <input
                 aria-label={`picture link ${i + 1}`}
-                placeholder="picture link, or leave empty for a campus drawing"
+                placeholder="picture link (optional)"
                 value={slide.image}
                 className={field + ' min-h-11 w-full'}
                 onChange={event => change(i, { image: event.target.value })}

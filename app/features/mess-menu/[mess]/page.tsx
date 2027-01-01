@@ -4,7 +4,7 @@ import { FeaturePage } from '@/components/public/feature-page'
 import { MessWeekSchedule } from '@/components/public/mess-html'
 import { indiaDay } from '@/lib/campus/time'
 import { linkPreview } from '@/lib/link-preview'
-import { getMessMenu, organizeMenuByMealType } from '@/lib/scrapers/mess-menu-scraper'
+import { messWeeks } from '@/lib/scrapers/mess-menu-scraper'
 import { messAnswers } from '../mess-answers'
 import { getMessBySlug } from '../messes'
 
@@ -25,26 +25,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   })
 }
 
-async function weekForHostel(
-  hostel: 'mens' | 'ladies',
-  mess: 'veg' | 'nonveg' | 'special',
-  from: string
-) {
-  const { data } = await getMessMenu(hostel, mess, from)
-  return Object.fromEntries(
-    (data?.weekMenu ?? []).map(day => [day.date, organizeMenuByMealType(day.menu)])
-  )
-}
-
 export default async function MessTypePage({ params }: Props) {
   const { mess } = await params
   const info = getMessBySlug(mess)
   if (!info) notFound()
   const today = indiaDay(new Date())
-  const [mens, ladies] = await Promise.all([
-    weekForHostel('mens', info.key, today),
-    weekForHostel('ladies', info.key, today),
-  ])
+  const weeks = await messWeeks(today)
   return (
     <FeaturePage
       at="canteen"
@@ -59,7 +45,10 @@ export default async function MessTypePage({ params }: Props) {
       ]}
       answers={messAnswers(info.slug)}
     >
-      <MessWeekSchedule today={today} weeks={{ mens, ladies }} />
+      <MessWeekSchedule
+        today={today}
+        weeks={{ mens: weeks[`mens-${info.key}`], ladies: weeks[`ladies-${info.key}`] }}
+      />
     </FeaturePage>
   )
 }

@@ -14,6 +14,7 @@ import { songList, toSong, useMiniPlayerStore, type Track } from '@/lib/stores/u
 import { plainName } from '@/lib/utils'
 import { Bars } from './music-row'
 import { Select } from '@/components/ui/select'
+import { useGo } from '@/hooks/use-go'
 
 const isLink = (text: string) => !!videoId(text) && /[./]/.test(text)
 const stopTyping = () => {
@@ -21,6 +22,35 @@ const stopTyping = () => {
 }
 const matches = (track: Track, text: string) =>
   `${track.title} ${track.artist ?? ''}`.toLowerCase().includes(text.trim().toLowerCase())
+
+function AskForSong({ text }: { text: string }) {
+  const go = useGo()
+  const setOpen = useMiniPlayerStore(state => state.setOpen)
+  const song = text.trim()
+  function ask() {
+    try {
+      sessionStorage.setItem('prefilled-query', 'play ' + song)
+    } catch {}
+    const leave = () => go('/')
+    if (history.state?.spaceDepth) addEventListener('popstate', leave, { once: true })
+    else leave()
+    if (matchMedia('(max-width: 760px)').matches) setOpen(false)
+  }
+  return (
+    <div className="px-2 py-3">
+      <p role="status" className="text-sm text-muted-foreground">
+        not in your songs
+      </p>
+      <button
+        type="button"
+        className="mt-3 flex min-h-11 max-w-full items-center rounded-xl bg-primary/10 px-4 text-sm font-medium text-primary transition-colors duration-150 hover:bg-primary/20"
+        onClick={ask}
+      >
+        <span className="truncate">find “{song}”</span>
+      </button>
+    </div>
+  )
+}
 
 function Field({
   text,
@@ -256,10 +286,16 @@ export function Songs() {
           ))}
         </ul>
       )}
-      {!queued.length && !shown.length && (
-        <p role="status" className="px-2 py-3 text-sm text-muted-foreground">
-          {text ? 'not in your songs. paste a youtube link to add it.' : 'no songs yet'}
-        </p>
+      {!queued.length && !shown.length && !isLink(text) && (
+        <>
+          {text.trim() ? (
+            <AskForSong text={text} />
+          ) : (
+            <p role="status" className="px-2 py-3 text-sm text-muted-foreground">
+              no songs yet
+            </p>
+          )}
+        </>
       )}
     </>
   )
@@ -312,8 +348,8 @@ export function Queue() {
             )
           })}
           {!found.length && (
-            <li role="status" className="px-2 py-3 text-sm text-muted-foreground">
-              not in your songs. paste a youtube link to add it.
+            <li>
+              <AskForSong text={text} />
             </li>
           )}
         </ul>

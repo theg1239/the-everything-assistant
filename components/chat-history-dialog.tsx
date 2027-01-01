@@ -1,13 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import dynamic from 'next/dynamic'
-
-const loadBody = () => import('@/components/chat-history-dialog-body')
-
-const ChatHistoryDialogBody = dynamic(() => loadBody().then(mod => mod.ChatHistoryDialogBody), {
-  ssr: false,
-})
+import type { ChatHistoryDialogBody } from '@/components/chat-history-dialog-body'
 
 interface ChatHistoryDialogProps {
   open?: boolean
@@ -21,11 +15,7 @@ export function ChatHistoryDialog({
   const [internalOpen, setInternalOpen] = React.useState(false)
   const open = controlledOpen ?? internalOpen
   const setOpen = controlledOnOpenChange ?? setInternalOpen
-  const [hasOpened, setHasOpened] = React.useState(open)
-
-  if (open && !hasOpened) {
-    setHasOpened(true)
-  }
+  const [Body, setBody] = React.useState<typeof ChatHistoryDialogBody>()
 
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -39,18 +29,19 @@ export function ChatHistoryDialog({
   }, [open, setOpen])
 
   React.useEffect(() => {
-    const preload = () => {
-      void loadBody()
-    }
+    if (Body) return
+    const load = () =>
+      void import('@/components/chat-history-dialog-body').then(mod =>
+        setBody(() => mod.ChatHistoryDialogBody)
+      )
+    if (open) return load()
     if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(preload, { timeout: 8000 })
+      const id = window.requestIdleCallback(load, { timeout: 8000 })
       return () => window.cancelIdleCallback(id)
     }
-    const id = window.setTimeout(preload, 3000)
+    const id = window.setTimeout(load, 3000)
     return () => window.clearTimeout(id)
-  }, [])
+  }, [Body, open])
 
-  if (!hasOpened) return null
-
-  return <ChatHistoryDialogBody open={open} onOpenChange={setOpen} />
+  return Body ? <Body open={open} onOpenChange={setOpen} /> : null
 }

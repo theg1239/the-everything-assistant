@@ -93,7 +93,7 @@ export function ChatHistoryDialogBody({ open, onOpenChange: setOpen }: ChatHisto
                 className="w-full bg-transparent text-base outline-none placeholder:text-muted-foreground focus-visible:!outline-none"
               />
             </div>
-            <CommandPrimitive.List className="max-h-[min(24rem,55dvh)] overflow-y-auto overscroll-contain">
+            <CommandPrimitive.List className="h-[min(24rem,55dvh)] overflow-y-auto overscroll-contain">
               {!term && (
                 <CommandPrimitive.Item value="new chat" onSelect={() => go('/')} className={row}>
                   <Compose size={18} className="shrink-0" />

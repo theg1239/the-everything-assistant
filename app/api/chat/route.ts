@@ -17,7 +17,12 @@ import { createVITTools } from '@/lib/tools'
 import { quizNote } from '@/lib/quiz-picks'
 import { deeperAfterAsking } from '@/lib/think-first'
 import { readSettings } from '@/lib/settings'
-import { enforceUserRateLimit, UserPausedError, UserRateLimitError } from '@/lib/user-rate-limiter'
+import {
+  enforceUserRateLimit,
+  userRateLimiter,
+  UserPausedError,
+  UserRateLimitError,
+} from '@/lib/user-rate-limiter'
 import { createBackgroundTasks } from './lib/background'
 import { generateChatTitle } from './lib/chat-title'
 import { buildMemoryContext } from './lib/memory-context'
@@ -37,13 +42,20 @@ function replyText(writer: UIMessageStreamWriter<AppUIMessage>, delta: string) {
   writer.write({ type: 'text-end', id })
 }
 
+export async function GET() {
+  const [session, limiter] = await Promise.all([auth(), userRateLimiter()])
+  if (!session?.user?.id) return new Response(null, { status: 401 })
+  await limiter.getUserUsageStats(session.user.id)
+  return new Response(null, { status: 204 })
+}
+
 export async function POST(req: Request) {
   const asked = Date.now()
   const waits: Record<string, number> = {}
   const reached = (step: string) => (waits[step] ??= Date.now() - asked)
   const background = createBackgroundTasks()
   try {
-    const session = await auth()
+    const [session] = await Promise.all([auth(), readSettings()])
     if (!session?.user?.id) return Response.json({ error: 'SESSION_EXPIRED' }, { status: 401 })
     const userId = session.user.id
     reached('signedIn')

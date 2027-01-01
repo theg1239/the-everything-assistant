@@ -42,6 +42,7 @@ import { VTOPCredentialsDialog } from './vtop-credentials-dialog'
 import { VTOPProvider } from '@/contexts/vtop-context'
 import type { TaskCard } from '@/lib/vtop-contract'
 import { useSteady } from '@/hooks/use-steady'
+import { getReady } from '@/lib/get-ready'
 import { useFlags } from '@/contexts/flags-context'
 import { LimitSheet, type Limit } from '@/components/limit-sheet'
 import { toast } from 'sonner'
@@ -1136,7 +1137,7 @@ function PureChatInterfaceComponent({
         isSignedIn={!isGuest}
         quotedText={quotedText}
         onClearQuote={handleClearQuote}
-        onInteract={isGuest ? guest.markComposerIntent : undefined}
+        onInteract={isGuest ? guest.markComposerIntent : getReady}
       />
       {isGuest && guest.sitekey && (
         <GuestTurnstile sitekey={guest.sitekey} onToken={guest.onToken} onAsk={guest.onAsk} />

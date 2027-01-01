@@ -301,7 +301,7 @@ function Settings({
               className="min-h-0 overflow-y-auto overscroll-contain px-[1.25rem] pb-[max(32px,env(safe-area-inset-bottom))] pt-2 min-[761px]:px-9"
             >
               <div key={active} className="rise">
-                {!index && active === 'preferences' && <Preferences />}
+                {!index && active === 'preferences' && <Preferences linked={link?.linked} />}
                 {active === 'memories' && <Memories memory={memory} list={memories} />}
                 {active === 'vtop' && <Vtop />}
                 {active === 'account' && (

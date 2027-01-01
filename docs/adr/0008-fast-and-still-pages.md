@@ -23,6 +23,11 @@ Most students use a phone on a shared network. Two things make the site feel slo
 - Nothing above the page may change while it starts. React throws away the server's words wherever a context above them changes too early, and shows the loading screen again. So the sidebar (`contexts/sidebar-context.tsx`) and the open papers (`lib/stores/pdf-dock.ts`) are stores that only their readers follow, and the chat hands down callbacks that stay the same (`hooks/use-steady.ts`).
 - News is passed down as a promise and read by the browser, because a boundary for it took the first turn and the chat waited behind it.
 
+**Open sheets at their own size**
+
+- The hub fetches the lookups sheet's code once the page works, and shows the sheet only when it has it. A loading screen inside the sheet made it open small and jump, and sending the code with the page made the page a tenth heavier.
+- `Steady` never goes below the height its class asks for, so a short message does not shrink a sheet.
+
 **Redraw little**
 
 - Typed text lives in a store outside React, one per chat, so a key press redraws the composer and not the chat. The same goes for the song's clock.

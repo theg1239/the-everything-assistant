@@ -160,7 +160,7 @@ export async function scrapePlacementInfo({
       branch,
       aboveLpa && `above ${aboveLpa} LPA`,
       year || years.join(', '),
-      undated && `${undated} with no date`,
+      undated && `${undated.toLocaleString('en-IN')} with no date`,
     ]
       .filter(Boolean)
       .join(' · ')

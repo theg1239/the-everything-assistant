@@ -118,7 +118,11 @@ const placement = (r: UnknownRecord): { type: 'placements'; data: Records } => {
         : ['name', 'offers', 'avgCTC']
     tables.unshift({
       headers: columns,
-      rows: companies.map(c => columns.map(column => text(c[column]))),
+      rows: companies.map(c =>
+        columns.map(column =>
+          column === 'offers' ? Number(c.offers).toLocaleString('en-IN') : text(c[column])
+        )
+      ),
     })
   }
   return { type: 'placements', data: { rows, tables } } as const

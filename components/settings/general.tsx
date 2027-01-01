@@ -43,7 +43,7 @@ function Wish({
   )
 }
 
-export default function Preferences() {
+export default function Preferences({ linked }: { linked?: boolean }) {
   const { theme, setTheme } = useTheme()
   const { preferences, save, disabled, error } = usePreferenceEditor()
   const { music } = useFlags()
@@ -95,7 +95,9 @@ export default function Preferences() {
             <div className="divide-y divide-border">
               <Toggle
                 label="write my page overnight"
-                note="needs VTOP linked. uses your records, chats and memories"
+                note={
+                  linked === false ? 'needs VTOP linked' : 'uses your records, chats and memories'
+                }
                 disabled={disabled}
                 checked={daily?.overnight ?? false}
                 onChange={overnight =>

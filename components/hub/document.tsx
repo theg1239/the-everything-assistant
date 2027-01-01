@@ -186,7 +186,7 @@ export function StudyDocument(props: Props) {
             {reading ? (
               <Thinking>reading your records from VTOP</Thinking>
             ) : (
-              'part of this page needs a record that has not been read'
+              'some numbers on this page are missing. see sync'
             )}
           </button>
         )}

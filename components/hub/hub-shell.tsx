@@ -11,9 +11,10 @@ import { setHubWish } from '@/app/actions/hub-pages'
 import { noteVisit } from '@/app/hub/actions'
 import { Entry, field, iconButton, primary, Sheet, Toggle } from '../settings/controls'
 import { Page, PageBar } from '../space'
-import { Bones, Busy, Thinking } from '../ui/pending'
+import { Busy, Thinking } from '../ui/pending'
 import { Facade } from '../buildings'
 import { CampusScene } from './street'
+import type LookupsView from './lookups'
 import type { Tool } from './lookups'
 import { VTOPCredentialsDialog } from '../vtop-credentials-dialog'
 import { LearnedLine } from './learned'
@@ -22,9 +23,6 @@ import { age, factSource, useCampus, type Initial } from './use-campus'
 import { usePages } from './use-pages'
 
 const StudyDocument = dynamic(() => import('./document').then(mod => mod.StudyDocument))
-const Lookups = dynamic(() => import('./lookups'), {
-  loading: () => <Bones of="lookups" widths={[42, 78, 60]} />,
-})
 const width = 'mx-auto w-full max-w-[45rem] px-6'
 const quiet = 'min-h-11 text-[.8125rem] text-muted-foreground hover:text-foreground'
 const heading =
@@ -48,6 +46,10 @@ export function StudyHub({ initial }: { initial: Initial }) {
   const book = usePages(initial.state.pages)
   const { page, writing } = book
   const [layer, setLayer] = useState<Layer>()
+  const [Lookups, setLookups] = useState<typeof LookupsView>()
+  useEffect(() => {
+    void import('./lookups').then(mod => setLookups(() => mod.default))
+  }, [])
   const [create, setCreate] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const draftKey = create || !page ? 'new' : page.key
@@ -546,7 +548,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
           </p>
         </Sheet>
       )}
-      {(layer === 'lookups' || tool) && (
+      {Lookups && (layer === 'lookups' || tool) && (
         <Sheet
           title={tool ?? 'lookups'}
           close={close}
@@ -558,7 +560,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
             key={tool}
             tool={tool}
             open={tool => setLayer({ tool, menu: true })}
-            courses={state.courses.map(course => course.title)}
+            courses={[...new Set(state.courses.map(course => course.title))]}
             linked={state.linked && !paused}
             link={() => setLayer('link')}
             ask={ask}

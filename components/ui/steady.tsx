@@ -7,10 +7,11 @@ export function Steady({ children, className }: { children: ReactNode; className
   useLayoutEffect(() => {
     const outer = box.current!
     let width = 0
-    let tallest = 0
+    const least = parseFloat(getComputedStyle(outer).minHeight) || 0
+    let tallest = least
     const watch = new ResizeObserver(([entry]) => {
       const size = entry!.borderBoxSize[0]!
-      if (size.inlineSize !== width) tallest = 0
+      if (size.inlineSize !== width) tallest = least
       width = size.inlineSize
       if (size.blockSize <= tallest) return
       tallest = size.blockSize

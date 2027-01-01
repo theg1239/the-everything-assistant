@@ -26,8 +26,7 @@ Most students use a phone on a shared network. Two things make the site feel slo
 
 **Open sheets at their own size**
 
-- The hub fetches the lookups sheet's code once the page works, and shows the sheet only when it has it. A loading screen inside the sheet made it open small and jump, and sending the code with the page made the page a tenth heavier.
-- Chat search and the share sheet work the same way, because a part React has to wait for appears 300 ms late.
+- `useEarly` fetches a sheet's code once the page is idle and hands it over as a plain component. Lookups, settings, chat search, sharing and the player use it. A part React has to wait for appears 300 ms late, a loading screen inside a sheet makes it open small and jump, and sending all of it with the page made the hub a tenth heavier.
 - The share sheet previews the messages the chat already has. Only the link, and messages older than the first hundred, are waited for.
 - `Steady` never goes below the height its class asks for, so a short message does not shrink a sheet.
 

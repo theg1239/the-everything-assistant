@@ -23,7 +23,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
 import { VirtualizedMessages } from '@/components/virtualized-messages'
 import { ChevronDown, Download, Share } from '@/components/icons'
-import type { ShareModal } from '@/components/share-modal'
 import { SelectionMenu } from './selection-menu'
 import { Button } from '@/components/ui/button'
 import { HomeSuggestions } from '@/components/home-suggestions'
@@ -32,6 +31,7 @@ import { Page, PageBar } from '@/components/space'
 import { chatQuery } from '@/lib/chat-query'
 import { keepQuestions } from '@/lib/home-questions'
 import { chatPath, keepChat } from '@/lib/stores/space-view'
+import { useEarly } from '@/hooks/use-early'
 import { useGo } from '@/hooks/use-go'
 import { useUploads } from '@/hooks/use-uploads'
 import { glide } from '@/lib/motion'
@@ -69,6 +69,7 @@ import { readPreHydrationValue } from '@/lib/hydration-safe'
 import { recentPicks } from '@/lib/quiz-picks'
 import { CHAT_HISTORY_PAGE_SIZE, chatHistoryPageResponseSchema } from '@/lib/chat-history'
 
+const loadShare = () => import('@/components/share-modal').then(mod => mod.ShareModal)
 const CampusTower = dynamic(() => import('./campus-tower').then(mod => mod.CampusTower))
 
 interface BeforeInstallPromptEvent extends Event {
@@ -325,12 +326,7 @@ function PureChatInterfaceComponent({
   )
   const [currentChatTitle, setCurrentChatTitle] = useState(fallbackTitle)
   const [shareOpen, setShareOpen] = useState(false)
-  const [ShareSheet, setShareSheet] = useState<typeof ShareModal>()
-  const loadShare = () =>
-    void import('@/components/share-modal').then(
-      mod => setShareSheet(() => mod.ShareModal),
-      () => {}
-    )
+  const ShareSheet = useEarly(loadShare, shareOpen)
 
   useEffect(() => {
     const onBeforeInstallPrompt = (e: Event) => {
@@ -1204,11 +1200,7 @@ function PureChatInterfaceComponent({
                 {!isGuest && !shared && (
                   <button
                     aria-label="share chat"
-                    onPointerEnter={loadShare}
-                    onClick={() => {
-                      loadShare()
-                      setShareOpen(true)
-                    }}
+                    onClick={() => setShareOpen(true)}
                     disabled={!persisted || isLoading}
                   >
                     <Share size={18} />

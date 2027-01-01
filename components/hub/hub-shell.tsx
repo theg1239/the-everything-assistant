@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEarly } from '@/hooks/use-early'
 import { useGo } from '@/hooks/use-go'
 import { useQueryClient } from '@tanstack/react-query'
 import { savePreferences } from '@/app/actions/preferences'
@@ -14,7 +15,6 @@ import { Page, PageBar } from '../space'
 import { Busy, Thinking } from '../ui/pending'
 import { Facade } from '../buildings'
 import { CampusScene } from './street'
-import type LookupsView from './lookups'
 import type { Tool } from './lookups'
 import { VTOPCredentialsDialog } from '../vtop-credentials-dialog'
 import { LearnedLine } from './learned'
@@ -23,6 +23,7 @@ import { age, factSource, useCampus, type Initial } from './use-campus'
 import { usePages } from './use-pages'
 
 const StudyDocument = dynamic(() => import('./document').then(mod => mod.StudyDocument))
+const loadLookups = () => import('./lookups').then(mod => mod.default)
 const width = 'mx-auto w-full max-w-[45rem] px-6'
 const quiet = 'min-h-11 text-[.8125rem] text-muted-foreground hover:text-foreground'
 const heading =
@@ -46,10 +47,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
   const book = usePages(initial.state.pages)
   const { page, writing } = book
   const [layer, setLayer] = useState<Layer>()
-  const [Lookups, setLookups] = useState<typeof LookupsView>()
-  useEffect(() => {
-    void import('./lookups').then(mod => setLookups(() => mod.default))
-  }, [])
+  const Lookups = useEarly(loadLookups, layer === 'lookups')
   const [create, setCreate] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const draftKey = create || !page ? 'new' : page.key

@@ -1,19 +1,25 @@
 'use client'
 
-import { lazy, Suspense, useEffect } from 'react'
+import { useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { useFlags } from '@/contexts/flags-context'
+import { useEarly } from '@/hooks/use-early'
 import { enter, leave, rememberedRoom } from '@/lib/listen/use-room'
 import { useMiniPlayerStore } from '@/lib/stores/useMiniPlayerStore'
 
-const Player = lazy(() => import('./player'))
+const loadPlayer = () => import('./player').then(mod => mod.default)
+
+function Dock() {
+  const active = useMiniPlayerStore(state => state.active)
+  const Player = useEarly(loadPlayer, active)
+  return active && Player ? <Player /> : null
+}
 
 export default function MusicDock() {
   const { data: session } = useSession()
   const signedIn = !!session?.user
   const { music } = useFlags()
   const enabled = useMiniPlayerStore(state => state.enabled) && music
-  const active = useMiniPlayerStore(state => state.active)
 
   useEffect(() => {
     if (!enabled) return leave()
@@ -23,10 +29,5 @@ export default function MusicDock() {
     void enter(code)
   }, [signedIn, enabled])
 
-  if (!signedIn || !enabled || !active) return null
-  return (
-    <Suspense fallback={null}>
-      <Player />
-    </Suspense>
-  )
+  return signedIn && enabled ? <Dock /> : null
 }

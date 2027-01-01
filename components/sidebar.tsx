@@ -7,7 +7,6 @@ import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useChatSearch } from '@/hooks/use-chat-search'
 import { updateHistory } from './sidebar-actions'
-import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { CHATS_PAGE_SIZE } from '@/contexts/sidebar-cookie'
@@ -41,6 +40,7 @@ import {
   type ChatSummary as Chat,
 } from '@/types/api/chats'
 import { useChatPrefetch } from '@/hooks/use-chat-prefetch'
+import { useEarly } from '@/hooks/use-early'
 import { useGo } from '@/hooks/use-go'
 import { useSpaceView } from '@/lib/stores/space-view'
 import { revealTheme } from '@/lib/motion'
@@ -49,10 +49,7 @@ interface SidebarProps {
   isOpen: boolean
 }
 
-const SettingsDialog = dynamic(
-  () => import('@/components/settings-dialog').then(mod => mod.SettingsDialog),
-  { ssr: false }
-)
+const loadSettings = () => import('@/components/settings-dialog').then(mod => mod.SettingsDialog)
 
 async function fetchChatPage(offset: number, signal: AbortSignal): Promise<Chat[] | null> {
   try {
@@ -226,6 +223,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
   const [saving, setSaving] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsMounted, setSettingsMounted] = useState(false)
+  const SettingsDialog = useEarly(loadSettings, settingsMounted)
   const [settingsInitialSection, setSettingsInitialSection] = useState<string>()
   const search = useRef<HTMLInputElement>(null)
   const openSettings = useCallback((section?: string) => {
@@ -758,7 +756,7 @@ export function Sidebar({ isOpen }: SidebarProps) {
           {history}
         </aside>
       )}
-      {settingsMounted && (
+      {settingsMounted && SettingsDialog && (
         <SettingsDialog
           open={settingsOpen}
           onOpenChange={setSettingsOpen}

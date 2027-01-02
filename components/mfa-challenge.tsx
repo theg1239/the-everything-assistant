@@ -222,7 +222,7 @@ function MfaChallengeForm({ mfaStatus, onVerified, secondaryAction }: MfaChallen
         : 'use your authenticator app'
 
   return (
-    <div className="grid w-full max-w-[21.25rem] gap-3">
+    <div className="grid w-full gap-3">
       {usesKey && !isBackupMode ? (
         <button
           type="button"
@@ -318,7 +318,7 @@ function useMfaStatus() {
 
 function StatusError({ retry }: { retry: () => void }) {
   return (
-    <div className="grid w-full max-w-[21.25rem] gap-3">
+    <div className="grid w-full gap-3">
       <p role="alert" className="text-center text-[0.9375rem]">
         couldn’t load this. check your connection.
       </p>
@@ -343,7 +343,7 @@ export function MFAChallenge() {
   const leave = () => void signOut({ callbackUrl: '/login' })
   return (
     <FrontDoor title="confirm it’s you">
-      <div className="mt-8 flex w-full flex-col items-center sm:mt-9">
+      <div className="mt-8 w-full max-w-[21.25rem] sm:mt-9">
         {mfaStatus ? (
           <MfaChallengeForm
             mfaStatus={mfaStatus}
@@ -378,7 +378,7 @@ export function MfaStepUpDialog({
           secondaryAction={{ label: 'cancel', onClick: onCancel }}
         />
       ) : (
-        <Bones of="verification" widths={[74, 100, 100]} className="bones-code" />
+        <Bones of="verification" widths={[100, 100]} className="bones-code" />
       )}
     </Sheet>
   )

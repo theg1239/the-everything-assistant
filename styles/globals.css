@@ -898,8 +898,8 @@
 .busy[data-on] > * {transition-delay: 120ms}
 .busy[data-on] > span {opacity: 0}
 .busy[data-on] > svg {opacity: 1; scale: 1; animation: spin .8s linear infinite}
-.bones-code {gap: 1.125rem}
-.bones-code .bone:nth-child(n + 3) {height: 3rem; border-radius: .625rem}
+.bones-code {min-height: 12.25rem; gap: .75rem; align-content: start}
+.bones-code .bone {height: 3.25rem; border-radius: .875rem}
 .file-row {display: flex; flex-wrap: wrap; gap: .5rem; padding: .5rem .5rem .25rem}
 @media (max-width: 48rem) {
   .file-row:not([data-sent]) {flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity}

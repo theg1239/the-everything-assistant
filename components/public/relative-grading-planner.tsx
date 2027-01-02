@@ -57,7 +57,7 @@ export function RelativeGradingPlanner() {
         </span>
         <span className="mt-3 block min-h-6 text-muted-foreground tabular-nums">
           {!ready
-            ? 'enter your total, class mean and standard deviation'
+            ? 'fill in all three numbers'
             : roundedUp
               ? `${result.roundedTotal} after rounding up, ${result.points} grade points`
               : `${result.points} grade points, relative pass mark ${result.passMark}`}

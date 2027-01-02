@@ -6,7 +6,6 @@ export type Limit = Extract<ChatErrorInfo, { kind: 'rate_limit' | 'paused' }>
 function words(limit: Limit): [title: string, text: string] {
   if (limit.kind === 'paused')
     return ['your account is paused', 'you can still read your chats, but not send anything new.']
-  if (limit.scope === 'model') return ['too busy right now', 'try again in a moment.']
   const reset = limit.resetTime === undefined ? null : new Date(limit.resetTime)
   if (!reset || Number.isNaN(+reset)) return ['that’s a lot of messages', 'try again in a moment.']
   const far = +reset - Date.now() > 20 * 3_600_000

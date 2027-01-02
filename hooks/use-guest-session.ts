@@ -170,7 +170,7 @@ export function useGuestSession({
     void refreshQuota()
     setError(
       !navigator.onLine
-        ? "you're offline"
+        ? 'you’re offline'
         : code === 'TURNSTILE_REQUIRED'
           ? 'browser check failed'
           : code === 'RATE_LIMIT_EXCEEDED'

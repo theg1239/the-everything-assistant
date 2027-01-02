@@ -8,6 +8,7 @@
 - Pages are ordered by time and id, so messages from the same moment are neither skipped nor repeated. One extra row says whether more exist.
 - The model gets its own earlier lookups back as real tool calls with their results, worded the same way as when they ran (`app/api/chat/lib/message-prep.ts`). A summary in words used to say that papers had not been read, and the assistant then took back right answers. The results share 60,000 characters. The newest are kept whole and the oldest are cut first, with a note that they were cut. Guests get the same with 12,000, so a question about a card does not look it up again.
 - An answer the student stopped stays in what the model reads, so “continue” works. Answers that failed do not.
+- A model that is too busy is one line with “retry” above the composer, and the question stays. Only a limit with a time, or a paused account, opens a sheet.
 - Saved notes and records come before the first message and say the app added them. Placed next to the latest question, they read as something the student had just sent.
 - Ownership and messages are read together, and nothing is shown until ownership is confirmed.
 - A shared chat comes with its messages in one query.

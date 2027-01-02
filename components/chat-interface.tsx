@@ -544,6 +544,8 @@ function PureChatInterfaceComponent({
         if (!replyId.current && !inputStore.getState().input) setInput(pendingQuestion.current)
         const problem = classifyChatError(err)
         if (problem.kind === 'session_expired') setExpired(true)
+        else if (problem.kind === 'rate_limit' && problem.scope === 'model')
+          setErrorMessage('too busy right now')
         else if (problem.kind === 'rate_limit' || problem.kind === 'paused') {
           setLimit(problem)
           const givenBack = !replyId.current && inputStore.getState().input

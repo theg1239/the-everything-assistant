@@ -380,13 +380,15 @@ export function createVITTools(userId: string, options: VITToolsOptions = {}) {
           }
           const { codes, papers: found, unavailable } = result
           const nearest = unlisted && codes[0] !== code
-          const papers = found.filter(
-            paper =>
-              isPractice(paper.examType, paper.title) === model &&
-              heldWithin(paper, { year, lastYear, term }) &&
-              (!answers || !!paper.note) &&
-              (!model || !examType || examName(paper.examType).includes(examType))
-          )
+          const papers = found
+            .filter(
+              paper =>
+                isPractice(paper.examType, paper.title) === model &&
+                heldWithin(paper, { year, lastYear, term }) &&
+                (!answers || !!paper.note) &&
+                (!model || !examType || examName(paper.examType).includes(examType))
+            )
+            .map(({ added: _, ...paper }) => paper)
           const instead =
             papers.length || !codes.length
               ? undefined

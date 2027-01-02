@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { GUIDES } from '@/lib/guides'
 import { site } from '@/lib/link-preview'
-import { coursePath, coursesWithPapers } from '@/lib/papers/course-page'
+import { coursePath, listedCourses } from '@/lib/papers/course-page'
 import { MESS_SLUGS } from './features/mess-menu/messes'
 
 const pages = [
@@ -25,8 +25,10 @@ const pages = [
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
-    ...[...pages, ...coursesWithPapers.map(({ code }) => coursePath(code))].map(path => ({
-      url: path === '/' ? site : site + path,
+    ...pages.map(path => ({ url: path === '/' ? site : site + path })),
+    ...listedCourses.map(({ code, added }) => ({
+      url: site + coursePath(code),
+      lastModified: added,
     })),
     ...GUIDES.map(({ slug, checked }) => ({
       url: `${site}/guides/${slug}`,

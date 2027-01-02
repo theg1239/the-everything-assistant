@@ -1,12 +1,18 @@
 import * as z from 'zod'
 import { everyTerm } from '../papers/terms'
 import type { Found, PaperQuery } from '../papers/search'
+import { indiaDay } from '../campus/time'
 import { heldIn } from '../papers/held-in'
 import { labelHasExamType } from './exam-type'
 
 
 const responseSchema = z.object({ data: z.object({ papers: z.array(z.unknown()) }) })
+const madeAt = z
+  .string()
+  .regex(/^[0-9a-f]{24}$/)
+  .transform(id => new Date(parseInt(id.slice(0, 8), 16) * 1000))
 const paperSchema = z.object({
+  _id: madeAt.optional().catch(undefined),
   subject: z.string(),
   file_url: z.string(),
   exam: z.string().catch(''),
@@ -48,6 +54,7 @@ export async function searchSharedPapers(
       metadata: [paper.slot, paper.semester.replace(/ semester$/i, ''), campus].filter(Boolean).join(' '),
       examType: paper.exam,
       year: paper.year,
+      ...(paper._id && { added: indiaDay(paper._id) }),
     }
   })
   return { papers, whole }

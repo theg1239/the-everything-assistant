@@ -1,4 +1,5 @@
 import { Pool } from 'pg'
+import { indiaDay } from '@/lib/campus/time'
 import { requestResource } from '@/lib/request-resource'
 import { databaseUrl } from '@/lib/runtime'
 import type { Found, Paper, PaperQuery } from './search'
@@ -19,9 +20,10 @@ const archivePool = requestResource(
 )
 
 export async function searchArchive({ codes, examType, year }: PaperQuery): Promise<Found> {
-  const { rows } = await archivePool().query<Omit<Paper, 'source'>>(
+  const { rows } = await archivePool().query<Omit<Paper, 'source' | 'added'> & { createdAt?: unknown }>(
     `SELECT upper(replace(course_code, ' ', '')) AS "courseCode", title, file_url AS url,
-            trim(slot || ' ' || semester) AS metadata, exam_type AS "examType", year::text AS year
+            trim(slot || ' ' || semester) AS metadata, exam_type AS "examType", year::text AS year,
+            created_at AS "createdAt"
        FROM papers
       WHERE upper(replace(course_code, ' ', '')) = ANY($1)
         AND ($2::text IS NULL OR
@@ -32,5 +34,12 @@ export async function searchArchive({ codes, examType, year }: PaperQuery): Prom
       LIMIT 100`,
     [codes, examType || null, year || null]
   )
-  return { papers: rows.map(row => ({ ...row, source: 'Archive' })), whole: true }
+  return {
+    papers: rows.map(({ createdAt, ...row }) => ({
+      ...row,
+      source: 'Archive',
+      ...(createdAt instanceof Date && { added: indiaDay(createdAt) }),
+    })),
+    whole: true,
+  }
 }

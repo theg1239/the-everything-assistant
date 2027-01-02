@@ -8,7 +8,9 @@ import {
   coursePath,
   describePapers,
   fullCode,
+  isListed,
   nearbyCourses,
+  otherCodes,
 } from '@/lib/papers/course-page'
 import { PublicShell } from '@/components/public-shell'
 import { Ask } from '@/components/public/ask'
@@ -31,6 +33,14 @@ async function load(params: PageProps['params']) {
 }
 
 const list = new Intl.ListFormat('en-IN')
+const day = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+const pill =
+  'inline-flex min-h-11 items-center rounded-2xl bg-foreground/[.06] px-4 transition-colors duration-150 hover:bg-foreground/[.1]'
 const counted = (count: number) => `${count} ${count === 1 ? 'paper' : 'papers'}`
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -47,7 +57,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         : `CAT and FAT question papers for ${name.toLowerCase()} (${code}) at VIT Vellore.`,
       path: coursePath(fullCode(code)),
     }),
-    ...(!papers.length && !partial && { robots: { index: false, follow: true } }),
+    ...(!isListed(code, count, partial) && { robots: { index: false, follow: true } }),
   }
 }
 
@@ -59,19 +69,30 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
   if (path !== coursePath(code) || (await params).code !== code.toLowerCase())
     permanentRedirect(path)
   const { exam, year } = await searchParams
-  const { count, exams, years } = describePapers(papers)
+  const { count, years, added } = describePapers(papers)
   const nearby = nearbyCourses(code)
+  const sameName = otherCodes(code)
 
   return (
     <PublicShell
       at="library"
       title={name.toLowerCase()}
       note={
-        papers.length
-          ? `${counted(count)} for ${code}${years && `, ${years}`}`
-          : partial
-            ? `the ${code} papers did not load. try again in a minute`
-            : `no ${code} papers yet`
+        papers.length ? (
+          <>
+            {counted(count)} for {code}
+            {years && `, ${years}`}
+            {added && (
+              <span className="block">
+                {count === 1 ? 'added' : 'last added'} {day.format(new Date(added)).toLowerCase()}
+              </span>
+            )}
+          </>
+        ) : partial ? (
+          `the ${code} papers did not load. try again in a minute`
+        ) : (
+          `no ${code} papers yet`
+        )
       }
     >
       <Breadcrumbs
@@ -96,28 +117,43 @@ export default async function CoursePage({ params, searchParams }: PageProps) {
             questions={[`help me revise ${name.toLowerCase()} from past papers`]}
           />
         </div>
-        {nearby.length > 0 && (
-          <section aria-labelledby="more-courses">
-            <h2 id="more-courses" className="mb-5 text-[1.75rem] font-light tracking-[-0.035em]">
-              more courses
-            </h2>
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {nearby.map(other => (
-                <li key={other.code}>
-                  <Link href={coursePath(other.code)} prefetch={false} className={courseCell}>
-                    <CourseName code={other.code} name={other.name} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <Link
-              href="/features/past-papers"
-              className="mt-4 inline-flex min-h-11 items-center rounded-2xl bg-foreground/[.06] px-4 transition-colors duration-150 hover:bg-foreground/[.1]"
-            >
-              all courses
-            </Link>
-          </section>
-        )}
+        <div className="grid gap-14">
+          {sameName.length > 0 && (
+            <section aria-labelledby="same-name">
+              <h2 id="same-name" className="mb-5 text-[1.75rem] font-light tracking-[-0.035em]">
+                same name, other codes
+              </h2>
+              <ul className="flex flex-wrap gap-2">
+                {sameName.map(other => (
+                  <li key={other.code}>
+                    <Link href={coursePath(other.code)} prefetch={false} className={pill}>
+                      {other.code}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {nearby.length > 0 && (
+            <section aria-labelledby="more-courses">
+              <h2 id="more-courses" className="mb-5 text-[1.75rem] font-light tracking-[-0.035em]">
+                more courses
+              </h2>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {nearby.map(other => (
+                  <li key={other.code}>
+                    <Link href={coursePath(other.code)} prefetch={false} className={courseCell}>
+                      <CourseName code={other.code} name={other.name} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Link href="/features/past-papers" className={'mt-4 ' + pill}>
+                all courses
+              </Link>
+            </section>
+          )}
+        </div>
       </div>
     </PublicShell>
   )

@@ -28,7 +28,7 @@ export function Ask({ questions, about }: { questions: readonly string[]; about:
           placeholder={'ask about ' + about}
           autoComplete="off"
           enterKeyHint="send"
-          className="h-12 min-w-0 flex-1 bg-transparent text-[1.0625rem] font-light outline-none placeholder:text-muted-foreground"
+          className="h-12 min-w-0 flex-1 text-ellipsis bg-transparent text-[1.0625rem] font-light outline-none placeholder:text-muted-foreground"
         />
         <button
           type="submit"
@@ -44,7 +44,7 @@ export function Ask({ questions, about }: { questions: readonly string[]; about:
             key={question}
             type="button"
             onClick={() => ask(question)}
-            className="min-h-11 rounded-2xl bg-foreground/[.06] px-4 text-left text-[.9375rem] text-muted-foreground transition-colors duration-150 hover:bg-foreground/[.1] hover:text-foreground"
+            className="min-h-11 rounded-2xl bg-foreground/[.06] px-4 py-2.5 text-left leading-snug text-[.9375rem] text-muted-foreground transition-colors duration-150 hover:bg-foreground/[.1] hover:text-foreground"
           >
             {question}
           </button>

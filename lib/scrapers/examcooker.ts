@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { indiaDay } from '../campus/time'
 import { heldIn, yearsHeld } from '../papers/held-in'
 import { everyTerm } from '../papers/terms'
 import type { Found, PaperQuery } from '../papers/search'
@@ -17,6 +18,7 @@ const paperSchema = z.object({
   slot: z.string().nullable(),
   hasAnswerKey: z.boolean(),
   questionPaper: z.object({ id: z.string() }).nullable(),
+  createdAt: z.coerce.date().optional().catch(undefined),
 })
 const responseSchema = z.object({ papers: z.array(z.unknown()) })
 
@@ -62,6 +64,7 @@ export async function searchExamCooker(
       examType: exam,
       year: sat.length === 1 ? sat[0]! : held,
       ...(paper.hasAnswerKey && { note: paper.questionPaper ? 'answer key' : 'with answers' }),
+      ...(paper.createdAt && { added: indiaDay(paper.createdAt) }),
     }
   })
   return { papers, whole }

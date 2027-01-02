@@ -14,6 +14,7 @@ export interface Paper {
   examType: string
   year: string
   note?: string
+  added?: string
 }
 
 export interface PaperQuery {

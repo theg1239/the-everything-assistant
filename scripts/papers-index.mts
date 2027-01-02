@@ -1,10 +1,10 @@
 import { writeFile } from 'node:fs/promises'
 import { COURSE_MAP } from '../lib/course-map'
-import { yearsHeld } from '../lib/papers/held-in'
+import { describePapers } from '../lib/papers/course-page'
 import { searchPapers } from '../lib/papers/search'
 
 const codes = Object.keys(COURSE_MAP)
-const held: Record<string, number[]> = {}
+const held: Record<string, [count: number, added?: string]> = {}
 const unsure: string[] = []
 
 await Promise.all(
@@ -12,13 +12,8 @@ await Promise.all(
     for (let code = codes.pop(); code; code = codes.pop()) {
       const { papers, unavailable } = await searchPapers(code)
       if (unavailable.some(name => name !== 'Archive')) unsure.push(code)
-      const years = papers
-        .flatMap(paper => yearsHeld(paper.year, paper.metadata, paper.title))
-        .map(Number)
-      if (papers.length)
-        held[code] = years.length
-          ? [papers.length, Math.min(...years), Math.max(...years)]
-          : [papers.length]
+      const { count, added } = describePapers(papers)
+      if (papers.length) held[code] = added ? [count, added] : [count]
     }
   })
 )

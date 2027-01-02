@@ -129,6 +129,27 @@ test('failed sources are named, never mistaken for "no papers", and leak no erro
   assert.doesNotMatch(JSON.stringify(result), /private db/)
 })
 
+test('each collection says when a paper was added, and a missing date is left out', async t => {
+  t.mock.method(Pool.prototype, 'query', async () => ({ rows: [{ ...archived, createdAt: new Date('2025-03-04T06:00:00Z') }] }))
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.startsWith('https://shared.test/')
+      ? shared(
+          { _id: '69a1f0800000000000000000', subject: 'DB [BCSE302L]', file_url: 'https://example.test/s', exam: 'FAT' },
+          { _id: 'not-an-id', subject: 'DB [BCSE302L]', file_url: 'https://example.test/t', exam: 'FAT' }
+        )
+      : examCooker({
+          course: course('BCSE302L'),
+          fileUrl: 'https://example.test/e',
+          createdAt: '2026-05-07T23:33:28.523Z',
+        })
+  )
+  const { papers } = await searchPapers('BCSE302L')
+  assert.deepEqual(
+    papers.map(paper => paper.added),
+    ['2025-03-04', '2026-02-28', undefined, '2026-05-08']
+  )
+})
+
 test('links that are not web addresses are dropped', async t => {
   t.mock.method(Pool.prototype, 'query', async () => ({
     rows: [{ ...archived, url: 'javascript:alert(1)' }],

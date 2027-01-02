@@ -28,8 +28,8 @@ export const HUB_DIRECT_TOOLS: ReadonlySet<string> = new Set([
 ])
 
 export class ToolInputError extends Error {
-  constructor(toolName: string) {
-    super(`Invalid input for tool ${toolName}`)
+  constructor(toolName: string, cause?: unknown) {
+    super(`Invalid input for tool ${toolName}`, { cause })
     this.name = 'ToolInputError'
   }
 }
@@ -49,7 +49,7 @@ export function getToolExecutor(
     abortSignal?: AbortSignal
   ) => {
     const validation = schema.validate ? await schema.validate(input) : null
-    if (!validation?.success) throw new ToolInputError(toolName)
+    if (!validation?.success) throw new ToolInputError(toolName, validation?.error)
     const output: unknown = await execute(validation.value, {
       toolCallId,
       messages: [],

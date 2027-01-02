@@ -74,6 +74,20 @@ Students can add their own MCP servers in settings. Those run beside the built-i
 4. If the result deserves a card, add one in `components/artifacts`.
 5. Test it with a question a student would really ask, not with the tool's name.
 
+## Tools for browser agents
+
+A signed-in page also offers nine read-only tools to an agent in the student's own browser, through WebMCP. `lib/agent-tools.ts` lists them with the words that agent reads. Most of them are chat tools under a plainer name. `app/api/agent-tools/route.ts` lists and runs them, and `lib/browser-agent.ts` hands them to the browser. The reasons are in [ADR 0019](adr/0019-browser-agents.md).
+
+To try one, start Chrome 149 or newer with `--enable-features=WebMCP`, sign in and run this in the console:
+
+```js
+const tools = await document.modelContext.getTools()
+const records = tools.find(tool => tool.name === 'read_my_records')
+await document.modelContext.executeTool(records, {})
+```
+
+Chrome’s developer tools also list them, in the WebMCP section of the Application panel.
+
 ## Files people attach
 
 `app/api/files/upload/route.ts` accepts pictures, PDFs and `.docx`, up to 25 MB, and checks the contents rather than the name. Files are private. The model gets an address that works for a few minutes. Word files are read on the server and arrive as text and pictures (`lib/word-file.ts`).

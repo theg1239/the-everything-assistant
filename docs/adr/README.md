@@ -24,5 +24,6 @@ Add to the record that covers the subject. Start a new one only for a new subjec
 | [0016](0016-bots-and-helpers.md)        | Bots, Codex proxy and papers portal         |
 | [0017](0017-found-by-search-engines.md) | Found by search engines                     |
 | [0018](0018-public-pages.md)            | Public pages open on a campus building      |
+| [0019](0019-browser-agents.md)          | Tools for the agent in someone's browser    |
 
 Each record has the same shape: why the decision was needed, what was decided, and what follows from it.

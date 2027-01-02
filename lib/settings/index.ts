@@ -127,6 +127,7 @@ export function flagsFor(
     thinkHarder: features.thinkHarder,
     music: features.music,
     rooms: features.rooms,
+    agentTools: features.agentTools,
   }
 }
 

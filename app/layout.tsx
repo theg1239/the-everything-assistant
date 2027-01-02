@@ -25,6 +25,7 @@ import {
   MusicDock,
 } from '@/app/_components/deferred-widgets'
 import { SidebarWrapper } from '@/components/sidebar-wrapper'
+import { AgentTools } from '@/components/agent-tools'
 import { NewChatHotkey } from '@/components/new-chat-hotkey'
 import { ChatHistoryDialog } from '@/components/chat-history-dialog'
 import { getLatestBroadcast } from '@/lib/broadcast'
@@ -188,6 +189,7 @@ export default async function RootLayout({
                     {children}
                     <PdfDock />
                     <MusicDock />
+                    <AgentTools />
                   </MFAGate>
                 </SidebarProvider>
               </FlagsProvider>

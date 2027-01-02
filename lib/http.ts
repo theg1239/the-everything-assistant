@@ -11,6 +11,14 @@ class UnexpectedResponseError extends Error {
   }
 }
 
+export function fromOurPage(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site')
+  return (
+    (!site || site === 'same-origin') &&
+    request.headers.get('origin') === new URL(request.url).origin
+  )
+}
+
 export async function readJson<S extends z.ZodType>(
   response: Response,
   schema: S

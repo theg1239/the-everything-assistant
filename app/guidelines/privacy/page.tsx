@@ -10,7 +10,7 @@ export const metadata = linkPreview('home', {
 
 export default function PrivacyPolicyPage() {
   return (
-    <PublicShell at="mb" title="privacy policy" note="effective 31 december 2026">
+    <PublicShell at="mb" title="privacy policy" note="effective 2 january 2027">
       <div className="grid gap-10 text-[1.0625rem] leading-[1.7] text-muted-foreground">
         <section className="grid gap-x-12 gap-y-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] [&>*]:max-w-[42rem] [&>*:not(h2)]:lg:col-start-2">
           <h2 className="text-xl leading-snug text-foreground">1. Introduction</h2>
@@ -61,6 +61,11 @@ export default function PrivacyPolicyPage() {
               If you turn on overnight writing, an agent signs in to VTOP for you each night. It
               reads your chats, memories and VTOP records to write your page and any email you asked
               for. You can turn it off in settings.
+            </li>
+            <li>
+              If you let an AI agent work in your browser while you are signed in, it can read your
+              saved records here and check VTOP for you. What it does with them is up to the company
+              that runs it.
             </li>
           </ul>
         </section>

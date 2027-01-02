@@ -44,6 +44,7 @@ export const featureNames = [
   'letters',
   'music',
   'rooms',
+  'agentTools',
 ] as const
 export type Feature = (typeof featureNames)[number]
 

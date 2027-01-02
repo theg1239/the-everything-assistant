@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { actorFor } from '@/lib/action'
 import { campusStream } from '@/lib/campus/stream'
 import { CAMPUS_PARTS } from '@/lib/campus/types'
+import { fromOurPage } from '@/lib/http'
 import { enforceUserRateLimit, UserRateLimitError } from '@/lib/user-rate-limiter'
 
 const input = z.strictObject({
@@ -10,13 +11,7 @@ const input = z.strictObject({
 })
 
 export async function POST(request: Request) {
-  const site = request.headers.get('sec-fetch-site')
-  if (
-    (site && site !== 'same-origin') ||
-    request.headers.get('origin') !== new URL(request.url).origin
-  ) {
-    return new Response(null, { status: 403 })
-  }
+  if (!fromOurPage(request)) return new Response(null, { status: 403 })
   const actor = await actorFor('user')
   if (!actor.ok) return new Response(null, { status: 401 })
   const options = input.safeParse(request.body ? await request.json().catch(() => null) : {})

@@ -98,6 +98,10 @@ export async function enforceUserRateLimit(userId: string | null | undefined): P
   if (userId) await enforce(await userRateLimiter(), userId, userId)
 }
 
+export async function enforceAgentLimit(userId: string): Promise<void> {
+  await enforce(await userRateLimiter(), userId, `agent:${userId}`)
+}
+
 async function enforce(limiter: UserRateLimiter, userId: string, counter: string) {
   if ((await readSettings()).paused.includes(userId)) throw new UserPausedError()
   if (limiter.getConfig().enabled) assertUserRateLimit(await limiter.checkRateLimit(counter))

@@ -12,6 +12,7 @@ export interface Flags {
   thinkHarder: boolean
   music: boolean
   rooms: boolean
+  agentTools: boolean
 }
 
 const FlagsContext = createContext<Flags>({
@@ -24,6 +25,7 @@ const FlagsContext = createContext<Flags>({
   thinkHarder: true,
   music: true,
   rooms: true,
+  agentTools: true,
 })
 
 export const useFlags = () => useContext(FlagsContext)

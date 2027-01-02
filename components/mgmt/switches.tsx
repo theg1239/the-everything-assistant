@@ -19,6 +19,7 @@ const switches: readonly (readonly [Feature, string, string?])[] = [
   ['letters', 'daily letters'],
   ['music', 'music'],
   ['rooms', 'listening together'],
+  ['agentTools', 'browser agents', 'read a signed-in student’s records when asked'],
 ]
 
 type Season = Settings['planner']['seasons'][number]

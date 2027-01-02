@@ -28,7 +28,7 @@ npm ci
 node_modules/.bin/cf deploy --containers-rollout immediate
 ```
 
-The first request after that waits for the new container to start.
+Then open `/stats` once with the key. The first start after a release copies the image and takes up to 30 seconds, and a student should not be the one waiting. Later starts take about two. `place` in the answer should say `APAC`.
 
 ## Build settings
 

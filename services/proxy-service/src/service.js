@@ -615,6 +615,7 @@ class VtopService {
       scheduler: this.scheduler.stats(),
       files: this.files.stats(),
       visits: this.runner.visits,
+      upSeconds: Math.round(process.uptime()),
       place: [process.env.CLOUDFLARE_LOCATION, process.env.CLOUDFLARE_REGION, process.env.CLOUDFLARE_COUNTRY_A2],
     }
   }

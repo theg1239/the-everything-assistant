@@ -28,9 +28,13 @@ class LatestJsonCache {
     this.localUrl = url
   }
 
-  async refresh() {
+  refresh() {
+    return (this.pending = this.load())
+  }
+
+  async load() {
     try {
-      const res = await this.fetchImpl(this.upstream, { signal: AbortSignal.timeout(5000) })
+      const res = await this.fetchImpl(this.upstream, { signal: AbortSignal.timeout(4000) })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const parsed = latestSchema.parse(await res.json())
       this.doc = parsed
@@ -58,7 +62,7 @@ class LatestJsonCache {
   }
 
   childUrl() {
-    return this.enabled && this.localUrl && this.fresh() ? this.localUrl : null
+    return this.enabled && this.localUrl
   }
 
   status() {
@@ -73,10 +77,12 @@ class LatestJsonCache {
   }
 
   handler() {
-    return (req, res) => {
+    return async (req, res) => {
       const address = req.socket.remoteAddress || ''
       const loopback = address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
-      if (!loopback || !this.fresh()) return res.status(404).end()
+      if (!loopback) return res.status(404).end()
+      if (!this.fresh()) await this.pending
+      if (!this.fresh()) return res.status(503).end()
       res.set('Cache-Control', 'no-store').json(this.doc)
     }
   }

@@ -440,6 +440,19 @@ describe('sync', () => {
 describe('latest.json kill-switch cache', () => {
   const { startLatestJsonServer } = require('./helpers')
 
+  it('passes on a closed upstream without asking it again for every run', async () => {
+    const upstream = await startLatestJsonServer()
+    await upstream.close()
+    const p = await startProxy({ CLI_TOP_LATEST_JSON_CACHE: 'true', CLI_TOP_LATEST_JSON_UPSTREAM: upstream.url })
+    try {
+      assert.equal((await fetch(`${p.base}/internal/cli-top/latest.json`)).status, 503)
+      await p.post('/vtop', { command: 'marks', ...creds() })
+      assert.ok(p.readLog().every(e => e.envKeys.includes('CLI_TOP_LATEST_JSON_URL')))
+    } finally {
+      await p.close()
+    }
+  })
+
   it('fetches upstream once and serves children over loopback', async () => {
     const upstream = await startLatestJsonServer()
     const p = await startProxy({ CLI_TOP_LATEST_JSON_CACHE: 'true', CLI_TOP_LATEST_JSON_UPSTREAM: upstream.url, RESULT_CACHE_ENABLED: 'false' })

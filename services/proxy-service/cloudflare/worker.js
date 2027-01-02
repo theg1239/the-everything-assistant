@@ -70,7 +70,7 @@ export class VtopProxy extends DurableObject {
       await container.setInactivityTimeout(idleMs)
     }
     const port = container.getTcpPort(3001)
-    const deadline = Date.now() + 25000
+    const deadline = Date.now() + 45000
     while (container.running && Date.now() < deadline) {
       try {
         const response = await port.fetch('http://localhost/health', { signal: AbortSignal.timeout(1500) })

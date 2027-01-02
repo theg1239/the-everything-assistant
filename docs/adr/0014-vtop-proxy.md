@@ -12,7 +12,7 @@
 - One fixed name means one container. Signed downloads live on its disk, so a stopped container has none and says so.
 - It is asked to start in Asia, because VTOP is in Vellore and one answer takes ten or more pages in a row. It first ran where every page cost 177 ms of travel. Cloudflare treats the place as a wish, so `/stats` says where it ended up. Only a new name is placed again.
 - A release leaves the old container running. The first request after it replaces the container.
-- The process can run before its port is open, so the Worker asks until it answers.
+- The process can run before its port is open, so the Worker asks until it answers. The first start after a release took 30 seconds, because the image has to be copied there, so open `/stats` once after releasing.
 - The container accepts only plain http, and `X-Forwarded-Proto` carries the real scheme.
 
 **Nothing is guessed** (`src/catalog.js`, `src/service.js`)
@@ -31,7 +31,7 @@
 
 **Speed**
 
-- cli-top fetches its off switch before every command. The proxy fetches it on a timer and serves it to its own runs over loopback. What the document says still applies, a little later at most. Without a recent copy each run fetches it itself.
+- cli-top fetches its off switch before every command. The proxy fetches it on a timer and serves it to its own runs over loopback. What the document says still applies, a little later at most. When the site does not answer, a run is told so at once and behaves as it would have on its own, with registration off. Each run used to wait for the closed site twice.
 - Reads go through a cache, then join an identical read in progress, then wait in line. Only temporary failures are tried again.
 - A sync answers from the cache first and reads the rest in one login, one record at a time, and sends each as soon as it is read. If the caller leaves, the record being read gets five seconds to finish and the next one is not started, so the login survives. Where the first list is the data, stopping at the choice counts as success.
 - A student's login is kept for 14 minutes after the last read, 45 at most, and every read, sync and task for them uses it. Most questions then need no sign in. It is found by a keyed hash of the username and password, and only VTOP's cookies stay in memory. A submission never uses a login that has rested for a minute, because it cannot be sent again if the login turns out to be gone.

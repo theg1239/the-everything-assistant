@@ -12,6 +12,15 @@ function supportsSessions(runner) {
   return runner.sessionSupport ??= fs.readFile(runner.config.binaryPath).then(bytes => bytes.includes('cli-top-session-v1'))
 }
 
+const stepsOf = stdout => stdout.split('\n').flatMap(line => {
+  if (!line.startsWith('step {')) return []
+  try {
+    return [JSON.parse(line.slice(5))]
+  } catch {
+    return []
+  }
+})
+
 async function runSession(runner, key, request, onSpawn) {
   const { collectDownloads, makeScrubber } = require('./runner')
   let session = runner.sessions.get(key)
@@ -52,8 +61,8 @@ async function runSession(runner, key, request, onSpawn) {
   const first = session.first
   session.first = false
   progress?.(first ? 'signing in' : 'reading vtop')
+  let stdout = ''
   const result = await new Promise(resolve => {
-    let stdout = ''
     const timer = setTimeout(() => finish({ timedOut: true }), timeoutMs)
     const abort = () => finish({ timedOut: true })
     const exited = exitCode => finish({ ...parseEnvelope(stdout), exitCode: exitCode || 1 })
@@ -79,6 +88,7 @@ async function runSession(runner, key, request, onSpawn) {
     child.stdin.write(JSON.stringify({ ...(first && { username, password }), command, args }) + '\n')
   })
   if ((command === 'sync' && !request.keep) || !result.envelope?.reg_no || result.envelope.error?.kind === 'session_expired') close()
+  runner.noteVisit({ command: command === 'sync' ? args[args.indexOf('--commands') + 1] : command, ms: Date.now() - start, finished: !!result.envelope, steps: stepsOf(stdout) })
   const downloads = result.envelope?.success ? await collectDownloads(home).catch(() => []) : []
   return {
     ...result, downloads, scrub, durationMs: Date.now() - start,

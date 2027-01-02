@@ -9,6 +9,7 @@ async function serve() {
     const loggedIn = !!credentials
     if (loggedIn && (request.username || request.password)) process.exit(2)
     credentials ??= [request.username, request.password]
+    console.log('step {"page":"/vtop/init/page","ms":5,"status":200}')
     await main(['proxy', ...credentials, request.command, ...request.args], loggedIn)
   }
 }

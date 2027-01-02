@@ -28,8 +28,13 @@ class CliRunner {
     this.latestJson = latestJson
     this.logger = logger
     this.sessions = new Map()
+    this.visits = []
     this.binaryChecked = false
     fs.mkdirSync(config.runRoot, { recursive: true, mode: 0o700 })
+  }
+
+  noteVisit(visit) {
+    this.visits = [{ at: new Date().toISOString(), ...visit }, ...this.visits].slice(0, 20)
   }
 
   ensureBinary() {

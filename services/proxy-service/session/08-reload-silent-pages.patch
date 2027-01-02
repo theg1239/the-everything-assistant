@@ -1,0 +1,262 @@
+diff --git a/cmd/session.go b/cmd/session.go
+index bfb3bd6..f804cd2 100644
+--- a/cmd/session.go
++++ b/cmd/session.go
+@@ -89,6 +89,8 @@ func runSession(input io.Reader) {
+ 			sessionError(request.Command, "cli_unavailable", "This version of cli-top has been decommissioned.")
+ 			return
+ 		}
++		flags := proxyutil.ParseFlags(request.Args)
++		helpers.ReloadStuckPages(flags["apply"] == "" && flags["confirm"] == "")
+ 		if regNo == "" {
+ 			if strings.TrimSpace(request.Username) == "" || request.Password == "" {
+ 				sessionError(request.Command, "missing_credentials", "missing VTOP credentials")
+@@ -102,7 +104,6 @@ func runSession(input io.Reader) {
+ 				return
+ 			}
+ 		}
+-		flags := proxyutil.ParseFlags(request.Args)
+ 		response.RegNo = regNo
+ 		response.Flags = flags
+ 		if request.Command == "sync" {
+diff --git a/helpers/pace.go b/helpers/pace.go
+index b5e2419..471257f 100644
+--- a/helpers/pace.go
++++ b/helpers/pace.go
+@@ -1,39 +1,142 @@
+ package helpers
+ 
+ import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
+ 	"math/rand/v2"
+ 	"net/http"
++	"os"
++	"strings"
+ 	"sync"
++	"sync/atomic"
+ 	"time"
+ )
+ 
++const maxReloads = 2
++
++var errStuck = errors.New("no answer yet")
++
++// stuckAfter is how long a page may stay silent before it is reloaded.
++var stuckAfter = 8 * time.Second
++
++var onlyReading atomic.Bool
++
++// ReloadStuckPages allows a POST to be sent again when VTOP never starts to answer it.
++// Turn it off for a command that submits something.
++func ReloadStuckPages(reading bool) { onlyReading.Store(reading) }
++
+ type pacedTransport struct {
+ 	sync.Mutex
+ 	next http.RoundTripper
+ 	min  time.Duration
+ 	last time.Time
++	log  io.Writer
++}
++
++type openBody struct {
++	io.ReadCloser
++	done context.CancelFunc
++}
++
++func (b openBody) Close() error {
++	defer b.done()
++	return b.ReadCloser.Close()
++}
++
++func canReload(req *http.Request) bool {
++	if req.Method == http.MethodGet {
++		return true
++	}
++	return onlyReading.Load() && req.GetBody != nil && req.URL.Path != "/vtop/login"
+ }
+ 
+ func (p *pacedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+ 	p.Lock()
+ 	defer p.Unlock()
+-	wait := time.Until(p.last.Add(p.min + rand.N(p.min)))
+-	if wait > 0 {
+-		select {
+-		case <-time.After(wait):
+-		case <-req.Context().Done():
+-			return nil, req.Context().Err()
++	for reloads := 0; ; reloads++ {
++		wait := time.Until(p.last.Add(p.min + rand.N(p.min)))
++		if wait > 0 {
++			select {
++			case <-time.After(wait):
++			case <-req.Context().Done():
++				return nil, req.Context().Err()
++			}
++		}
++		limited := reloads < maxReloads && canReload(req)
++		start := time.Now()
++		response, err := p.open(req, limited)
++		p.last = time.Now()
++		p.note(req, response, err, p.last.Sub(start))
++		if !limited || !errors.Is(err, errStuck) {
++			return response, err
++		}
++		p.freshConnection()
++		req = req.Clone(req.Context())
++		if req.GetBody != nil {
++			if req.Body, err = req.GetBody(); err != nil {
++				return nil, err
++			}
+ 		}
+ 	}
+-	response, err := p.next.RoundTrip(req)
+-	p.last = time.Now()
+-	return response, err
++}
++
++func (p *pacedTransport) open(req *http.Request, limited bool) (*http.Response, error) {
++	if !limited {
++		return p.next.RoundTrip(req)
++	}
++	ctx, cancel := context.WithCancel(req.Context())
++	timer := time.AfterFunc(stuckAfter, cancel)
++	response, err := p.next.RoundTrip(req.WithContext(ctx))
++	stuck := !timer.Stop() && req.Context().Err() == nil
++	if err != nil || stuck {
++		cancel()
++		if response != nil {
++			response.Body.Close()
++		}
++		if stuck {
++			err = errStuck
++		}
++		return nil, err
++	}
++	response.Body = openBody{response.Body, cancel}
++	return response, nil
++}
++
++// HTTP/2 keeps using a connection after a request on it is cancelled, so a dead one has
++// to be replaced.
++func (p *pacedTransport) freshConnection() {
++	if transport, ok := p.next.(*http.Transport); ok {
++		p.next = transport.Clone()
++		transport.CloseIdleConnections()
++	}
++}
++
++func (p *pacedTransport) note(req *http.Request, response *http.Response, err error, took time.Duration) {
++	if p.log == nil {
++		return
++	}
++	parts := strings.Split(req.URL.Path, "/")
++	step := map[string]any{"page": strings.Join(parts[:min(len(parts), 5)], "/"), "ms": took.Milliseconds()}
++	if response != nil {
++		step["status"] = response.StatusCode
++	}
++	if errors.Is(err, errStuck) {
++		step["reloaded"] = true
++	} else if err != nil {
++		step["failed"] = true
++	}
++	line, _ := json.Marshal(step)
++	fmt.Fprintf(p.log, "step %s\n", line)
+ }
+ 
+ // PaceRequests sends one request at a time with a pause between them, the way one person
+-// opens pages. The returned function restores the previous transport.
++// opens pages, reloads a page that stays silent, and writes a line for each to stdout.
++// The returned function restores the previous transport.
+ func PaceRequests(min time.Duration) func() {
+ 	previous := sharedHTTPClient.Transport
+-	sharedHTTPClient.Transport = &pacedTransport{next: previous, min: min}
++	sharedHTTPClient.Transport = &pacedTransport{next: previous, min: min, log: os.Stdout}
+ 	return func() { sharedHTTPClient.Transport = previous }
+ }
+diff --git a/helpers/pace_test.go b/helpers/pace_test.go
+index 3c18431..bd288bf 100644
+--- a/helpers/pace_test.go
++++ b/helpers/pace_test.go
+@@ -1,8 +1,10 @@
+ package helpers
+ 
+ import (
++	"io"
+ 	"net/http"
+ 	"net/http/httptest"
++	"strings"
+ 	"sync"
+ 	"sync/atomic"
+ 	"testing"
+@@ -38,3 +40,67 @@ func TestPaceRequestsSendsOneAtATime(t *testing.T) {
+ 		t.Fatalf("open=%d took=%s", most.Load(), time.Since(start))
+ 	}
+ }
++
++func TestPaceReloadsOnlyASilentRead(t *testing.T) {
++	before := stuckAfter
++	stuckAfter = 50 * time.Millisecond
++	defer func() { stuckAfter = before }()
++	defer ReloadStuckPages(false)
++	var hits atomic.Int32
++	var connections sync.Map
++	stop := make(chan struct{})
++	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		connections.Store(r.RemoteAddr, true)
++		body, _ := io.ReadAll(r.Body)
++		if r.Method == http.MethodPost && string(body) != "a=1" {
++			t.Errorf("sent %q", body)
++		}
++		if hits.Add(1) == 1 {
++			select {
++			case <-time.After(200 * time.Millisecond):
++			case <-stop:
++			}
++			return
++		}
++		w.Write([]byte("page"))
++	}))
++	server.EnableHTTP2 = true
++	server.StartTLS()
++	defer server.Close()
++	defer close(stop)
++	previous := sharedHTTPClient.Transport
++	transport := server.Client().Transport.(*http.Transport)
++	transport.ForceAttemptHTTP2 = true
++	sharedHTTPClient.Transport = transport
++	defer func() { sharedHTTPClient.Transport = previous }()
++	defer PaceRequests(time.Millisecond)()
++
++	for _, tc := range []struct {
++		path    string
++		reading bool
++		hits    int32
++		body    string
++	}{
++		{"/vtop/hostels/student/leave/4", true, 2, "page"},
++		{"/vtop/hostels/student/leave/4", false, 1, ""},
++		{"/vtop/login", true, 1, ""},
++	} {
++		hits.Store(0)
++		connections.Clear()
++		ReloadStuckPages(tc.reading)
++		response, err := GetHTTPClient().Post(server.URL+tc.path, "application/x-www-form-urlencoded", strings.NewReader("a=1"))
++		if err != nil {
++			t.Fatal(err)
++		}
++		body, err := io.ReadAll(response.Body)
++		response.Body.Close()
++		if err != nil || string(body) != tc.body || hits.Load() != tc.hits || response.ProtoMajor != 2 {
++			t.Fatalf("%s reading=%v: %q after %d, %v", tc.path, tc.reading, body, hits.Load(), err)
++		}
++		seen := int32(0)
++		connections.Range(func(any, any) bool { seen++; return true })
++		if seen != tc.hits {
++			t.Fatalf("%d connections for %d tries", seen, tc.hits)
++		}
++	}
++}

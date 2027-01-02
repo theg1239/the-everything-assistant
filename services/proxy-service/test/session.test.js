@@ -51,6 +51,9 @@ it('syncs in one login and sends each part as soon as it is read', async t => {
   assert.ok(seen[2].at - seen[1].at > 150)
   assert.deepEqual(p.readLog().map(r => r.argv), [['proxy', '--session']])
   assert.equal(p.proxy.service.runner.sessions.size, 0)
+  const { visits } = p.proxy.service.stats()
+  assert.deepEqual(visits.map(v => [v.command, v.finished, v.steps.length]), [...commands].reverse().map(c => [c, true, 1]))
+  assert.doesNotMatch(JSON.stringify(visits), /21BCE|slow/)
 
   const refused = await p.post('/sync', { ...creds('21BCE0778', 'wrong'), commands })
   assert.equal(refused.status, 401)

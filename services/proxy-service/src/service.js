@@ -608,6 +608,7 @@ class VtopService {
       singleFlight: this.flight.stats(),
       scheduler: this.scheduler.stats(),
       files: this.files.stats(),
+      visits: this.runner.visits,
     }
   }
 }

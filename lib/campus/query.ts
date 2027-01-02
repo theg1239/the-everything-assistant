@@ -12,7 +12,8 @@ import { indiaClock, indiaDay, timeLabel } from './time'
 
 const restMs = 25_000
 const patienceMs = 8_000
-const freshPatienceMs = 20_000
+const freshPatienceMs = 30_000
+const noteMs = 10_000
 
 type Ask = {
   fresh?: boolean
@@ -99,7 +100,10 @@ export async function queryCampus(
     async () => (!fresh && (await read()) ? 'ok' : readFirst(userId, part, visit, answered)),
     visit.signal
   )
-  const note = setTimeout(() => progress?.('still waiting for vtop'), patience / 2)
+  const note = setTimeout(
+    () => progress?.('still waiting for vtop'),
+    Math.min(noteMs, patience / 2)
+  )
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<'late'>(resolve => {
     timer = setTimeout(() => resolve('late'), patience)

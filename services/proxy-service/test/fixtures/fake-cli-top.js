@@ -5,7 +5,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
-const VERSION = '2.12.2+tea.session.4'
+const VERSION = '2.12.2+tea.session.5'
 const started = Date.now()
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 

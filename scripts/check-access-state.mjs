@@ -23,7 +23,10 @@ async function probe(request, _env, ctx) {
   const race = fn => Promise.all(Array.from({ length: 32 }, fn))
   const config = { requestsPerMinute: 5, requestsPerHour: 100, requestsPerDay: 1000, enabled: true }
   if (new URL(request.url).pathname === '/after-eviction') {
-    return Response.json(await store.getByName('chat').usage(config))
+    return Response.json({
+      chat: await store.getByName('chat').usage(config),
+      network: await store.getByName('ip').getCounter(),
+    })
   }
   const chats = await race(() => store.getByName('chat').consumeChat(config))
   const windows = await race(() =>
@@ -90,10 +93,12 @@ try {
     taken: 1,
     challenges: 1,
   })
-  await runtime.unsafeEvictDurableObject('check-access-state', 'AccessState', { name: 'chat' })
-  const usage = await runtime.dispatchFetch('http://localhost/after-eviction')
-  assert.equal((await usage.json()).day.remaining, 968)
-  console.log('Persisted all 32 daily charges across eviction')
+  await runtime.unsafeEvictDurableObject('check-access-state', 'AccessState', { name: 'ip' })
+  const after = await runtime.dispatchFetch('http://localhost/after-eviction')
+  const { chat, network } = await after.json()
+  assert.equal(network.count, 7)
+  assert.equal(chat.day.remaining, 968)
+  console.log('Kept the count across eviction, and all 32 daily charges')
   console.log('32 parallel requests per operation', results)
   console.log('Warm consumeChat ms/call, 50 sequential writes per sample', times)
 } finally {

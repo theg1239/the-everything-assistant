@@ -400,7 +400,7 @@ test(
     assert.equal(await refreshLectures(userId), 'ok')
     const { lectures } = await readCampus(userId)
     assert.deepEqual([...new Set(lectures.map(l => l.course))].sort(), ['CSE1001', 'CSE2001'])
-    assert.equal(proxy.spawns() - before, 1)
+    assert.equal(proxy.spawns(), before)
     const expired = await startTask(ctx, { kind: 'materials' })
     await prisma.vtopTask.update({
       where: { id: expired.taskId },

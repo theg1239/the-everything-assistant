@@ -50,13 +50,40 @@ it('syncs in one login and sends each part as soon as it is read', async t => {
   assert.ok(seen[1].at - seen[0].at > 150)
   assert.ok(seen[2].at - seen[1].at > 150)
   assert.deepEqual(p.readLog().map(r => r.argv), [['proxy', '--session']])
-  assert.equal(p.proxy.service.runner.sessions.size, 0)
   const { visits } = p.proxy.service.stats()
   assert.deepEqual(visits.map(v => [v.command, v.finished, v.steps.length]), [...commands].reverse().map(c => [c, true, 1]))
   assert.doesNotMatch(JSON.stringify(visits), /21BCE|slow/)
 
+  const again = await p.post('/sync', { ...creds('21BCE0777', 'slow'), commands: ['cgpa'] })
+  assert.equal(again.json.success, true)
+  assert.equal(p.spawns(), 1)
+  const [session] = p.proxy.service.runner.sessions.values()
+  process.kill(session.child.pid, 'SIGSTOP')
+  const revived = p.post('/sync', { ...creds('21BCE0777', 'slow'), commands: ['exams'] })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  process.kill(session.child.pid, 'SIGKILL')
+  assert.equal((await revived).json.success, true)
+  assert.equal(p.spawns(), 2)
+
   const refused = await p.post('/sync', { ...creds('21BCE0778', 'wrong'), commands })
   assert.equal(refused.status, 401)
   assert.deepEqual(refused.json.results.map(r => r.errorKind), commands.map(() => 'invalid_credentials'))
-  assert.equal(p.readLog().length, 2)
+  assert.equal(p.spawns(), 3)
+})
+
+it('submits on a fresh login when the last one has rested', async t => {
+  const p = await startProxy({ BINARY_PATH: binary })
+  t.after(() => p.close())
+  const read = () => p.post('/vtop', { command: 'marks', ...creds(), fresh: true })
+  await read()
+  const [session] = p.proxy.service.runner.sessions.values()
+  session.used -= 61_000
+  await read()
+  assert.equal(p.spawns(), 1)
+  session.used -= 61_000
+  await p.post('/vtop', {
+    command: 'leave', ...creds(), confirm: true,
+    flags: { apply: true, leaveCode: 'HT', visitingPlace: 'home', reason: 'visit', fromDate: '2027-02-01', fromTime: '10:00', toDate: '2027-02-02', toTime: '10:00' },
+  })
+  assert.equal(p.spawns(), 2)
 })

@@ -62,16 +62,16 @@ class VtopService {
     this.spawnWindows.set(userTag, recent)
   }
 
-  async spawnOnce(entry, args, creds, userTag, { sessionId, signal, progress }) {
+  async spawnOnce(entry, args, creds, userTag, { write, signal, progress }) {
     const onSpawn = () => {
       this.checkSpawnBudget(userTag)
       this.counters.spawns++
     }
     const timeoutMs = entry.kind === 'download' ? this.config.cliDownloadTimeoutMs : this.config.cliTimeoutMs
-    const request = { cliCommand: entry.cliCommand, args, ...creds, timeoutMs, signal, progress }
+    const request = { cliCommand: entry.cliCommand, args, ...creds, timeoutMs, signal, progress, write }
     let outcome
     if (await supportsSessions(this.runner)) {
-      outcome = await runSession(this.runner, this.credentialKey(creds) + ':' + (sessionId || crypto.randomUUID()), request, onSpawn)
+      outcome = await runSession(this.runner, this.credentialKey(creds), request, onSpawn)
     } else {
       if (entry.cliCommand.endsWith('-form')) throw new ProxyError('unsupported_command')
       onSpawn()
@@ -158,7 +158,7 @@ class VtopService {
 
     const attemptOnce = () =>
       this.scheduler
-        .schedule(userTag, () => this.spawnOnce(entry, args, creds, userTag, { sessionId, signal, progress }), { signal })
+        .schedule(userTag, () => this.spawnOnce(entry, args, creds, userTag, { write, signal, progress }), { signal })
         .then(({ value, queuedMs }) => ({ ...value, queuedMs }))
 
     const run = async () => {
@@ -537,44 +537,50 @@ class VtopService {
   }
 
   async spawnSync(syncEntry, cliCommands, shared, creds, userTag, { settle, signal }) {
-    this.checkSpawnBudget(userTag)
-    this.counters.spawns++
+    const onSpawn = () => {
+      this.checkSpawnBudget(userTag)
+      this.counters.spawns++
+    }
     const byCommand = new Map()
     const sessions = await supportsSessions(this.runner)
-    const key = crypto.randomUUID()
+    if (!sessions) onSpawn()
+    const key = this.credentialKey(creds)
     const visits = sessions ? cliCommands.map(command => [command]) : [cliCommands]
-    try {
-      for (const [i, commands] of visits.entries()) {
-        if (signal?.aborted) return { byCommand, error: { kind: 'busy', message: 'Request cancelled' } }
-        const request = {
-          cliCommand: 'sync',
-          args: [...this.catalog.toCliArgs(shared), '--commands', commands.join(',')],
-          username: creds.username,
-          password: creds.password,
-          timeoutMs: this.config.cliTimeoutMs * 2,
-          keep: i < visits.length - 1,
-        }
-        const outcome = sessions ? await runSession(this.runner, key, request, () => {}) : await this.runner.run(request)
+    for (const commands of visits) {
+      if (signal?.aborted) return { byCommand, error: { kind: 'busy', message: 'Request cancelled' } }
+      const request = {
+        cliCommand: 'sync',
+        args: [...this.catalog.toCliArgs(shared), '--commands', commands.join(',')],
+        username: creds.username,
+        password: creds.password,
+        timeoutMs: this.config.cliTimeoutMs * 2,
+        signal,
+        finishPage: true,
+      }
+      const read = async () => {
+        const outcome = sessions ? await runSession(this.runner, key, request, onSpawn) : await this.runner.run(request)
         try {
-          const top = await this.normalizeOutcome(syncEntry, outcome, userTag)
-          if (top.kind === 'error') return { byCommand, error: top.error }
-          for (const raw of parseSyncEntries(outcome.envelope.structured_data)) {
-            const shaped = this.shapeEnvelope(raw, outcome.scrub)
-            const inv = this.classify(
-              { ...shaped, version: top.version, regNo: top.regNo, storedFiles: [], cliDurationMs: top.cliDurationMs },
-              raw
-            )
-            byCommand.set(raw.command, inv)
-            settle(raw.command, inv)
-          }
+          return { outcome, top: await this.normalizeOutcome(syncEntry, outcome, userTag) }
         } finally {
           await outcome.cleanup()
         }
       }
-      return { byCommand }
-    } finally {
-      this.runner.sessions?.get(key)?.close()
+      let { outcome, top } = await read()
+      if (outcome.reused && top.kind === 'error' && !signal?.aborted && ['session_expired', 'cli_crashed'].includes(top.error.kind)) {
+        ;({ outcome, top } = await read())
+      }
+      if (top.kind === 'error') return { byCommand, error: top.error }
+      for (const raw of parseSyncEntries(outcome.envelope.structured_data)) {
+        const shaped = this.shapeEnvelope(raw, outcome.scrub)
+        const inv = this.classify(
+          { ...shaped, version: top.version, regNo: top.regNo, storedFiles: [], cliDurationMs: top.cliDurationMs },
+          raw
+        )
+        byCommand.set(raw.command, inv)
+        settle(raw.command, inv)
+      }
     }
+    return { byCommand }
   }
 
   syncEntry(entry, inv) {
@@ -609,6 +615,7 @@ class VtopService {
       scheduler: this.scheduler.stats(),
       files: this.files.stats(),
       visits: this.runner.visits,
+      place: [process.env.CLOUDFLARE_LOCATION, process.env.CLOUDFLARE_REGION, process.env.CLOUDFLARE_COUNTRY_A2],
     }
   }
 }

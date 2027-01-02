@@ -33,7 +33,7 @@ Send JSON with `Content-Type: application/json`. Protected requests take `Author
 
 A completed task has `status: "completed"`, `structured_data` and display text in `data`. Use `flags` for command arguments. For example, `{"semester":"list"}` requests semester options. Set `fresh: true` to bypass cached reads.
 
-Use `listing: true` to stop at every choice, even a single option. A listing cannot download or submit. Reuse a random `sessionId` of 16 to 64 letters, digits, underscores or hyphens to share a login. To read leave or night slip fields, send `form: true` and a session id.
+Use `listing: true` to stop at every choice, even a single option. A listing cannot download or submit. A student's VTOP login is kept for 14 minutes after the last read and shared by every call for them. To read leave or night slip fields, send `form: true` and a random `sessionId` of 16 to 64 letters, digits, underscores or hyphens.
 
 **Answer a step** with `POST /vtop/continue`. Send the latest continuation and the same password.
 

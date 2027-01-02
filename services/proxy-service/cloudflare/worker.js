@@ -36,7 +36,7 @@ export default {
     upstream.headers.delete('x-forwarded-host')
     upstream.headers.set('x-forwarded-for', request.headers.get('cf-connecting-ip') || '127.0.0.1')
     upstream.headers.set('x-forwarded-proto', 'https')
-    return ctx.exports.VtopProxy.getByName('vtop').fetch(upstream)
+    return ctx.exports.VtopProxy.getByName('vtop-apac', { locationHint: 'apac' }).fetch(upstream)
   },
 }
 

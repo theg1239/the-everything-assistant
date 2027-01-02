@@ -101,7 +101,7 @@ export function PastPapersClient({
           setState({
             status: 'error',
             query: trimmed,
-            message: data.message?.toLowerCase() || 'could not load papers.',
+            message: data.message?.toLowerCase() || 'couldn’t load papers.',
           })
           return
         }

@@ -15,7 +15,7 @@ async function Hub() {
       <Page>
         <PageBar title="study hub" />
         <p className="m-auto p-6 text-center">
-          could not open your hub.{' '}
+          couldn’t open your hub.{' '}
           <a className="text-primary" href="/hub">
             try again
           </a>

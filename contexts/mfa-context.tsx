@@ -1,9 +1,9 @@
 'use client'
 
 import React, { createContext, useContext, useRef, useState } from 'react'
-import dynamic from 'next/dynamic'
 import { useSession } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
+import { useEarly } from '@/hooks/use-early'
 import { safeReturnPath } from '@/lib/safe-return-path'
 import { readJson } from '@/lib/http'
 import { mfaStatusResponseSchema, type MfaStatusResponse } from '@/types/api/mfa'
@@ -45,15 +45,13 @@ export function loadMfaStatus(): Promise<MfaStatusResponse> {
 
 const MFAContext = createContext<MFAContextType | undefined>(undefined)
 
-const MfaStepUpDialog = dynamic(
-  () => import('@/components/mfa-challenge').then(mod => mod.MfaStepUpDialog),
-  { ssr: false }
-)
+const loadStepUp = () => import('@/components/mfa-challenge').then(mod => mod.MfaStepUpDialog)
 
 export function MFAProvider({ children }: { children: React.ReactNode }) {
   const { data: session } = useSession()
   const pathname = usePathname()
   const [stepUpOpen, setStepUpOpen] = useState(false)
+  const MfaStepUpDialog = useEarly(loadStepUp, stepUpOpen, false)
   const pendingStepUps = useRef<Array<(verified: boolean) => void>>([])
 
   const requiresMFA = session?.user?.mfaRequired === true
@@ -92,7 +90,7 @@ export function MFAProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      {stepUpOpen && (
+      {stepUpOpen && MfaStepUpDialog && (
         <MfaStepUpDialog
           onVerified={() => settleStepUp(true)}
           onCancel={() => settleStepUp(false)}

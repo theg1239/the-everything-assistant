@@ -1,3 +1,4 @@
+import { preload } from 'react-dom'
 import { Planner } from '@/components/planner/planner'
 import { linkPreview } from '@/lib/link-preview'
 import { listedSemester } from '@/lib/planner/offered'
@@ -9,5 +10,6 @@ export const metadata = linkPreview('planner', {
 })
 
 export default function PlannerPage() {
+  preload('/ffcs/scope-25.json', { as: 'fetch', crossOrigin: 'anonymous' })
   return <Planner />
 }

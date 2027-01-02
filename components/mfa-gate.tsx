@@ -10,9 +10,8 @@ function MFASplash() {
   return <FrontDoor title="the everything assistant" />
 }
 
-const MFAChallenge = dynamic(
-  () => import('@/components/mfa-challenge').then(mod => mod.MFAChallenge),
-  { ssr: false, loading: () => <MFASplash /> }
+const MFAChallenge = dynamic(() =>
+  import('@/components/mfa-challenge').then(mod => mod.MFAChallenge)
 )
 
 function MFAGateInner({ children }: { children: React.ReactNode }) {

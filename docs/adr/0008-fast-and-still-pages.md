@@ -10,6 +10,7 @@ Most students use a phone on a shared network. Two things make the site feel slo
 
 - The player, news, settings, search, sharing and the second step are separate files, fetched when wanted or when the browser is idle (`app/_components/deferred-widgets.tsx`). Analytics starts after the page works.
 - Code colouring and diagrams load with their first use, maths when the text may contain it (`lib/streamdown-config.ts`). The server's build leaves out code colouring and diagrams (`lib/browser-only.ts`), because they only draw in the browser and made every cold start load three times as much. On the server the page waits for maths so both sides agree. In the browser the text shows first.
+- The server draws the second step itself, because the session already says which kind to show.
 - The second step's status is fetched while its code downloads, and that copy is used once, within ten seconds.
 - A page is drawn from the last switches this place saw and looks for newer ones behind the answer. Asking the database first held every page back by up to a second. Anything that enforces a rule reads the current ones.
 - A field that focuses itself is not a reason to load the renderer.
@@ -19,7 +20,7 @@ Most students use a phone on a shared network. Two things make the site feel slo
 **Show a page once**
 
 - A saved chat is read before anything is sent, and its messages are read while the sign-in is checked. React keeps a loading screen for at least 300 ms once it has been painted, so sending one first made every chat slower and blink. A page that can take longer, such as the study hub, sends its loading screen first.
-- That loading screen is a `Suspense` inside the page. The framework wraps the page in a `loading.tsx` twice, and the second wrap waits another 300 ms.
+- That loading screen is a `Suspense` inside the page. The framework wraps the page in a `loading.tsx` twice, and the second wrap waits another 300 ms. The control room has no loading screen: the tab lights at once and the old page stays until the new one is ready.
 - Nothing above the page may change while it starts. React throws away the server's words wherever a context above them changes too early, and shows the loading screen again. So the sidebar (`contexts/sidebar-context.tsx`) and the open papers (`lib/stores/pdf-dock.ts`) are stores that only their readers follow, and the chat hands down callbacks that stay the same (`hooks/use-steady.ts`).
 - News is passed down as a promise and read by the browser, because a boundary for it took the first turn and the chat waited behind it.
 - A chat keeps each VTOP card as it was when it was written. The server swaps in the current one before it sends the chat (`withCurrentCards` in `lib/vtop-task.ts`), because a card that checked for itself changed size under the reader. An expired request says so and nothing else.

@@ -79,6 +79,7 @@ function MfaChallengeForm({ mfaStatus, onVerified, secondaryAction }: MfaChallen
   const [isSendingEmail, setIsSendingEmail] = useState(false)
   const [problem, setProblem] = useState('')
   const emailRequested = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
   const isEmailMethod = mfaStatus.mfaMethod === 'email'
 
   const resendEmailCode = async () => {
@@ -190,6 +191,7 @@ function MfaChallengeForm({ mfaStatus, onVerified, secondaryAction }: MfaChallen
             : 'that code isn’t right. try again.'
         )
         setCode('')
+        requestAnimationFrame(() => input.current?.focus())
       }
     } catch (error) {
       console.error('MFA verification error:', error)
@@ -233,6 +235,7 @@ function MfaChallengeForm({ mfaStatus, onVerified, secondaryAction }: MfaChallen
       ) : (
         <form onSubmit={e => void handleVerifyCode(e)} className="grid gap-3">
           <input
+            ref={input}
             key={label}
             type="text"
             aria-label={label}
@@ -245,7 +248,7 @@ function MfaChallengeForm({ mfaStatus, onVerified, secondaryAction }: MfaChallen
             maxLength={isBackupMode ? 20 : undefined}
             inputMode={isBackupMode ? 'text' : 'numeric'}
             autoComplete="one-time-code"
-            disabled={isLoading}
+            readOnly={isLoading}
             autoFocus
           />
           <button type="submit" className={primary} disabled={isLoading || !code.trim()}>

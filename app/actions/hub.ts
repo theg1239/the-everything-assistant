@@ -55,7 +55,7 @@ async function executeVTOPCommand(
     return {
       ok: false,
       requiresCredentials: code === 'link',
-      error: code === 'busy' ? 'sync already in progress' : 'could not refresh this part',
+      error: code === 'busy' ? 'sync already in progress' : 'couldn’t refresh this part',
     }
   }
   const executeVtop = getToolExecutor(createVITTools(userId), 'queryVTOP')
@@ -78,7 +78,7 @@ async function executeVTOPCommand(
     return {
       ok: false,
       requiresCredentials: false,
-      error: typeof error === 'string' ? error : 'could not refresh this result',
+      error: typeof error === 'string' ? error : 'couldn’t refresh this result',
     }
   }
   const title = listHubCapabilities().find(item => item.command === command)?.title ?? command
@@ -102,7 +102,7 @@ export async function refreshVTOPSnapshotAction(
       error:
         result.code === 'limited'
           ? 'too many refreshes. wait a minute and try again.'
-          : 'could not refresh this result',
+          : 'couldn’t refresh this result',
     }
   const outcome = result.data
   if (!outcome.ok) return outcome

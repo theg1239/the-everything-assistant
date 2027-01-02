@@ -168,7 +168,7 @@ function Lyrics() {
         {song && isPending
           ? 'finding the words'
           : isError
-            ? 'could not load lyrics'
+            ? 'couldn’t load lyrics'
             : 'no lyrics for this one'}
       </p>
     )

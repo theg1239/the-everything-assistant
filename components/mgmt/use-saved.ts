@@ -18,7 +18,7 @@ export function useSaved<Name extends keyof Values>(section: Name, initial: Valu
     setSaving(false)
     if (!result?.ok) {
       setValue(before)
-      toast.error('could not save. try again.')
+      toast.error('couldn’t save. try again.')
       return false
     }
     router.refresh()

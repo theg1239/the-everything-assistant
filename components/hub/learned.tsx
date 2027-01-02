@@ -45,7 +45,7 @@ export function LearnedLine({ notes }: { notes: Learned[] }) {
               </button>
             </div>
           ))}
-        {error && <p role="alert">could not save. try again.</p>}
+        {error && <p role="alert">couldn’t save. try again.</p>}
       </div>
       <div className="ml-auto flex">
         {(['up', 'down'] as const).map(v => {

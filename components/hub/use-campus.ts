@@ -107,7 +107,7 @@ export function useCampus(initial: Initial) {
       }
       throw new Error()
     } catch {
-      setError(navigator.onLine ? 'could not sync' : 'offline')
+      setError(navigator.onLine ? 'couldn’t sync' : 'offline')
     } finally {
       requested.current = false
       setBusy(false)
@@ -130,7 +130,7 @@ export function useCampus(initial: Initial) {
         await sync(false, result.data.state)
       else setReady(true)
     } catch {
-      setError('could not load your data')
+      setError('couldn’t load your data')
     }
   }
   const refresh = useEffectEvent(() => {

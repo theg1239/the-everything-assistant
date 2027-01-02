@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { signInWithGoogle, warmGoogleSignIn } from '@/lib/google-sign-in'
 import { doorButton } from '@/components/front-door'
-import { EmailSignIn, savedRequest } from '@/components/email-sign-in'
+import { EmailSignIn } from '@/components/email-sign-in'
 import { useFlags } from '@/contexts/flags-context'
 import { Busy } from '@/components/ui/pending'
+import type { SignInRequest } from '@/lib/sign-in-request'
 
 const ERROR_MESSAGES: Record<string, string> = {
   SpotifyLinkRequiresSignIn: 'sign in first to link spotify.',
@@ -27,19 +28,20 @@ const secondary = `${doorButton} bg-popover text-foreground shadow-lift hover:bg
 interface LoginFormProps {
   callbackUrl?: string
   error?: string
+  asked?: SignInRequest | null
   guestUsed?: boolean
 }
 
-export function LoginForm({ callbackUrl = '/', error, guestUsed }: LoginFormProps) {
+export function LoginForm({ callbackUrl = '/', error, asked = null, guestUsed }: LoginFormProps) {
   const { guests, emailSignIn } = useFlags()
   const [signingIn, setSigningIn] = useState(false)
-  const [withEmail, setWithEmail] = useState(false)
+  const [request, setRequest] = useState(asked)
+  const [withEmail, setWithEmail] = useState(Boolean(asked))
   const [clientNotice, setClientNotice] = useState<string | null>(null)
   const notice = clientNotice ?? messageForError(error)
 
   useEffect(() => {
     warmGoogleSignIn()
-    if (savedRequest()) setWithEmail(true)
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) setSigningIn(false)
     }
@@ -62,7 +64,16 @@ export function LoginForm({ callbackUrl = '/', error, guestUsed }: LoginFormProp
   }
 
   if (withEmail && emailSignIn)
-    return <EmailSignIn callbackUrl={callbackUrl} back={() => setWithEmail(false)} />
+    return (
+      <EmailSignIn
+        callbackUrl={callbackUrl}
+        asked={request}
+        back={() => {
+          setRequest(null)
+          setWithEmail(false)
+        }}
+      />
+    )
 
   return (
     <div className="flex w-full flex-col items-center">

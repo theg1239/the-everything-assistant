@@ -239,7 +239,7 @@ export function Confirm({
     try {
       await action()
     } catch {
-      toast.error('could not complete this action. try again.')
+      toast.error('couldn’t complete this action. try again.')
     } finally {
       setBusy(false)
     }

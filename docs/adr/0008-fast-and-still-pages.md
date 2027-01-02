@@ -26,7 +26,8 @@ Most students use a phone on a shared network. Two things make the site feel slo
 
 **Open sheets at their own size**
 
-- `useEarly` fetches a sheet's code once the page is idle and hands it over as a plain component. Lookups, settings, chat search, sharing and the player use it. A part React has to wait for appears 300 ms late, a loading screen inside a sheet makes it open small and jump, and sending all of it with the page made the hub a tenth heavier.
+- `useEarly` fetches a sheet's code once the page is idle and hands it over as a plain component. Lookups, settings, chat search, sharing, linking VTOP and the player use it. A part React has to wait for appears 300 ms late, a loading screen inside a sheet makes it open small and jump, and sending all of it with the page made the hub a tenth heavier.
+- The tour waits for someone who has not seen it, or asks for it, so nobody else downloads its drawings. Someone who starts before it arrives is left alone and sees it next time.
 - The share sheet previews the messages the chat already has. Only the link, and messages older than the first hundred, are waited for.
 - `Steady` never goes below the height its class asks for, so a short message does not shrink a sheet.
 
@@ -46,7 +47,7 @@ Most students use a phone on a shared network. Two things make the site feel slo
 
 **Keep still**
 
-- Everything that can change size holds its largest: `Steady` keeps the tallest height at a given width, problem lines are always there, and suggestions have their space reserved.
+- Everything that can change size holds its largest: `Steady` keeps the tallest height at a given width, problem lines are always there or take the place of the note above the button, and suggestions have their space reserved.
 - A quiz is the exception. Room kept for an answer nobody has given yet looks like a hole, so the explanation opens under the options, and only after a tap.
 - Attendance rows open on their own, because closing another would move the one being pressed. The paper buttons are counted over every paper, not the chosen exam.
 - Waiting lines appear after a moment, so quick answers never flash.
@@ -62,6 +63,7 @@ Most students use a phone on a shared network. Two things make the site feel slo
 - While a sent question is edited on a phone, the normal composer is away. While songs are searched, the artwork and controls are.
 - While someone types, a button in the same form or in the music sheet does not take the focus. The keyboard would close, the page would move and Safari would drop the tap. Sheets sit above the keyboard.
 - A swipe opens the sidebar when it starts just inside the edge and no layer is open, unless it starts on something scrolled sideways, such as a wide table. The edge itself belongs to Safari's back gesture. Going to another page closes the sidebar on a phone.
+- The building on the sign in page goes when the visible height gets short, not when a field is focused, so it stays for people with a real keyboard.
 - Turning the phone, or any other change of width, keeps the line being read at the top, or the end of the chat when that was in view (`components/chat-interface.tsx`).
 - A diagram in an answer stays still, so a swipe or the wheel over it scrolls the chat. Moving and zooming it happen in full screen.
 - Code in an answer is shown whole and without line numbers, so nothing scrolls inside the chat on a phone.
@@ -75,3 +77,4 @@ Most students use a phone on a shared network. Two things make the site feel slo
 - The native date picker covers its pill, so the date can be written the way people say it.
 - Private windows refuse storage. Every use of it is allowed to fail, and the page works until it is closed.
 - Every dropdown is `components/ui/select.tsx`. A native select is as wide as its longest option, which left the arrow far from a short label. The leave form keeps a native one, because the browser checks its required fields.
+- Sign in and linking VTOP check their own fields and say what is wrong in the page. The browser's own bubble covers the button and looks different everywhere.

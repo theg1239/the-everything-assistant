@@ -201,7 +201,7 @@ const loadEarlierHistoryPage = async (
     }
   } catch (error) {
     console.error('Failed to load earlier messages:', error)
-    toast.error("couldn't load earlier messages, please try again")
+    toast.error('couldn’t load earlier messages. try again.')
     return null
   }
 }
@@ -212,14 +212,11 @@ const prependEarlierMessages = (earlier: AppUIMessage[], messages: AppUIMessage[
   return [...earlier.filter(message => !present.has(message.id)), ...messages]
 }
 
-const runInstallPrompt = async (event: BeforeInstallPromptEvent): Promise<boolean> => {
+const runInstallPrompt = async (event: BeforeInstallPromptEvent) => {
   try {
     await event.prompt()
-    const choiceResult = await event.userChoice
-    return Boolean(choiceResult && choiceResult.outcome === 'accepted')
-  } catch {
-    return false
-  }
+    await event.userChoice
+  } catch {}
 }
 
 const dispatchChatTitle = (chatId: string, title: string) => {
@@ -294,8 +291,6 @@ function PureChatInterfaceComponent({
   const [isAtBottom, setIsAtBottom] = useState(true)
   const [scrolling, setScrolling] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
-  const [canInstall, setCanInstall] = useState(false)
-  const [isInstalled, setIsInstalled] = useState(false)
   const [promptHistory, setPromptHistory] = useState<string[]>([])
   const { files, add: addFiles, remove: removeFile, clear: clearFiles } = useUploads()
   const [quotedText, setQuotedText] = useState<string | null>(null)
@@ -334,14 +329,9 @@ function PureChatInterfaceComponent({
         e.preventDefault()
       } catch {}
       setDeferredPrompt(isBeforeInstallPromptEvent(e) ? e : null)
-      setCanInstall(true)
     }
 
-    const onAppInstalled = () => {
-      setIsInstalled(true)
-      setCanInstall(false)
-      setDeferredPrompt(null)
-    }
+    const onAppInstalled = () => setDeferredPrompt(null)
 
     window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
     window.addEventListener('appinstalled', onAppInstalled)
@@ -392,17 +382,8 @@ function PureChatInterfaceComponent({
   }, [resolvedChatId])
 
   const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      const accepted = await runInstallPrompt(deferredPrompt)
-      if (accepted) {
-        setIsInstalled(true)
-      }
-      setDeferredPrompt(null)
-      setCanInstall(false)
-      return
-    }
-
-    window.dispatchEvent(new CustomEvent('showPwaInstallHint'))
+    if (deferredPrompt) await runInstallPrompt(deferredPrompt)
+    setDeferredPrompt(null)
   }
 
   useEffect(() => {
@@ -846,7 +827,7 @@ function PureChatInterfaceComponent({
         if (isGuest) {
           guest.handleGuestError(err)
         } else {
-          setErrorMessage('Failed to send message. Please try again.')
+          setErrorMessage('couldn’t send that. try again.')
         }
       }
     },
@@ -933,7 +914,7 @@ function PureChatInterfaceComponent({
     (company: string) => {
       sendMessage({ text: `Get placement information for ${company}` }).catch(error => {
         console.error('Error sending placement search request:', error)
-        setErrorMessage('Failed to send message. Please try again.')
+        setErrorMessage('couldn’t send that. try again.')
       })
     },
     [sendMessage]
@@ -979,7 +960,7 @@ function PureChatInterfaceComponent({
     textarea?.focus()
   }, [])
 
-  const installButton = canInstall && !isInstalled && (
+  const installButton = deferredPrompt && (
     <button
       className={showFullChat ? 'desktop-control' : undefined}
       aria-label="install app"

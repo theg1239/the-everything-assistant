@@ -7,12 +7,12 @@ import { X } from '@/components/icons'
 
 const steps = [
   {
-    title: 'welcome to the everything assistant',
+    title: 'welcome to your assistant',
     text: 'one place to ask about anything on campus.',
     stop: 'tower',
   },
   {
-    title: 'vtop made simple',
+    title: 'VTOP made simple',
     text: 'marks, attendance, timetable and course files, just by asking.',
     stop: 'block',
   },
@@ -93,7 +93,7 @@ function Tour({ close }: { close: () => void }) {
             <X size={18} />
           </button>
         </div>
-        <div className="flex h-[17.5rem] shrink-0 flex-col px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-7 sm:h-[11.75rem] sm:px-9 sm:pb-5 sm:pt-7">
+        <div className="flex h-[calc(15.25rem+max(1.25rem,env(safe-area-inset-bottom)))] shrink-0 flex-col px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 sm:h-[11.75rem] sm:px-9 sm:pb-5 sm:pt-7">
           <div key={at} className="tour-step min-h-0 flex-1 overflow-y-auto">
             <Dialog.Title className="text-[1.625rem] font-light leading-tight tracking-[-.025em] text-balance">
               {step.title}

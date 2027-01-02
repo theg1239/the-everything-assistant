@@ -17,7 +17,7 @@ export function useSavedMemories(id?: string) {
     initialPageParam: 1,
     queryFn: async ({ signal, pageParam }) => {
       const response = await fetch('/api/memories?pageSize=100&page=' + pageParam, { signal })
-      if (!response.ok) throw new Error('could not load memories')
+      if (!response.ok) throw new Error('couldn’t load memories')
       return readJson(response, memoriesResponseSchema)
     },
     getNextPageParam: (last, pages) => (last.length === 100 ? pages.length + 1 : undefined),
@@ -65,7 +65,7 @@ export default function Memories({
       await list.refetch()
       toast.success('memory saved')
     } catch {
-      toast.error('could not save memory')
+      toast.error('couldn’t save memory')
     } finally {
       setBusy(false)
     }
@@ -73,7 +73,7 @@ export default function Memories({
   return (
     <>
       {memory.error ? (
-        <p role="alert">could not load memory settings</p>
+        <p role="alert">couldn’t load memory settings</p>
       ) : (
         <Toggle
           label="remember chats"
@@ -103,7 +103,7 @@ export default function Memories({
       {list.isPending ? (
         <Bones of="memories" widths={[76, 34, 88, 41, 67, 30]} className="py-4" />
       ) : list.isError ? (
-        <button onClick={() => list.refetch()}>could not load memories. retry</button>
+        <button onClick={() => list.refetch()}>couldn’t load memories. retry</button>
       ) : !matches?.length ? (
         <p>{query ? 'no matches' : 'no memories yet'}</p>
       ) : null}

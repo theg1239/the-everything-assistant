@@ -48,7 +48,7 @@ function savedPlan(): SavedPlan {
 
 async function loadList(id: string): Promise<Offered[]> {
   const response = await fetch(`/ffcs/${id}.json`)
-  if (!response.ok) throw new Error('could not load the course list')
+  if (!response.ok) throw new Error('couldn’t load the course list')
   return readOffered(await response.json())
 }
 
@@ -172,7 +172,7 @@ export function Planner() {
       await navigator.clipboard.writeText(text)
       toast(said)
     } catch {
-      toast.error('could not copy. try again.')
+      toast.error('couldn’t copy. try again.')
     }
   }
   function share() {

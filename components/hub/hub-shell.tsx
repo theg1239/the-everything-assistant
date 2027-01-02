@@ -454,7 +454,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
             disabled={enabling}
             onChange={setMornings}
           />
-          {enableFailed && <p role="alert">could not save. try again.</p>}
+          {enableFailed && <p role="alert">couldn’t save. try again.</p>}
           {overnight && (
             <form
               className="grid gap-4"
@@ -473,7 +473,7 @@ export function StudyHub({ initial }: { initial: Initial }) {
                   maxLength={1200}
                 />
               </label>
-              {wishError && <p role="alert">could not save. try again.</p>}
+              {wishError && <p role="alert">couldn’t save. try again.</p>}
               <button className={primary}>save</button>
             </form>
           )}

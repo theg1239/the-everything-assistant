@@ -67,7 +67,7 @@ export default function Preferences({ linked }: { linked?: boolean }) {
         </div>
       </section>
       {error ? (
-        <p role="alert">could not load preferences</p>
+        <p role="alert">couldn’t load preferences</p>
       ) : !preferences ? (
         <Bones of="preferences" widths={[30, 62, 54, 58]} className="gap-8 py-4" />
       ) : (

@@ -31,7 +31,7 @@ export function MCPServers() {
           saved.some(item => item.id === expected.id && item.updatedAt === expected.updatedAt)
     ) {
       setEditing(null)
-    } else toast.error('could not save servers on this device')
+    } else toast.error('couldn’t save servers on this device')
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()

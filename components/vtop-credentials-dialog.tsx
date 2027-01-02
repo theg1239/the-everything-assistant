@@ -1,4 +1,6 @@
-import dynamic from 'next/dynamic'
+'use client'
+
+import { useEarly } from '@/hooks/use-early'
 
 interface VTOPCredentialsDialogProps {
   isOpen: boolean
@@ -6,8 +8,9 @@ interface VTOPCredentialsDialogProps {
   onSubmit: () => void
 }
 
-const LinkDialog = dynamic(() => import('./settings/vtop').then(mod => mod.LinkDialog))
+const loadLink = () => import('./settings/vtop').then(mod => mod.LinkDialog)
 
 export function VTOPCredentialsDialog({ isOpen, onClose, onSubmit }: VTOPCredentialsDialogProps) {
-  return isOpen ? <LinkDialog onClose={onClose} onSubmit={onSubmit} /> : null
+  const LinkDialog = useEarly(loadLink, isOpen)
+  return isOpen && LinkDialog ? <LinkDialog onClose={onClose} onSubmit={onSubmit} /> : null
 }

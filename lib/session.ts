@@ -93,17 +93,11 @@ export async function hasFreshMfa(input: {
 }
 
 export function mfaUnavailableResponse(): NextResponse {
-  return NextResponse.json(
-    { error: 'Verification is temporarily unavailable. Please try again shortly.' },
-    { status: 503 }
-  )
+  return NextResponse.json({ error: 'couldn’t check that. try again soon.' }, { status: 503 })
 }
 
 export function tooManyAttemptsResponse(): NextResponse {
-  return NextResponse.json(
-    { error: 'Too many verification attempts. Please try again later.' },
-    { status: 429 }
-  )
+  return NextResponse.json({ error: 'too many tries. try again later.' }, { status: 429 })
 }
 
 export function requestIp(request: Pick<Request, 'headers'>): string {

@@ -390,6 +390,10 @@
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
+
+  :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select):focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 .toast {

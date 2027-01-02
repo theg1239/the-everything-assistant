@@ -66,7 +66,7 @@ export default function StillTrue({ id, claim }: { id: string; claim: string }) 
           />
           <div className="mt-3 flex min-h-11 items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground">
-              {failed ? 'could not send. try again.' : 'shared without your name'}
+              {failed ? 'couldn’t send. try again.' : 'shared without your name'}
             </span>
             <button className={choice} disabled={busy || text.trim().length < 3}>
               <Busy on={busy}>send</Busy>
@@ -84,7 +84,7 @@ export default function StillTrue({ id, claim }: { id: string; claim: string }) 
           </button>
           {failed && (
             <span role="status" className="text-sm text-muted-foreground">
-              could not send. try again.
+              couldn’t send. try again.
             </span>
           )}
         </div>

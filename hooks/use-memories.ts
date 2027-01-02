@@ -29,7 +29,7 @@ export function useMemorySettings() {
       await client.cancelQueries({ queryKey })
       client.setQueryData(queryKey, data)
     },
-    onError: () => toast.error('Failed to update memory settings'),
+    onError: () => toast.error('couldn’t save that. try again.'),
   })
   return {
     enabled: settings.data?.isEnabled ?? true,

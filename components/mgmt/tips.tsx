@@ -17,7 +17,7 @@ export function Tips({ first }: { first: Waiting[] }) {
     setBusy(id)
     const result = await (keep ? keepTip(id) : dropTip(id)).catch(() => null)
     setBusy(undefined)
-    if (!result?.ok) return void toast.error('could not save. try again.')
+    if (!result?.ok) return void toast.error('couldn’t save. try again.')
     setTips(tips => tips.filter(tip => tip.id !== id))
     const { data } = result
     if (data?.length) setAdded(added => [...data, ...added])

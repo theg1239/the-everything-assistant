@@ -117,7 +117,7 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
       setKnowledgeChunks(data)
     } catch (err) {
       if (fetchController.current?.signal.aborted) return
-      setError(errorMessage(err) ?? 'could not complete the request')
+      setError(errorMessage(err) ?? 'couldn’t complete the request')
     } finally {
       setIsLoading(false)
     }
@@ -183,7 +183,7 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
         type: 'contribution',
         contribution: { title: 'Knowledge Base Update', body },
       })
-      toast.success('Contribution submitted!', {
+      toast.success('sent for review', {
         description: result.issueUrl,
       })
       setNewChunks([])
@@ -191,7 +191,7 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
       setEdits({})
       setView('menu')
     } catch (err) {
-      setError(errorMessage(err) ?? 'could not complete the request')
+      setError(errorMessage(err) ?? 'couldn’t complete the request')
     } finally {
       setIsSubmitting(false)
     }
@@ -199,7 +199,7 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
 
   const handleSubmitFeedback = async () => {
     if (!feedbackTitle || !feedbackBody) {
-      toast.error('Enter a title and description.')
+      toast.error('add a title and a description.')
       return
     }
 
@@ -207,14 +207,14 @@ export function FeedbackSection({ view, setView }: { view: View; setView: (page:
     setError(null)
     try {
       const result = await submit({ type: 'feedback', title: feedbackTitle, body: feedbackBody })
-      toast.success('Feedback submitted!', {
+      toast.success('feedback sent', {
         description: result.issueUrl,
       })
       setFeedbackTitle('')
       setFeedbackBody('')
       setView('menu')
     } catch (err) {
-      setError(errorMessage(err) ?? 'could not complete the request')
+      setError(errorMessage(err) ?? 'couldn’t complete the request')
     } finally {
       setIsSubmitting(false)
     }

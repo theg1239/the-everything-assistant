@@ -19,7 +19,7 @@ import type { PersonDetail, PersonRow } from '@/lib/mgmt/people'
 import { card, dayName, Fact, full, short } from './parts'
 
 type Found = { people: PersonRow[]; more: boolean }
-const failed = () => void toast.error('could not load this. try again.')
+const failed = () => void toast.error('couldn’t load this. try again.')
 const more = 'min-h-12 w-full text-primary disabled:opacity-60'
 
 const answer = <T,>(request: Promise<Result<T>>) =>
@@ -133,7 +133,7 @@ function Person({
     setPerson((await answer(openPerson(id))) ?? person)
   }
   if (person === undefined) return <Bones of="person" widths={[90, 84, 92, 78, 88]} />
-  if (!person) return <p>could not load this person.</p>
+  if (!person) return <p>couldn’t load this person.</p>
   if (chats) return <Chats person={person} back={() => setChats(false)} />
   const { left } = person
   return (

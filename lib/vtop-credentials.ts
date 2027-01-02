@@ -70,22 +70,25 @@ async function request(): Promise<VTOPCredentialStatus> {
       cache: 'no-store',
     })
   } catch {
-    throw new VTOPCredentialsRequestError('Network error. Check your connection and try again.', 0)
+    throw new VTOPCredentialsRequestError(
+      'couldn’t connect. check your connection and try again.',
+      0
+    )
   }
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {
     const message =
       body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
         ? body.error
-        : 'Something went wrong. Please try again.'
+        : 'something went wrong. try again.'
     throw new VTOPCredentialsRequestError(
-      response.status === 401 ? 'Sign in to link your VTOP account.' : message,
+      response.status === 401 ? 'sign in to link VTOP.' : message,
       response.status
     )
   }
   const parsed = vtopCredentialStatusSchema.safeParse(body)
   if (!parsed.success) {
-    throw new VTOPCredentialsRequestError('Unexpected response from the server.', response.status)
+    throw new VTOPCredentialsRequestError('something went wrong. try again.', response.status)
   }
   setStatus(parsed.data)
   return parsed.data
@@ -101,13 +104,10 @@ export function refreshVTOPCredentialStatus(): Promise<VTOPCredentialStatus> {
 function applyChange(result: Result<VTOPCredentialStatus>) {
   if (!result.ok) {
     if (result.code === 'limited')
-      throw new VTOPCredentialsRequestError('Too many attempts. Please try again later.', 429)
+      throw new VTOPCredentialsRequestError('too many tries. try again later.', 429)
     if (result.code === 'unauthorized')
-      throw new VTOPCredentialsRequestError('Sign in to manage your VTOP account.', 401)
-    throw new VTOPCredentialsRequestError(
-      'Unable to update VTOP credentials. Please try again.',
-      503
-    )
+      throw new VTOPCredentialsRequestError('sign in again to link VTOP.', 401)
+    throw new VTOPCredentialsRequestError('couldn’t save that. try again.', 503)
   }
   clearLegacyVTOPClientState()
   setStatus(result.data)

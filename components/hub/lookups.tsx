@@ -39,9 +39,9 @@ export default function Lookups({
       .then(r => {
         if (!active) return
         if (r.ok) setSaved(r.data.snapshots)
-        else setError('could not load saved results')
+        else setError('couldn’t load saved results')
       })
-      .catch(() => setError('could not load saved results'))
+      .catch(() => setError('couldn’t load saved results'))
     return () => {
       active = false
     }
@@ -58,7 +58,7 @@ export default function Lookups({
       setSaved(old => [result.snapshot, ...old.filter(row => row.command !== command)])
       show(result.snapshot)
     } catch {
-      setFailed({ command, text: 'could not refresh this result' })
+      setFailed({ command, text: 'couldn’t refresh this result' })
     } finally {
       setBusy(undefined)
     }

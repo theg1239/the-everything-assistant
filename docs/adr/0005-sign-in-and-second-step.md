@@ -15,7 +15,7 @@ An account holds university records. Some ways in prove less than others, and th
 - An emailed code works only in the browser that asked for it, which holds a ticket in a cookie. It also counts as the second step for people whose second step is email. Everyone else is still asked.
 - Asking again too soon keeps the code already sent. A whole campus shares one network, so the limit per network only stops a flood.
 - Sign in codes have their own daily ceiling, so they cannot use up the rest of the email.
-- Phones often reload the page while someone reads their mail, so it comes back at the code. A page restored by the back button starts clean.
+- Phones often reload the page while someone reads their mail, so it comes back at the code. The address and the time it was asked sit in a ten minute cookie that only the sign in page gets (`lib/sign-in-request.ts`), so the server draws the code form at once. A page restored by the back button starts clean.
 - A return address is read the way a browser reads it, because browsers drop tabs and newlines and treat `\` as `/` (`lib/safe-return-path.ts`).
 
 **The second step is decided on the server** (`lib/session.ts`, `lib/mfa-state.ts`, `lib/mfa-challenge.ts`)

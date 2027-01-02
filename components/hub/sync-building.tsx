@@ -71,7 +71,7 @@ export function SyncBuilding({
                   : syncedAt
                     ? found[part](state)
                     : error
-                      ? 'could not read'
+                      ? 'couldn’t read'
                       : part === 'lectures'
                         ? 'read overnight'
                         : 'not read yet'}

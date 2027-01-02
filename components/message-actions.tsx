@@ -34,7 +34,7 @@ export function MessageActions({
     const result = await vote({ chatId, messageId, isUpvoted: next }).catch(() => null)
     if (!result?.ok) {
       setIsUpvoted(previous)
-      toast.error('could not save your vote')
+      toast.error('couldn’t save your vote')
     }
   }
 
@@ -45,8 +45,8 @@ export function MessageActions({
       await navigator.clipboard.writeText(await plain())
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-    } catch (error) {
-      console.error('Error copying:', error)
+    } catch {
+      toast.error('couldn’t copy. try again.')
     }
   }
 

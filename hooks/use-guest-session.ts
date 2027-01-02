@@ -177,7 +177,7 @@ export function useGuestSession({
             ? 'please wait a moment'
             : code === 'UNAVAILABLE'
               ? 'guest chat unavailable'
-              : 'could not answer'
+              : 'couldn’t answer'
     )
   }
 

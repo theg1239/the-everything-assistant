@@ -6,29 +6,12 @@ import { doorButton } from '@/components/front-door'
 import { GuestTurnstile } from '@/components/guest-turnstile'
 import { Busy } from '@/components/ui/pending'
 import { useTurnstile } from '@/hooks/use-turnstile'
+import { signInCookie, type SignInRequest } from '@/lib/sign-in-request'
 
-const KEY = 'tea-sign-in'
-const CODE_LASTS = 10 * 60 * 1000
 const RESEND_AFTER = 60 * 1000
 
-type Request = { email: string; at: number }
-
-export function savedRequest(): Request | null {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Request | null
-    return saved && typeof saved.email === 'string' && Date.now() - saved.at < CODE_LASTS
-      ? saved
-      : null
-  } catch {
-    return null
-  }
-}
-
-function remember(request: Request | null) {
-  try {
-    if (request) sessionStorage.setItem(KEY, JSON.stringify(request))
-    else sessionStorage.removeItem(KEY)
-  } catch {}
+function remember(request: SignInRequest | null) {
+  document.cookie = signInCookie(request)
 }
 
 const problems = {
@@ -45,8 +28,16 @@ const primary = doorButton + ' w-full bg-primary text-primary-foreground hover:b
 const quiet =
   'inline-flex min-h-[2.75rem] items-center justify-center rounded-[10px] px-3 text-[0.9375rem] text-muted-foreground transition-colors duration-150 hover:text-foreground disabled:opacity-55'
 
-export function EmailSignIn({ callbackUrl, back }: { callbackUrl: string; back: () => void }) {
-  const [sent, setSent] = useState(savedRequest)
+export function EmailSignIn({
+  callbackUrl,
+  asked,
+  back,
+}: {
+  callbackUrl: string
+  asked: SignInRequest | null
+  back: () => void
+}) {
+  const [sent, setSent] = useState(asked)
   const [email, setEmail] = useState(sent?.email ?? '')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState<'send' | 'check' | null>(null)
@@ -62,9 +53,13 @@ export function EmailSignIn({ callbackUrl, back }: { callbackUrl: string; back: 
     return () => window.clearTimeout(timer)
   }, [sent])
 
-  async function send(event?: FormEvent) {
+  async function send(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault()
     if (busy) return
+    if (event && !event.currentTarget.checkValidity()) {
+      input.current?.focus()
+      return setNotice(problems.invalid)
+    }
     const again = Boolean(sent)
     setBusy('send')
     setNotice('')
@@ -150,8 +145,9 @@ export function EmailSignIn({ callbackUrl, back }: { callbackUrl: string; back: 
           </button>
         </form>
       ) : (
-        <form className="grid gap-3" onSubmit={event => void send(event)}>
+        <form className="grid gap-3" noValidate onSubmit={event => void send(event)}>
           <input
+            ref={input}
             key="email"
             type="email"
             name="email"

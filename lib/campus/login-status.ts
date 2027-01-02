@@ -13,9 +13,9 @@ export async function savedLoginStatus() {
   })
   if (sync?.pausedAt)
     return isRecord(sync.errors) && sync.errors.login === 'account_locked'
-      ? 'account locked. unlock it on vtop first.'
+      ? 'account locked. unlock it on VTOP first.'
       : 'login rejected. update your login.'
   if (sync && isRecord(sync.errors) && sync.errors.login === 'captcha_failed')
     return 'the sign-in check failed. try again later.'
-  return sync?.updatedAt.getTime() ? 'login saved' : 'login saved. vtop checks it the first time it’s used.'
+  return sync?.updatedAt.getTime() ? 'login saved' : 'login saved. VTOP checks it the first time it’s used.'
 }

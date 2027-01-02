@@ -101,7 +101,7 @@ export function MfaSettings() {
         if (!signal.aborted) setStatus(data)
       })
       .catch(() => {
-        if (!signal.aborted) setError('could not load verification settings.')
+        if (!signal.aborted) setError('couldn’t load verification settings.')
       })
     return () => controller.abort()
   }, [session?.user?.id, reload])
@@ -143,19 +143,19 @@ export function MfaSettings() {
         case 'limited':
           return setError(
             email
-              ? 'wait at least one minute before requesting another code. You can request five in 15 minutes.'
-              : 'too many attempts. Please try again later.'
+              ? 'wait a minute before asking for another code. you can ask for five in 15 minutes.'
+              : 'too many tries. try again later.'
           )
         case 'conflict':
-          return setError('setup expired or changed. Go back and start again.')
+          return setError('setup ran out or changed. go back and start again.')
         case 'invalid':
-          return setError('verification failed. Check the code or key and try again.')
+          return setError('that didn’t work. check the code or key and try again.')
         case 'unavailable':
-          if (email) return setError('email codes are unavailable. Please try again later.')
+          if (email) return setError('couldn’t send a code. try again later.')
       }
-      setError('could not update verification settings. Please try again.')
+      setError('couldn’t save that. try again.')
     } catch {
-      setError('could not reach the server. Please try again.')
+      setError('couldn’t connect. try again.')
     } finally {
       setBusy(false)
     }
@@ -256,7 +256,7 @@ export function MfaSettings() {
               onClick={() =>
                 navigator.clipboard.writeText(codes.join('\n')).then(
                   () => toast.success('codes copied'),
-                  () => toast.error('could not copy codes')
+                  () => toast.error('couldn’t copy codes')
                 )
               }
             >

@@ -86,7 +86,7 @@ function ModelSheet({
     setProblem('')
     const result = await saveModel({ role, config: draft }).catch(() => null)
     setBusy(false)
-    if (!result?.ok) return setProblem('could not save. try again.')
+    if (!result?.ok) return setProblem('couldn’t save. try again.')
     if (!result.data.saved) return setProblem('that model did not answer. nothing changed.')
     saved(draft)
     toast(`${label} now uses ${draft.modelId}`)

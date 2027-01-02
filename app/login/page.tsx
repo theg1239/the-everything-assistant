@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { safeReturnPath } from '@/lib/safe-return-path'
 import { FrontDoor } from '@/components/front-door'
 import { LoginForm } from '@/components/login-form'
+import { readSignInRequest, SIGN_IN_COOKIE } from '@/lib/sign-in-request'
 import { invitation, linkPreview } from '@/lib/link-preview'
 
 const FOOTER_LINKS = [
@@ -41,7 +43,7 @@ export async function generateMetadata({ searchParams }: LoginPageProps): Promis
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const [session, params] = await Promise.all([auth(), searchParams])
+  const [session, params, jar] = await Promise.all([auth(), searchParams, cookies()])
   const callbackUrl = safeReturnPath(firstParam(params.callbackUrl))
 
   if (session?.user) {
@@ -64,6 +66,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <LoginForm
         callbackUrl={callbackUrl}
         error={firstParam(params.error)}
+        asked={readSignInRequest(jar.get(SIGN_IN_COOKIE)?.value)}
         guestUsed={firstParam(params.guest) === 'used' || callbackUrl.startsWith('/listen/')}
       />
     </FrontDoor>

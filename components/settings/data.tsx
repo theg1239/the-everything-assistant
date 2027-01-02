@@ -23,7 +23,7 @@ export function useArchives(id?: string) {
       const response = await fetch('/api/chats?archived=true&limit=100&offset=' + pageParam, {
         signal,
       })
-      if (!response.ok) throw new Error('could not load archived chats')
+      if (!response.ok) throw new Error('couldn’t load archived chats')
       return readJson(response, chatSummariesResponseSchema)
     },
     getNextPageParam: (last, pages) => (last.length === 100 ? pages.length * 100 : undefined),
@@ -61,7 +61,7 @@ export default function DataSettings({
       await list.refetch()
       toast.success('chat restored')
     } catch {
-      toast.error('could not restore chat')
+      toast.error('couldn’t restore chat')
     } finally {
       setRestoring(false)
     }
@@ -96,7 +96,7 @@ export default function DataSettings({
   if (list.isPending)
     return <Bones of="archived chats" widths={[58, 24, 71, 24, 49, 24]} className="py-4" />
   if (list.isError)
-    return <button onClick={() => list.refetch()}>could not load archived chats. retry</button>
+    return <button onClick={() => list.refetch()}>couldn’t load archived chats. retry</button>
   if (!list.data.length) return <p>no archived chats</p>
   return (
     <div className="divide-y divide-border">

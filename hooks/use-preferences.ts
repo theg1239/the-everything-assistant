@@ -41,7 +41,7 @@ export function usePreferenceEditor() {
       client.setQueryData(queryKey, preferences)
       toast.success('preferences saved')
     },
-    onError: () => toast.error('Failed to save preferences'),
+    onError: () => toast.error('couldn’t save that. try again.'),
   })
   return {
     preferences: query.data,

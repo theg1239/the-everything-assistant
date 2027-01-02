@@ -111,7 +111,7 @@ export function Mess({ ready }: { ready?: { now: number; weeks: MessWeeks } }) {
         ) : (
           <p role="status" className="py-10 text-center text-muted-foreground">
             {(ready ? !week : error || data?.errorKind !== 'menu_unavailable')
-              ? 'could not load the menu'
+              ? 'couldn’t load the menu'
               : `the menu for ${campus({ day: 'numeric', month: 'long' }, day).toLowerCase()} isn’t out yet`}
           </p>
         )}

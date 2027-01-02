@@ -33,7 +33,7 @@ export function Announcements({ first }: { first: LatestBroadcastResponse[] }) {
       editing ? updateBroadcast({ id: editing, slides }) : sendBroadcast({ slides })
     ).catch(() => null)
     setBusy(false)
-    if (!result?.ok) return void toast.error('could not send. try again.')
+    if (!result?.ok) return void toast.error('couldn’t send. try again.')
     const saved = result.data
     setSent(editing ? sent.map(old => (old.id === saved.id ? saved : old)) : [saved, ...sent])
     toast(editing ? 'updated' : 'sent')

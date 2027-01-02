@@ -101,7 +101,7 @@ const failures: Record<string, string> = {
   unsupported_command: 'this form is unavailable here. open vtop to complete it.',
   captcha_failed: 'the sign-in check failed. try again later.',
   recent_failure: 'vtop didn’t answer a moment ago. try again in about 3 minutes.',
-  vtop_unavailable: 'vtop isn’t responding. try again later.',
+  vtop_unavailable: 'vtop didn’t answer in time. try again in a few minutes.',
   file_save_failed: 'the file couldn’t be saved.',
 }
 function failure(kind = 'vtop_unavailable'): View {
@@ -514,7 +514,8 @@ async function portal(ctx: Context, state: State, event?: StudentAction): Promis
   ) {
     const part = campusPart(input.command)
     if (part) {
-      const result = await queryCampus(ctx.userId, part, input.fresh, ctx.signal)
+      const { signal, progress } = ctx
+      const result = await queryCampus(ctx.userId, part, { fresh: input.fresh, signal, progress })
       if (result.success) return records(input.command, result)
       return result.errorKind === 'missing_credentials'
         ? loginIssue(ctx.userId)

@@ -170,7 +170,7 @@ test(
     score = '46'
     await wait(11)
     const question = new RequestLifetime()
-    const answer = await lifetime.run(question, () => queryCampus(userId, 'marks', true))
+    const answer = await lifetime.run(question, () => queryCampus(userId, 'marks', { fresh: true }))
     assert.equal(answer.success, true)
     const answered = await readCampus(userId)
     assert.equal(answered.courses[0]?.marks[0]?.scored, 46)
@@ -188,9 +188,7 @@ test(
     pause = 400
     await wait(25 * 60)
     const waiting = new RequestLifetime()
-    const older = await lifetime.run(waiting, () =>
-      queryCampus(userId, 'marks', false, undefined, 60)
-    )
+    const older = await lifetime.run(waiting, () => queryCampus(userId, 'marks', { patience: 60 }))
     assert.equal(older.success, true)
     assert.match(older.message!, /still being read.*read on \d{4}-\d\d-\d\d, \d+:\d\d [ap]m/)
     assert.match(JSON.stringify(older.structured_data), /46/, 'a slow visit gives the older copy')
@@ -199,10 +197,35 @@ test(
     assert.equal(calls.length, visits + 1)
     await wait(25 * 60)
     const fresh = new RequestLifetime()
-    const now = await lifetime.run(fresh, () => queryCampus(userId, 'marks', true, undefined, 60))
+    const now = await lifetime.run(fresh, () => queryCampus(userId, 'marks', { fresh: true }))
     assert.equal(now.message, 'records ready', 'asking for a fresh read waits for it')
     await fresh.finish()
+    await wait(25 * 60)
+    const notes: string[] = []
+    const stuck = new RequestLifetime()
+    const kept = await lifetime.run(stuck, () =>
+      queryCampus(userId, 'marks', { fresh: true, patience: 60, progress: s => notes.push(s) })
+    )
+    assert.match(kept.message!, /^not refreshed: VTOP is slow.*still being read/)
+    assert.deepEqual(notes, ['still waiting for vtop'])
+    await stuck.finish()
     pause = 65
+
+    mode = 'fail'
+    await wait(25 * 60)
+    const closed = calls.length
+    for (const _ of ['asked', 'asked again at once']) {
+      const turn = new RequestLifetime()
+      const last = await lifetime.run(turn, () =>
+        queryCampus(userId, 'attendance', { fresh: true })
+      )
+      assert.equal(last.success, true, 'one page that does not open still shows the older copy')
+      assert.match(last.message!, /did not give this record.*other records may still work/)
+      assert.match(last.message!, /this copy was read on \d{4}-/)
+      await turn.finish()
+    }
+    assert.equal(calls.length, closed + 1, 'a page that just failed is left alone')
+    mode = 'ok'
 
     const { startTask } = await import('../lib/vtop-task')
     for (const failure of ['captcha_failed', 'account_locked']) {

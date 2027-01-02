@@ -6,6 +6,7 @@ import {
   type RateLimit,
   type UserRateLimitConfig,
 } from '../lib/access-state'
+import { READY_FOR } from '../lib/get-ready'
 import type { SessionMfaVerification } from '../lib/mfa-state'
 
 export class AccessState extends DurableObject implements AccessClient {
@@ -20,6 +21,13 @@ export class AccessState extends DurableObject implements AccessClient {
     },
   })
 
+  #awake?: ReturnType<typeof setTimeout>
+
+  #stayAwake() {
+    clearTimeout(this.#awake)
+    this.#awake = setTimeout(() => {}, READY_FOR + 5000)
+  }
+
   async alarm() {
     const storage = this.ctx.storage
     const row = storage.kv.get<SubjectRow>('subject')
@@ -28,10 +36,12 @@ export class AccessState extends DurableObject implements AccessClient {
   }
 
   consumeChat(config: UserRateLimitConfig) {
+    this.#stayAwake()
     return this.#subject.consumeChat(config)
   }
 
   usage(config: UserRateLimitConfig) {
+    this.#stayAwake()
     return this.#subject.usage(config)
   }
 
@@ -76,6 +86,7 @@ export class AccessState extends DurableObject implements AccessClient {
   }
 
   readSession() {
+    this.#stayAwake()
     return this.#subject.readSession()
   }
 

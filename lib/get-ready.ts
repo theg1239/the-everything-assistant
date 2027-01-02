@@ -1,4 +1,4 @@
-const READY_FOR = 45_000
+export const READY_FOR = 45_000
 let asked = 0
 
 export function getReady() {

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Facade } from '@/components/buildings'
 import { loadPersonalHubState, refreshVTOPSnapshotAction } from '@/app/actions/hub'
 import type { HubVTOPCommand, PersonalHubSnapshot } from '@/types/hub'
-import { Finder } from './finder'
+import { Finder, type OwnCourse } from './finder'
 import { Mess } from './mess'
 import VTOPPanel, { type Failed } from './panels/vtop-panel'
 import { ResultBottomSheet } from './result-bottom-sheet'
@@ -22,7 +22,7 @@ export default function Lookups({
 }: {
   tool?: Tool
   open: (tool: Tool) => void
-  courses: string[]
+  courses: OwnCourse[]
   linked: boolean
   link: () => void
   ask: (text: string) => void

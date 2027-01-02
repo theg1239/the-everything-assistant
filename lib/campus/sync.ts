@@ -37,18 +37,8 @@ export function proxyParts(parts: readonly CampusPart[]): HubVTOPCommand[] {
   return parts.flatMap(part => proxyCommand(part) ?? [])
 }
 
-export function syncCampus(userId: string, options: SyncOptions = {}): Promise<Outcome> {
-  return syncSnapshots(userId, proxyParts(options.parts ?? CAMPUS_PARTS), options)
-}
-
-type Extra = (command: HubVTOPCommand, result: unknown) => Promise<void>
-
-export async function syncSnapshots(
-  userId: string,
-  commands: readonly HubVTOPCommand[],
-  options: SyncOptions,
-  extra?: Extra
-): Promise<Outcome> {
+export async function syncCampus(userId: string, options: SyncOptions = {}): Promise<Outcome> {
+  const commands = proxyParts(options.parts ?? CAMPUS_PARTS)
   const asked = new Set(commands)
   const wanted = [...new Set([...commands, ...(options.also ? proxyParts(CAMPUS_PARTS) : [])])]
   try {
@@ -71,7 +61,8 @@ export async function syncSnapshots(
       if (!asked.has(command)) return !failed && outdated(part, at, now)
       return shouldRead(part, { at, visited: last?.updatedAt, asked: options.force, failed }, now)
     }
-    const pending = new Set(commands.filter(due))
+    const failedBefore = (command: HubVTOPCommand) => +!!failures[campusPart(command) ?? '']
+    const pending = new Set(commands.filter(due).sort((a, b) => failedBefore(a) - failedBefore(b)))
     if (pending.size) for (const command of wanted) if (due(command)) pending.add(command)
     if (!pending.size && !last?.pausedAt) {
       if (failures.login === 'captcha_failed') return 'captcha_failed'
@@ -95,7 +86,6 @@ export async function syncSnapshots(
         }
       }
 
-      const extras = new Map<HubVTOPCommand, unknown>()
       let complete = false
       try {
         const response = await callVtopSync(login.credentials, [...pending], options)
@@ -125,7 +115,6 @@ export async function syncSnapshots(
             if (entry.type !== 'entry' || !command || !pending.has(command)) continue
             const part = campusPart(command)
             if (part) batch.set(part, entry)
-            else if (entry.success === true) extras.set(command, entry.result)
           }
           if (batch.size) {
             const at = new Date()
@@ -178,14 +167,6 @@ export async function syncSnapshots(
             ? 'the sign-in check failed. try again later.'
             : 'sync interrupted'
         )
-      }
-      if (extra) {
-        for (const [command, result] of extras) {
-          try {
-            await extra(command, result)
-            stored++
-          } catch {}
-        }
       }
       await prisma.campusChange.deleteMany({
         where: { userId, at: { lt: new Date(Date.now() - historyMs) } },

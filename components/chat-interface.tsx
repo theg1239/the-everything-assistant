@@ -282,6 +282,7 @@ function PureChatInterfaceComponent({
   const resetChatStore = useChatStore(state => state.reset)
   const [linkOpen, setLinkOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [givenBack, setGivenBack] = useState(false)
   const [revision, setRevision] = useState(0)
   const [expired, setExpired] = useState(false)
   const [isFirstMessageInNewChat, setIsFirstMessageInNewChat] = useState(false)
@@ -541,7 +542,9 @@ function PureChatInterfaceComponent({
         }
 
         sendingDraft.current = null
-        if (!replyId.current && !inputStore.getState().input) setInput(pendingQuestion.current)
+        const returned = !replyId.current && !inputStore.getState().input
+        if (returned) setInput(pendingQuestion.current)
+        setGivenBack(returned)
         const problem = classifyChatError(err)
         if (problem.kind === 'session_expired') setExpired(true)
         else if (problem.kind === 'rate_limit' && problem.scope === 'model')
@@ -941,9 +944,17 @@ function PureChatInterfaceComponent({
     setLoadingEarlier(false)
   }, [earlierMessages, messages, resolvedChatId])
 
+  const unsent =
+    !!errorMessage &&
+    givenBack &&
+    latest?.role === 'user' &&
+    latest.parts.every(part => part.type === 'text')
   const transcriptMessages = useMemo(
-    () => prependEarlierMessages(earlierMessages, messages).filter(isTranscriptMessage),
-    [earlierMessages, messages]
+    () =>
+      prependEarlierMessages(earlierMessages, unsent ? messages.slice(0, -1) : messages).filter(
+        isTranscriptMessage
+      ),
+    [earlierMessages, messages, unsent]
   )
   const conversationHistory = useMemo(() => toConversationHistory(messages), [messages])
   const vtopCalls = transcriptMessages
@@ -1016,6 +1027,11 @@ function PureChatInterfaceComponent({
   )
 
   const ask = useSteady((text: string) => void submitQuestion(text))
+  const retry = () => {
+    if (givenBack && inputStore.getState().input.trim()) return void submitQuestion()
+    setErrorMessage(null)
+    void regenerate()
+  }
 
   const showVtopOutput = useSteady((tool: string, toolCallId: string, output: TaskCard) => {
     const replacesPrompt = (value: unknown) =>
@@ -1077,7 +1093,7 @@ function PureChatInterfaceComponent({
       {!isGuest && errorMessage && (
         <div role="alert" className="flex items-center justify-center gap-3 text-sm">
           {errorMessage}
-          <button className="min-h-11 text-primary" onClick={() => void submitQuestion()}>
+          <button className="min-h-11 text-primary" onClick={retry}>
             retry
           </button>
         </div>

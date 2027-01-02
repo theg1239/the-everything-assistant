@@ -233,6 +233,9 @@ test(
     }
     assert.equal(calls.length, closed + 1, 'a page that just failed is left alone')
     mode = 'ok'
+    await wait(11)
+    assert.equal(await syncCampus(userId, { parts: ['attendance', 'marks'], force: true }), 'ok')
+    assert.deepEqual(calls.at(-1), ['marks', 'attendance'], 'what failed last time is read last')
 
     const { startTask } = await import('../lib/vtop-task')
     for (const failure of ['captcha_failed', 'account_locked']) {

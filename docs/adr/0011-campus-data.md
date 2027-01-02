@@ -25,6 +25,7 @@
 - A search for a year, term or exam never answers with others. When nothing matches, the result lists what does exist, and the student chooses (`paperKinds` in `lib/papers/held-in.ts`).
 - All sources are searched at once. One that fails is named and the others still answer.
 - People often leave out the last letter of a code, so `BCSE302` finds `BCSE302L`.
+- In the hub the exam is picked from buttons and the typed words go to the search as they are. No code reads an exam or a year out of them (`components/hub/finder.tsx`).
 - Our own uploads are stored as `CAT-1`, callers send `cat1`. Labels are compared by letters and digits.
 - The public search accepts a code or a title. If several courses match it returns them and asks for one.
 - A paper names its campus only when it is not this one.

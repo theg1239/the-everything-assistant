@@ -558,7 +558,9 @@ export function StudyHub({ initial }: { initial: Initial }) {
             key={tool}
             tool={tool}
             open={tool => setLayer({ tool, menu: true })}
-            courses={[...new Set(state.courses.map(course => course.title))]}
+            courses={[...new Map(state.courses.map(course => [course.title, course])).values()].map(
+              ({ title, attendance }) => ({ title, lab: attendance?.hoursPerSession === 2 })
+            )}
             linked={state.linked && !paused}
             link={() => setLayer('link')}
             ask={ask}

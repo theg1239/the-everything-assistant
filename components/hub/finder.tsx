@@ -11,29 +11,15 @@ import { Choice } from './choice'
 import { useLookup } from './use-lookup'
 
 type Args = Record<string, string>
+export type OwnCourse = { title: string; lab: boolean }
 type Kind = {
   tool: string
   ask: string
   empty: string
   first?: Args
   by?: Record<string, string>
-  args: (text: string, by: string) => Args | null
-}
-
-function paperQuery(text: string): Args | null {
-  const exam = text.match(/\b(?:cat[\s-]?([12])|(fat|quiz))\b/i)
-  const year = text.match(/\b(20\d{2})(?:\s*[-–/]\s*(?:20)?\d{2})?\b/)
-  const course = text
-    .replace(exam?.[0] ?? '', ' ')
-    .replace(year?.[0] ?? '', ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-  if (course.length < 2) return null
-  return {
-    course,
-    ...(exam && { examType: exam[1] ? 'cat' + exam[1] : exam[2]!.toLowerCase() }),
-    ...(year && { year: year[1]! }),
-  }
+  choose?: string
+  args: (text: string, by: string) => Args
 }
 
 export const finders = {
@@ -41,7 +27,9 @@ export const finders = {
     tool: 'findPastPapers',
     ask: 'course name or code',
     empty: 'no papers found',
-    args: paperQuery,
+    choose: 'exam',
+    by: { all: 'all', cat1: 'cat 1', cat2: 'cat 2', fat: 'fat', quiz: 'quiz' },
+    args: (course, exam) => ({ course, ...(exam !== 'all' && { examType: exam }) }),
   },
   syllabi: {
     tool: 'getSyllabus',
@@ -53,6 +41,7 @@ export const finders = {
     tool: 'getFacultyInfo',
     ask: 'search faculty',
     empty: 'nobody found',
+    choose: 'search by',
     by: { facultyName: 'name', department: 'department', courseQuery: 'course' },
     args: (text, by) => ({ [by]: text }),
   },
@@ -61,6 +50,7 @@ export const finders = {
     ask: 'company',
     empty: 'no offers found',
     first: {},
+    choose: 'campus',
     by: {
       all: 'all',
       Vellore: 'main',
@@ -75,13 +65,12 @@ export const finders = {
   },
 } satisfies Record<string, Kind>
 
-export function Finder({ name, courses }: { name: keyof typeof finders; courses: string[] }) {
+export function Finder({ name, courses }: { name: keyof typeof finders; courses: OwnCourse[] }) {
   const kind: Kind = finders[name]
   const [text, setText] = useState('')
   const [by, setBy] = useState(Object.keys(kind.by ?? { '': '' })[0]!)
-  const [args, setArgs] = useState<Args | null | undefined>(kind.first)
-  const needsCourse = args === null
-  const { data, isFetching, error } = useLookup(kind.tool, args ?? undefined)
+  const [args, setArgs] = useState(kind.first)
+  const { data, isFetching, error } = useLookup(kind.tool, args)
   const missing =
     data &&
     (data.success === false ||
@@ -97,7 +86,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
     name === 'syllabi'
       ? courses
       : name === 'past papers'
-        ? courses.filter(course => !/\blab$/i.test(course))
+        ? courses.filter(course => !course.lab)
         : []
   return (
     <>
@@ -117,7 +106,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
           enterKeyHint="search"
           autoComplete="off"
           onChange={e => {
-            if (needsCourse || !e.target.value) setArgs(kind.first)
+            if (!e.target.value) setArgs(kind.first)
             setText(e.target.value)
           }}
           className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground focus-visible:!outline-none"
@@ -134,7 +123,7 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
         <div className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none]">
           <div className="w-fit">
             <Choice
-              label={name === 'placements' ? 'campus' : 'search by'}
+              label={kind.choose ?? ''}
               of={kind.by}
               value={by}
               onChange={how => {
@@ -147,29 +136,24 @@ export function Finder({ name, courses }: { name: keyof typeof finders; courses:
       )}
       {!args && own.length > 0 && (
         <div className="grid">
-          {own.map(course => (
+          {own.map(({ title }) => (
             <button
-              key={course}
+              key={title}
               type="button"
               className="min-h-11 rounded-xl px-4 py-2 text-left text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground"
               onClick={() => {
-                const query = needsCourse ? course + ' ' + text.trim() : course
-                setText(query)
-                find(query)
+                setText(title)
+                find(title)
               }}
             >
-              {course}
+              {title}
             </button>
           ))}
         </div>
       )}
       {args !== undefined && (
         <Steady className="-mx-4 min-h-[17.5rem] tabular-nums">
-          {needsCourse ? (
-            <p role="status" className="px-4 py-10 text-center text-muted-foreground">
-              add a course name or code
-            </p>
-          ) : isFetching && !data ? (
+          {isFetching && !data ? (
             <Bones of="results" widths={[52, 88, 74, 82, 60]} className="px-4 pt-4" />
           ) : error || !data || missing ? (
             <p role="status" className="px-4 py-10 text-center text-muted-foreground">

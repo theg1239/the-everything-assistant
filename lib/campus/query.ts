@@ -11,6 +11,7 @@ import { askGap, outdated } from './pace'
 import { indiaClock, indiaDay, timeLabel } from './time'
 
 const restMs = 25_000
+const slowRestMs = 12_000
 const patienceMs = 8_000
 const freshPatienceMs = 30_000
 const noteMs = 10_000
@@ -113,7 +114,7 @@ export async function queryCampus(
   const older = first === 'late' && (await read('slow'))
   if (older) {
     clearTimeout(note)
-    const leave = setTimeout(stop, restMs)
+    const leave = setTimeout(stop, slowRestMs)
     lifetime.getStore()?.waitUntil(reading.finally(() => clearTimeout(leave)))
     return older
   }

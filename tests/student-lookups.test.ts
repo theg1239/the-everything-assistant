@@ -92,14 +92,10 @@ test('a slot matches its class and tutorial together and shows the room', async 
   }
 })
 
-test('the finder asks for a course before submitting an exam or year', () => {
-  const query = finders['past papers'].args
-  for (const term of ['cat 1', '2023', 'FAT 2023-2024']) assert.equal(query(term), null)
-  assert.deepEqual(query('BCSE202L CAT-1 2023'), {
-    course: 'BCSE202L',
-    examType: 'cat1',
-    year: '2023',
-  })
+test('the paper finder passes the words on untouched, with the exam that was picked', () => {
+  const { args } = finders['past papers']
+  assert.deepEqual(args('dsa cat 1 2023', 'all'), { course: 'dsa cat 1 2023' })
+  assert.deepEqual(args('BCSE202L', 'cat1'), { course: 'BCSE202L', examType: 'cat1' })
 })
 
 test('paper filters include older papers and distinguish files before pagination', async t => {
